@@ -157,7 +157,7 @@ Gestures (touch first, no hover needed):
 - Drag a source's number out of the centre: it leaves Everywhere and plays where you drop it.
 - Drag any source into the centre circle (it lights up orange) and let go: it goes back to Everywhere. Its last place is kept for the next pull-out.
 - Double-tap a source: Everywhere on/off. The source panel has an Everywhere button too.
-- **Glide** (Space knobs, 0–8 s): how long Everywhere on/off, double-tap and scene recalls take to move. Dragging always follows the finger directly.
+- **Glide** (Space knobs, 0–20 s, default 3 s): how long Everywhere on/off, double-tap and scene recalls take to move. Dragging always follows the finger directly.
 
 ## Tuning the speakers (speaker test)
 

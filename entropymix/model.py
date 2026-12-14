@@ -20,15 +20,15 @@ PARAMS = {
     "filter": (-1, 1),
     "motion_speed": (0.0, 1.0), "motion_size": (0, 1),
     "entry_x": (-1, 1), "entry_y": (-1, 1), "bloom": (0, 1),
-    "glide": (0, 8),
+    "glide": (0, 20),
 }
 BOOL_PARAMS = ("mute", "cue", "entry", "everywhere")
 GLIDED = ("x", "y", "width", "rotation", "spread")   # liukuvat Glide-ajassa (kohtaukset, Everywhere)
 DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
             "fader": -90.0, "trim": 0.0, "eq_low": 0.0, "eq_mid": 0.0,
-            "eq_high": 0.0, "filter": 0.0, "motion_speed": 0.05,
+            "eq_high": 0.0, "filter": 0.0, "motion_speed": 0.01,
             "motion_size": 0.6, "entry_x": 0.0, "entry_y": 1.0, "bloom": 0.6,
-            "glide": 1.5}
+            "glide": 3.0}
 
 
 @dataclass
@@ -51,7 +51,7 @@ class Source:
     eq_high: float = 0.0
     filter: float = 0.0          # -1 alipäästö .. 0 ohi .. +1 ylipäästö
     motion: str = "off"
-    motion_speed: float = 0.05   # kierrosta sekunnissa
+    motion_speed: float = 0.01   # kierrosta sekunnissa
     motion_size: float = 0.6
     # Entry-autopan: faderi alhaalla = ääni pisteenä tulopisteessä,
     # faderi ylös = ääni liukuu kohteeseensa ja levittyy (bloom = levitys aivan ylhäällä)
@@ -62,7 +62,7 @@ class Source:
     xf: str = "thru"             # crossfader-puoli: thru / a / b
     # Everywhere: lähde soi koko alueella. Paikka säilyy, joten irrotus palaa siihen.
     everywhere: bool = False
-    glide: float = 1.5           # siirtymäaika sekunteina (Everywhere, kohtaukset, tuplanapautus)
+    glide: float = 3.0           # siirtymäaika sekunteina (Everywhere, kohtaukset, tuplanapautus)
     # Ajonaikaiset (ei tallenneta kohtauksiin)
     phase: float = field(default=0.0, repr=False)
     eff_x: float = field(default=0.0, repr=False)

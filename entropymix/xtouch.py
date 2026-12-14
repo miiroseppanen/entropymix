@@ -147,7 +147,12 @@ class XTouch:
             if msg.value & 0x40:
                 ticks = -ticks
             p = self.assign
-            e.set_param(s.id, p, getattr(s, p) + ticks * STEP[p], origin="xtouch")
+            if p == "motion_speed":          # hitaat nopeudet tarkasti: kerroin per klikki
+                v = getattr(s, p)
+                v = max(0.002, v) * (1.12 ** ticks) if ticks > 0 else (v * (1.12 ** ticks) if v > 0.0021 else 0.0)
+                e.set_param(s.id, p, min(0.2, v), origin="xtouch")
+            else:
+                e.set_param(s.id, p, getattr(s, p) + ticks * STEP[p], origin="xtouch")
             return
         if msg.type not in ("note_on", "note_off"):
             return
@@ -231,9 +236,9 @@ class XTouch:
             self._send(mido.Message("control_change", control=CC_RING + strip, value=0))
             return
         lo, hi = PARAMS[self.assign]
-        if self.assign == "motion_speed":
-            hi = 0.5
         frac = (getattr(s, self.assign) - lo) / (hi - lo)
+        if self.assign == "motion_speed":
+            frac = (getattr(s, self.assign) / 0.2) ** (1 / 3)
         pos = 1 + int(round(max(0, min(1, frac)) * 10))
         mode = 1 if lo < 0 else 2   # kaksisuuntainen arvo keskeltä, muuten täyttyvä
         self._send(mido.Message("control_change", control=CC_RING + strip, value=(mode << 4) | pos))

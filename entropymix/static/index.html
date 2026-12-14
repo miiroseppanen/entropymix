@@ -401,12 +401,26 @@ body.xp #xpand{background:var(--acc);color:#111}
 .vfader .vu i{background:linear-gradient(to top,#6d6a63 0%,var(--ink) 70%,var(--acc) 87.5%)}
 .hfader .vu i{background:linear-gradient(to right,#6d6a63 0%,var(--ink) 70%,var(--acc) 87.5%);clip-path:inset(0 100% 0 0)}
 body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
+
+/* field zoom reset (shown only when zoomed) */
+#zreset{position:absolute;top:30px;right:10px;z-index:2;width:44px;height:44px;padding:0;display:none;align-items:center;justify-content:center;background:var(--key);border-radius:8px}
+#zreset.on{display:flex}
+
+/* phone: field without the box – the ring floats on black and uses the full width */
+@media (max-width:899px), (max-height:500px){
+  .fieldwrap .card{background:transparent}
+  .fieldwrap{margin:0 -6px}
+  .fieldwrap .card{width:min(100%,50dvh)}
+  .banner{left:4px;right:4px;bottom:4px;padding:8px 10px;font-size:10.5px}
+  .banner button{padding:8px 10px;min-height:36px}
+  #zreset{top:26px;right:2px}
+}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="dark">
 <!--icons:start Lucide icons, ISC licence, (c) Lucide Contributors. Built by tools/build_icons.py-->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol></svg>
 <!--icons:end-->
 <header>
   <h1>Entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
@@ -422,7 +436,7 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
 <main>
   <section class="left">
     <div class="fcap lbl"><span><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
-    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
+    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
     <div id="mixwrap"><div class="strips" id="strips"></div>
       <div class="striphead">
         <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
@@ -517,9 +531,10 @@ document.getElementById("theme").onclick=()=>setTheme(document.body.classList.co
 
 // ======================= field =======================
 const cv=document.getElementById("field"), ctx=cv.getContext("2d");
-const PAD=0.07;
-function size(){ const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; cv.width=r.width*d; cv.height=r.width*d; draw(); }
+let PAD=0.07;
+function size(){ PAD=isCompact()?0.04:0.07; const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; cv.width=r.width*d; cv.height=r.width*d; draw(); }
 addEventListener("resize",size);
+document.getElementById("zreset").onclick=()=>setZoom(1,0,0);
 const threeColMQ=matchMedia("(min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10)");
 // desktop: logo + volume + master fader in the field column, the fader ending at the field's right edge (like mobile)
 function alignMaster(){ const m=document.querySelector("header .master");
@@ -528,9 +543,13 @@ function alignMaster(){ const m=document.querySelector("header .master");
   const c=(threeColMQ.matches?document.getElementById("mixwrap"):document.querySelector(".fieldwrap .card")).getBoundingClientRect(), r=m.getBoundingClientRect();
   m.style.width=Math.max(220,c.right-r.left)+"px"; }
 addEventListener("resize",()=>requestAnimationFrame(alignMaster)); { const ro=new ResizeObserver(()=>alignMaster()); ro.observe(document.querySelector(".fieldwrap .card")); ro.observe(document.getElementById("mixwrap")); }
-function toPx(x,y){ const w=cv.width, m=w*PAD, s=(w-2*m)/2; return [m+(x+1)*s, m+(1-y)*s]; }
-function scale(){ const w=cv.width; return (w-2*w*PAD)/2; }
-function fromPx(px,py,disk){ const w=cv.width, m=w*PAD, s=(w-2*m)/2;
+// zoom: z = magnification, tx/ty = pan as a fraction of the canvas width
+const zoom={z:1,tx:0,ty:0};
+function toPx(x,y){ const w=cv.width, m=w*PAD, s=(w-2*m)/2, c=w/2;
+  return [c+(m+(x+1)*s-c)*zoom.z+zoom.tx*w, c+(m+(1-y)*s-c)*zoom.z+zoom.ty*w]; }
+function scale(){ const w=cv.width; return (w-2*w*PAD)/2*zoom.z; }
+function fromPx(px,py,disk){ const w=cv.width, m=w*PAD, s=(w-2*m)/2, c=w/2;
+  px=(px-zoom.tx*w-c)/zoom.z+c; py=(py-zoom.ty*w-c)/zoom.z+c;
   let x=(px-m)/s-1, y=1-(py-m)/s;
   if(disk){ const r=Math.hypot(x,y); if(r>1){ x/=r; y/=r; } }
   return [Math.max(-1,Math.min(1,x)), Math.max(-1,Math.min(1,y))]; }
@@ -740,6 +759,16 @@ function pickHandle(px,py){
 function pickSpk(px,py){ let best=-1,bd=1e9; S.speakers.forEach((sp,k)=>{ const [x,y]=toPx(sp.x,sp.y), dd=Math.hypot(x-px,y-py); if(dd<bd){bd=dd;best=k;} }); return bd<36*(devicePixelRatio||1)?best:-1; }
 function evPx(e){ const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; return [(e.clientX-r.left)*d,(e.clientY-r.top)*d]; }
 
+function setZoom(z,tx,ty){ z=Math.max(1,Math.min(5,z)); const lim=(z-1)/2+0.05;
+  zoom.z=z; zoom.tx=z<=1.001?0:Math.max(-lim,Math.min(lim,tx)); zoom.ty=z<=1.001?0:Math.max(-lim,Math.min(lim,ty));
+  document.getElementById("zreset").classList.toggle("on",zoom.z>1.001); draw(); }
+// zoom around a canvas point (device px), keeping that point under the finger/cursor
+function zoomAt(px,py,nz,dx=0,dy=0){ const w=cv.width, c=w/2, z0=zoom.z; nz=Math.max(1,Math.min(5,nz));
+  const bx=(px-zoom.tx*w-c)/z0, by=(py-zoom.ty*w-c)/z0;
+  setZoom(nz,(px+dx-c-bx*nz)/w,(py+dy-c-by*nz)/w); }
+cv.addEventListener("wheel",e=>{ e.preventDefault(); const [px,py]=evPx(e); zoomAt(px,py,zoom.z*Math.exp(-e.deltaY*0.0015)); },{passive:false});
+const panPtrs=new Map();   // fingers on empty field: one = pan (when zoomed), two = pinch zoom
+let lastEmptyTap=0;
 let lastTap={t:0,i:-1};
 const corePos={}, EV_ZONE=0.2;                 // drop a source inside this centre radius = everywhere
 const dragZone={on:false,in:false};
@@ -757,7 +786,10 @@ cv.addEventListener("pointerdown",e=>{
   if(pickEntry){ const [x,y]=fromPx(px,py,true); queue(sel,"entry_x",x); queue(sel,"entry_y",y); if(!S.sources[sel].entry) queue(sel,"entry",true); pickEntry=false; render(); return; }
   const sh=sizeHandle(sel);
   if(sh){ const [hx,hy]=toPx(sh.hx,sh.hy); if(Math.hypot(hx-px,hy-py)<18*(devicePixelRatio||1)){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{size:sel}); return; } }
-  const h=pickHandle(px,py); if(!h) return;
+  const h=pickHandle(px,py);
+  if(!h || panPtrs.size){ cv.setPointerCapture(e.pointerId); panPtrs.set(e.pointerId,[px,py]);
+    if(panPtrs.size===1){ const now=Date.now(); if(now-lastEmptyTap<300) setZoom(1,0,0); lastEmptyTap=now; }   // double-tap empty = reset zoom
+    return; }
   const i=h.i;
   if(sel!==i){ sel=i; render(); }
   cv.setPointerCapture(e.pointerId);
@@ -770,6 +802,13 @@ cv.addEventListener("pointerdown",e=>{
 });
 cv.addEventListener("pointermove",e=>{
   const [px,py]=evPx(e);
+  if(panPtrs.has(e.pointerId)){ const pts=[...panPtrs.entries()], prev=panPtrs.get(e.pointerId);
+    if(pts.length===1){ if(zoom.z>1.001) setZoom(zoom.z,zoom.tx+(px-prev[0])/cv.width,zoom.ty+(py-prev[1])/cv.width); }
+    else { const o=pts.find(([id])=>id!==e.pointerId)[1];
+      const d0=Math.hypot(prev[0]-o[0],prev[1]-o[1]), d1=Math.hypot(px-o[0],py-o[1]);
+      const mx0=(prev[0]+o[0])/2, my0=(prev[1]+o[1])/2, mx1=(px+o[0])/2, my1=(py+o[1])/2;
+      zoomAt(mx0,my0,zoom.z*d1/Math.max(d0,1),mx1-mx0,my1-my0); }
+    panPtrs.set(e.pointerId,[px,py]); return; }
   if(gesture && e.pointerId===gesture.id){
     const o=gesture.other, a0=Math.atan2(gesture.start[1]-o[1],gesture.start[0]-o[0]), a1=Math.atan2(py-o[1],px-o[0]);
     const d0=Math.hypot(gesture.start[0]-o[0],gesture.start[1]-o[1]), d1=Math.hypot(px-o[0],py-o[1]);
@@ -796,6 +835,7 @@ cv.addEventListener("pointermove",e=>{
   draw();
 });
 function up(e){
+  if(panPtrs.delete(e.pointerId)) return;
   if(gesture && e.pointerId===gesture.id){ gesture=null; return; }
   const g=drag.get(e.pointerId); if(!g) return;
   if(g.listen){ setTimeout(()=>{ localListen=null; draw(); },200); }
@@ -841,6 +881,9 @@ function makeKnob(def){ // def: {p,label,min,max,def,fmt,bipolar,step,send,mini}
   el.innerHTML=`<svg viewBox="0 0 52 52"><path class="tr" fill="none" stroke-width="3" stroke-linecap="round"/><path class="va" fill="none" stroke-width="3" stroke-linecap="round"/><circle cx="26" cy="26" r="15" class="body"/><line class="ptr" x1="26" y1="26" x2="26" y2="14" stroke-width="2" stroke-linecap="round"/></svg><div class="kv"></div><div class="kl">${def.label}</div>`;
   el.querySelector(".tr").setAttribute("d",arcPath(26,26,22,KA0,KA1));
   el.def=def; el.value=def.def;
+  // curve > 1: fine control at the low end (e.g. slow motion rates); knob position p 0..1
+  const cv_=def.curve||1, toP=v=>Math.pow(Math.max(0,(v-def.min)/(def.max-def.min)),1/cv_), fromP=p=>def.min+(def.max-def.min)*Math.pow(Math.max(0,Math.min(1,p)),cv_);
+  el.toP=toP;
   let startX=0, startY=0, startV=0, lastTapT=0, snapped=false;
   // Snap point: 0 for bipolar knobs (EQ, rotate, filter), else the knob's default
   const snapAt=def.snap!==undefined?def.snap:(def.bipolar||(def.min<0&&def.max>0)?0:null);
@@ -849,19 +892,19 @@ function makeKnob(def){ // def: {p,label,min,max,def,fmt,bipolar,step,send,mini}
     const now=Date.now(); if(now-lastTapT<300){ apply(def.def); } lastTapT=now; knobOverlay(el,startV,true); });
   // Right or up = more, left or down = less (both axes add up, so any diagonal works too)
   el.addEventListener("pointermove",e=>{ if(!busy.has(el)) return; const fine=e.shiftKey?0.2:1, range=def.max-def.min;
-    let v=startV+((e.clientX-startX)+(startY-e.clientY))/240*range*fine;
+    let v=fromP(toP(startV)+((e.clientX-startX)+(startY-e.clientY))/240*fine);
     if(snapAt!==null){ const near=Math.abs(v-snapAt)<range*0.04;
       if(near){ v=snapAt; if(!snapped && navigator.vibrate) navigator.vibrate(8); }
       snapped=near; }
     apply(v); knobOverlay(el,startV,true); });
   const end=()=>{ busy.delete(el); el.classList.remove("active"); knobOverlay(el,startV,false); }; el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
-  el.addEventListener("wheel",e=>{ e.preventDefault(); apply(el.value-Math.sign(e.deltaY)*(def.max-def.min)/100); },{passive:false});
+  el.addEventListener("wheel",e=>{ e.preventDefault(); apply(fromP(toP(el.value)-Math.sign(e.deltaY)/100)); },{passive:false});
   function apply(v){ v=Math.max(def.min,Math.min(def.max,v)); if(def.step) v=Math.round(v/def.step)*def.step; paint(el,v); def.send(v); }
   paint(el,def.def); return el;
 }
 function paint(el,v){
   const def=el.def; el.value=v;
-  const f=(v-def.min)/(def.max-def.min), a=KA0+f*(KA1-KA0), mid=def.bipolar?0:KA0;
+  const f=el.toP?el.toP(v):(v-def.min)/(def.max-def.min), a=KA0+f*(KA1-KA0), mid=def.bipolar?0:KA0;
   const svg=el.querySelector("svg");
   svg.querySelector(".tr").setAttribute("stroke",theme.faint);
   const va=svg.querySelector(".va"); va.setAttribute("stroke",theme.acc);
@@ -934,8 +977,8 @@ document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body
 // ======================= right panel: source =======================
 const f2=v=>v.toFixed(2), fdb=v=>(v>0?"+":"")+v.toFixed(1);
 const KNOBS={
-  space:[["width","Width",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Spread",0,1,0,f2,false],["glide","Glide",0,8,1.5,v=>v<0.05?"OFF":v.toFixed(1)+" s",false,0.1]],
-  motion:[["motion_speed","Rate",0,0.5,0.05,v=>v<0.02?(v*60).toFixed(1)+"/m":v.toFixed(2)+"Hz",false],["motion_size","Size",0,1,0.6,f2,false]],
+  space:[["width","Width",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Spread",0,1,0,f2,false],["glide","Glide",0,20,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v.toFixed(0)+" s",false,0.1,2]],
+  motion:[["motion_speed","Rate",0,0.2,0.01,v=>v<0.0005?"STOP":1/v>=90?(1/v/60).toFixed(1)+" min":(1/v).toFixed(0)+" s",false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
   entry:[["bloom","Bloom",0,1,0.6,f2,false]],
   channel:[["filter","Filter",-1,1,0,v=>Math.abs(v)<0.02?"OFF":(v<0?"LP ":"HP ")+Math.abs(v).toFixed(2),true],
            ["eq_high","High",-15,15,0,fdb,true,0.5],["eq_mid","Mid",-15,15,0,fdb,true,0.5],["eq_low","Low",-15,15,0,fdb,true,0.5],
@@ -970,9 +1013,9 @@ function buildSourcePanel(){
   box.querySelector(".tabs button.on")?.scrollIntoView?.({inline:"nearest",block:"nearest"});
   for(const [grp,list] of Object.entries(KNOBS)){
     const host=box.querySelector("#k-"+grp); knobEls[grp]={};
-    list.forEach(([p,label,min,max,def,fmt,bipolar,step])=>{
+    list.forEach(([p,label,min,max,def,fmt,bipolar,step,curve])=>{
       if(!stereo && (p==="width"||p==="rotation")) return;
-      const k=makeKnob({p,label,min,max,def,fmt,bipolar,step,send:v=>queue(sel,p,v)}); host.appendChild(k); knobEls[grp][p]=k;
+      const k=makeKnob({p,label,min,max,def,fmt,bipolar,step:step||undefined,curve,send:v=>queue(sel,p,v)}); host.appendChild(k); knobEls[grp][p]=k;
     });
   }
   box.querySelector("#pcue").onclick=()=>queue(sel,"cue",!S.sources[sel].cue);
