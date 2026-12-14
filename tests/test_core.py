@@ -4,11 +4,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from quadmix import xair as X
-from quadmix.spatial import gains, stereo_points, ALGOS, PRESETS
+from entropymix import xair as X
+from entropymix.spatial import gains, stereo_points, ALGOS, PRESETS
 PRESETS_XY = {k: [(x, y) for _, _, x, y in v] for k, v in PRESETS.items()}
-from quadmix.engine import filter_to_eq
-from quadmix.model import Source
+from entropymix.engine import filter_to_eq
+from entropymix.model import Source
 
 
 SQUARE = [(-0.707, 0.707), (0.707, 0.707), (-0.707, -0.707), (0.707, -0.707)]
@@ -114,7 +114,7 @@ def test_entry_autopan():
 
 
 def test_inputs_setup(tmp_path):
-    from quadmix.engine import Engine
+    from entropymix.engine import Engine
     cfg = {"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]},
                                                      {"name": "B", "channels": [3, 4]}]}
     e = Engine(cfg, tmp_path / "scenes.json")
@@ -124,8 +124,8 @@ def test_inputs_setup(tmp_path):
     assert e.sources[2].channels == [7] and e.sources[2].name == "Mic"
     e.edit_source(2, channels=[1])       # varattu: ei muutu
     assert e.sources[2].channels == [7]
-    e.edit_source(2, channels=[17, 18])  # aux-tulo: ei esivahvistinta
-    assert e.sources[2].headamp is False
+    e.edit_source(2, channels=[17, 18])  # XR18:ssa ei kanavia 17–18: ei muutu
+    assert e.sources[2].channels == [7]
     e.remove_source(0)
     assert [s.name for s in e.sources] == ["B", "Mic"] and [s.id for s in e.sources] == [0, 1]
     e2 = Engine(cfg, tmp_path / "scenes.json")   # tallentui inputs.json:iin
@@ -133,7 +133,7 @@ def test_inputs_setup(tmp_path):
 
 
 def test_crossfader(tmp_path):
-    from quadmix.engine import Engine
+    from entropymix.engine import Engine
     cfg = {"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2], "xf": "a"},
                                                      {"name": "B", "channels": [3, 4], "xf": "b"},
                                                      {"name": "T", "channels": [5, 6]}]}
@@ -149,3 +149,19 @@ def test_crossfader(tmp_path):
     assert abs(e.xf_gain(a) ** 2 + e.xf_gain(b) ** 2 - 1) < 1e-9     # tasainen teho
     e.set_xf_curve("dipless")
     assert e.xf_gain(a) == 1 and e.xf_gain(b) == 1                    # ei notkahdusta keskellä
+
+
+def test_mixer_profiles(tmp_path):
+    from entropymix.engine import Engine
+    base = {"source": [{"name": "A", "channels": [1, 2]}]}
+    (tmp_path / "xr").mkdir(); (tmp_path / "x32").mkdir()
+    e = Engine({**base, "mixer": {"model": "xr18"}}, tmp_path / "xr" / "s.json")
+    assert e.max_buses == 6 and e.xair.port == 10024 and e.bus_addr(3) == "/bus/3"
+    e.apply_preset("octagon")                       # 8 kaiutinta ei mahdu: 5 (subi AUX 5)
+    assert len(e.speakers) == 5 and 5 not in e.speaker_buses
+    x = Engine({**base, "mixer": {"model": "x32"}, "buses": {"sub": 16}}, tmp_path / "x32" / "s.json")
+    assert x.max_buses == 16 and x.xair.port == 10023 and x.bus_addr(3) == "/bus/03"
+    x.apply_preset("octagon")
+    assert [sp["bus"] for sp in x.speakers] == list(range(1, 9))
+    x.edit_source(0, channels=[31, 32])
+    assert x.sources[0].channels == [31, 32] and x.sources[0].headamp

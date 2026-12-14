@@ -1,4 +1,4 @@
-"""Ohjauslogiikka: pitää tilan, laskee lähetystasot ja puhuu XR18:lle.
+"""Ohjauslogiikka: pitää tilan, laskee lähetystasot ja puhuu mikserille (XR18 / X32).
 
 XR18 tekee kaiken äänenkäsittelyn. Jos tämä ohjelma kaatuu, ääni jatkuu
 viimeisillä arvoilla.
@@ -24,7 +24,7 @@ TICK_HZ = 30
 STRIP_PARAMS = {"fader", "mute", "cue", "trim", "eq_low", "eq_mid", "eq_high", "filter"}
 RE_CH = re.compile(r"^/ch/(\d\d)/mix/(fader|on)$")
 RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
-RE_BUS = re.compile(r"^/bus/(\d)/mix/fader$")
+RE_BUS = re.compile(r"^/bus/(\d{1,2})/mix/fader$")
 
 # EQ-kaistat: 1 = basso (hylly), 2 = keski (PEQ), 3 = disku (hylly), 4 = DJ-suodin
 EQ_LOW_HZ, EQ_MID_HZ, EQ_HIGH_HZ = 100.0, 1000.0, 8000.0
@@ -33,8 +33,12 @@ FILTER_LP_MIN_HZ, FILTER_HP_MAX_HZ = 150.0, 5000.0
 
 class Engine:
     def __init__(self, cfg: dict, scenes_path: Path):
-        xc = cfg.get("xr18", {})
-        self.xair = X.XAir(xc.get("ip", "192.168.1.1"), int(xc.get("port", 10024)))
+        # [mixer] (uusi) tai [xr18] (vanha nimi samalle taululle)
+        xc = cfg.get("mixer", cfg.get("xr18", {}))
+        self.profile = X.profile(xc.get("model", "xr18"))
+        self.max_buses: int = self.profile["buses"]
+        self.max_channels: int = self.profile["channels"]
+        self.xair = X.XAir(xc.get("ip", "192.168.1.1"), int(xc.get("port", self.profile["port"])))
         bc = cfg.get("buses", {})
         self.sub_bus: int | None = bc.get("sub", 5) or None
         # Kaiuttimet: [[speaker]]-taulukot tai vanha speakers = [1,2,3,4] (neliö)
@@ -85,8 +89,11 @@ class Engine:
             new = []
             for i, d in enumerate(data["sources"][: self.MAX_SOURCES]):
                 chs = [int(c) for c in d["channels"]][:2]
+                if not all(1 <= c <= self.max_channels for c in chs):
+                    continue
                 src = Source(id=i, name=str(d["name"])[:16], channels=chs,
-                             headamp=all(c <= 16 for c in chs) and bool(d.get("headamp", True)))
+                             headamp=all(c <= self.profile["headamps"] for c in chs)
+                             and bool(d.get("headamp", True)))
                 src.tick(0)
                 new.append(src)
             if new:
@@ -125,17 +132,17 @@ class Engine:
         used = self.used_channels()
         chans = None
         if stereo:
-            for a in range(1, 18, 2):
+            for a in range(1, self.max_channels, 2):
                 if a not in used and a + 1 not in used:
                     chans = [a, a + 1]
                     break
         if chans is None:
-            free = [c for c in range(1, 19) if c not in used]
+            free = [c for c in range(1, self.max_channels + 1) if c not in used]
             if not free:
                 return
             chans = [free[0]]
         src = Source(id=len(self.sources), name=f"Input {len(self.sources) + 1}", channels=chans,
-                     headamp=all(c <= 16 for c in chans))
+                     headamp=all(c <= self.profile["headamps"] for c in chans))
         src.tick(0)
         self.sources.append(src)
         if self.xair.connected:
@@ -155,12 +162,12 @@ class Engine:
             s.name = str(name).strip()[:16]
         if channels is not None:
             chs = [int(c) for c in channels][:2]
-            ok = (1 <= len(chs) <= 2 and all(1 <= c <= 18 for c in chs)
+            ok = (1 <= len(chs) <= 2 and all(1 <= c <= self.max_channels for c in chs)
                   and len(set(chs)) == len(chs) and not (set(chs) & self.used_channels(skip=s)))
             if ok and chs != s.channels:
                 self._silence_channels(s.channels)
                 s.channels = chs
-                s.headamp = all(c <= 16 for c in chs)
+                s.headamp = all(c <= self.profile["headamps"] for c in chs)
                 s.tick(0)
                 if self.xair.connected:
                     self._setup_source(s)
@@ -175,8 +182,9 @@ class Engine:
         """layout.json (selaimessa muokattu asettelu) ohittaa config.toml:n."""
         try:
             data = json.loads(self.layout_path.read_text())
-            self.speakers = [dict(name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
-                                  y=float(sp["y"])) for sp in data["speakers"]]
+            sp_list = [dict(name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
+                            y=float(sp["y"])) for sp in data["speakers"]]
+            self.speakers = [sp for sp in sp_list if 1 <= sp["bus"] <= self.max_buses] or self.speakers
             self.pan.update({k: v for k, v in data.get("pan", {}).items() if k in self.pan})
             log.info("Kaiutinasettelu ladattu: %s", self.layout_path.name)
         except (FileNotFoundError, KeyError, ValueError, TypeError):
@@ -197,7 +205,10 @@ class Engine:
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | ({self.sub_bus} if self.sub_bus else set())
-        return [b for b in range(1, 7) if b not in used]
+        return [b for b in range(1, self.max_buses + 1) if b not in used]
+
+    def bus_addr(self, n: int) -> str:
+        return self.profile["bus"].format(n=n)
 
     def _silence_bus(self, bus: int):
         """Kun kaiutin poistetaan tai vaihtaa väylää, vanhan väylän lähetykset nollaan."""
@@ -244,7 +255,7 @@ class Engine:
         preset = PRESETS.get(name)
         if not preset:
             return
-        allowed = [b for b in range(1, 7) if b != self.sub_bus]
+        allowed = [b for b in range(1, self.max_buses + 1) if b != self.sub_bus]
         if len(preset) > len(allowed):
             log.warning("Asettelussa %s on %d kaiutinta, väyliä vapaana %d (subi AUX %s). "
                         "Viimeiset jäävät pois.", name, len(preset), len(allowed), self.sub_bus)
@@ -370,9 +381,9 @@ class Engine:
 
     def _send_master(self):
         for b in self.speaker_buses:
-            self.xair.send(f"/bus/{b}/mix/fader", X.db_to_fader(self.master))
+            self.xair.send(f"{self.bus_addr(b)}/mix/fader", X.db_to_fader(self.master))
         if self.sub_bus:
-            self.xair.send(f"/bus/{self.sub_bus}/mix/fader",
+            self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/fader",
                            X.db_to_fader(self.master + self.sub_trim))
 
     def _send_strip(self, s: Source, param: str, force: bool = False):
@@ -385,7 +396,8 @@ class Engine:
             elif param == "cue":
                 self.xair.send(f"/-stat/solosw/{ch:02d}", int(s.cue))
             elif param == "trim" and s.headamp:
-                self.xair.send(f"/headamp/{ch:02d}/gain", X.headamp_db_to_float(s.trim))
+                self.xair.send(self.profile["headamp"].format(ch=ch, i=ch - 1),
+                               X.headamp_db_to_float(s.trim))
             elif param in ("eq_low", "eq_mid", "eq_high"):
                 band = {"eq_low": 1, "eq_mid": 2, "eq_high": 3}[param]
                 self.xair.send(f"{p}/eq/{band}/g", X.eqgain_to_float(getattr(s, param)))
@@ -513,6 +525,8 @@ class Engine:
                 "xfade": self.xfade, "xf_curve": self.xf_curve,
                 "speakers": self.speakers, "pan": self.pan, "free_buses": self.free_buses(),
                 "sub_bus": self.sub_bus, "max_sources": self.MAX_SOURCES,
+                "mixer": self.profile["name"], "max_buses": self.max_buses,
+                "max_channels": self.max_channels,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])
                             for s in self.sources]}

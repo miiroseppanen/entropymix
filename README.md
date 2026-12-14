@@ -1,15 +1,30 @@
-# Tilamikseri QM-4
+# EntropyMix
 
-Tilamikseri Behringer XR18:lle (1–6 vapaasti sijoitettavaa kaiutinta). XR18 toimii DJ-mikserinä ja tekee kaiken
+Tilamikseri Behringer XR18:lle ja X32/M32:lle: vapaasti sijoitettavat kaiuttimet
+(XR18: enintään 6, X32/M32: enintään 16), lähteet palloina tilassa, Entry-autopan,
+crossfader ja X-Touch-tuki. XR18 toimii DJ-mikserinä ja tekee kaiken
 äänenkäsittelyn. Tämä ohjelma on pelkkä ohjauslogiikka: se laskee jokaiselle
 kanavalle lähetystasot kaiuttimiin sijainnin perusteella ja lähettää ne OSC:llä.
 Jos ohjelma kaatuu, ääni jatkuu viimeisillä arvoilla.
 
 ```
 X-Touch (USB, MC-tila) ─┐
-Puhelin / tabletti ─────┼─> quadmix (Raspberry Pi tai läppäri) ──OSC──> XR18 ──> aux-väylät = kaiuttimet
+Puhelin / tabletti ─────┼─> entropymix (Raspberry Pi tai läppäri) ──OSC──> XR18 ──> aux-väylät = kaiuttimet
                         │                                                        aux 5      = subi
 ```
+
+## 0. Mikseri ja kaiutinmäärä
+
+Kaiutinmäärää rajoittaa mikserin väylien määrä, koska jokainen kaiutin on oma aux-/mix-väylänsä:
+
+| `[mixer] model` | Mikserit | Väyliä | Kaiuttimia (subilla) | OSC-portti |
+|---|---|---|---|---|
+| `xr18` | XR18, X18, XR16, XR12 | 6 | 6 (5) | 10024 |
+| `x32` | X32, M32 (myös Compact, Producer, Rack) | 16 | 16 (15) | 10023 |
+
+8 kaiutinta tai enemmän vaatii siis X32/M32:n. X32-profiili käyttää samoja OSC-osoitteita
+kuin X Air -sarja (erot: väylät `/bus/01`, esivahvistimet `/headamp/000`); sitä ei ole
+vielä testattu oikealla mikserillä.
 
 ## 1. XR18:n asetukset X-Air Editissä (kerran)
 
@@ -31,7 +46,7 @@ Ohjelma asettaa itse lähdekanavien EQ:n: kaista 1 basso (hylly 100 Hz),
 Python 3.11 tai uudempi (Raspberry Pi OS Bookworm käy).
 
 ```bash
-cd quadmix
+cd entropymix
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
@@ -43,7 +58,7 @@ Raspberry Pi:llä `python-rtmidi` voi vaatia: `sudo apt install libasound2-dev l
 Muokkaa `config.toml`: XR18:n IP-osoite, lähteet ja niiden kanavat.
 
 ```bash
-python -m quadmix config.toml
+python -m entropymix config.toml
 ```
 
 Avaa puhelimella tai tabletilla `http://<koneen-ip>:8080`. Vasemman yläkulman piste
@@ -92,8 +107,8 @@ Tumma teema on oletus, ◐-napista vaalea (valinta muistetaan selaimessa).
 ## 5. Tulot (Setup → Inputs)
 
 Lähteitä voi olla 1–8. Setup-näkymän **Inputs**-osiossa määrä vaihdetaan +/−-napeilla tai
-pikanapeilla 2 / 4 / 6, ja jokaiselle valitaan nimi ja XR18:n kanava: stereopari (1–2 … 15–16,
-AUX L/R) tai monokanava. Valikko näyttää vain vapaat kanavat. Asetukset tallentuvat
+pikanapeilla 2 / 4 / 6, ja jokaiselle valitaan nimi ja mikserin kanava: stereopari (XR18: 1–2 … 15–16,
+X32: … 31–32) tai monokanava. Valikko näyttää vain vapaat kanavat. Asetukset tallentuvat
 `inputs.json`-tiedostoon, joka ohittaa `config.toml`:n `[[source]]`-taulukot. Poistetun tai
 vaihdetun kanavan lähetykset kaiuttimiin nollataan, ja uusi kanava saa EQ- ja reititysasetukset.
 
@@ -124,8 +139,9 @@ X-Touchissa crossfaderia ohjataan jog-kiekolla.
 Kaiuttimet voi sijoittaa vapaasti. Paina **Setup**, raahaa kaiuttimia kentällä
 ja valitse jokaiselle aux-väylä. Asettelu tallentuu `layout.json`-tiedostoon (ohittaa
 `config.toml`:n `[[speaker]]`-taulukot), joten jokaiselle keikkapaikalle voi pitää oman.
-Kaiuttimia voi olla 1–6. Subin väylä on varattu, joten subin kanssa topeille jää viisi
-väylää. Kuuteen toppiin: `sub = 0` ja subi esim. Main LR:stä.
+Kaiuttimia voi olla yhtä monta kuin mikserissä on väyliä (XR18: 6, X32: 16). Subin väylä on
+varattu, joten XR18:lla subin kanssa topeille jää viisi väylää. Kuuteen toppiin: `sub = 0` ja
+subi esim. Main LR:stä.
 
 Panorointitavat:
 
@@ -138,7 +154,7 @@ Panorointitavat:
   kaiuttimen väliin. Tarkempi suunta keskellä seisovalle, mutta reunoilla seisova kuulee
   lähimmän kaiuttimen. Lähellä keskipistettä ääni levittyy kaikkiin.
 
-Valmiit asettelut (Square, Diamond, Stereo + rear, 5.0, Hexagon) sijoittavat kaiuttimet
+Valmiit asettelut (Square, Diamond, Stereo + rear, 5.0, Hexagon, Octagon) sijoittavat kaiuttimet
 kehälle ja jakavat vapaat aux-väylät järjestyksessä.
 
 Kaikki tavat ovat equal-power: kokonaisvoimakkuus pysyy samana, kun ääni tai kaiutin liikkuu.
@@ -182,18 +198,18 @@ Koodi on testattu simulaattoria vasten, ei vielä oikeaa XR18:aa. Tarkista näm�
 - Trim (`/headamp/NN/gain`) toimii vain, jos kanavan lähde on analogiatulo NN.
 - **Viestimäärä:** yksi liikkuva stereolähde tuottaa noin 240 viestiä sekunnissa.
   Jos XR18 alkaa takkuilla monen yhtäaikaisen liikkeen kanssa, laske `TICK_HZ`
-  tiedostossa `quadmix/engine.py` 30:stä 20:een.
+  tiedostossa `entropymix/engine.py` 30:stä 20:een.
 - Kuuluuko nopeassa liikkeessä porrastusta. Jos kuuluu, nosta `TICK_HZ`:ää tai hidasta liikettä.
 
 ## Rakenne
 
 ```
-quadmix/xair.py      OSC-yhteys ja Behringerin arvomuunnokset
-quadmix/spatial.py   panorointi (DBAP, VBAP) ja valmiit asettelut
-quadmix/model.py     lähteet, parametrit ja liikkeet
-quadmix/engine.py    tila, lähetystasot, palaute XR18:sta, kohtaukset
-quadmix/web.py       HTTP + WebSocket
-quadmix/static/      selainnäkymä
-quadmix/xtouch.py    X-Touch (Mackie Control)
+entropymix/xair.py      OSC-yhteys ja Behringerin arvomuunnokset
+entropymix/spatial.py   panorointi (DBAP, VBAP) ja valmiit asettelut
+entropymix/model.py     lähteet, parametrit ja liikkeet
+entropymix/engine.py    tila, lähetystasot, palaute XR18:sta, kohtaukset
+entropymix/web.py       HTTP + WebSocket
+entropymix/static/      selainnäkymä
+entropymix/xtouch.py    X-Touch (Mackie Control)
 tools/fake_xr18.py   XR18-simulaattori
 ```

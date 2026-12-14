@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="QM-4">
+<meta name="apple-mobile-web-app-title" content="EntropyMix">
 <meta name="theme-color" content="#111111">
-<title>QM-4 Spatial Mixer</title>
+<title>EntropyMix</title>
 <style>
 :root, body.dark{
   --bg:#0f0f0f;--panel:#181818;--key:#222;--key2:#2a2a2a;--line:#2c2c2c;--ink:#ecebe6;--dim:#85827a;--faint:#3a3a3a;
@@ -28,6 +28,7 @@ body{margin:0;color:var(--ink);font:13px/1.35 "Helvetica Neue",Helvetica,Inter,A
 header{display:flex;gap:10px;align-items:center;padding:12px 14px;flex-wrap:wrap}
 header h1{font:600 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;margin:0 10px 0 2px}
 header h1 small{color:var(--dim);font-weight:400;margin-left:8px;letter-spacing:.1em}
+header h1 .h1m{color:var(--acc)}
 .dot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
 .dot.on{background:var(--acc);box-shadow:0 0 6px var(--acc)}
 .grow{flex:1}
@@ -264,8 +265,8 @@ body.xp .strip .mute{display:block}
 </head>
 <body class="dark">
 <header>
-  <span class="dot" id="conn" title="XR18 connection"></span>
-  <h1>Spatial<small>QM-4</small></h1>
+  <span class="dot" id="conn" title="Mixer connection"></span>
+  <h1>Entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
   <div class="master"><span class="lbl">Master</span><div class="hfader" id="master"><div class="cap"></div></div><output id="masterv"></output></div>
   <button class="led desk" id="editbtn">Setup</button>
   <span class="grow"></span>
@@ -303,7 +304,7 @@ body.xp .strip .mute{display:block}
 // Lähdevärit = X-Touchin näyttövärit (punainen, valkoinen, sininen, vihreä, keltainen, syaani, magenta)
 const PALETTE=["#ff5a1f",null,"#4c86ff","#38b27a","#f2b705","#2ec4d6","#d9468f","#ff5a1f"];
 const MOTIONS=[["off","Off"],["orbit","Orbit"],["spin","Spin"],["drift","Drift"],["swing","Swing"]];
-const PRESETS=[["square","Square"],["diamond","Diamond"],["stereo_rear","Stereo + rear"],["five","5.0"],["hexagon","Hexagon"]];
+const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false;
 const busy=new Set(), drag=new Map(), local={}, localSpk={}, pending=new Map();
 let gesture=null, theme={}, pickEntry=false, view="mix";
@@ -327,7 +328,7 @@ function queue(sid,param,value){ pending.set(sid+":"+param,{type:"set",source:si
 
 // ======================= theme =======================
 function setTheme(t){ document.body.classList.toggle("dark",t==="dark"); document.body.classList.toggle("light",t==="light");
-  try{ localStorage.setItem("qm4-theme",t); }catch(e){}
+  try{ localStorage.setItem("em-theme",t); }catch(e){}
   readTheme(); document.querySelector('meta[name=theme-color]').content=theme.bg;
   for(const g of Object.values(knobEls)) for(const el of Object.values(g)) paint(el,el.value); draw(); }
 document.getElementById("theme").onclick=()=>setTheme(document.body.classList.contains("dark")?"light":"dark");
@@ -644,9 +645,9 @@ function renderStrips(){
     for(const [p,k] of Object.entries(d.knobs)) setKnob(k,s[p]);
   });
 }
-let expanded=false; try{ expanded=localStorage.getItem("qm4-xp")==="1"; }catch(e){}
+let expanded=false; try{ expanded=localStorage.getItem("em-xp")==="1"; }catch(e){}
 document.body.classList.toggle("xp",expanded);
-document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body.classList.toggle("xp",expanded); try{ localStorage.setItem("qm4-xp",expanded?"1":"0"); }catch(e){} };
+document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body.classList.toggle("xp",expanded); try{ localStorage.setItem("em-xp",expanded?"1":"0"); }catch(e){} };
 
 // ======================= right panel: source =======================
 const f2=v=>v.toFixed(2), fdb=v=>(v>0?"+":"")+v.toFixed(1);
@@ -659,7 +660,7 @@ const KNOBS={
            ["trim","Trim",-12,30,0,fdb,true,0.5]],
 };
 let builtFor=null; const knobEls={};
-let chanOpen=false; try{ chanOpen=localStorage.getItem("qm4-chan")==="1"; }catch(e){}
+let chanOpen=false; try{ chanOpen=localStorage.getItem("em-chan")==="1"; }catch(e){}
 function tabsHTML(){ return `<div class="tabs">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}"><span class="sw"></span>${String(i+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</button>`).join("")}</div>`; }
 
 function buildSourcePanel(){
@@ -698,7 +699,7 @@ function buildSourcePanel(){
   box.querySelectorAll("#pxf button").forEach(b=>b.onclick=()=>queue(sel,"xf",b.dataset.x));
   box.querySelector("#peqflat").onclick=()=>{ ["eq_low","eq_mid","eq_high","filter"].forEach(p=>queue(sel,p,0)); };
   const gch=box.querySelector("#gchan"); gch.classList.toggle("closed",!chanOpen);
-  box.querySelector("#ghchan").onclick=()=>{ chanOpen=!chanOpen; gch.classList.toggle("closed",!chanOpen); try{ localStorage.setItem("qm4-chan",chanOpen?"1":"0"); }catch(e){} };
+  box.querySelector("#ghchan").onclick=()=>{ chanOpen=!chanOpen; gch.classList.toggle("closed",!chanOpen); try{ localStorage.setItem("em-chan",chanOpen?"1":"0"); }catch(e){} };
   box.querySelectorAll("#pmotion button").forEach(b=>b.onclick=()=>queue(sel,"motion",b.dataset.m));
   box.querySelector("#pentry").onclick=()=>queue(sel,"entry",!S.sources[sel].entry);
   box.querySelector("#ppick").onclick=()=>{ pickEntry=!pickEntry; render(); };
@@ -747,7 +748,8 @@ function buildSpeakerPanel(){
       <div class="knobs" id="k-pan" style="margin-top:10px"></div>
       <div class="small" id="algohint"></div></div>
     <div class="group"><div class="gh"><span class="t">Layouts</span></div>
-      <div class="chips">${PRESETS.map(([k,t])=>`<button data-preset="${k}">${t}</button>`).join("")}</div></div>
+      <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
+      <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}. More speakers need a mixer with more buses, e.g. X32/M32 (16).</div></div>
     <div class="group"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · drag on the field</span></div>
       <div id="spklist">${S.speakers.map((sp,k)=>`<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}">
@@ -782,18 +784,20 @@ function buildSpeakerPanel(){
     row.querySelector("button").onclick=()=>{ if(confirm(`Remove ${sv.name}?`)) send({type:"source_remove",idx:k}); };
   });
 }
+// Kaiuttimien enimmäismäärä tällä mikserillä (subin väylä pois)
+function outCap(){ return S.max_buses-(S.sub_bus?1:0); }
 // Kanavavalinta: stereoparit ja monokanavat, joita muut lähteet eivät käytä
 function chanOptions(s,k){
   const used=new Set(); S.sources.forEach((o,j)=>{ if(j!==k) o.channels.forEach(c=>used.add(c)); });
-  const nm=c=>c>16?(c===17?"AUX L":"AUX R"):String(c);
+  const N=S.max_channels||16;
   let st="", mo="";
-  for(let a=1;a<18;a+=2) if(!used.has(a)&&!used.has(a+1)) st+=`<option value="${a},${a+1}">${a>16?"AUX L/R":a+"–"+(a+1)} · stereo</option>`;
-  for(let c=1;c<=18;c++) if(!used.has(c)) mo+=`<option value="${c}">${nm(c)} · mono</option>`;
+  for(let a=1;a<N;a+=2) if(!used.has(a)&&!used.has(a+1)) st+=`<option value="${a},${a+1}">${a}–${a+1} · stereo</option>`;
+  for(let c=1;c<=N;c++) if(!used.has(c)) mo+=`<option value="${c}">${c} · mono</option>`;
   const cur=s.channels.join(","); const curOk=st.includes(`"${cur}"`)||mo.includes(`"${cur}"`);
   return (curOk?"":`<option value="${cur}">${cur}</option>`)+`<optgroup label="Stereo">${st}</optgroup><optgroup label="Mono">${mo}</optgroup>`;
 }
 function renderSpeakerPanel(){
-  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus]),S.free_buses,S.sources.map(s=>[s.name,s.channels])]);
+  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   box.querySelectorAll("#algos button").forEach(b=>b.classList.toggle("on",b.dataset.a===S.pan.algo));
@@ -893,7 +897,7 @@ function renderScenesView(){
     list.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ const n=S.scenes[+b.dataset.d]; if(confirm("Delete "+n+"?")) send({type:"scene_delete",name:n}); });
   }
   setFader(box.querySelector("#master2"),S.master,false); box.querySelector("#m2v").textContent=fmtDb(S.master);
-  box.querySelector("#sysconn").textContent=S.connected?"XR18 connected":"XR18 offline";
+  box.querySelector("#sysconn").textContent=(S.mixer||"Mixer")+(S.connected?" connected":" offline");
 }
 
 // ======================= header =======================
@@ -909,6 +913,7 @@ editbtn.onclick=()=>{ if(isCompact()) return; editMode=!editMode; editbtn.classL
 function render(){
   if(!S) return;
   document.getElementById("conn").className="dot"+(S.connected?" on":"");
+  document.getElementById("mixmodel").textContent=S.mixer||"";
   setFader(master,S.master,false); masterv.textContent=fmtDb(S.master);
   const names=S.scenes.join("|");
   if(scenesSel.dataset.names!==names){ const cur=scenesSel.value; scenesSel.dataset.names=names;
@@ -926,7 +931,7 @@ function render(){
 let lastAnim=0;
 (function anim(t){ if(S && !editMode && t-lastAnim>33 && S.sources.some(s=>s.entry)){ lastAnim=t; draw(); } requestAnimationFrame(anim); })(0);
 
-let saved="dark"; try{ saved=localStorage.getItem("qm4-theme")||"dark"; }catch(e){}
+let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
 setTheme(saved); setView("mix"); size(); connect();
 </script>
 </body>

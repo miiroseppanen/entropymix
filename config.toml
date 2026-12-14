@@ -1,8 +1,9 @@
-# Tilamikseri QM-4 – asetukset
+# EntropyMix – asetukset
 
-[xr18]
+[mixer]
+model = "xr18"         # "xr18" (X Air: 6 aux-väylää = max 6 kaiutinta) tai "x32" (X32/M32: 16 väylää)
 ip = "192.168.1.1"     # XR18:n oma WiFi-tukiasema käyttää tätä. Kaapelilla/reitittimellä: tarkista X-Air Editistä.
-port = 10024
+# port = 10024         # oletus profiilista: XR18 10024, X32 10023
 
 [buses]
 sub = 5                 # subin väylä (kaikkien kanavien summa). 0 = ei subia.
@@ -10,7 +11,7 @@ sub_trim_db = 0.0       # subin taso suhteessa masteriin
 master_db = 0.0
 assign_lr = false       # viedäänkö kanavat myös Main LR:ään
 
-# Kaiuttimet: väylä (aux 1–6, ei subin väylää) ja sijainti kentällä.
+# Kaiuttimet: väylä (XR18: aux 1–6, X32: mix 1–16; ei subin väylää) ja sijainti kentällä.
 # x: -1 vasen .. +1 oikea, y: -1 taka .. +1 etu. Kehä (yksikköympyrä) on kuuntelualue;
 # kaiuttimet voivat olla myös sen ulkopuolella neliön nurkissa. Selaimen Kaiuttimet-tilassa
 # tehdyt muutokset tallentuvat layout.json-tiedostoon, joka ohittaa nämä.

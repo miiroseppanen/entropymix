@@ -1,4 +1,4 @@
-"""XR18 / X-Air -yhteys OSC:llä sekä arvomuunnokset.
+"""Behringer X Air (XR18) / X32 -yhteys OSC:llä sekä arvomuunnokset.
 
 Yksi UDP-soketti sekä lähettää että vastaanottaa: XR18 vastaa siihen
 porttiin, josta viesti tuli. Tilaus /xremote uusitaan 8 s välein, jolloin
@@ -74,6 +74,24 @@ def q_to_float(q: float) -> float:
 
 def headamp_db_to_float(db: float) -> float:
     return min(1.0, max(0.0, (db + 12) / 72))
+
+
+# ---------------------------------------------------------------------------
+# Mikseriprofiilit. X Air- ja X32-sarja puhuvat lähes samaa OSC-kieltä;
+# erot ovat väylien määrässä ja muutamassa osoitteessa.
+# ---------------------------------------------------------------------------
+PROFILES = {
+    # XR18 / X18 / XR16 / XR12: 6 aux-väylää, kanavat /ch/01–16
+    "xr18": {"name": "XR18", "port": 10024, "buses": 6, "channels": 16, "headamps": 16,
+             "bus": "/bus/{n}", "headamp": "/headamp/{ch:02d}/gain"},
+    # X32 / M32 (myös Compact, Producer, Rack): 16 mix-väylää, kanavat /ch/01–32
+    "x32": {"name": "X32", "port": 10023, "buses": 16, "channels": 32, "headamps": 32,
+            "bus": "/bus/{n:02d}", "headamp": "/headamp/{i:03d}/gain"},
+}
+
+
+def profile(model: str) -> dict:
+    return PROFILES.get(str(model).lower(), PROFILES["xr18"])
 
 
 # EQ-kaistan tyypit X-Airissa

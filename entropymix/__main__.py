@@ -1,4 +1,4 @@
-"""Käynnistys:  python -m quadmix [config.toml]"""
+"""Käynnistys:  python -m entropymix [config.toml]"""
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +20,7 @@ async def main(cfg_path: Path):
     xt = cfg.get("xtouch", {})
     if xt.get("enabled", True):
         await XTouch(engine, xt.get("port_match", "X-Touch")).start()
-    logging.info("XR18: %s:%s", engine.xair.ip, engine.xair.port)
+    logging.info("%s: %s:%s", engine.profile["name"], engine.xair.ip, engine.xair.port)
     await asyncio.Event().wait()
 
 
