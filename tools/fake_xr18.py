@@ -38,6 +38,7 @@ class P(asyncio.DatagramProtocol):
             pass
         elif a == "/meters" and args and args[0] == "/meters/1":
             self.meter_until = asyncio.get_event_loop().time() + 10
+            self.meter_addr = addr
             if not getattr(self, "meter_task", None) or self.meter_task.done():
                 self.meter_task = asyncio.create_task(self.meters(addr))
         elif not args:  # kysely
@@ -73,7 +74,7 @@ async def _meters(self, addr):
         vals += [-90] * 4 + [-20, -20, -90, -90]
         blob = struct.pack(f"<i{len(vals)}h", len(vals), *[int(max(-128, min(0, v)) * 256) for v in vals])
         b = OscMessageBuilder("/meters/1"); b.add_arg(blob, "b")
-        self.t.sendto(b.build().dgram, addr)
+        self.t.sendto(b.build().dgram, self.meter_addr)
         await asyncio.sleep(0.05)
 
 P.meters = _meters

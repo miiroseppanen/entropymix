@@ -470,6 +470,12 @@ body.light #fieldbar{background:var(--panel)}
   #panel{grid-column:3;grid-row:2}
   body.dv-scenes #scenesView{grid-column:3;grid-row:2;overflow:auto;align-self:stretch}
 }
+
+/* meter colours: green to -18 dBFS, yellow to -6, red above */
+:root,body.dark{--vu-g:#2fdc6a;--vu-y:#ffd23f;--vu-r:#ff2a00}
+body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
+.vfader .vu i,body.light .vfader .vu i{background:linear-gradient(to top,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
+.hfader .vu i,body.light .hfader .vu i{background:linear-gradient(to right,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -532,7 +538,7 @@ const localEntry={};
 let testSrc=0, localListen=null, mic=null, meas={}, measuring=false;
 
 function css(n){ return getComputedStyle(document.body).getPropertyValue(n).trim(); }
-function readTheme(){ theme={ink:css("--ink"),dim:css("--dim"),faint:css("--faint"),line:css("--line"),panel:css("--panel"),acc:css("--acc"),tile:css("--tile"),key2:css("--key2"),hole:css("--tilehole"),bg:css("--bg")}; }
+function readTheme(){ theme={ink:css("--ink"),dim:css("--dim"),faint:css("--faint"),line:css("--line"),panel:css("--panel"),acc:css("--acc"),tile:css("--tile"),key2:css("--key2"),hole:css("--tilehole"),bg:css("--bg"),"--vu-g":css("--vu-g"),"--vu-y":css("--vu-y"),"--vu-r":css("--vu-r")}; }
 // light theme: deeper versions of the same hues so lines, labels and fills hold up on a light background
 const PALETTE_LIGHT=["#D0102F","#1F4FE6","#5F8A00","#7A3FE6","#9A6A1E","#008F7A","#2A2A2A","#A0409E"];
 const isLight=()=>document.body.classList.contains("light");
@@ -678,9 +684,8 @@ function draw(){
       // inner ring: how much of the selected source goes to this speaker (-30…0 dB)
       const A0=-Math.PI/2, live=metersLive(), mv=live?meters.spk[k]:null;
       ctx.lineWidth=3*d; ctx.strokeStyle=theme.faint; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.stroke();
-      if(mv!=null){ const f=Math.max(0,Math.min(1,(mv+48)/48)), hot=(-6+48)/48;
-        if(f>0){ ctx.strokeStyle=theme.ink; ctx.beginPath(); ctx.arc(px,py,rr,A0,A0+Math.min(f,hot)*2*Math.PI); ctx.stroke(); }
-        if(f>hot){ ctx.strokeStyle=theme.acc; ctx.beginPath(); ctx.arc(px,py,rr,A0+hot*2*Math.PI,A0+f*2*Math.PI); ctx.stroke(); } }
+      if(mv!=null){ const f=Math.max(0,Math.min(1,(mv+48)/48)), segs=[[0,30/48,"--vu-g"],[30/48,42/48,"--vu-y"],[42/48,1,"--vu-r"]];
+        for(const [a,b,v] of segs){ if(f<=a) break; ctx.strokeStyle=theme[v]; ctx.beginPath(); ctx.arc(px,py,rr,A0+a*2*Math.PI,A0+Math.min(f,b)*2*Math.PI); ctx.stroke(); } }
       if(selSrc){ const g=speakerLevel(selSrc,k), db=g>0.001?20*Math.log10(g):-99, frac=Math.max(0,Math.min(1,(db+30)/30));
         const ri=live?rr-4.5*d:rr; ctx.lineWidth=(live?1.5:3)*d;
         if(frac>0){ ctx.strokeStyle=col(sel); ctx.beginPath(); ctx.arc(px,py,ri,A0,A0+frac*2*Math.PI); ctx.stroke(); } }
