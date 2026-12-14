@@ -15,7 +15,7 @@
   --acc:#ff5a1f;--cue:var(--acc);--sh:0 1px 0 rgba(255,255,255,.05) inset;--tile:#262626;--tilehole:#000;
 }
 body.light{
-  --bg:#e8e6e1;--panel:#f3f2ee;--key:#fbfaf7;--key2:#eeece7;--line:#d3d0c8;--ink:#161616;--dim:#77746c;--faint:#cdc9c0;
+  --bg:#dcd9d2;--panel:#f8f7f4;--key:#e6e3dc;--key2:#d4d0c7;--line:#c4c0b6;--ink:#0d0d0d;--dim:#55524b;--faint:#b9b4aa;
   --acc:#ff4f00;--cue:var(--acc);--sh:0 1px 0 #fff inset,0 1px 2px rgba(0,0,0,.12);--tile:#161616;--tilehole:#3a3a3a;
 }
 :root{--mono:"Inter Variable",Inter,system-ui,sans-serif;--display:"Work Sans Variable","Work Sans",system-ui,sans-serif}
@@ -437,6 +437,31 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
   #editbtn{order:3;margin-left:0}
   header .master{order:4;width:300px!important;margin-left:6px}
 }
+
+/* light theme: stronger contrast */
+body.light .vfader::before,body.light .hfader::before{background:#cfcbc2;box-shadow:inset 0 0 0 1px #b3aea3}
+body.light .vfader .tick,body.light .hfader .tk,body.light .hfader.xf .mid{background:#8d887e}
+body.light .vfader .cap,body.light .hfader .cap{background:#fff;border-color:#0d0d0d;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+body.light .vfader .vu,body.light .hfader .vu{background:#d6d2c9}
+body.light .vfader .vu i{background:linear-gradient(to top,#8d887e 0%,#0d0d0d 70%,var(--acc) 87.5%)}
+body.light .hfader .vu i{background:linear-gradient(to right,#8d887e 0%,#0d0d0d 70%,var(--acc) 87.5%)}
+body.light .banner{background:#ffe1d6;color:#0d0d0d}
+body.light #fieldbtn{background:var(--panel)}
+
+/* desktop: scenes and theme live under Setup (below the speaker panel), not in the header */
+@media (min-width:900px) and (min-height:501px){
+  header .dgrp{display:none!important}
+  #scenesView .mastergrp{display:none}
+  body.edit #scenesView{display:block;grid-column:2;padding:4px 16px 12px;align-self:start}
+  .left{grid-row:1 / span 2}
+}
+@media (min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10){
+  main{grid-template-rows:minmax(0,1fr) auto}
+  .fieldwrap,#mixwrap{grid-row:1 / span 2}
+  body.edit #scenesView{grid-column:3;grid-row:2;max-height:40vh;overflow:auto}
+  #panel{grid-row:1}
+  body:not(.edit) #panel{grid-row:1 / span 2}
+}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -498,7 +523,10 @@ let testSrc=0, localListen=null, mic=null, meas={}, measuring=false;
 
 function css(n){ return getComputedStyle(document.body).getPropertyValue(n).trim(); }
 function readTheme(){ theme={ink:css("--ink"),dim:css("--dim"),faint:css("--faint"),line:css("--line"),panel:css("--panel"),acc:css("--acc"),tile:css("--tile"),key2:css("--key2"),hole:css("--tilehole"),bg:css("--bg")}; }
-function col(i){ return PALETTE[i%PALETTE.length] || theme.ink; }
+// light theme: deeper versions of the same hues so lines, labels and fills hold up on a light background
+const PALETTE_LIGHT=["#D0102F","#1F4FE6","#5F8A00","#7A3FE6","#9A6A1E","#008F7A","#2A2A2A","#A0409E"];
+const isLight=()=>document.body.classList.contains("light");
+function col(i){ return (isLight()?PALETTE_LIGHT:PALETTE)[i%PALETTE.length] || theme.ink; }
 // pattern tile for a source: same shape everywhere (field fill, tab swatch)
 function patTile(i,d){
   const c=col(i), kind=PATTERNS[i%PATTERNS.length], s=Math.round((kind==="rings"?10:8)*d), t=document.createElement("canvas");
@@ -514,8 +542,8 @@ function patTile(i,d){
   return t;
 }
 const patCache={}, patUrlCache={};
-function srcPattern(i){ const d=devicePixelRatio||1, k=i+":"+d; return patCache[k]||(patCache[k]=ctx.createPattern(patTile(i,d),"repeat")); }
-function patURL(i){ return patUrlCache[i]||(patUrlCache[i]=patTile(i,2).toDataURL()); }
+function srcPattern(i){ const d=devicePixelRatio||1, k=i+":"+d+(isLight()?"L":""); return patCache[k]||(patCache[k]=ctx.createPattern(patTile(i,d),"repeat")); }
+function patURL(i){ const k=i+(isLight()?"L":""); return patUrlCache[k]||(patUrlCache[k]=patTile(i,2).toDataURL()); }
 function lum(hex){ const h=hex.replace("#",""); if(h.length<6) return .5; const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16); return (0.299*r+0.587*g+0.114*b)/255; }
 
 // real bus meters from the mixer (dBFS), with VU-style fall-off
@@ -549,6 +577,8 @@ function queue(sid,param,value){ pending.set(sid+":"+param,{type:"set",source:si
 function setTheme(t){ document.body.classList.toggle("dark",t==="dark"); document.body.classList.toggle("light",t==="light");
   try{ localStorage.setItem("em-theme",t); }catch(e){}
   readTheme(); document.querySelector('meta[name=theme-color]').content=theme.bg;
+  const st=document.getElementById("strips"); if(st) st.dataset.sig="";   // rebuild strips/tabs with the theme's colours
+  builtFor=null; if(S) render();
   for(const g of Object.values(knobEls)) for(const el of Object.values(g)) paint(el,el.value); draw(); }
 document.getElementById("theme").onclick=()=>setTheme(document.body.classList.contains("dark")?"light":"dark");
 
@@ -1362,7 +1392,7 @@ function renderScenesView(){
   if(!box.dataset.built){
     box.dataset.built="1";
     box.innerHTML=`
-      <div class="group"><div class="gh"><span class="t">Master</span><span class="r lbl" id="m2v"></span></div>
+      <div class="group mastergrp"><div class="gh"><span class="t">Master</span><span class="r lbl" id="m2v"></span></div>
         <div class="hfader big" id="master2"><div class="cap"></div></div></div>
       <div class="group"><div class="gh"><span class="t">Scenes</span><span class="r lbl">recall keeps fader levels</span></div>
         <div id="sclist"></div>
@@ -1417,7 +1447,7 @@ function render(){
     ?(S.test?"Speaker test · tap a speaker to move the noise · drag LISTEN to the audience spot":"Setup · drag speakers and the LISTEN point on the field · Speaker test on the right")
     :pickEntry?"Tap the field to set the entry point":"Drag a source · drag ■ on the ball edge = size & rotation · double-tap = centre · ◇ = entry point";
   renderStrips(); renderXF(); editMode?renderSpeakerPanel():renderSourcePanel();
-  if(isCompact() && view==="scenes") renderScenesView();
+  if(isCompact() ? view==="scenes" : editMode) renderScenesView();
   draw();
 }
 
