@@ -911,6 +911,9 @@ cv.addEventListener("pointerdown",e=>{
   drag.set(e.pointerId,{sid:i,pos:[px,py],start:[px,py],moved:false,ev:s0.everywhere,home:[s0.x,s0.y],last:[s0.x,s0.y]});
 });
 cv.addEventListener("pointermove",e=>{
+  // mouse moving with no button held while we still think it is dragging: the release was lost
+  // (e.g. released outside the window, or a browser that drops pointerup) – end the drag here
+  if(e.pointerType==="mouse" && e.buttons===0 && (drag.has(e.pointerId)||panPtrs.has(e.pointerId)||(gesture&&gesture.id===e.pointerId))){ up(e); return; }
   const [px,py]=evPx(e);
   if(panPtrs.has(e.pointerId)){ const pts=[...panPtrs.entries()], prev=panPtrs.get(e.pointerId);
     if(pts.length===1){ if(zoom.z>1.001) setZoom(zoom.z,zoom.tx+(px-prev[0])/cv.width,zoom.ty+(py-prev[1])/cv.width); }
@@ -961,6 +964,8 @@ function up(e){
   drag.delete(e.pointerId);
 }
 cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+cv.addEventListener("lostpointercapture",e=>{ if(drag.has(e.pointerId)||panPtrs.has(e.pointerId)||(gesture&&gesture.id===e.pointerId)) up(e); });
+addEventListener("blur",()=>{ [...drag.keys(),...panPtrs.keys()].forEach(id=>up({pointerId:id})); gesture=null; });
 
 // ======================= controls: faders & knobs =======================
 const FMIN=-60, FMAX=10;
