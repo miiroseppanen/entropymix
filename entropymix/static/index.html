@@ -1495,10 +1495,15 @@ function openPop(side){
   const below=innerHeight-r.bottom; renderPop();
   const h=xfpop.offsetHeight; xfpop.style.top=(below>h+12?r.bottom+6:Math.max(8,r.top-h-6))+"px";
 }
-function closePop(){ popSide=null; xfpop.classList.remove("on"); document.querySelectorAll(".xfside").forEach(b=>b.classList.remove("open")); }
+function closePop(){ popSide=null; popSig=""; xfpop.classList.remove("on"); document.querySelectorAll(".xfside").forEach(b=>b.classList.remove("open")); }
+let popSig="";
 function renderPop(){
   if(!popSide||!S) return;
   const side=popSide, other=side==="a"?"B":"A";
+  // rebuild only when something in it changed: the state arrives up to 20×/s while sources move,
+  // and replacing the buttons between finger down and up swallowed the tap
+  const sig=JSON.stringify([side,S.xf_curve,S.sources.map(s=>[s.name,s.xf])]);
+  if(sig===popSig && xfpop.childElementCount) return; popSig=sig;
   xfpop.innerHTML=`<div class="ph">Side ${side.toUpperCase()} · sources</div>`+S.sources.map((s,i)=>{
     const on=s.xf===side, st=s.xf==="thru"?"":(on?"":"on "+other);
     return `<button class="row${on?" on":""}" data-i="${i}"><span class="sw" style="background:${col(i)}"></span><span class="nm">${s.name.replace(/</g,"")}</span><span class="st">${st}</span><span class="ck">${on?"✓":""}</span></button>`; }).join("")+
@@ -1509,7 +1514,8 @@ function renderPop(){
 document.getElementById("xfA").onclick=e=>{ e.stopPropagation(); openPop("a"); };
 document.getElementById("xfB").onclick=e=>{ e.stopPropagation(); openPop("b"); };
 document.addEventListener("pointerdown",e=>{ if(popSide && !xfpop.contains(e.target) && !e.target.closest(".xfside")) closePop(); });
-addEventListener("resize",closePop);
+// close on a real resize (rotation, window), not on the phone's toolbar sliding in/out
+let popW=innerWidth; addEventListener("resize",()=>{ if(Math.abs(innerWidth-popW)>2){ popW=innerWidth; closePop(); } });
 function renderXF(){
   xfader.setPos(S.xfade);
   [["a","xfA"],["b","xfB"]].forEach(([side,id])=>{
