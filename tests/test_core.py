@@ -327,6 +327,11 @@ def test_everywhere_and_glide(tmp_path):
     e.set_pan("ev_stereo", "wide")       # diagonaalit: kumpikin kanava saa yhden vasemman ja yhden oikean
     gw = e.source_gains(a)
     assert sorted(sp["x"] < 0 for gl, sp in zip(gw[0], e.speakers) if gl > 0) == [False, True]
+    e.edit_speaker(1, ev=False)          # esim. täyttökaiutin pois koko alueen soitosta
+    g1 = e.source_gains(a)
+    assert g1[0][1] == 0 and g1[1][1] == 0
+    assert all(abs(sum(v * v for v in row) - 1) < 1e-6 for row in g1)
+    e.edit_speaker(1, ev=True)
     e.set_pan("ev_stereo", "mono")
     assert all(abs(gl - gr) < 1e-9 for gl, gr in zip(*e.source_gains(a)))
     gm = spatial.everywhere_gains([(sp["x"], sp["y"]) for sp in e.speakers], 1)

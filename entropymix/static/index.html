@@ -57,6 +57,7 @@ button:has(.ic){display:inline-flex;align-items:center;justify-content:center;ga
 .seg button{flex:1;border:0;border-radius:0;box-shadow:none;padding:9px 6px;background:var(--key)}
 
 .seg button.on{background:var(--acc);color:#111}
+.spk .evb{min-height:34px;padding:0}.spk .evb.on{background:var(--acc);color:#111}
 /* ---------- layout ---------- */
 main{display:grid;grid-template-columns:minmax(300px,600px) minmax(320px,1fr);gap:14px;padding:14px;align-items:start}
 main>section{min-width:0}
@@ -126,7 +127,7 @@ main>section{min-width:0}
 .tout input{width:100%;padding:7px 6px;font:500 12px var(--mono);text-align:right}
 .meter{height:6px;background:var(--faint);border-radius:3px;overflow:hidden;margin:8px 0 4px}
 .meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .08s}
-.spk{display:grid;grid-template-columns:22px 1fr 128px 34px;gap:8px;align-items:center;margin:6px 0}
+.spk{display:grid;grid-template-columns:22px 1fr 96px 44px 34px;gap:8px;align-items:center;margin:6px 0}
 .spk .n{font:600 10px/1 var(--mono);color:var(--dim)}
 .spk input[type=text],.spk select{width:100%;padding:7px 8px}
 .spk select{padding-right:24px}
@@ -978,11 +979,12 @@ function buildSpeakerPanel(){
     <div class="group"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
-    <div class="group"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · drag on the field</span></div>
+    <div class="group"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · everywhere · drag on the field</span></div>
       <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?sp.model.toUpperCase():"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}">
         <select>${[sp.bus,...S.free_buses].sort((a,b)=>a-b).map(opt).join("")}</select>
-        <button title="Remove">${ic("x")}</button></div>`).join("")}</div>
+        <button class="evb${sp.ev===false?"":" on"}" title="Plays Everywhere sources">${ic("orbit")}</button>
+        <button class="rm" title="Remove">${ic("x")}</button></div>`).join("")}</div>
       <div style="margin-top:8px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button></div></div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
@@ -996,7 +998,8 @@ function buildSpeakerPanel(){
     row.querySelector("select").value=sp.bus;
     row.querySelector("select").onchange=e=>send({type:"speaker_edit",idx:k,bus:+e.target.value});
     row.querySelector("input").onchange=e=>send({type:"speaker_edit",idx:k,name:e.target.value.toUpperCase()});
-    row.querySelector("button").onclick=()=>{ if(confirm(`Remove ${sp.name}?`)) send({type:"speaker_remove",idx:k}); };
+    row.querySelector(".evb").onclick=()=>send({type:"speaker_edit",idx:k,ev:sp.ev===false});
+    row.querySelector(".rm").onclick=()=>{ if(confirm(`Remove ${sp.name}?`)) send({type:"speaker_remove",idx:k}); };
   });
   box.querySelector("#addspk").onclick=()=>send({type:"speaker_add",x:0,y:0});
   box.querySelectorAll("[data-mp]").forEach(b=>b.onclick=()=>{ if(b.dataset.mp===S.mixer_preset || confirm("Switch to “"+b.textContent+"”? This replaces the speaker layout"+(S.connected?" and sets up the XR18 routing.":"."))) send({type:"mixer_preset",name:b.dataset.mp}); });
@@ -1108,7 +1111,7 @@ function chanOptions(s,k){
   return (curOk?"":`<option value="${cur}">${cur}</option>`)+`<optgroup label="Stereo">${st}</optgroup><optgroup label="Mono">${mo}</optgroup>`;
 }
 function renderSpeakerPanel(){
-  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
+  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   box.querySelectorAll("[data-mp]").forEach(b=>b.classList.toggle("on",b.dataset.mp===S.mixer_preset));

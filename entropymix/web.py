@@ -80,7 +80,7 @@ class WebUI:
         elif t == "speaker_move":
             e.move_speaker(int(m["idx"]), m["x"], m["y"])
         elif t == "speaker_edit":
-            e.edit_speaker(int(m["idx"]), m.get("name"), m.get("bus"))
+            e.edit_speaker(int(m["idx"]), m.get("name"), m.get("bus"), m.get("ev"))
         elif t == "speaker_add":
             e.add_speaker(m.get("x", 0.0), m.get("y", 0.0))
         elif t == "speaker_remove":

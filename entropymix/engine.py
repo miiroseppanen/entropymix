@@ -279,10 +279,13 @@ class Engine:
             sp["x"], sp["y"] = round(spatial.clamp(float(x)), 3), round(spatial.clamp(float(y)), 3)
             self._layout_changed()
 
-    def edit_speaker(self, idx: int, name: str | None = None, bus: int | None = None):
+    def edit_speaker(self, idx: int, name: str | None = None, bus: int | None = None,
+                     ev: bool | None = None):
         if not 0 <= idx < len(self.speakers):
             return
         sp = self.speakers[idx]
+        if ev is not None:
+            sp["ev"] = bool(ev)
         if name is not None:
             sp["name"] = str(name)[:8] or sp["name"]
         if bus is not None and int(bus) != sp["bus"] and int(bus) in self.free_buses():
@@ -518,7 +521,13 @@ class Engine:
         e = s.ev
         if e <= 0 or not pts:
             return placed
-        every = spatial.everywhere_gains(pts, len(placed), self.pan.get("ev_stereo", "side") if self.pan.get("ev_stereo") in spatial.EV_MODES else "side")
+        mode = self.pan.get("ev_stereo") if self.pan.get("ev_stereo") in spatial.EV_MODES else "side"
+        use = [k for k, sp in enumerate(self.speakers) if sp.get("ev", True)] or list(range(len(pts)))
+        sub = spatial.everywhere_gains([pts[k] for k in use], len(placed), mode)
+        every = [[0.0] * len(pts) for _ in placed]
+        for row, srow in zip(every, sub):
+            for k, g in zip(use, srow):
+                row[k] = g
         # tasatehoinen sekoitus paikallaan soivan ja koko alueen välillä
         return [[math.sqrt((1 - e) * a * a + e * b * b) for a, b in zip(gp, ge)]
                 for gp, ge in zip(placed, every)]

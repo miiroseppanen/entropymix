@@ -6,6 +6,8 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 - [x] Design system (palette, patterns, faders, field) in the app
 - [x] Everywhere mode with glide, pull-out / drop-in gestures
 - [x] Everywhere stereo modes: Stereo (side split, default), Wide (alternating), Mono
+- [x] Per-speaker Everywhere switch (e.g. leave fills out when everything plays everywhere)
+- [ ] Try XR18 FX for outdoor decorrelation: a slow, shallow chorus on an FX send, returned only to the rear pair, so the front and rear never play the exact same signal. Also a little stereo ambience reverb from all speakers as an artificial room. Test by ear and with the phone mic at a gig.
 - [ ] Speaker test: measure arrival time and polarity per speaker with the phone (chirp), to align the DSP latency of different speaker models
 - [ ] Per-speaker delay and polarity fields (X32 output delay, speaker DSP)
 - [ ] Field: tap a rim lane to select its source
@@ -13,6 +15,7 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 
 ## Later: research
 - **Live / Max for Live engine.** EntropyMix stays the controller (UI, X-Touch, scenes) and sends positions over OSC to a Max for Live device that does the panning; the 8 speaker feeds return to the XR18 over USB. XR18-direct stays as the fail-safe engine.
+- **Decorrelation filters (Live engine).** All-pass filters with a different phase response per speaker, for Everywhere sources only. Keeps the timbre but breaks up comb filtering. The main fix for outdoor gigs, where there is no room reverb to smear the combs. Needs per-source × per-speaker processing, which the XR18 cannot do.
 - **Envelop for Live (E4L).** Free, open-source 3rd-order Ambisonics devices for Live Suite. First candidate for the Live engine.
 - **IRCAM Spat 5.** Perceptual room, distance, Doppler and decorrelation tools. Max package; public performances need the IRCAM Forum Premium (Pro) licence.
 - Things to check: USB round-trip latency at small buffers, CPU on a laptop at gigs, keeping DJ cue on the mixer, Live 11 vs Live 12 (Max 8 vs Max 9 package paths).
