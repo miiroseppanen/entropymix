@@ -618,7 +618,7 @@ function patTile(i,d){
   return t;
 }
 const patCache={}, patUrlCache={};
-function srcPattern(i){ const d=devicePixelRatio||1, k=i+":"+d+(isLight()?"L":""); return patCache[k]||(patCache[k]=ctx.createPattern(patTile(i,d),"repeat")); }
+function srcPattern(i){ const d=cdpr(), k=i+":"+d+(isLight()?"L":""); return patCache[k]||(patCache[k]=ctx.createPattern(patTile(i,d),"repeat")); }
 function patURL(i){ const k=i+(isLight()?"L":""); return patUrlCache[k]||(patUrlCache[k]=patTile(i,2).toDataURL()); }
 function lum(hex){ const h=hex.replace("#",""); if(h.length<6) return .5; const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16); return (0.299*r+0.587*g+0.114*b)/255; }
 
@@ -639,9 +639,19 @@ const metersLive=()=>meters && performance.now()-meterT<1500;
 setInterval(()=>{ if(meters && !metersLive()){ meters=null;
   document.querySelectorAll(".vfader .vu i").forEach(el=>el.style.clipPath="inset(100% 0 0 0)");
   const mi=document.querySelector("#master .vu i"); if(mi) mi.style.clipPath="inset(0 100% 0 0)"; draw(); } },700);
+// full state: rebuild the UI once per frame at most; motion: only positions → just redraw the field
+let renderQueued=false;
+function scheduleRender(){ if(renderQueued) return; renderQueued=true; requestAnimationFrame(()=>{ renderQueued=false; render(); }); }
+function onMotion(m){
+  m.sources.forEach((d,i)=>{ const s=S.sources[i]; if(!s) return; const xg=s.xf_gain; Object.assign(s,d);
+    if(xg!==s.xf_gain){ const st=document.querySelectorAll("#strips .strip")[i]; const v=st&&st.querySelector(".vfader"); if(v) v.style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2); } });
+  draw(); }
 function connect(){
   ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
-  ws.onmessage=e=>{ const m=JSON.parse(e.data); if(m.type==="state"){ S=m; render(); } else if(m.type==="meters") onMeters(m); };
+  ws.onmessage=e=>{ const m=JSON.parse(e.data);
+    if(m.type==="state"){ S=m; scheduleRender(); }
+    else if(m.type==="motion"){ if(S) onMotion(m); }
+    else if(m.type==="meters") onMeters(m); };
   ws.onclose=()=>{ wsUp=false; draw(); setTimeout(connect,1000); };
   ws.onopen=()=>{ wsUp=true; };
 }
@@ -661,7 +671,7 @@ document.getElementById("theme").onclick=()=>setTheme(document.body.classList.co
 // ======================= field =======================
 const cv=document.getElementById("field"), ctx=cv.getContext("2d");
 let PAD=0.07;
-function size(){ PAD=isCompact()?0.04:0.07; const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; cv.width=r.width*d; cv.height=r.width*d; draw(); }
+function size(){ PAD=isCompact()?0.04:0.07; const r=cv.getBoundingClientRect(), d=cdpr(); cv.width=r.width*d; cv.height=r.width*d; draw(); }
 addEventListener("resize",size);
 document.getElementById("zreset").onclick=()=>setZoom(1,0,0);
 const threeColMQ=matchMedia("(min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10)");
@@ -740,9 +750,14 @@ function drawGuides(s,i,cx,cy,rad,d){
     ctx.strokeStyle=c; ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.min(1,g/20)*2*Math.PI); ctx.stroke(); }
   ctx.restore();
 }
-function draw(){
+// canvas resolution: at most 2× – a 3× phone canvas costs over twice the pixels for no visible gain
+function cdpr(){ return Math.min(window.devicePixelRatio||1, 2); }
+// draw at most once per frame, however many messages arrive
+let drawQueued=false;
+function draw(){ if(drawQueued) return; drawQueued=true; requestAnimationFrame(()=>{ drawQueued=false; drawNow(); }); }
+function drawNow(){
   if(!S||!cv.width) return;
-  const w=cv.width, d=devicePixelRatio||1, MONO='"Inter Variable",Inter,system-ui,sans-serif', R=scale();
+  const w=cv.width, d=cdpr(), MONO='"Inter Variable",Inter,system-ui,sans-serif', R=scale();
   const [cx0,cy0]=toPx(0,0);
   ctx.clearRect(0,0,w,w); ctx.textAlign="center";
   // rings
@@ -927,10 +942,10 @@ function pickHandle(px,py){
     else if(corePos[i]){ const [hx,hy]=corePos[i], dd=Math.hypot(hx-px,hy-py); if(dd<bd){bd=dd;best={kind:"src",i};} }
     else tryH({kind:"src",i},...s.eff);
   });
-  return bd<40*(devicePixelRatio||1)?best:null;
+  return bd<40*(cdpr())?best:null;
 }
-function pickSpk(px,py){ let best=-1,bd=1e9; S.speakers.forEach((sp,k)=>{ const [x,y]=toPx(sp.x,sp.y), dd=Math.hypot(x-px,y-py); if(dd<bd){bd=dd;best=k;} }); return bd<36*(devicePixelRatio||1)?best:-1; }
-function evPx(e){ const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; return [(e.clientX-r.left)*d,(e.clientY-r.top)*d]; }
+function pickSpk(px,py){ let best=-1,bd=1e9; S.speakers.forEach((sp,k)=>{ const [x,y]=toPx(sp.x,sp.y), dd=Math.hypot(x-px,y-py); if(dd<bd){bd=dd;best=k;} }); return bd<36*(cdpr())?best:-1; }
+function evPx(e){ const r=cv.getBoundingClientRect(), d=cdpr(); return [(e.clientX-r.left)*d,(e.clientY-r.top)*d]; }
 
 function setZoom(z,tx,ty){ z=Math.max(1,Math.min(5,z)); const lim=(z-1)/2+0.05;
   zoom.z=z; zoom.tx=z<=1.001?0:Math.max(-lim,Math.min(lim,tx)); zoom.ty=z<=1.001?0:Math.max(-lim,Math.min(lim,ty));
@@ -950,7 +965,7 @@ cv.addEventListener("pointerdown",e=>{
   const [px,py]=evPx(e);
   if(editMode){
     const [lx,ly]=toPx(S.listen.x,S.listen.y);
-    if(Math.hypot(lx-px,ly-py)<22*(devicePixelRatio||1)){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{listen:true}); return; }
+    if(Math.hypot(lx-px,ly-py)<22*(cdpr())){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{listen:true}); return; }
     const k=pickSpk(px,py); if(k<0) return; cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{spk:k,start:[px,py],moved:false}); return; }
   if(drag.size===1 && !gesture && S.sources[sel].channels.length===2){
     const first=[...drag.values()][0], s=S.sources[sel];
@@ -958,7 +973,7 @@ cv.addEventListener("pointerdown",e=>{
   }
   if(pickEntry){ const [x,y]=fromPx(px,py,true); queue(sel,"entry_x",x); queue(sel,"entry_y",y); if(!S.sources[sel].entry) queue(sel,"entry",true); pickEntry=false; render(); return; }
   const sh=sizeHandle(sel);
-  if(sh){ const [hx,hy]=toPx(sh.hx,sh.hy); if(Math.hypot(hx-px,hy-py)<18*(devicePixelRatio||1)){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{size:sel}); return; } }
+  if(sh){ const [hx,hy]=toPx(sh.hx,sh.hy); if(Math.hypot(hx-px,hy-py)<18*(cdpr())){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{size:sel}); return; } }
   const h=pickHandle(px,py);
   if(!h || panPtrs.size){ cv.setPointerCapture(e.pointerId); panPtrs.set(e.pointerId,[px,py]);
     if(panPtrs.size===1){ const now=Date.now(); if(now-lastEmptyTap<300) setZoom(1,0,0); lastEmptyTap=now; }   // double-tap empty = reset zoom
@@ -999,9 +1014,9 @@ cv.addEventListener("pointermove",e=>{
     return; }
   if(g.entry!==undefined){ const [x,y]=fromPx(px,py,true); localEntry[g.entry]={x,y}; queue(g.entry,"entry_x",x); queue(g.entry,"entry_y",y); draw(); return; }
   if(g.listen){ const [x,y]=fromPx(px,py,false); localListen={x,y}; pending.set("listen",{type:"listen",x,y}); draw(); return; }
-  if(g.spk!==undefined && !g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(devicePixelRatio||1)) return; g.moved=true; }
+  if(g.spk!==undefined && !g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(cdpr())) return; g.moved=true; }
   if(g.spk!==undefined){ const [x,y]=fromPx(px,py,false); localSpk[g.spk]={x,y}; pending.set("spk"+g.spk,{type:"speaker_move",idx:g.spk,x,y}); draw(); return; }
-  if(!g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(devicePixelRatio||1)) return; g.moved=true; dragZone.on=true;
+  if(!g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(cdpr())) return; g.moved=true; dragZone.on=true;
     if(S.sources[g.sid].entry) queue(g.sid,"entry",false); }   // moving a source by hand releases Autopan
   g.pos=[px,py]; const [x,y]=fromPx(px,py,true), inZone=Math.hypot(x,y)<EV_ZONE;
   dragZone.in=inZone;

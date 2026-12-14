@@ -101,6 +101,7 @@ class Engine:
         self._was_connected = False
         self.listeners: list[Callable[[int | None, str, object], None]] = []
         self.meter_vals: list[float] = []
+        self.motion_seq = 0
         self.meter_seq = 0
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
         # Matala viive: muutokset lähetetään heti (koottuna, enintään ~60 Hz)
@@ -850,7 +851,7 @@ class Engine:
                     changed |= s.eff_state() != before
                 self._send_spatial(s)
             if changed:
-                self.version += 1
+                self.motion_seq += 1        # kevyt "motion"-viesti UI:lle, ei koko tilaa
 
     def _put(self, addr: str, val):
         if self._sent.get(addr) != val:

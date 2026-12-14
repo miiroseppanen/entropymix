@@ -203,5 +203,12 @@ class Source:
                  points=[[round(a, 3), round(b, 3)] for a, b in self.points()],
                  eff=[round(self.eff_x, 3), round(self.eff_y, 3)], ev=round(self.ev, 3),
                  eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3),
-                 phase=round(self.phase % 1000, 4), seed=round(self._seed, 3), eff_rot=round(self.eff_rot, 1))
+                 phase=round(self.phase % 1000, 4), seed=round(self._seed, 3), eff_rot=round(self.eff_rot, 1),
+                 xf_gain=round(self.xf_gain, 3))
         return d
+
+    MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "eff_rot", "xf_gain")
+
+    def to_motion(self) -> dict:
+        """Only what moves: sent many times a second while sources move or glide."""
+        return {k: v for k, v in self.to_ui().items() if k in self.MOTION_KEYS}
