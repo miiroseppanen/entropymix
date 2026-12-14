@@ -108,9 +108,9 @@ main>section{min-width:0}
 .gh .r{margin-left:auto}
 .knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px 4px}
 .knob{display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:none;cursor:move;user-select:none;padding:4px 0}
-#knobov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;opacity:0;transition:opacity .12s;background:color-mix(in srgb,var(--panel) 72%,transparent);border-radius:inherit}
+#knobov{position:absolute;left:0;right:0;top:34px;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;opacity:0;transition:opacity .12s;text-shadow:0 0 12px var(--bg),0 0 4px var(--bg)}
 #knobov.on{opacity:1}
-#knobov b{font:600 64px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--ink)}
+#knobov b{font:600 48px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--ink)}
 #knobov b.snap{color:var(--acc)}
 #knobov i{font:500 15px/1 var(--mono);font-style:normal;font-variant-numeric:tabular-nums;color:var(--dim)}
 #knobov .kl{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
@@ -684,6 +684,47 @@ function compositeGlow(){
 function diskc(x,y){ const r=Math.hypot(x,y); return r>1?[x/r,y/r]:[x,y]; }
 function speakerLevel(src,k){ let pw=0; src.gains.forEach(gl=>pw+=(gl[k]||0)**2); return Math.sqrt(pw/Math.max(1,src.gains.length)); }
 
+// ---- visual guides for the selected source: motion path + speed trail, glide target, knob emphasis
+function motionAt(s,ph){ const a=2*Math.PI*ph, r=s.motion_size; let x=s.x, y=s.y;
+  if(s.motion==="orbit"){ x=r*Math.sin(a); y=r*Math.cos(a); }
+  else if(s.motion==="drift"){ const k=s.seed||0; x+=r*0.6*(Math.sin(a+k)+0.6*Math.sin(a*2.31+2*k)); y+=r*0.6*(Math.sin(a*1.37+3*k)+0.6*Math.sin(a*1.93+k)); }
+  else if(s.motion==="swing"){ x+=r*Math.sin(a); }
+  x=Math.max(-1,Math.min(1,x)); y=Math.max(-1,Math.min(1,y)); const m=Math.hypot(x,y); if(m>1){ x/=m; y/=m; } return [x,y]; }
+function drawGuides(s,i,cx,cy,rad,d){
+  const c=col(i), R=scale(), ph=s.phase||0, rate=s.motion_speed||0, hot=k=>activeKnob===k;
+  ctx.save();
+  // motion: the path it will travel (dashed) and where it was over the last 4 s (fading dots = speed)
+  if(s.motion!=="off"){
+    const em=hot("motion_size")||hot("motion_speed");
+    ctx.beginPath();
+    if(s.motion==="spin"){ const rr=Math.max(rad,14*d)+8*d; ctx.arc(cx,cy,rr,0,7); }
+    else { const span=s.motion==="drift"?0.5:1;
+      for(let k=0;k<=160;k++){ const [x,y]=toPx(...motionAt(s,ph-span/2+span*k/160)); k?ctx.lineTo(x,y):ctx.moveTo(x,y); } }
+    ctx.strokeStyle=hexA(theme.bg,0.7); ctx.lineWidth=(em?5:4)*d; ctx.stroke();          // dark halo so it reads over patterns
+    ctx.strokeStyle=hexA(c,em?1:0.85); ctx.lineWidth=(em?2.2:1.6)*d; ctx.setLineDash([5*d,4*d]); ctx.stroke(); ctx.setLineDash([]);
+    for(let k=1;k<=8;k++){ const t=k*0.5, a=(1-k/9)*(em?0.9:0.6);
+      let x,y;
+      if(s.motion==="spin"){ const rr=Math.max(rad,14*d)+8*d, ang=(s.eff_rot??s.rotation)-360*rate*t, A=ang*Math.PI/180; x=cx+rr*Math.cos(A); y=cy+rr*Math.sin(A); }
+      else [x,y]=toPx(...motionAt(s,ph-rate*t));
+      ctx.fillStyle=hexA(c,a); ctx.strokeStyle=hexA(theme.bg,a*0.8); ctx.lineWidth=1.5*d; ctx.beginPath(); ctx.arc(x,y,(4-k*0.3)*d,0,7); ctx.fill(); ctx.stroke(); }
+  }
+  // glide: still on its way – dashed line to where it is going, ring at the target
+  if(s.motion==="off" && !s.entry && !local[i]){ const [tx,ty]=toPx(s.x,s.y);
+    if(Math.hypot(tx-cx,ty-cy)>6*d){ ctx.strokeStyle=hexA(c,0.8); ctx.lineWidth=1.2*d; ctx.setLineDash([2*d,4*d]);
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(tx,ty); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(tx,ty,7*d,0,7); ctx.stroke(); } }
+  // knob emphasis
+  if((hot("rotation")||hot("width")) && s.channels.length===2){ const A=(s.eff_rot??s.rotation)*Math.PI/180, r=Math.max(rad,16*d);
+    ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d;
+    ctx.beginPath(); ctx.moveTo(cx-r*Math.cos(A),cy-r*Math.sin(A)); ctx.lineTo(cx+r*Math.cos(A),cy+r*Math.sin(A)); ctx.stroke();
+    if(hot("rotation")){ ctx.strokeStyle=theme.dim; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r,cy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d; ctx.beginPath(); ctx.arc(cx,cy,r*0.45,Math.min(0,A),Math.max(0,A)); ctx.stroke(); } }
+  if(hot("spread")||hot("bloom")){ ctx.strokeStyle=hexA(c,0.95); ctx.lineWidth=2.5*d; ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,4*d),0,7); ctx.stroke(); }
+  if(hot("glide")){ const g=s.glide||0, r=Math.max(rad,16*d)+12*d;   // glide time as a clock arc: full circle = 20 s
+    ctx.strokeStyle=theme.faint; ctx.lineWidth=3*d; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.stroke();
+    ctx.strokeStyle=c; ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.min(1,g/20)*2*Math.PI); ctx.stroke(); }
+  ctx.restore();
+}
 function draw(){
   if(!S||!cv.width) return;
   const w=cv.width, d=devicePixelRatio||1, MONO='"Inter Variable",Inter,system-ui,sans-serif', R=scale();
@@ -778,6 +819,7 @@ function draw(){
   });
   if(pickEntry && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("TAP TO SET ENTRY POINT",cx0,cy0+R+30*d); }
   // sources as balls: radius = stereo width (mono: spread), halo = spread
+  let guideArgs=null;
   S.sources.forEach((s,i)=>{
     const c=col(i), on=i===sel;
     let pts=s.points, eff=s.eff;
@@ -800,7 +842,8 @@ function draw(){
              ctx.strokeStyle=hexA(c,0.35+0.65*lvl); ctx.lineWidth=(0.8+1.6*lvl+(on?0.4:0))*d; }
       ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
     }
-    if(s.motion!=="off" && pa>0.01){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,12*d)+6*d,0,7); ctx.stroke(); ctx.setLineDash([]); }
+    if(on && !editMode && pa>0.01){ guideArgs=[s,i,cx,cy,rad,d]; }
+    else if(s.motion!=="off" && pa>0.01){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,12*d)+6*d,0,7); ctx.stroke(); ctx.setLineDash([]); }
     // L / R on the perimeter
     if(stereo && rad>2*d && pa>0.01){ ctx.font=`600 ${7*d}px ${MONO}`;
       [[pts[0],"L"],[pts[1],"R"]].forEach(([p,t])=>{ const [x,y]=toPx(...p); ctx.fillStyle=theme.panel; ctx.strokeStyle=silent?ghost:c; ctx.lineWidth=(silent?1:1.2)*d;
@@ -823,6 +866,7 @@ function draw(){
       ctx.fillStyle=why==="MUTED"?"#111":theme.ink; ctx.fillText(why,cx,by+8.8*d); }
     ctx.globalAlpha=1;
   });
+  if(guideArgs) drawGuides(...guideArgs);   // on top of every source's pattern
   // katoamispisteiden päällyskerros: pyörivä ulkorengas ja numero näkyvät, vaikka lähde olisi vetäytynyt pisteeseen
   S.sources.forEach((s,i)=>{
     if(!s.entry || editMode) return;
@@ -1034,8 +1078,10 @@ function paint(el,v){
 }
 function setKnob(el,v){ if(!busy.has(el)) paint(el,v); }
 // Big readout over the field while a knob is held: label, value, and the value it had before
+let activeKnob=null;
 function knobOverlay(el,was,on){
   const ov=document.getElementById("knobov"); if(!ov) return;
+  const p=on?el.def.p:null; if(p!==activeKnob){ activeKnob=p; draw(); }
   if(!on){ ov.classList.remove("on"); return; }
   const def=el.def, sn=def.snap!==undefined?def.snap:(def.bipolar||(def.min<0&&def.max>0)?0:null);
   ov.querySelector(".kl").textContent=def.label;

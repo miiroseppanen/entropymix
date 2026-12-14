@@ -202,5 +202,6 @@ class Source:
         d.update(id=self.id, channels=self.channels, cue=self.cue,
                  points=[[round(a, 3), round(b, 3)] for a, b in self.points()],
                  eff=[round(self.eff_x, 3), round(self.eff_y, 3)], ev=round(self.ev, 3),
-                 eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3))
+                 eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3),
+                 phase=round(self.phase % 1000, 4), seed=round(self._seed, 3), eff_rot=round(self.eff_rot, 1))
         return d
