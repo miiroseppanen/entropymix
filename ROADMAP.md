@@ -11,6 +11,9 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 - [ ] Speaker test: measure arrival time and polarity per speaker with the phone (chirp), to align the DSP latency of different speaker models
 - [ ] Per-speaker delay and polarity fields (X32 output delay, speaker DSP)
 - [ ] Field: tap a rim lane to select its source
+- [x] WING and Soundcraft Ui drivers (simulator-tested)
+- [ ] Check WING and Soundcraft on real mixers: send levels, feedback, WING colour order, Ui fader curve
+- [ ] Meters for WING (native protocol) and Soundcraft (VU2 messages); EQ for Soundcraft
 - [ ] First gig test: pan law on Main L/R, message rate, X-Touch colours
 
 ## Later: research

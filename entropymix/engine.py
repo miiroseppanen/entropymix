@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import xair as X
+from .drivers import make_driver
 from .model import Source
 from . import spatial
 from .spatial import PRESETS, ALGOS
@@ -40,7 +41,8 @@ class Engine:
         self.profile = X.profile(xc.get("model", "xr18"))
         self.max_buses: int = self.profile["buses"]
         self.max_channels: int = self.profile["channels"]
-        self.xair = X.XAir(xc.get("ip", "192.168.1.1"), int(xc.get("port", self.profile["port"])))
+        self.xair = make_driver(self.profile, xc.get("ip", "192.168.1.1"),
+                                int(xc.get("port", self.profile["port"])))
         bc = cfg.get("buses", {})
         self.sub_bus: int | None = bc.get("sub", 5) or None
         self.assign_lr: bool = bool(bc.get("assign_lr", False))
@@ -68,6 +70,15 @@ class Engine:
         self.listen = {"x": 0.0, "y": -0.35}   # yleisön keskimääräinen kuuntelupiste
         self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
         self._load_layout()
+        outs = self.all_outputs()                    # pienemmät mikserit (Ui12: 2 auxia): ei olemattomia väyliä
+        if self.sub_bus and self.sub_bus not in outs:
+            self.sub_bus = None
+        if self.booth_bus and self.booth_bus not in outs:
+            self.booth_bus = None
+        self.speakers = [sp for sp in self.speakers if sp["bus"] in outs] or self.speakers[:len(outs)]
+        for k, sp in enumerate(self.speakers):
+            if sp["bus"] not in outs:
+                sp["bus"] = outs[k % len(outs)]
         self._layout_save_handle = None
         self.master: float = float(bc.get("master_db", 0.0))
         self.master_mute = False
@@ -450,7 +461,16 @@ class Engine:
     def configure_mixer(self) -> bool:
         """Tekee XR18:aan kaiken, mitä tilamikseri tarvitsee: aux-lähtöjen reititys,
         lähetysten tap-piste POST, kanava- ja bussilinkitysten poisto ja väylien nimet."""
-        if self.profile["name"] != "XR18" or not self.xair.connected:
+        if not self.xair.connected:
+            return False
+        if hasattr(self.xair, "configure"):           # WING, Soundcraft Ui: the driver knows how
+            self.xair.configure(self)
+            self._setup_mixer()
+            self.mixer_configured = True
+            self._layout_changed()
+            log.info("%s configured", self.profile["name"])
+            return True
+        if self.profile["name"] != "XR18":
             return False
         p = self.presets.get(self.mixer_preset or "", None)
         send = self.xair.send
@@ -588,7 +608,7 @@ class Engine:
     # --------------------------------------------------------------- käynnistys
     async def start(self):
         self.xair.on_message = self._on_osc
-        self.xair.meters = self.profile.get("name") != "X32"
+        self.xair.meters = self.profile.get("name") == "XR18"
         await self.xair.start()
         asyncio.create_task(self._loop())
 
@@ -909,6 +929,7 @@ class Engine:
                 "sub_bus": self.sub_bus, "assign_lr": self.assign_lr, "max_sources": self.MAX_SOURCES,
                 "mixer": self.profile["name"], "max_buses": self.max_buses,
                 "main_pair": bool(self.profile.get("main_pair")), "main_mode": self.main_mode,
+                "can_configure": self.profile["name"] == "XR18" or hasattr(self.xair, "configure"),
                 "mixer_preset": self.mixer_preset, "mixer_configured": self.mixer_configured,
                 "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"],
                                    "local": bool(v.get("local"))} for k, v in self.presets.items()],

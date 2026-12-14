@@ -88,6 +88,16 @@ PROFILES = {
     # X32 / M32 (myös Compact, Producer, Rack): 16 mix-väylää, kanavat /ch/01–32
     "x32": {"name": "X32", "port": 10023, "buses": 16, "channels": 32, "headamps": 32,
             "bus": "/bus/{n:02d}", "headamp": "/headamp/{i:03d}/gain", "main_pair": False},
+    # Behringer WING (also Compact, Rack): own OSC on UDP 2223, 16 buses, 40 channels
+    "wing": {"name": "WING", "port": 2223, "buses": 16, "channels": 40, "headamps": 0,
+             "bus": "/bus/{n}", "headamp": "", "main_pair": False, "driver": "wing"},
+    # Soundcraft Ui series: the mixer's WebSocket; buses = aux outputs
+    "ui24r": {"name": "Ui24R", "port": 80, "buses": 8, "channels": 22, "headamps": 0,
+              "bus": "/bus/{n}", "headamp": "", "main_pair": False, "driver": "soundcraft"},
+    "ui16": {"name": "Ui16", "port": 80, "buses": 4, "channels": 12, "headamps": 0,
+             "bus": "/bus/{n}", "headamp": "", "main_pair": False, "driver": "soundcraft"},
+    "ui12": {"name": "Ui12", "port": 80, "buses": 2, "channels": 8, "headamps": 0,
+             "bus": "/bus/{n}", "headamp": "", "main_pair": False, "driver": "soundcraft"},
 }
 
 

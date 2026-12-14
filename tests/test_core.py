@@ -406,3 +406,57 @@ def test_mixer_discovery_and_select():
     assert x.connected and x.info["name"] == "STAGE-B"
     x.select(None)
     assert x.auto and x.ip is None
+
+
+def test_wing_translation():
+    import asyncio
+    from entropymix.drivers import WingDriver
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    w = WingDriver("10.0.0.9")
+    out = []
+    w._osc = lambda a, *v: out.append((a, v))
+    w.send("/ch/05/mix/03/level", X.db_to_fader(-10.0))
+    w.send("/ch/05/mix/fader", 0.75)
+    w.send("/ch/05/mix/on", 0)
+    w.send("/bus/3/mix/fader", 0.75)
+    w.send("/ch/05/config/name", "Norns L")
+    w.send("/routing/aux/01/src", 3)                     # no WING counterpart: dropped
+    w.send("/ch/05/eq/2/g", X.eqgain_to_float(6.0)); w.send("/ch/05/eq/1/type", X.EQ_LSHV)
+    w.send("/ch/05/eq/4/type", X.EQ_LCUT); w.send("/ch/05/eq/4/f", X.hz_to_eqf(120))
+    d = dict(out)
+    assert abs(d["/ch/5/send/3/lvl"][0] + 10) < 0.01
+    assert d["/ch/5/fdr"] == (0.0,) and d["/ch/5/mute"] == (1,)
+    assert d["/bus/3/fdr"] == (0.0,) and d["/ch/5/name"] == ("Norns L",)
+    assert not any(a.startswith("/routing") for a, _ in out)
+    assert abs(d["/ch/5/eq/2g"][0] - 6) < 0.01 and d["/ch/5/flt/lc"] == (1,) and abs(d["/ch/5/flt/lcf"][0] - 120) < 0.5
+    got = []
+    w.on_message = lambda a, v: got.append((a, v))
+    w._feedback("/ch/2/fdr", ["-6.0", 0.6, -6.0])
+    w._feedback("/ch/2/mute", [1])
+    assert got[0][0] == "/ch/02/mix/fader" and abs(X.fader_to_db(got[0][1][0]) + 6) < 0.01
+    assert got[1] == ("/ch/02/mix/on", [0])
+
+
+def test_soundcraft_translation():
+    import asyncio, math
+    from entropymix.drivers import SoundcraftDriver, ui_db_to_value, ui_value_to_db
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    for db in (-40, -20, -10, -3, 0, 6):
+        assert abs(ui_value_to_db(ui_db_to_value(db)) - db) < 0.05
+    assert ui_db_to_value(-math.inf) == 0
+    u = SoundcraftDriver("10.10.1.1")
+    out = []
+    u._put = out.append
+    u.send("/ch/05/mix/03/level", X.db_to_fader(0.0))
+    u.send("/ch/05/mix/on", 0)
+    u.send("/bus/2/config/name", "FR")
+    u.send("/ch/05/mix/03/tap", X.XAIR_TAP_POST)
+    assert out[0].startswith("SETD^i.4.aux.2.value^") and abs(ui_value_to_db(float(out[0].split("^")[2]))) < 0.05
+    assert out[1] == "SETD^i.4.mute^1" and out[2] == "SETS^a.1.name^FR"
+    assert "SETD^i.4.aux.2.post^1" in out
+    got = []
+    u.on_message = lambda a, v: got.append((a, v))
+    u._feedback("SETD^i.0.mix^" + str(ui_db_to_value(-12)))
+    assert got[0][0] == "/ch/01/mix/fader" and abs(X.fader_to_db(got[0][1][0]) + 12) < 0.1

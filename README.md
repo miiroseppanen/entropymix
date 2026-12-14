@@ -1,6 +1,6 @@
 # EntropyMix
 
-A spatial mixer for the **Behringer XR18** (and X32/M32). Place your speakers
+A spatial mixer for the **Behringer XR18** (also X32/M32, Behringer WING and the Soundcraft Ui series). Place your speakers
 anywhere, drag sound sources around the room, let them orbit, drift, fade in from a
 point and bloom out – live, from a phone, tablet, laptop or a Behringer X-Touch.
 
@@ -227,15 +227,32 @@ Trims on Main L/R are applied in the channel sends, because the pair shares one 
 
 Each speaker needs its own bus with per-channel send levels:
 
-| `[mixer] model` | Mixers | Buses | Speakers (with sub) | OSC port |
-|---|---|---|---|---|
-| `xr18` | XR18, X18, XR16, XR12 | 6 + Main L/R | 8 (8 with sub through 7–8) | 10024 |
-| `x32` | X32, M32 (Compact, Producer, Rack) | 16 | 16 (15) | 10023 |
+| `[mixer] model` | Mixers | Speaker buses | Channels | Connection | Status |
+|---|---|---|---|---|---|
+| `xr18` | XR18, X18, XR16, XR12 | 6 + Main L/R (8) | 16 | OSC, UDP 10024, found automatically | connected to a real XR18, full gig test pending |
+| `x32` | X32, M32 (Compact, Producer, Rack) | 16 | 32 | OSC, UDP 10023, found automatically | simulator only |
+| `wing` | WING, WING Compact, WING Rack | 16 | 40 | WING OSC, UDP 2223, found automatically (UDP 2222) | simulator only |
+| `ui24r` / `ui16` / `ui12` | Soundcraft Ui24R / Ui16 / Ui12 | 8 / 4 / 2 aux outputs | 22 / 12 / 8 | the Ui's WebSocket (port 80); give `ip` – `auto` tries the Ui hotspot 10.10.1.1 | simulator only |
 
-Set the model in `config.toml`. More than eight speakers need an X32/M32. The X32
-profile uses the same OSC messages with X32 addressing (`/bus/01`, `/headamp/000`)
-and has not yet been tested on a real console; on X32, set the speaker buses to
-post-fader and route them to outputs on the console.
+Set the model in `config.toml`. What works where:
+
+- **XR18:** everything – presets, *Configure XR18* (routing, links, taps, names), meters,
+  master mute, EQ and filter, trim, cue, names and colours.
+- **X32/M32:** sends, faders, mutes, EQ, cue, names and colours. Set the speaker buses to
+  post-fader and route them to outputs on the console.
+- **WING:** sends, faders, mutes, cue, EQ (low shelf / band 2 / high shelf) and the filter
+  knob (low cut / high cut), names and colours. *Configure WING* sets the speaker sends
+  to post-fader and on, names and unmutes the buses; route the buses to outputs on the
+  WING. No meters (WING sends them only over its native protocol). The colour mapping is
+  a best guess.
+- **Soundcraft Ui:** aux sends, faders, mutes, solo, names. *Configure* sets the aux sends
+  to post-fader and unmuted, names and unmutes the auxes; patch the auxes to outputs in
+  the Ui settings. No EQ, colours or meters yet. The Ui has no network discovery, so
+  set its IP.
+
+The WING and Soundcraft drivers live in `entropymix/drivers.py`: they translate the
+engine's messages into each mixer's own protocol and back. Simulators for testing:
+`tools/fake_wing.py` and `tools/fake_ui.py`.
 
 ## Configuration
 
@@ -288,7 +305,8 @@ Tested against the simulator only. Worth checking:
 ## Project layout
 
 ```
-entropymix/xair.py      OSC connection, mixer profiles, value conversions, auto-discovery
+entropymix/xair.py      OSC connection (X Air / X32), mixer profiles, value conversions, discovery
+entropymix/drivers.py   WING and Soundcraft Ui drivers (translate to their own protocols)
 entropymix/presets.py   XR18 mixer presets, local presets loader, .scn export
 entropymix/spatial.py   panning (DBAP, VBAP) and speaker layouts
 entropymix/model.py     sources, parameters, motion, entry autopan
@@ -298,7 +316,7 @@ entropymix/static/      browser UI (index.html, PWA manifest, service worker, ic
 entropymix/xtouch.py    X-Touch (Mackie Control)
 presets/                XR18 routing as .scn files for X-Air Edit
 local.example/          example of own presets (copy to local/, which git ignores)
-tools/fake_xr18.py      mixer simulator
+tools/fake_xr18.py      mixer simulator (also fake_wing.py, fake_ui.py)
 start.sh                one-command install and start
 ROADMAP.md              what's next (measurement, Live/Max engine, decorrelation)
 ```

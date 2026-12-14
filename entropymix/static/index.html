@@ -1274,7 +1274,7 @@ function buildSpeakerPanel(){
   box.style.setProperty("--c",theme.acc);
   const opt=b=>`<option value="${b}">${busName(b)}</option>`;
   box.innerHTML=`
-    <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?"AUX "+S.sub_bus:(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth AUX "+S.booth_bus:""}</div></div><div id="mixstat" aria-live="polite"></div></div>
+    <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?busName(S.sub_bus):(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth "+busName(S.booth_bus):""}</div></div><div id="mixstat" aria-live="polite"></div></div>
     <div class="group"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">tune · trim</span></div>
       <div style="display:flex;gap:8px;align-items:center"><select id="tsrc" style="flex:1">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select>
         <button id="tgo" style="flex:0 0 96px">Test</button></div>
@@ -1287,9 +1287,10 @@ function buildSpeakerPanel(){
       <div class="mixpick"><span class="lbl">Connected to</span><select id="mixsel" aria-label="Mixer to control"></select></div>
       ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
-      ${S.booth_bus?`<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor on AUX ${S.booth_bus}: all sources summed, follows the crossfader, own level (not the master).</div></div>`:""}
+      ${S.booth_bus?`<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor on ${busName(S.booth_bus)}: all sources summed, follows the crossfader, own level (not the master).</div></div>`:""}
       <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim);display:inline-flex;gap:5px;align-items:center">${ic("download")}.scn</a></div>
-      <div class="small" id="mconfstat"></div>`:`<div class="small">Automatic routing setup is available for XR18. On ${S.mixer}, set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
+      <div class="small" id="mconfstat"></div>`:S.can_configure?`<div class="mstat"><button id="mconf" style="flex:1">Configure ${S.mixer}</button></div><div class="small" id="mconfstat"></div>
+      <div class="small">${S.mixer==="WING"?"Configure sets the speaker sends to post-fader and on, names and unmutes the buses. Route buses 1–"+S.max_buses+" to outputs on the WING.":"Configure sets the speaker aux sends to post-fader and unmuted, names and unmutes the auxes. Patch the auxes to outputs in the Ui's own settings."}</div>`:`<div class="small">Automatic routing setup is not available for ${S.mixer}. Set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
     <div class="group"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
       <div class="stepper"><button id="srcminus" ${S.sources.length<=1?"disabled":""}>${ic("minus")}</button><b>${S.sources.length}</b><span class="lbl">sources</span><button id="srcplus" ${S.sources.length>=S.max_sources?"disabled":""}>${ic("plus")}</button>
         <span class="grow"></span><span class="chips"><button data-q="2">2</button><button data-q="4">4</button><button data-q="6">6</button></span></div>
@@ -1349,9 +1350,9 @@ function buildSpeakerPanel(){
 }
 // ======================= speaker test & phone measuring =======================
 function testOuts(){
-  const o=S.speakers.map(sp=>({bus:sp.bus,name:sp.name,kind:"AUX "+sp.bus,trim:sp.trim||0,spk:true}));
-  if(S.sub_bus) o.push({bus:S.sub_bus,name:"SUB",kind:"AUX "+S.sub_bus,trim:S.sub_trim||0,sub:true});
-  if(S.booth_bus) o.push({bus:S.booth_bus,name:"BOOTH",kind:"AUX "+S.booth_bus,trim:S.booth_db,booth:true});
+  const o=S.speakers.map(sp=>({bus:sp.bus,name:sp.name,kind:busName(sp.bus),trim:sp.trim||0,spk:true}));
+  if(S.sub_bus) o.push({bus:S.sub_bus,name:"SUB",kind:busName(S.sub_bus),trim:S.sub_trim||0,sub:true});
+  if(S.booth_bus) o.push({bus:S.booth_bus,name:"BOOTH",kind:busName(S.booth_bus),trim:S.booth_db,booth:true});
   return o;
 }
 function testTo(bus){ send({type:"test",source:testSrc,bus}); }
@@ -1425,7 +1426,8 @@ function applyTrims(){
 // Kaiuttimien enimmäismäärä tällä mikserillä (subin väylä pois)
 function outCap(){ return S.max_buses-(S.sub_bus?1:0)-(S.booth_bus?1:0)+(S.main_pair?2:0); }
 // väylän nimi: 101/102 = Main L/R (XR18:n pääparin käyttö kaiuttimina)
-function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":"AUX "+b; }
+const busWord=()=>S&&(S.mixer==="WING"||S.mixer==="X32")?"BUS ":"AUX ";   // what the mixer calls its send buses
+function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":busWord()+b; }
 function busShort(b){ return b===101?"L":b===102?"R":String(b); }
 // Kanavavalinta: stereoparit ja monokanavat, joita muut lähteet eivät käytä
 function chanOptions(s,k){
@@ -1446,8 +1448,9 @@ function renderSpeakerPanel(){
   const mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), ab=box.querySelector("#mpabout");
   if(ab) ab.textContent=mp?mp.about:"Custom layout. Pick a preset to set up speakers, sub and routing in one go.";
   const ms=box.querySelector("#mconfstat"), mc=box.querySelector("#mconf");
-  if(ms){ ms.innerHTML=!S.connected?"XR18 offline – connect to configure.":(S.mixer_configured?'<span style="color:var(--acc)">✓ XR18 configured</span> – routing, post-fader sends, links off, bus names.':"Not configured yet: sets AUX routing, post-fader sends, unlinks channels and names the buses.");
-    mc.disabled=!S.connected; mc.innerHTML=ic("plug")+(S.mixer_configured?"Configure again":"Configure XR18"); }
+  if(ms){ const x=S.mixer==="XR18";
+    ms.innerHTML=!S.connected?S.mixer+" offline – connect to configure.":(S.mixer_configured?`<span style="color:var(--acc)">✓ ${S.mixer} configured</span>`+(x?" – routing, post-fader sends, links off, bus names.":" – post-fader sends, bus names."):(x?"Not configured yet: sets AUX routing, post-fader sends, unlinks channels and names the buses.":"Not configured yet."));
+    mc.disabled=!S.connected; mc.innerHTML=ic("plug")+(S.mixer_configured?"Configure again":"Configure "+S.mixer); }
   box.querySelectorAll("#algos button").forEach(b=>b.classList.toggle("on",b.dataset.a===S.pan.algo));
   box.querySelector("#k-pan").style.display=dbap?"":"none";
   box.querySelector("#algohint").textContent=dbap
@@ -1594,7 +1597,7 @@ const scenesSel=document.getElementById("scenes");
 document.getElementById("ssave").onclick=()=>{ const n=prompt("Scene name:",scenesSel.value||""); if(n) send({type:"scene_save",name:n}); };
 document.getElementById("sload").onclick=()=>{ if(scenesSel.value) send({type:"scene_load",name:scenesSel.value,levels:false}); };
 document.getElementById("sdel").onclick=()=>{ if(scenesSel.value && confirm("Delete "+scenesSel.value+"?")) send({type:"scene_delete",name:scenesSel.value}); };
-document.getElementById("bannerbtn").onclick=()=>{ if(S.mixer_preset) send({type:"mixer_configure"}); else { if(isCompact()) setView("speakers"); else if(!editMode) editbtn.click(); } };
+document.getElementById("bannerbtn").onclick=()=>{ if(S.mixer_preset || S.mixer!=="XR18") send({type:"mixer_configure"}); else { if(isCompact()) setView("speakers"); else setDeskView("setup"); } };
 const editbtn=document.getElementById("editbtn");
 let deskView="source";
 function setDeskView(v){ deskView=v; const em=v==="setup";
@@ -1609,9 +1612,11 @@ function render(){
   if(!S) return;
 
   document.getElementById("mixmodel").textContent=S.mixer||"";
-  const needSetup=S.connected && S.mixer==="XR18" && !S.mixer_configured;
+  const needSetup=S.connected && S.can_configure && !S.mixer_configured;
   document.getElementById("banner").classList.toggle("on",needSetup);
-  document.getElementById("bannertxt").textContent=S.mixer_preset
+  document.getElementById("bannertxt").textContent=S.mixer!=="XR18"
+    ?S.mixer+" found. Set the speaker sends to post-fader and name the buses?"
+    :S.mixer_preset
     ?"XR18 found. Apply the “"+((S.mixer_presets.find(p=>p.id===S.mixer_preset)||{}).label||"")+"” routing to the mixer?"
     :"XR18 found. Pick a speaker preset in Setup to configure the mixer.";
   setFader(master,S.master,false); masterv.textContent=S.master_mute?"MUTE":fmtDb(S.master);
