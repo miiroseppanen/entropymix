@@ -350,3 +350,18 @@ def test_everywhere_and_glide(tmp_path):
     assert 0.4 < m.ev < 0.6
     m.tick(1.5)
     assert m.ev == 1.0
+
+
+def test_master_mute(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({}, tmp_path / "s.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e.set_master(-6)
+    e.set_master_mute(True)
+    assert e.master == -6 and e.master_mute
+    assert any(a.endswith("/mix/on") and v == (0,) for a, v in sent)
+    sent.clear(); e.set_master_mute(False)
+    assert any(a.endswith("/mix/on") and v == (1,) for a, v in sent)

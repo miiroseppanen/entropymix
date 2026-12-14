@@ -70,6 +70,7 @@ class Engine:
         self._load_layout()
         self._layout_save_handle = None
         self.master: float = float(bc.get("master_db", 0.0))
+        self.master_mute = False
         self.xfade: float = 0.5          # 0 = A, 1 = B
         self.xf_curve: str = "smooth"
         self.sources: list[Source] = []
@@ -684,18 +685,30 @@ class Engine:
         self._send_master()
         self._notify(None, "master", db, origin)
 
+    def set_master_mute(self, on: bool, origin: str = "ui"):
+        on = bool(on)
+        if on == self.master_mute:
+            return
+        self.master_mute = on
+        self._send_master()
+        self._notify(None, "master_mute", on, origin)
+
     def _send_master(self):
+        live = 0 if self.master_mute else 1      # master mute: väylien mix/on, faderit pysyvät paikallaan
         for sp in self.speakers:
             db = self.master + float(sp.get("trim", 0.0))
             if sp["bus"] in (X.MAIN_L, X.MAIN_R):    # L/R-trimmit ovat lähetyksissä (_send_spatial_main)
                 self.xair.send("/lr/mix/fader", X.db_to_fader(self.master))
+                self.xair.send("/lr/mix/on", live)
                 continue
             self.xair.send(f"{self.bus_addr(sp['bus'])}/mix/fader", X.db_to_fader(db))
+            self.xair.send(f"{self.bus_addr(sp['bus'])}/mix/on", live)
         if self.booth_bus:                            # booth ei seuraa masteria
             self.xair.send(f"{self.bus_addr(self.booth_bus)}/mix/fader", X.db_to_fader(self.booth_db))
         if self.sub_bus:
             self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/fader",
                            X.db_to_fader(self.master + self.sub_trim))
+            self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/on", live)
 
     def _send_strip(self, s: Source, param: str, force: bool = False):
         for ch in s.channels:
@@ -859,7 +872,7 @@ class Engine:
 
     def state(self) -> dict:
         return {"type": "state", "connected": self.xair.connected,
-                "master": self.master, "scenes": list(self.scenes),
+                "master": self.master, "master_mute": self.master_mute, "scenes": list(self.scenes),
                 "xfade": self.xfade, "xf_curve": self.xf_curve,
                 "speakers": self.speakers, "pan": self.pan, "free_buses": self.free_buses(),
                 "sub_bus": self.sub_bus, "assign_lr": self.assign_lr, "max_sources": self.MAX_SOURCES,

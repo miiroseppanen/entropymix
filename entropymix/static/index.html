@@ -407,6 +407,7 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
 /* field zoom reset (shown only when zoomed) */
 #zreset{position:absolute;top:30px;right:10px;z-index:2;width:44px;height:44px;padding:0;display:none;align-items:center;justify-content:center;background:var(--key);border-radius:8px}
 #zreset.on{display:flex}
+#zreset:not(.on){display:none!important}
 
 /* phone: field without the box – the ring floats on black and uses the full width */
 @media (max-width:899px), (max-height:500px){
@@ -475,11 +476,13 @@ body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 .vfader .vu i,body.light .vfader .vu i{background:linear-gradient(to top,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
 .hfader .vu i,body.light .hfader .vu i{background:linear-gradient(to right,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
 
-/* master: no speaker icon, value right next to the fader */
-.master .vol{display:none!important}
-.master{gap:0!important}
-.master output{min-width:36px!important;text-align:right}
-.master .hfader{margin-left:-4px}
+/* phone master: no speaker icon, value right next to the fader (tap the value = mute) */
+@media (max-width:899px), (max-height:500px){
+  .master .vol{display:none!important}
+  .master{gap:0!important}
+  .master output{min-width:40px!important;text-align:center}
+  .master .hfader{margin-left:-2px}
+}
 
 /* icon-only buttons are square; buttons with text stay rectangular (cue/mute keep the strip width) */
 button.icon,.spk .evb,.spk .rm,#zreset,.stepper button,#fieldmode button{aspect-ratio:1;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
@@ -489,6 +492,21 @@ button.icon{width:36px;height:36px}
 .stepper button{width:36px;height:36px}
 @media (max-width:899px) and (orientation:portrait){ #fieldmode button:not(.on){display:none!important} #fieldmode button.on{width:40px;height:40px;min-height:40px!important} }
 @media (max-width:899px), (max-height:500px){ #xpand{width:44px;height:44px;padding:0!important;justify-content:center} }
+
+/* master mute: the speaker button (desktop) or the value (phone) toggles it */
+#masterv{cursor:pointer;border-radius:6px;padding:4px 4px;user-select:none}
+.master.muted #masterv{background:var(--acc);color:#111;font-weight:700;letter-spacing:.04em}
+.master.muted .hfader .fill{background:#5a5953}
+.master.muted .hfader .cap::after{background:#5a5953}
+#mmute{background:var(--key)}
+.master.muted #mmute{background:var(--acc);color:#111}
+@media (min-width:900px) and (min-height:501px){
+  header .master{width:auto!important;gap:8px!important}
+  header .master .lbl{display:inline!important;margin-right:2px}
+  header .master .vol{display:inline-flex!important;width:36px;height:36px;padding:0;align-items:center;justify-content:center}
+  header .master output{min-width:44px!important}
+  header .master .hfader{flex:none;width:var(--mw,300px);margin-left:0}
+}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -499,7 +517,7 @@ button.icon{width:36px;height:36px}
 <header>
   <h1>Entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
   <div id="fieldmode" role="group" aria-label="Field size"><button data-fm="fold" aria-label="Hide field"><svg class="ic"><use href="#i-minus"/></svg></button><button data-fm="half" aria-label="Field 50/50"><svg class="ic"><use href="#i-rows-2"/></svg></button><button data-fm="full" aria-label="Field large"><svg class="ic"><use href="#i-square"/></svg></button></div>
-  <div class="master"><span class="lbl">Master</span><span class="vol" aria-label="Master volume"><svg class="ic"><use href="#i-volume-2"/></svg></span><output id="masterv"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
+  <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <span class="grow"></span>
   <span class="desk dgrp"><select id="scenes"><option value="">Scenes</option></select>
@@ -1450,6 +1468,12 @@ function renderScenesView(){
 // ======================= header =======================
 const master=document.getElementById("master"), masterv=document.getElementById("masterv");
 makeFader(master,false,db=>{ masterv.textContent=fmtDb(db); send({type:"master",value:db}); });
+const toggleMasterMute=()=>{ if(S) send({type:"master_mute",value:!S.master_mute}); };
+masterv.onclick=toggleMasterMute; document.getElementById("mmute").onclick=toggleMasterMute;
+// desktop: the master fader is as wide as the right column
+function sizeMaster(){ const t=document.getElementById("dtabs"); if(isCompact()||!t.offsetWidth) return;
+  document.documentElement.style.setProperty("--mw",Math.round(t.getBoundingClientRect().width)+"px"); }
+addEventListener("resize",()=>requestAnimationFrame(sizeMaster)); new ResizeObserver(sizeMaster).observe(document.getElementById("dtabs"));
 DB_TICKS.forEach(db=>{ const t=document.createElement("div"); t.className="tk"; t.style.left=`calc(14px + (100% - 28px) * ${dbToPos(db)} - 0.5px)`; master.appendChild(t); });
 const scenesSel=document.getElementById("scenes");
 document.getElementById("ssave").onclick=()=>{ const n=prompt("Scene name:",scenesSel.value||""); if(n) send({type:"scene_save",name:n}); };
@@ -1475,7 +1499,9 @@ function render(){
   document.getElementById("bannertxt").textContent=S.mixer_preset
     ?"XR18 found. Apply the “"+((S.mixer_presets.find(p=>p.id===S.mixer_preset)||{}).label||"")+"” routing to the mixer?"
     :"XR18 found. Pick a speaker preset in Setup to configure the mixer.";
-  setFader(master,S.master,false); masterv.textContent=fmtDb(S.master);
+  setFader(master,S.master,false); masterv.textContent=S.master_mute?"MUTE":fmtDb(S.master);
+  const mw=document.querySelector("header .master"); mw.classList.toggle("muted",!!S.master_mute);
+  document.querySelector("#mmute use").setAttribute("href",S.master_mute?"#i-volume-x":"#i-volume-2");
   const names=S.scenes.join("|");
   if(scenesSel.dataset.names!==names){ const cur=scenesSel.value; scenesSel.dataset.names=names;
     scenesSel.innerHTML='<option value="">Scenes</option>'+S.scenes.map(n=>`<option>${n.replace(/</g,"&lt;")}</option>`).join(""); scenesSel.value=cur; }
