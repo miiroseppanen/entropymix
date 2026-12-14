@@ -537,6 +537,14 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 
 .mixpick{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin:0 0 10px}
 .mixpick select{width:100%;min-height:40px}
+
+/* Setup → Space */
+.sprow{display:flex;align-items:center;gap:10px;margin:6px 0;flex-wrap:wrap}
+.sprow>.lbl:first-child{width:44px;flex:none}
+.spkcard{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--key)}
+.spkcard .gh{margin-bottom:6px}
+.spkcard .chips button{background:var(--key2)}
+.spkcard .chips button.on,.sprow .chips button.on{background:var(--acc);color:#111}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -759,6 +767,37 @@ function drawGuides(s,i,cx,cy,rad,d){
     ctx.strokeStyle=c; ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.min(1,g/20)*2*Math.PI); ctx.stroke(); }
   ctx.restore();
 }
+// ---- field 2.0: metres, grid, speaker aim / beam, stage
+const mpu=()=>((S&&S.size_m)||24)/2;                         // metres per field unit (field radius = 1)
+function spkAim(sp){ return sp.aim!=null?sp.aim*Math.PI/180:(Math.hypot(sp.x,sp.y)<1e-3?Math.PI/2:Math.atan2(-sp.y,-sp.x)); }
+function spkBeam(sp){ return sp.beam!=null?sp.beam:90; }
+const spkDist=(sp,L)=>Math.hypot(sp.x-L.x,sp.y-L.y)*mpu();
+function arrivals(spk,L){ const ds=spk.map(sp=>spkDist(sp,L)), near=Math.min(...ds); return ds.map(d=>({m:d,ms:(d-near)/343*1000})); }
+const snapM=v=>{ const k=mpu(); return Math.round(v*k*2)/2/k; };   // 0.5 m
+function drawGrid(d,cx0,cy0,R){
+  const w=cv.width, pm=R/mpu();                               // px per metre
+  const m0x=Math.floor(-cx0/pm), m1x=Math.ceil((w-cx0)/pm), m0y=Math.floor(-(w-cy0)/pm), m1y=Math.ceil(cy0/pm);
+  const fine=pm>=5*d;                                          // 1 m lines only when they are not a blur
+  ctx.lineWidth=1;
+  for(let m=m0x;m<=m1x;m++){ const ten=m%10===0; if(!ten&&!fine) continue; const x=Math.round(cx0+m*pm)+.5;
+    ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,w); ctx.stroke(); }
+  for(let m=m0y;m<=m1y;m++){ const ten=m%10===0; if(!ten&&!fine) continue; const y=Math.round(cy0-m*pm)+.5;
+    ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  // scale bar, bottom left
+  const bm=pm>=40*d?1:pm>=10*d?5:10, bx=12*d, by=w-14*d;
+  ctx.strokeStyle=hexA(theme.ink,0.45); ctx.lineWidth=1*d; ctx.beginPath();
+  ctx.moveTo(bx,by-3*d); ctx.lineTo(bx,by); ctx.lineTo(bx+bm*pm,by); ctx.lineTo(bx+bm*pm,by-3*d); ctx.stroke();
+  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px "Inter Variable",Inter,system-ui,sans-serif`; ctx.textAlign="left"; ctx.fillText(bm+" m",bx+bm*pm+5*d,by+1*d); ctx.textAlign="center";
+}
+function drawStage(d){
+  const st=localStage||S.stage; if(!st) return;
+  const [x,y]=toPx(st.x,st.y), pm=scale()/mpu(), ww=Math.max(st.w*pm,14*d), hh=Math.max(st.h*pm,14*d), MONO='"Inter Variable",Inter,system-ui,sans-serif';
+  ctx.fillStyle=hexA(theme.ink,0.05); ctx.strokeStyle=hexA(theme.ink,editMode?0.5:0.25); ctx.lineWidth=1*d; ctx.setLineDash([4*d,3*d]);
+  ctx.beginPath(); if(st.kind==="performer") ctx.arc(x,y,ww/2,0,7); else ctx.roundRect(x-ww/2,y-hh/2,ww,hh,3*d); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=hexA(theme.ink,0.45); ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.textAlign="center";
+  ctx.fillText({stage:"STAGE",dj:"DJ",performer:"ARTIST"}[st.kind]||"STAGE",x,y+(st.kind==="performer"?ww/2+12*d:3*d));
+}
+let localStage=null, spkSel=-1;
 // canvas resolution: at most 2× – a 3× phone canvas costs over twice the pixels for no visible gain
 function cdpr(){ return Math.min(window.devicePixelRatio||1, 2); }
 // draw at most once per frame, however many messages arrive
@@ -769,15 +808,13 @@ function drawNow(){
   const w=cv.width, d=cdpr(), MONO='"Inter Variable",Inter,system-ui,sans-serif', R=scale();
   const [cx0,cy0]=toPx(0,0);
   ctx.clearRect(0,0,w,w); ctx.textAlign="center";
-  // rings
+  drawGrid(d,cx0,cy0,R);
   // panning area: only a faint hairline, the real listening area can be any shape
   ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
   ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
-  ctx.strokeStyle=hexA(theme.ink,0.25);
-  ctx.beginPath(); ctx.moveTo(cx0,cy0-R-2*d); ctx.lineTo(cx0,cy0-R+5*d); ctx.stroke();          // front
-  ctx.beginPath(); ctx.moveTo(cx0-4*d,cy0); ctx.lineTo(cx0+4*d,cy0); ctx.moveTo(cx0,cy0-4*d); ctx.lineTo(cx0,cy0+4*d); ctx.stroke();
-  // corner labels keep the ring free: FRONT top-left, panning mode top-right
-  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("FRONT",12*d,20*d);
+  drawStage(d);
+  // area size top-left, panning mode top-right (no "front": a space need not have one)
+  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" M",12*d,20*d);
   ctx.textAlign="right";
   if(!S.connected||!wsUp){ ctx.fillStyle=theme.acc; ctx.fillText(wsUp?"MIXER OFFLINE":"NO CONNECTION",w-12*d,20*d); }
   else ctx.fillText(S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT",w-12*d,20*d);
@@ -799,30 +836,47 @@ function drawNow(){
   const clusterIdx={}; evList.forEach(([s,i],k)=>clusterIdx[i]=k); const nCl=evList.length;
   if(S.sources.some(s=>(s.ev||0)>0.5) && !dragZone.on){ ctx.fillStyle=theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("EVERYWHERE",cx0,cy0-(nCl>1?42:28)*d); }
 
-  // speakers with level ring for the selected source
+  // speakers: round marker with a notch where it faces, its beam, and a level arc
   const selSrc=S.sources[sel];
   const spk=S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp);
+  const Lp=localListen||S.listen, arr=arrivals(spk,Lp), pm=R/mpu();
   spk.forEach((sp,k)=>{
-    const [px,py]=toPx(sp.x,sp.y), r=(editMode?10:8)*d, rr=r+7*d;
-    if(!editMode){
-      // outer ring: real output level of this speaker (meter from the mixer, -48…0 dBFS, orange above -6)
-      // inner ring: how much of the selected source goes to this speaker (-30…0 dB)
-      const A0=-Math.PI/2, live=metersLive(), mv=live?meters.spk[k]:null;
-      ctx.lineWidth=3*d; ctx.strokeStyle=theme.faint; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.stroke();
-      if(mv!=null){ const f=Math.max(0,Math.min(1,(mv+48)/48)), segs=[[0,30/48,"--vu-g"],[30/48,42/48,"--vu-y"],[42/48,1,"--vu-r"]];
-        for(const [a,b,v] of segs){ if(f<=a) break; ctx.strokeStyle=theme[v]; ctx.beginPath(); ctx.arc(px,py,rr,A0+a*2*Math.PI,A0+Math.min(f,b)*2*Math.PI); ctx.stroke(); } }
-      if(selSrc){ const g=speakerLevel(selSrc,k), db=g>0.001?20*Math.log10(g):-99, frac=Math.max(0,Math.min(1,(db+30)/30));
-        const ri=live?rr-4.5*d:rr; ctx.lineWidth=(live?1.5:3)*d;
-        if(frac>0){ ctx.strokeStyle=col(sel); ctx.beginPath(); ctx.arc(px,py,ri,A0,A0+frac*2*Math.PI); ctx.stroke(); } }
-    }
+    const [px,py]=toPx(sp.x,sp.y), r=(editMode?13:11)*d, A=-spkAim(sp), beam=spkBeam(sp)*Math.PI/180, on=editMode&&k===spkSel;
+    // beam: faint edges (and fill for the selected speaker in Setup), about 6 m long
+    if(beam>0){ const reach=Math.max(6*pm,46*d);
+      if(on){ ctx.fillStyle=hexA(theme.ink,0.05); ctx.beginPath(); ctx.moveTo(px,py); ctx.arc(px,py,reach,A-beam/2,A+beam/2); ctx.closePath(); ctx.fill(); }
+      ctx.strokeStyle=hexA(theme.ink,on?0.35:editMode?0.14:0.07); ctx.lineWidth=1*d; ctx.setLineDash([2*d,4*d]); ctx.beginPath();
+      ctx.moveTo(px,py); ctx.lineTo(px+Math.cos(A-beam/2)*reach,py+Math.sin(A-beam/2)*reach);
+      ctx.moveTo(px,py); ctx.lineTo(px+Math.cos(A+beam/2)*reach,py+Math.sin(A+beam/2)*reach); ctx.stroke(); ctx.setLineDash([]); }
     if(S.test && S.test.bus===sp.bus){ const ph=(performance.now()/600)%1;
       ctx.strokeStyle=hexA(theme.acc,1-ph); ctx.lineWidth=2*d; ctx.beginPath(); ctx.arc(px,py,r+4*d+ph*22*d,0,7); ctx.stroke(); }
-    ctx.fillStyle=editMode?(S.test&&S.test.bus!==sp.bus?theme.tile:theme.acc):theme.tile; ctx.beginPath(); ctx.roundRect(px-r,py-r,2*r,2*r,2*d); ctx.fill();
-    ctx.fillStyle=editMode?"#111":theme.hole; ctx.beginPath(); ctx.arc(px,py,r*0.5,0,7); ctx.fill();
-    // label outwards from centre
-    const ang=Math.atan2(py-cy0,px-cx0), off=rr+12*d;
-    ctx.fillStyle=theme.dim; ctx.font=`500 ${9*d}px ${MONO}`;
-    ctx.fillText(`${sp.name}·${busShort(sp.bus)}`,px+Math.cos(ang)*off,py+Math.sin(ang)*off+3*d);
+    // level arc (270°, gap facing backwards): real output from the mixer; else the selected source's share
+    const B0=A+Math.PI*0.25, B1=A+Math.PI*1.75, ra=r+6*d, live=metersLive(), mv=live?meters.spk[k]:null;
+    if(!editMode){
+      ctx.lineWidth=3*d; ctx.strokeStyle=theme.faint; ctx.beginPath(); ctx.arc(px,py,ra,B0,B1); ctx.stroke();
+      if(mv!=null){ const f=Math.max(0,Math.min(1,(mv+48)/48)), segs=[[0,30/48,"--vu-g"],[30/48,42/48,"--vu-y"],[42/48,1,"--vu-r"]];
+        for(const [a,b,v] of segs){ if(f<=a) break; ctx.strokeStyle=theme[v]; ctx.beginPath(); ctx.arc(px,py,ra,B0+a*(B1-B0),B0+Math.min(f,b)*(B1-B0)); ctx.stroke(); } }
+      if(selSrc){ const g=speakerLevel(selSrc,k), db=g>0.001?20*Math.log10(g):-99, fr=Math.max(0,Math.min(1,(db+30)/30));
+        if(fr>0){ const rb=live?ra+4.5*d:ra; ctx.lineWidth=(live?1.5:3)*d; ctx.strokeStyle=col(sel); ctx.beginPath(); ctx.arc(px,py,rb,B0,B0+fr*(B1-B0)); ctx.stroke(); } }
+    }
+    // the marker
+    const testing=S.test&&S.test.bus===sp.bus;
+    ctx.fillStyle=testing?theme.acc:theme.tile; ctx.strokeStyle=on?theme.acc:hexA(theme.ink,editMode?0.9:0.7); ctx.lineWidth=(on?2:1.5)*d;
+    ctx.beginPath(); ctx.arc(px,py,r,0,7); ctx.fill(); ctx.stroke();
+    if(beam>0){ ctx.fillStyle=testing?"#111":theme.ink; ctx.beginPath();          // notch = where it faces
+      ctx.moveTo(px+Math.cos(A)*(r+7*d),py+Math.sin(A)*(r+7*d));
+      ctx.lineTo(px+Math.cos(A+0.5)*(r-1.5*d),py+Math.sin(A+0.5)*(r-1.5*d)); ctx.lineTo(px+Math.cos(A-0.5)*(r-1.5*d),py+Math.sin(A-0.5)*(r-1.5*d)); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(px,py,2.5*d,0,7); ctx.fill(); }
+    else { ctx.fillStyle=testing?"#111":theme.dim; ctx.font=`600 ${7.5*d}px ${MONO}`; ctx.fillText("SUB",px,py+2.5*d); }
+    // aim handle while editing the selected speaker
+    if(on && beam>0){ const hx=px+Math.cos(A)*(r+24*d), hy=py+Math.sin(A)*(r+24*d);
+      ctx.strokeStyle=theme.acc; ctx.lineWidth=1*d; ctx.beginPath(); ctx.moveTo(px+Math.cos(A)*(r+8*d),py+Math.sin(A)*(r+8*d)); ctx.lineTo(hx,hy); ctx.stroke();
+      ctx.fillStyle=theme.acc; ctx.beginPath(); ctx.arc(hx,hy,5*d,0,7); ctx.fill(); }
+    // label away from the centre; in Setup also the distance to LISTEN and the arrival time
+    const ang=Math.atan2(py-cy0,px-cx0), off=ra+14*d;
+    const lx=px+Math.cos(ang)*off, ly=py+Math.sin(ang)*off+3*d;
+    ctx.fillStyle=on?theme.acc:theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.fillText(`${sp.name}·${busShort(sp.bus)}`,lx,ly);
+    if(editMode){ ctx.font=`500 ${8.5*d}px ${MONO}`; ctx.fillStyle=theme.dim; ctx.fillText(`${arr[k].m.toFixed(1)} m · +${arr[k].ms.toFixed(1)} ms`,lx,ly+11*d); }
   });
 
   // listening point (audience average): where to stand when measuring
@@ -975,7 +1029,19 @@ cv.addEventListener("pointerdown",e=>{
   if(editMode){
     const [lx,ly]=toPx(S.listen.x,S.listen.y);
     if(Math.hypot(lx-px,ly-py)<22*(cdpr())){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{listen:true}); return; }
-    const k=pickSpk(px,py); if(k<0) return; cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{spk:k,start:[px,py],moved:false}); return; }
+    if(spkSel>=0 && S.speakers[spkSel] && spkBeam(S.speakers[spkSel])>0){     // aim handle of the selected speaker
+      const sp=S.speakers[spkSel], [sx,sy]=toPx(sp.x,sp.y), A=-spkAim(sp), r=13*cdpr();
+      const hx=sx+Math.cos(A)*(r+24*cdpr()), hy=sy+Math.sin(A)*(r+24*cdpr());
+      if(Math.hypot(hx-px,hy-py)<20*cdpr()){ cv.setPointerCapture(e.pointerId);
+        const now=Date.now(); if(now-(lastTap.aim||0)<300){ send({type:"speaker_edit",idx:spkSel,aim:"auto"}); lastTap.aim=0; return; } lastTap.aim=now;
+        drag.set(e.pointerId,{aim:spkSel}); return; } }
+    const k=pickSpk(px,py);
+    if(k<0){ const st=S.stage;                                   // stage / artist marker
+      if(st){ const [sx,sy]=toPx(st.x,st.y), pmm=scale()/mpu();
+        if(Math.abs(px-sx)<Math.max(st.w*pmm/2,16*cdpr()) && Math.abs(py-sy)<Math.max(st.h*pmm/2,16*cdpr())){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{stage:true,off:[sx-px,sy-py]}); return; } }
+      if(spkSel>=0){ spkSel=-1; render(); draw(); } return; }
+    if(spkSel!==k){ spkSel=k; render(); }
+    cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{spk:k,start:[px,py],moved:false}); return; }
   if(drag.size===1 && !gesture && S.sources[sel].channels.length===2){
     const first=[...drag.values()][0], s=S.sources[sel];
     gesture={id:e.pointerId,start:[px,py],other:first.pos,width:s.width,rot:s.rotation}; cv.setPointerCapture(e.pointerId); return;
@@ -1024,7 +1090,11 @@ cv.addEventListener("pointermove",e=>{
   if(g.entry!==undefined){ const [x,y]=fromPx(px,py,true); localEntry[g.entry]={x,y}; queue(g.entry,"entry_x",x); queue(g.entry,"entry_y",y); draw(); return; }
   if(g.listen){ const [x,y]=fromPx(px,py,false); localListen={x,y}; pending.set("listen",{type:"listen",x,y}); draw(); return; }
   if(g.spk!==undefined && !g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(cdpr())) return; g.moved=true; }
-  if(g.spk!==undefined){ const [x,y]=fromPx(px,py,false); localSpk[g.spk]={x,y}; pending.set("spk"+g.spk,{type:"speaker_move",idx:g.spk,x,y}); draw(); return; }
+  if(g.aim!==undefined){ const sp=S.speakers[g.aim], [mx,my]=fromPx(px,py,false);
+    const deg=Math.round(Math.atan2(my-sp.y,mx-sp.x)*180/Math.PI/5)*5;               // 5° steps
+    localSpk[g.aim]={...(localSpk[g.aim]||{}),aim:(deg+360)%360}; pending.set("aim"+g.aim,{type:"speaker_edit",idx:g.aim,aim:(deg+360)%360}); draw(); return; }
+  if(g.stage){ const [x,y]=fromPx(px+g.off[0],py+g.off[1],false); localStage={...S.stage,x:snapM(x),y:snapM(y)}; pending.set("stage",{type:"stage",kind:S.stage.kind,x:snapM(x),y:snapM(y)}); draw(); return; }
+  if(g.spk!==undefined){ let [x,y]=fromPx(px,py,false); x=snapM(x); y=snapM(y); localSpk[g.spk]={x,y}; pending.set("spk"+g.spk,{type:"speaker_move",idx:g.spk,x,y}); draw(); return; }
   if(!g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(cdpr())) return; g.moved=true; dragZone.on=true;
     if(S.sources[g.sid].entry) queue(g.sid,"entry",false); }   // moving a source by hand releases Autopan
   g.pos=[px,py]; const [x,y]=fromPx(px,py,true), inZone=Math.hypot(x,y)<EV_ZONE;
@@ -1042,6 +1112,8 @@ function up(e){
   if(g.listen){ setTimeout(()=>{ localListen=null; draw(); },200); }
   else if(g.spk!==undefined && !g.moved){ if(S.test) testTo(S.speakers[g.spk].bus); }
   else if(g.spk!==undefined){ const k=g.spk; setTimeout(()=>{ delete localSpk[k]; draw(); },200); }
+  else if(g.aim!==undefined){ const k=g.aim; setTimeout(()=>{ delete localSpk[k]; draw(); },300); }
+  else if(g.stage){ setTimeout(()=>{ localStage=null; draw(); },300); }
   else if(g.size!==undefined){}
   else if(g.entry!==undefined){ const k=g.entry; setTimeout(()=>{ delete localEntry[k]; draw(); },200); }
   else {
@@ -1275,6 +1347,22 @@ function renderSourcePanel(){
 }
 
 // ======================= right panel: speakers =======================
+// Setup → Space: area size, stage, and the speaker tapped on the field (aim, beam, distance)
+function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S) return;
+  box.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("on",+b.dataset.area===S.size_m));
+  box.querySelectorAll("[data-stage]").forEach(b=>b.classList.toggle("on",(b.dataset.stage||null)===(S.stage?S.stage.kind:null)));
+  const el=document.getElementById("spkdet"); if(!el) return;
+  const sp=S.speakers[spkSel];
+  let html;
+  if(!sp) html=`<div class="small">Tap a speaker on the field to aim it and set its beam. Drag it to move (snaps to 0.5 m); drag the orange dot to turn it, double-tap the dot to aim it at the centre again.</div>`;
+  else { const a=arrivals(S.speakers,S.listen)[spkSel], b=spkBeam(sp), brg=Math.round(((90-spkAim(sp)*180/Math.PI)%360+360)%360);
+    html=`<div class="spkcard"><div class="gh"><span class="t">${sp.name.replace(/</g,"")} · ${busName(sp.bus)}</span><span class="r lbl">${(sp.x*mpu()).toFixed(1)} m, ${(sp.y*mpu()).toFixed(1)} m</span></div>
+      <div class="sprow"><span class="lbl">Beam</span><span class="chips">${[60,80,90,100,120,0].map(v=>`<button data-beam="${v}" class="${b===v?"on":""}">${v?v+"°":"Omni"}</button>`).join("")}</span></div>
+      <div class="sprow"><span class="lbl">Aim</span><span class="chips"><button data-aim="auto" class="${sp.aim==null?"on":""}">At centre</button></span><span class="lbl" style="margin-left:auto">${b?brg+"°":"–"}</span></div>
+      <div class="small">To LISTEN ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. Beam and aim are drawn on the field; they don't change the panning yet.</div></div>`; }
+  if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html;
+    el.querySelectorAll("[data-beam]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,beam:+x.dataset.beam}));
+    el.querySelectorAll("[data-aim]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,aim:"auto"})); } }
 function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!S) return;
   const L=S.link||{}, esc=t=>String(t||"").replace(/[<>&]/g,"");
   const who=esc(L.model||S.mixer)+(L.name&&L.name!==L.model?" · "+esc(L.name):"");
@@ -1328,6 +1416,10 @@ function buildSpeakerPanel(){
       <div class="gh" style="margin-top:14px"><span class="t">Everywhere · stereo</span></div>
       <div class="seg" id="evst"><button data-e="side">Stereo</button><button data-e="wide">Wide</button><button data-e="mono">Mono</button></div>
       <div class="small" id="evhint"></div></div>
+    <div class="group"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
+      <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${[12,16,24,32,48].map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
+      <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
+      <div id="spkdet"></div></div>
     <div class="group"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
@@ -1344,6 +1436,8 @@ function buildSpeakerPanel(){
   const host=box.querySelector("#k-pan"); knobEls.pan={};
   [["rolloff","Rolloff",1,18,6,v=>v.toFixed(1)+"dB",0.5],["blur","Blur",0.01,1,0.2,f2,0.01]].forEach(([p,label,min,max,def,fmt,step])=>{
     const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:v})}); host.appendChild(k); knobEls.pan[p]=k; });
+  box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
+  box.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>send({type:"stage",kind:b.dataset.stage||null}));
   box.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{ if(confirm("Replace the current layout?")) send({type:"layout_preset",name:b.dataset.preset}); });
   box.querySelectorAll("#spklist .spk").forEach(row=>{
     const k=+row.dataset.k, sp=S.speakers[k];
@@ -1466,7 +1560,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
-  renderMixStat();
+  renderMixStat(); renderSpace();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   box.querySelectorAll("[data-mp]").forEach(b=>b.classList.toggle("on",b.dataset.mp===S.mixer_preset));
   const mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), ab=box.querySelector("#mpabout");

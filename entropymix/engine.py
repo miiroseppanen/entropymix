@@ -96,6 +96,9 @@ class Engine:
         self.layout_path = scenes_path.parent / "layout.json"
         self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
         self.listen = {"x": 0.0, "y": -0.35}   # yleisön keskimääräinen kuuntelupiste
+        fc = cfg.get("field", {})
+        self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
+        self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
         self._load_layout()
         outs = self.all_outputs()                    # pienemmät mikserit (Ui12: 2 auxia): ei olemattomia väyliä
@@ -281,6 +284,10 @@ class Engine:
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
+            self.size_m = float(data.get("size_m", self.size_m))
+            st = data.get("stage")
+            self.stage = {"kind": str(st["kind"]), "x": float(st["x"]), "y": float(st["y"]),
+                          "w": float(st["w"]), "h": float(st["h"])} if st else None
             log.info("Speaker layout loaded from %s", self.layout_path.name)
         except (FileNotFoundError, KeyError, ValueError, TypeError):
             pass
@@ -317,7 +324,7 @@ class Engine:
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
-             "listen": self.listen, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
+             "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
@@ -352,11 +359,20 @@ class Engine:
             sp["x"], sp["y"] = round(spatial.clamp(float(x)), 3), round(spatial.clamp(float(y)), 3)
             self._layout_changed()
 
+    BEAMS = (0, 60, 80, 90, 100, 120)   # horizontal coverage in degrees; 0 = omni (sub)
+
     def edit_speaker(self, idx: int, name: str | None = None, bus: int | None = None,
-                     ev: bool | None = None):
+                     ev: bool | None = None, aim=None, beam=None):
         if not 0 <= idx < len(self.speakers):
             return
         sp = self.speakers[idx]
+        if aim is not None:              # degrees in field coordinates (0 = right, 90 = up); "auto" = at the centre
+            if aim == "auto":
+                sp.pop("aim", None)
+            else:
+                sp["aim"] = round(float(aim) % 360, 1)
+        if beam is not None and int(beam) in self.BEAMS:
+            sp["beam"] = int(beam)
         if ev is not None:
             sp["ev"] = bool(ev)
         if name is not None:
@@ -471,6 +487,23 @@ class Engine:
                     sp["trim"] = db
             self._kick(*self.sources)                # Main L/R -trimmi on lähetyksissä
         self._send_master()
+        self._layout_changed()
+
+    STAGES = {"stage": (8.0, 5.0), "dj": (3.0, 1.5), "performer": (1.2, 1.2)}   # w x h in metres
+
+    def set_area(self, size_m: float):
+        self.size_m = round(min(200.0, max(4.0, float(size_m))), 1)
+        self._layout_changed()
+
+    def set_stage(self, kind: str | None, x: float | None = None, y: float | None = None):
+        if not kind or kind not in self.STAGES:
+            self.stage = None
+        else:
+            w, h = self.STAGES[kind]
+            old = self.stage or {"x": 0.0, "y": 0.75}
+            self.stage = {"kind": kind, "w": w, "h": h,
+                          "x": round(spatial.clamp(float(old["x"] if x is None else x), -1.2, 1.2), 3),
+                          "y": round(spatial.clamp(float(old["y"] if y is None else y), -1.2, 1.2), 3)}
         self._layout_changed()
 
     def set_listen(self, x: float, y: float):
@@ -1048,6 +1081,7 @@ class Engine:
                                    "local": bool(v.get("local"))} for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
+                "size_m": self.size_m, "stage": self.stage,
                 "sub_trim": self.sub_trim,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])

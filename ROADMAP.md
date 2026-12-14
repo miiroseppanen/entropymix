@@ -10,6 +10,8 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 - [ ] Try XR18 FX for outdoor decorrelation: a slow, shallow chorus on an FX send, returned only to the rear pair, so the front and rear never play the exact same signal. Also a little stereo ambience reverb from all speakers as an artificial room. Test by ear and with the phone mic at a gig.
 - [ ] Speaker test: measure arrival time and polarity per speaker with the phone (chirp), to align the DSP latency of different speaker models
 - [ ] Per-speaker delay and polarity fields (X32 output delay, speaker DSP)
+- [x] Field 2.0: metre grid, speaker markers with aim and beam, stage, arrival times
+- [ ] Use speaker aim/beam in the panning (weight speakers by whether the point is in their beam)
 - [ ] Field: tap a rim lane to select its source
 - [x] WING and Soundcraft Ui drivers (simulator-tested)
 - [ ] Check WING and Soundcraft on real mixers: send levels, feedback, WING colour order, Ui fader curve

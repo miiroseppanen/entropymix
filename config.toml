@@ -40,6 +40,9 @@ bus = 4
 x = 0.707
 y = -0.707
 
+[field]
+size_m = 24            # the field's diameter in metres (grid and distances); also set in Setup
+
 [panning]
 algo = "dbap"          # "dbap" = by distance (audience inside the ring), "vbap" = by direction from the centre
 rolloff_db = 6.0       # DBAP: level drop per doubling of distance

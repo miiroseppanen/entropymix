@@ -108,9 +108,12 @@ links and post-fader sends are set by EntropyMix when it connects.
   line leads to where it is going. While you turn a knob the matching thing lights up:
   the L–R line and angle for Width/Rotate, the area edge for Spread/Bloom, the path
   for Rate/Size, a clock arc for Glide (full circle = 20 s).
-- **Speaker rings:** the outer ring is the speaker's real output level from the mixer
-  (−48…0 dBFS: green, yellow above −18, red above −6); the thin inner ring in the
+- **Speakers** are round markers with a notch pointing where they face and their beam as
+  faint lines. The arc around a marker is the speaker's real output level from the mixer
+  (−48…0 dBFS: green, yellow above −18, red above −6); the thin arc outside it in the
   source colour is how much of the selected source goes there (−30…0 dB).
+- **Grid:** 1 m lines, 10 m lines a little stronger, scale bar bottom left, the field's
+  size top left.
 - **Zoom:** pinch (or mouse wheel), drag an empty spot to pan. The button in the corner
   or a double-tap on an empty spot resets it.
 
@@ -166,6 +169,13 @@ large at the top of the field with the previous value under it.
   - **VBAP** – direction from the centre, between the two nearest speakers.
   - **Everywhere · stereo:** *Stereo* (default – left speakers L, right speakers R),
     *Wide* (L/R alternate around the ring, diffuse) or *Mono*.
+- **Space:** the field's size in metres (12–48 m across) – the field gets a 1 m grid
+  (10 m lines stronger) and a scale bar – and a stage, DJ booth or artist marker you can
+  drag on the field. Tap a speaker on the field to see its distance to LISTEN and how
+  many ms later its sound arrives than the nearest speaker's, set its beam (60–120° or
+  omni) and aim (drag the orange dot; *At centre* or a double-tap on the dot aims it at
+  the centre). Speakers snap to 0.5 m. Beam and aim are drawn on the field but don't
+  change the panning yet.
 - **Layouts:** Square, Diamond, Stereo + rear, 5.0, Hexagon, Octagon.
 - **Outputs:** name, bus and position of each speaker (drag them on the field). The
   orange orbit button per speaker sets whether it plays Everywhere sources – turn it off
