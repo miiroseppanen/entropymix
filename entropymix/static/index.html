@@ -1757,10 +1757,12 @@ function render(){
   if(!S) return;
 
   document.getElementById("mixmodel").textContent=S.mixer||"";
-  const preSends=S.connected && S.pre_fader_sends>0;
-  const needSetup=S.connected && S.can_configure && (!S.mixer_configured || preSends);
+  const preSends=S.connected && S.pre_fader_sends>0, links=S.connected?(S.linked||[]):[];
+  const needSetup=S.connected && S.can_configure && (!S.mixer_configured || preSends || links.length>0);
   document.getElementById("banner").classList.toggle("on",needSetup);
-  document.getElementById("bannertxt").textContent=preSends
+  document.getElementById("bannertxt").textContent=links.length
+    ?`Linked on the mixer: ${links.map(l=>l.replace("chlink","ch").replace("buslink","bus")).join(", ")}. Linked pairs copy each other's sends, so sources spread and send levels flicker. Configure unlinks them.`
+    :preSends
     ?`${S.pre_fader_sends} speaker send${S.pre_fader_sends>1?"s are":" is"} pre-fader on the mixer, so faders and positions leak. Configure sets them post-fader.`
     :S.mixer!=="XR18"
     ?S.mixer+" found. Set the speaker sends to post-fader and name the buses?"

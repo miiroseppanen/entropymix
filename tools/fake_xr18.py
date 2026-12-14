@@ -42,7 +42,7 @@ class P(asyncio.DatagramProtocol):
             if not getattr(self, "meter_task", None) or self.meter_task.done():
                 self.meter_task = asyncio.create_task(self.meters(addr))
         elif not args:  # kysely
-            v = state.get(a, 0.75 if a.endswith("fader") else 4 if a.endswith("/tap") else 1)   # sends post-fader by default
+            v = state.get(a, 0.75 if a.endswith("fader") else 4 if a.endswith("/tap") else 0 if "link/" in a else 1)   # post-fader, unlinked by default
             self.t.sendto(build(a, v), addr)
         else:
             state[a] = args[0]

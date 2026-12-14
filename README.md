@@ -291,6 +291,13 @@ X-Touch port name and default inputs. Settings changed in the browser are saved 
 
 ## Reliability and safety
 
+- **Mixer check:** on connecting, EntropyMix asks the XR18 whether the source channels or
+  the buses are linked and whether the speaker sends are post-fader. Linked channels copy
+  each other's sends (a stereo source spreads to every speaker and send levels flicker);
+  pre-fader sends ignore the faders. Either shows a notice; *Configure* fixes it, and
+  after Configure anything that didn't arrive is sent again.
+- **Pacing:** messages go out at most ~1000 per second (bursts of 40 at once), so a big
+  burst such as Configure doesn't overflow the mixer.
 - **Lost packets:** OSC runs over UDP, which can drop packets on Wi-Fi. EntropyMix sends
   only changes, so every send level, fader and pan is also re-sent once every 2 s – a
   lost "level 0" can't leave a source stuck in a speaker.

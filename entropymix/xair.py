@@ -218,6 +218,10 @@ class XAir:
             lambda: _Proto(self), local_addr=("0.0.0.0", 0), allow_broadcast=True)
         asyncio.create_task(self._keepalive())
 
+    # Pacing: a burst of hundreds of messages at once (Configure, connecting) overflows the
+    # mixer's input and some are lost. Up to BURST go out at once, then RATE per second.
+    RATE, BURST = 1000.0, 40
+
     def send(self, address: str, *args):
         if not self.transport or not self.ip:
             return
@@ -231,11 +235,45 @@ class XAir:
                 b.add_arg(a, "f")
             else:
                 b.add_arg(str(a), "s")
+        dgram = b.build().dgram
+        now = time.monotonic()
+        tokens = min(self.BURST, getattr(self, "_tokens", self.BURST) + (now - getattr(self, "_tok_t", now)) * self.RATE)
+        self._tok_t = now
+        q = getattr(self, "_q", None)
+        if q is None:
+            from collections import deque
+            q = self._q = deque()
+        if not q and tokens >= 1:
+            self._tokens = tokens - 1
+            self._sendto(dgram)
+            return
+        self._tokens = tokens
+        q.append(dgram)
+        if not getattr(self, "_draining", False):
+            self._draining = True
+            try:
+                asyncio.get_running_loop().create_task(self._drain())
+            except RuntimeError:                 # no loop (tests): send right away
+                while q:
+                    self._sendto(q.popleft())
+                self._draining = False
+
+    async def _drain(self):
+        q = self._q
         try:
-            self.transport.sendto(b.build().dgram, (self.ip, self.port))
+            while q:
+                await asyncio.sleep(1 / self.RATE)
+                for _ in range(min(len(q), max(1, int(self.RATE / 1000)))):
+                    self._sendto(q.popleft())
+        finally:
+            self._draining = False
+
+    def _sendto(self, dgram: bytes):
+        try:
+            self.transport.sendto(dgram, (self.ip, self.port))
             self.sent_count += 1
         except OSError as e:  # verkko poissa: ei kaadeta ohjelmaa
-            log.debug("Lähetys epäonnistui: %s", e)
+            log.debug("OSC send failed: %s", e)
 
     def select(self, ip: str | None):
         """Vaihtaa ohjattavan mikserin. None = automaattinen (ensimmäinen löytynyt)."""

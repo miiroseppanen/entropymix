@@ -531,3 +531,34 @@ def test_pre_fader_sends_are_noticed(tmp_path):
     assert e.state()["pre_fader_sends"] == 1
     e._on_osc("/ch/01/mix/01/tap", [X.XAIR_TAP_POST])
     assert e.state()["pre_fader_sends"] == 0
+
+
+def test_links_noticed_and_repaired(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "In", "channels": [15, 16]}]}, tmp_path / "s.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e._on_osc("/config/chlink/15-16", [1])
+    assert e.state()["linked"] == ["chlink 15-16"] and not sent      # not configured: only reported
+    e.mixer_configured = True
+    e._on_osc("/config/chlink/15-16", [1])
+    assert ("/config/chlink/15-16", (0,)) in sent                     # configured: lost unlink is resent
+    e._on_osc("/config/chlink/15-16", [0])
+    assert e.state()["linked"] == []
+
+
+def test_send_pacing_keeps_order():
+    import asyncio
+    from entropymix.xair import XAir
+    async def run():
+        x = XAir("127.0.0.1")
+        out = []
+        class T:
+            def sendto(self, d, a): out.append(d)
+        x.transport = T()
+        for k in range(200):
+            x.send(f"/t/{k:03d}", k)
+        assert len(out) == x.BURST                 # a burst goes out at once, the rest is paced
+        await asyncio.sleep(0.5)
+        assert len(out) == 200 and out == sorted(out)
+    asyncio.run(run())

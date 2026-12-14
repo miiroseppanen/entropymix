@@ -57,6 +57,7 @@ RE_CH = re.compile(r"^/ch/(\d\d)/mix/(fader|on)$")
 RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
 RE_BUS = re.compile(r"^/bus/(\d{1,2})/mix/fader$")
 RE_TAP = re.compile(r"^/ch/(\d\d)/mix/(\d\d)/tap$")
+RE_LINK = re.compile(r"^/config/(chlink|buslink)/(\d+)-(\d+)$")
 
 # EQ-kaistat: 1 = basso (hylly), 2 = keski (PEQ), 3 = disku (hylly), 4 = DJ-suodin
 EQ_LOW_HZ, EQ_MID_HZ, EQ_HIGH_HZ = 100.0, 1000.0, 8000.0
@@ -142,6 +143,8 @@ class Engine:
         self._refresh_acc, self._refresh_i = 0.0, 0
         self.motion_seq = 0
         self.tap_pre: set = set()
+        self.linked: set = set()        # e.g. "chlink 15-16" while the mixer has them linked
+        self._repairs = 0
         self.meter_seq = 0
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
         # Matala viive: muutokset lähetetään heti (koottuna, enintään ~60 Hz)
@@ -598,6 +601,8 @@ class Engine:
             send("/lr/mix/on", 1)
         self._setup_mixer()                          # EQ:t, LR-assign, tasot uudelleen
         self.mixer_configured = True
+        self._repairs = 0
+        self._schedule_verify(2.0)                   # check that every message arrived; lost ones are resent
         self._layout_changed()
         log.info("XR18 configured (%s)", self.mixer_preset or "custom")
         return True
@@ -702,8 +707,26 @@ class Engine:
             self._setup_source(s)
         self._send_master()
         # in normal mode the send levels rely on post-fader sends: check what the mixer has
-        self.tap_pre = set()
-        if self.profile["name"] == "XR18" and not self.main_mode:
+        self.tap_pre, self.linked = set(), set()
+        self._verify_config()
+
+    def _schedule_verify(self, delay: float = 1.5):
+        try:
+            asyncio.get_running_loop().call_later(delay, self._verify_config)
+        except RuntimeError:
+            pass
+
+    def _verify_config(self):
+        """Ask the XR18 how its links and speaker-send taps are set. Linked channels copy
+        each other's sends (L and R overwrite each other, the source spreads everywhere and
+        send levels flicker); pre-fader taps ignore the faders. Replies land in _on_osc."""
+        if self.profile["name"] != "XR18" or not self.xair.connected:
+            return
+        for a in (1, 3, 5):
+            self.xair.send(f"/config/buslink/{a}-{a + 1}")
+        for a in sorted({c if c % 2 else c - 1 for s in self.sources for c in s.channels}):
+            self.xair.send(f"/config/chlink/{a}-{a + 1}")
+        if not self.main_mode:
             for s in self.sources:
                 for ch in s.channels:
                     for bus in self.speaker_buses:
@@ -891,8 +914,23 @@ class Engine:
         m = RE_TAP.match(addr)
         if m:                                  # a speaker send that is not post-fader: our fader won't silence it
             key, pre = (int(m.group(1)), int(m.group(2))), int(args[0]) != X.XAIR_TAP_POST
+            if pre and self.mixer_configured and self._repairs < 3:   # configured, but a message was lost: fix it
+                self._repairs += 1
+                self.xair.send(addr, X.XAIR_TAP_POST)
+                self._schedule_verify()
             if pre != (key in self.tap_pre):
                 (self.tap_pre.add if pre else self.tap_pre.discard)(key)
+                self.version += 1
+            return
+        m = RE_LINK.match(addr)
+        if m:
+            key, on = f"{m.group(1)} {m.group(2)}-{m.group(3)}", bool(int(args[0]))
+            if on and self.mixer_configured and self._repairs < 3:
+                self._repairs += 1
+                self.xair.send(addr, 0)
+                self._schedule_verify()
+            if on != (key in self.linked):
+                (self.linked.add if on else self.linked.discard)(key)
                 self.version += 1
             return
         m = RE_CH.match(addr)
@@ -1103,7 +1141,7 @@ class Engine:
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
                 "size_m": self.size_m, "stage": self.stage,
-                "pre_fader_sends": len(self.tap_pre),
+                "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "sub_trim": self.sub_trim,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])
