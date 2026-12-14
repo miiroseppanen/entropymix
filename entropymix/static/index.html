@@ -7,16 +7,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="EntropyMix">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#000000">
 <title>EntropyMix</title>
 <style>
 :root, body.dark{
-  --bg:#0f0f0f;--panel:#181818;--key:#222;--key2:#2a2a2a;--line:#2c2c2c;--ink:#ecebe6;--dim:#85827a;--faint:#3a3a3a;
-  --acc:#ff5a1f;--cue:#f2b705;--sh:0 1px 0 rgba(255,255,255,.04) inset,0 1px 2px rgba(0,0,0,.5);--tile:#2b2b2b;--tilehole:#111;
+  --bg:#000;--panel:#0b0b0b;--key:#1a1a1a;--key2:#242424;--line:#222;--ink:#ecebe6;--dim:#85827a;--faint:#333;
+  --acc:#ff5a1f;--cue:var(--acc);--sh:0 1px 0 rgba(255,255,255,.05) inset;--tile:#262626;--tilehole:#000;
 }
 body.light{
   --bg:#e8e6e1;--panel:#f3f2ee;--key:#fbfaf7;--key2:#eeece7;--line:#d3d0c8;--ink:#161616;--dim:#77746c;--faint:#cdc9c0;
-  --acc:#ff4f00;--cue:#e0a800;--sh:0 1px 0 #fff inset,0 1px 2px rgba(0,0,0,.12);--tile:#161616;--tilehole:#3a3a3a;
+  --acc:#ff4f00;--cue:var(--acc);--sh:0 1px 0 #fff inset,0 1px 2px rgba(0,0,0,.12);--tile:#161616;--tilehole:#3a3a3a;
 }
 :root{--mono:"Inter Variable",Inter,system-ui,sans-serif;--display:"Work Sans Variable","Work Sans",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -44,7 +44,7 @@ button.led{position:relative;padding-left:22px}
 button.led::before{content:"";position:absolute;left:9px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--faint)}
 button.led.on::before{background:var(--acc);box-shadow:0 0 5px var(--acc)}
 button.cue.on::before{background:var(--cue);box-shadow:0 0 5px var(--cue)}
-button.mute.on{background:var(--ink);color:var(--bg)}
+button.mute.on{background:var(--acc);color:#111}
 button.mute.on::before{background:var(--acc)}
 .icon{padding:8px 10px}
 .ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}
@@ -252,6 +252,7 @@ body.xp .strip .mute{display:block}
 /* crossfader row above the strips */
 .striphead{display:flex;align-items:center;gap:8px;margin:12px 2px 2px}
 .hfader.xf{flex:1;min-width:90px;width:auto;transition:opacity .15s}
+.hfader.xf.idle::before,.hfader.xf.idle .mid{opacity:.3}
 .hfader.xf .mid{position:absolute;left:50%;top:8px;width:1px;height:20px;background:var(--faint)}
 .xfside{display:flex;align-items:center;gap:5px;padding:7px 9px;min-height:0}
 .xfside b{font:600 15px/1 var(--display);color:var(--dim)}
@@ -281,9 +282,9 @@ body.xp .strip .mute{display:block}
 /* yhteinen vaakafaderi: master ja crossfader */
 .hfader{position:relative;width:150px;height:36px;touch-action:none;cursor:ew-resize}
 .hfader::before{content:"";position:absolute;top:16px;left:13px;right:13px;height:3px;border-radius:2px;background:var(--ink);opacity:.9}
-.hfader .cap{position:absolute;top:2px;width:26px;height:32px;margin-left:-13px;border-radius:5px;background:var(--ink);border:1px solid rgba(0,0,0,.5);
-  box-shadow:inset 0 -4px 0 var(--acc),0 2px 6px rgba(0,0,0,.4)}
-.hfader .cap::after{content:"";position:absolute;top:6px;bottom:9px;left:50%;width:2px;margin-left:-1px;border-radius:1px;background:var(--bg)}
+.hfader .cap{position:absolute;top:2px;width:26px;height:32px;margin-left:-13px;border-radius:5px;background:#fff;border:1px solid rgba(0,0,0,.25);
+  box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.hfader .cap::after{content:"";position:absolute;top:7px;bottom:7px;left:50%;width:2px;margin-left:-1px;border-radius:1px;background:#000}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1007,7 +1008,7 @@ function renderXF(){
     btn.querySelector("span").innerHTML=list.length?list.map(([s,i])=>`<i style="background:${col(i)}"></i>`).join(""):"–";
     btn.classList.toggle("live",side==="a"?S.xfade<0.5:S.xfade>0.5);
   });
-  xfader.style.opacity=S.sources.some(s=>s.xf!=="thru")?"1":"0.4";
+  xfader.classList.toggle("idle",!S.sources.some(s=>s.xf!=="thru"));
   if(popSide) renderPop();
 }
 
