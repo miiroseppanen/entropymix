@@ -22,7 +22,7 @@ PARAMS = {
     "entry_x": (-1, 1), "entry_y": (-1, 1), "bloom": (0, 1),
     "glide": (0, 120),
 }
-BOOL_PARAMS = ("mute", "cue", "entry", "everywhere")
+BOOL_PARAMS = ("mute", "cue", "entry", "everywhere", "spread_lr")
 GLIDED = ("x", "y", "width", "rotation", "spread")   # liukuvat Glide-ajassa (kohtaukset, Everywhere)
 DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
             "fader": -90.0, "trim": 0.0, "eq_low": 0.0, "eq_mid": 0.0,
@@ -62,6 +62,7 @@ class Source:
     xf: str = "thru"             # crossfader-puoli: thru / a / b
     # Everywhere: lähde soi koko alueella. Paikka säilyy, joten irrotus palaa siihen.
     everywhere: bool = False
+    spread_lr: bool = True       # stereo: L and R apart by Width in the Rotate direction; off = one point
     glide: float = 3.0           # siirtymäaika sekunteina (Everywhere, kohtaukset, tuplanapautus)
     # Ajonaikaiset (ei tallenneta kohtauksiin)
     phase: float = field(default=0.0, repr=False)
@@ -165,7 +166,7 @@ class Source:
         elif self.motion == "swing":      # heiluu vasen-oikea
             x = x + r * math.sin(ph)
         x, y = clamp_disk(clamp(x), clamp(y))
-        width, spread = self.g("width"), self.g("spread")
+        width, spread = (self.g("width") if self.spread_lr else 0.0), self.g("spread")
         if self.entry:
             t = self.entry_amount()
             ex, ey = clamp_disk(self.entry_x, self.entry_y)
@@ -196,7 +197,7 @@ class Source:
     SAVED = ("name", "x", "y", "width", "rotation", "spread", "fader", "mute",
              "trim", "eq_low", "eq_mid", "eq_high", "filter", "motion",
              "motion_speed", "motion_size", "entry", "entry_x", "entry_y", "bloom", "xf",
-             "everywhere", "glide")
+             "everywhere", "glide", "spread_lr")
 
     def to_scene(self) -> dict:
         return {k: getattr(self, k) for k in self.SAVED}

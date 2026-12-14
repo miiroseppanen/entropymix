@@ -1026,9 +1026,9 @@ function hexA(hex,a){ const h=hex.replace("#",""); if(h.length<6) return `rgba(2
 function effSpread(s){ if(!s.entry) return s.spread; return Math.max(s.spread,s.bloom)*dbToPos(s.fader)*(s.xf_gain??1); }
 // Kokotarttuma: stereo = R-piste (leveys + kierto), mono = kehän piste (spread).
 // Entry-tilassa tarttuma on kohdepallossa (täysi koko), muuten näkyvässä pallossa.
-let showHandle=true; try{ showHandle=localStorage.getItem("em-handle")!=="0"; }catch(e){}
 function sizeHandle(i){
-  const s=S.sources[i]; if(!s || s.everywhere || !showHandle) return null;
+  const s=S.sources[i]; if(!s || s.everywhere) return null;
+  if(s.channels.length===2 && s.spread_lr===false) return null;   // stereo spread off: nothing to hold
   const stereo=s.channels.length===2;
   const [cx,cy]=s.entry?diskc(s.x,s.y):s.eff;
   const rot=(s.motion==="spin"&&!s.entry)?effRot(s):s.rotation, a=rot*Math.PI/180;
@@ -1332,7 +1332,7 @@ function buildSourcePanel(){
     <div class="group" style="padding-top:4px"><div class="btns" style="display:flex;gap:6px">
       <button class="led cue" id="pcue" style="flex:1">${ic("headphones")}Cue</button><button class="led" id="pcenter" style="flex:1">${ic("orbit")}Everywhere</button>
       <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
-    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Show the size / rotation handle on the field">${ic("move")}Handle</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
+    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
     <div class="group"><div class="gh"><span class="t">Motion</span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
     <div class="group"><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
@@ -1355,7 +1355,8 @@ function buildSourcePanel(){
   }
   box.querySelector("#pcue").onclick=()=>queue(sel,"cue",!S.sources[sel].cue);
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
-  { const hb=box.querySelector("#phandle"); if(hb){ hb.classList.toggle("on",showHandle); hb.onclick=()=>{ showHandle=!showHandle; try{ localStorage.setItem("em-handle",showHandle?"1":"0"); }catch(e){} hb.classList.toggle("on",showHandle); draw(); }; } }
+  { const hb=box.querySelector("#phandle"), src=S.sources[sel]; if(hb){ const st=src.channels.length===2; hb.style.display=st?"":"none";
+      hb.classList.toggle("on",src.spread_lr!==false); hb.onclick=()=>queue(sel,"spread_lr",!(S.sources[sel].spread_lr!==false)); } }
   box.querySelector("#pcenter").onclick=()=>queue(sel,"everywhere",!S.sources[sel].everywhere);
   box.querySelectorAll("#pxf button").forEach(b=>b.onclick=()=>queue(sel,"xf",b.dataset.x));
   box.querySelector("#peqflat").onclick=()=>{ ["eq_low","eq_mid","eq_high","filter"].forEach(p=>queue(sel,p,0)); };
@@ -1384,6 +1385,7 @@ function renderSourcePanel(){
   if(s.mute) parts.unshift("Muted");
   const sum=box.querySelector("#pchsum"); sum.textContent=parts.length?parts.join(" · "):"flat"; sum.classList.toggle("on",parts.length>0);
   const r=Math.hypot(s.eff[0],s.eff[1]), az=(Math.atan2(s.eff[0],s.eff[1])*180/Math.PI+360)%360;
+  { const hb=box.querySelector("#phandle"); if(hb) hb.classList.toggle("on",s.spread_lr!==false); }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>b.classList.toggle("on",b.dataset.m===s.motion));
   box.querySelector("#pentry").classList.toggle("on",s.entry);

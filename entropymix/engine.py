@@ -801,9 +801,9 @@ class Engine:
         if param in STRIP_PARAMS:
             self._send_strip(s, param)
         if param in ("x", "y", "width", "rotation", "spread", "fader", "mute", "xf",
-                     "entry", "entry_x", "entry_y", "bloom", "everywhere"):
+                     "entry", "entry_x", "entry_y", "bloom", "everywhere", "spread_lr"):
             self._kick(s)
-        if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size",
+        if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size", "spread_lr",
                      "fader", "entry", "entry_x", "entry_y", "bloom"):
             s.tick(0)
         self._notify(sid, param, getattr(s, param), origin)
