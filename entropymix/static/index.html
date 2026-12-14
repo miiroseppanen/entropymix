@@ -376,6 +376,19 @@ function fromPx(px,py,disk){ const w=cv.width, m=w*PAD, s=(w-2*m)/2;
   if(disk){ const r=Math.hypot(x,y); if(r>1){ x/=r; y/=r; } }
   return [Math.max(-1,Math.min(1,x)), Math.max(-1,Math.min(1,y))]; }
 
+const gcv=document.createElement("canvas"), gctx=gcv.getContext("2d");
+let grainPat=null;
+function grain(){
+  if(grainPat) return grainPat;
+  const t=document.createElement("canvas"); t.width=t.height=160; const g=t.getContext("2d"), im=g.createImageData(160,160);
+  for(let i=0;i<im.data.length;i+=4){ const r=Math.random(); im.data[i+3]=Math.round(255*Math.pow(r,1.8)*0.6); }
+  g.putImageData(im,0,0); grainPat=gctx.createPattern(t,"repeat"); return grainPat;
+}
+function compositeGlow(){
+  const w=gcv.width; if(!w) return;
+  gctx.save(); gctx.globalCompositeOperation="destination-out"; gctx.fillStyle=grain(); gctx.fillRect(0,0,w,w); gctx.restore();
+  ctx.save(); ctx.globalAlpha=1; ctx.globalCompositeOperation="destination-over"; ctx.drawImage(gcv,0,0); ctx.restore();
+}
 function diskc(x,y){ const r=Math.hypot(x,y); return r>1?[x/r,y/r]:[x,y]; }
 function speakerLevel(src,k){ let pw=0; src.gains.forEach(gl=>pw+=(gl[k]||0)**2); return Math.sqrt(pw/Math.max(1,src.gains.length)); }
 
@@ -385,13 +398,14 @@ function draw(){
   const [cx0,cy0]=toPx(0,0);
   ctx.clearRect(0,0,w,w); ctx.textAlign="center";
   // rings
-  ctx.lineWidth=1*d; ctx.strokeStyle=theme.faint;
-  ctx.setLineDash([2*d,5*d]); [0.5].forEach(r=>{ ctx.beginPath(); ctx.arc(cx0,cy0,R*r,0,7); ctx.stroke(); }); ctx.setLineDash([]);
-  ctx.strokeStyle=theme.ink; ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
-  // degree ticks every 30°
-  for(let a=0;a<360;a+=30){ const t=a*Math.PI/180, r1=R, r2=R+(a%90===0?8:4)*d;
-    ctx.beginPath(); ctx.moveTo(cx0+Math.sin(t)*r1,cy0-Math.cos(t)*r1); ctx.lineTo(cx0+Math.sin(t)*r2,cy0-Math.cos(t)*r2); ctx.stroke(); }
-  ctx.beginPath(); ctx.moveTo(cx0-5*d,cy0); ctx.lineTo(cx0+5*d,cy0); ctx.moveTo(cx0,cy0-5*d); ctx.lineTo(cx0,cy0+5*d); ctx.stroke();
+  // panning area: only a faint hairline, the real listening area can be any shape
+  ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
+  ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
+  ctx.strokeStyle=hexA(theme.ink,0.25);
+  ctx.beginPath(); ctx.moveTo(cx0,cy0-R-2*d); ctx.lineTo(cx0,cy0-R+5*d); ctx.stroke();          // front
+  ctx.beginPath(); ctx.moveTo(cx0-4*d,cy0); ctx.lineTo(cx0+4*d,cy0); ctx.moveTo(cx0,cy0-4*d); ctx.lineTo(cx0,cy0+4*d); ctx.stroke();
+  // glow layer (drawn under everything at the end, with film grain)
+  if(gcv.width!==w){ gcv.width=w; gcv.height=w; } gctx.clearRect(0,0,w,w);
   document.getElementById("algo-cap").textContent=S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT";
 
   // speakers with level ring for the selected source
@@ -464,12 +478,12 @@ function draw(){
     // hehku: voimakkuus tason mukaan, koko levityksen mukaan (myös ilman levitystä pieni hehku ytimen ympärillä)
     if(lvl>0.01){ const hr=Math.max(rad,10*d)+eS*0.6*R+(10+16*lvl)*d;
       const gr=ctx.createRadialGradient(cx,cy,Math.max(1,Math.min(rad,8*d)),cx,cy,hr);
-      gr.addColorStop(0,hexA(c,(0.06+0.30*lvl)*alpha)); gr.addColorStop(1,hexA(c,0)); ctx.fillStyle=gr; ctx.globalAlpha=1;
-      ctx.beginPath(); ctx.arc(cx,cy,hr,0,7); ctx.fill(); ctx.globalAlpha=alpha; }
+      gr.addColorStop(0,hexA(c,(0.10+0.40*lvl)*alpha)); gr.addColorStop(0.55,hexA(c,(0.03+0.12*lvl)*alpha)); gr.addColorStop(1,hexA(c,0));
+      gctx.fillStyle=gr; gctx.beginPath(); gctx.arc(cx,cy,hr,0,7); gctx.fill(); }
     // kehä: paksuus ja peittävyys tason mukaan, hiljaisena haalea katkoviiva
     if(rad>2*d){
       if(silent){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([3*d,4*d]); }
-      else { ctx.fillStyle=hexA(c,0.04+0.14*lvl); ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill();
+      else { gctx.fillStyle=hexA(c,(0.05+0.16*lvl)*alpha); gctx.beginPath(); gctx.arc(cx,cy,rad,0,7); gctx.fill();
              ctx.strokeStyle=hexA(c,0.35+0.65*lvl); ctx.lineWidth=(0.8+1.6*lvl+(on?0.4:0))*d; }
       ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
     }
@@ -509,6 +523,7 @@ function draw(){
     const [ox,oy]=toPx(h.cx,h.cy); ctx.strokeStyle=theme.ink; ctx.lineWidth=1*d; ctx.setLineDash([1.5*d,3*d]);
     ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(hx,hy); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle=theme.ink; ctx.fillRect(hx-r,hy-r,2*r,2*r); ctx.fillStyle=col(sel); ctx.fillRect(hx-r+2.5*d,hy-r+2.5*d,2*r-5*d,2*r-5*d); } }
+  compositeGlow();
 }
 
 const MONO_R=0.5;   // monolähteen pallo: säde = spread × 0.5 kenttäyksikköä
