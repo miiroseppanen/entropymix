@@ -1,0 +1,135 @@
+"""Panorointi vapaasti sijoitetuille kaiuttimille.
+
+Koordinaatit: x = vasen(-1)..oikea(+1), y = taka(-1)..etu(+1).
+Kaikki menetelmät ovat equal-power: tasojen neliöiden summa on aina 1, joten
+kokonaisvoimakkuus ei muutu, kun ääni liikkuu tai kaiuttimia siirretään.
+
+DBAP (Distance-Based Amplitude Panning, Lossius ym. 2009)
+    Taso riippuu etäisyydestä jokaiseen kaiuttimeen: g_i ∝ 1 / d_i^a.
+    Ei kuuntelupistettä eikä "sweet spotia", toimii millä tahansa
+    sijoittelulla. Paras, kun yleisö on kaiuttimien keskellä ja liikkuu.
+    rolloff (dB): kuinka paljon taso laskee etäisyyden kaksinkertaistuessa.
+    blur: etäisyyksiin lisättävä vakio, joka pehmentää ääntä kaiuttimen
+    kohdalla (estää yhden kaiuttimen "pomppaamisen").
+
+VBAP (Vector-Based Amplitude Panning, Pulkki 1997), 2D
+    Ääni panoroidaan kuuntelupisteestä katsottuna kahden vierekkäisen
+    kaiuttimen väliin. Etäisyys keskipisteestä levittää ääntä: keskellä
+    kuuluu kaikista kaiuttimista.
+"""
+from __future__ import annotations
+
+import math
+from typing import Sequence
+
+ALGOS = ("dbap", "vbap")
+
+
+def clamp(v: float, lo: float = -1.0, hi: float = 1.0) -> float:
+    return lo if v < lo else hi if v > hi else v
+
+
+def clamp_disk(x: float, y: float, r: float = 1.0) -> tuple[float, float]:
+    """Pitää pisteen kehän (yksikköympyrän) sisällä."""
+    d = math.hypot(x, y)
+    return (x, y) if d <= r else (x * r / d, y * r / d)
+
+
+def _normalize(g: list[float]) -> list[float]:
+    p = math.sqrt(sum(v * v for v in g))
+    return [v / p for v in g] if p > 1e-12 else [1 / math.sqrt(len(g))] * len(g)
+
+
+def _apply_spread(g: list[float], spread: float) -> list[float]:
+    """Sekoittaa tehoja tasaisen jakauman kanssa (0 = ennallaan, 1 = tasainen)."""
+    s = clamp(spread, 0.0, 1.0)
+    if s <= 0:
+        return g
+    n = len(g)
+    return [math.sqrt((1 - s) * v * v + s / n) for v in g]
+
+
+def dbap(x: float, y: float, speakers: Sequence[tuple[float, float]],
+         rolloff_db: float = 6.0, blur: float = 0.2) -> list[float]:
+    a = max(0.1, rolloff_db) / (20 * math.log10(2))
+    b2 = max(1e-4, blur) ** 2
+    g = [1.0 / ((x - sx) ** 2 + (y - sy) ** 2 + b2) ** (a / 2) for sx, sy in speakers]
+    return _normalize(g)
+
+
+def vbap(x: float, y: float, speakers: Sequence[tuple[float, float]],
+         center: tuple[float, float] = (0.0, 0.0), focus: float = 0.35) -> list[float]:
+    n = len(speakers)
+    cx, cy = center
+    dx, dy = x - cx, y - cy
+    r = math.hypot(dx, dy)
+    if n == 1:
+        return [1.0]
+    g = [0.0] * n
+    if r > 1e-6:
+        # Kaiuttimien suunnat kuuntelupisteestä, kulman mukaan järjestettynä
+        ang = [(math.atan2(sy - cy, sx - cx), i) for i, (sx, sy) in enumerate(speakers)]
+        ang.sort()
+        th = math.atan2(dy, dx)
+        done = False
+        for k in range(n):
+            a1, i1 = ang[k]
+            a2, i2 = ang[(k + 1) % n]
+            span = (a2 - a1) % (2 * math.pi) or 2 * math.pi
+            off = (th - a1) % (2 * math.pi)
+            if off <= span + 1e-9:
+                if span >= math.pi - 1e-6:
+                    # Aukko vähintään 180°: ei kunnollista paria (esim. kaikki kaiuttimet
+                    # edessä). Panoroidaan kulman suhteessa reunakaiuttimien välillä.
+                    t = off / span
+                    g[i1], g[i2] = math.cos(t * math.pi / 2), math.sin(t * math.pi / 2)
+                else:
+                    # Ratkaistaan p = g1*l1 + g2*l2
+                    l1 = (math.cos(a1), math.sin(a1))
+                    l2 = (math.cos(a2), math.sin(a2))
+                    det = l1[0] * l2[1] - l1[1] * l2[0]
+                    p = (math.cos(th), math.sin(th))
+                    g1 = (p[0] * l2[1] - p[1] * l2[0]) / det
+                    g2 = (l1[0] * p[1] - l1[1] * p[0]) / det
+                    g[i1], g[i2] = max(0.0, g1), max(0.0, g2)
+                done = True
+                break
+        if not done:
+            g[ang[0][1]] = 1.0
+        g = _normalize(g)
+    else:
+        g = [1 / math.sqrt(n)] * n
+    # Lähellä kuuntelupistettä ääni levittyy kaikkiin kaiuttimiin
+    return _apply_spread(g, 1 - min(1.0, r / max(1e-3, focus)))
+
+
+def gains(x: float, y: float, speakers: Sequence[tuple[float, float]],
+          algo: str = "dbap", rolloff_db: float = 6.0, blur: float = 0.2,
+          spread: float = 0.0, center: tuple[float, float] = (0.0, 0.0)) -> list[float]:
+    """Lineaariset tasot jokaiselle kaiuttimelle (samassa järjestyksessä)."""
+    if not speakers:
+        return []
+    if algo == "vbap":
+        g = vbap(x, y, speakers, center)
+    else:
+        g = dbap(x, y, speakers, rolloff_db, blur)
+    return _apply_spread(g, spread)
+
+
+def stereo_points(cx: float, cy: float, width: float, rotation_deg: float):
+    """Stereolähteen vasen ja oikea puolisko tilassa."""
+    a = math.radians(rotation_deg)
+    dx, dy = width * math.cos(a), -width * math.sin(a)
+    return clamp_disk(cx - dx, cy - dy), clamp_disk(cx + dx, cy + dy)
+
+
+# Valmiit asettelut: (nimi, väylä, x, y)
+PRESETS = {
+    "square": [("FL", 1, -0.707, 0.707), ("FR", 2, 0.707, 0.707), ("RL", 3, -0.707, -0.707), ("RR", 4, 0.707, -0.707)],
+    "diamond": [("F", 1, 0, 1), ("R", 2, 1, 0), ("B", 3, 0, -1), ("L", 4, -1, 0)],
+    "stereo_rear": [(n, b, round(math.sin(math.radians(a)), 3), round(math.cos(math.radians(a)), 3)) for n, b, a in (("FL", 1, -30), ("FR", 2, 30), ("RL", 3, -150), ("RR", 4, 150))],
+    "hexagon": [(f"S{i + 1}", i + 1, round(math.sin(math.radians(i * 60 - 30)), 3),
+                     round(math.cos(math.radians(i * 60 - 30)), 3)) for i in range(6)],
+    "five": [(n, b, round(math.sin(math.radians(a)), 3), round(math.cos(math.radians(a)), 3))
+              for n, b, a in (("L", 1, -40), ("C", 2, 0), ("R", 3, 40), ("RR", 4, 140), ("RL", 5, -140))],
+}

@@ -1,0 +1,531 @@
+"""Ohjauslogiikka: pitää tilan, laskee lähetystasot ja puhuu XR18:lle.
+
+XR18 tekee kaiken äänenkäsittelyn. Jos tämä ohjelma kaatuu, ääni jatkuu
+viimeisillä arvoilla.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import math
+import re
+from pathlib import Path
+from typing import Callable
+
+from . import xair as X
+from .model import Source
+from . import spatial
+from .spatial import PRESETS, ALGOS
+
+log = logging.getLogger("engine")
+
+TICK_HZ = 30
+STRIP_PARAMS = {"fader", "mute", "cue", "trim", "eq_low", "eq_mid", "eq_high", "filter"}
+RE_CH = re.compile(r"^/ch/(\d\d)/mix/(fader|on)$")
+RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
+RE_BUS = re.compile(r"^/bus/(\d)/mix/fader$")
+
+# EQ-kaistat: 1 = basso (hylly), 2 = keski (PEQ), 3 = disku (hylly), 4 = DJ-suodin
+EQ_LOW_HZ, EQ_MID_HZ, EQ_HIGH_HZ = 100.0, 1000.0, 8000.0
+FILTER_LP_MIN_HZ, FILTER_HP_MAX_HZ = 150.0, 5000.0
+
+
+class Engine:
+    def __init__(self, cfg: dict, scenes_path: Path):
+        xc = cfg.get("xr18", {})
+        self.xair = X.XAir(xc.get("ip", "192.168.1.1"), int(xc.get("port", 10024)))
+        bc = cfg.get("buses", {})
+        self.sub_bus: int | None = bc.get("sub", 5) or None
+        # Kaiuttimet: [[speaker]]-taulukot tai vanha speakers = [1,2,3,4] (neliö)
+        if cfg.get("speaker"):
+            self.speakers = [dict(name=str(sp.get("name", f"S{sp['bus']}")), bus=int(sp["bus"]),
+                                  x=float(sp.get("x", 0)), y=float(sp.get("y", 0)))
+                             for sp in cfg["speaker"]]
+        else:
+            buses = bc.get("speakers", [1, 2, 3, 4])
+            self.speakers = [dict(name=n, bus=b, x=float(x), y=float(y))
+                             for (n, _, x, y), b in zip(PRESETS["square"], buses)]
+        pc = cfg.get("panning", {})
+        self.pan = {"algo": pc.get("algo", "dbap"), "rolloff": float(pc.get("rolloff_db", 6.0)),
+                    "blur": float(pc.get("blur", 0.2))}
+        self.layout_path = scenes_path.parent / "layout.json"
+        self._load_layout()
+        self._layout_save_handle = None
+        self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
+        self.assign_lr: bool = bool(bc.get("assign_lr", False))
+        self.master: float = float(bc.get("master_db", 0.0))
+        self.xfade: float = 0.5          # 0 = A, 1 = B
+        self.xf_curve: str = "smooth"
+        self.sources: list[Source] = []
+        for i, s in enumerate(cfg.get("source", [])):
+            src = Source(id=i, name=s["name"], channels=list(s["channels"]),
+                         headamp=bool(s.get("headamp", False)))
+            for k, v in s.items():
+                if k not in ("name", "channels", "headamp"):
+                    src.set(k, v)
+            src.tick(0)
+            self.sources.append(src)
+        self.setup_path = scenes_path.parent / "inputs.json"
+        self._load_inputs()
+        self.scenes_path = scenes_path
+        self.scenes: dict[str, dict] = self._load_scenes()
+        self._sent: dict[str, float] = {}
+        self._was_connected = False
+        self.listeners: list[Callable[[int | None, str, object], None]] = []
+        self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
+
+    # ------------------------------------------------------------- tulot
+    MAX_SOURCES = 8
+
+    def _load_inputs(self):
+        """inputs.json (selaimen Setup-näkymässä muokattu) ohittaa config.toml:n lähteet."""
+        try:
+            data = json.loads(self.setup_path.read_text())
+            new = []
+            for i, d in enumerate(data["sources"][: self.MAX_SOURCES]):
+                chs = [int(c) for c in d["channels"]][:2]
+                src = Source(id=i, name=str(d["name"])[:16], channels=chs,
+                             headamp=all(c <= 16 for c in chs) and bool(d.get("headamp", True)))
+                src.tick(0)
+                new.append(src)
+            if new:
+                self.sources = new
+                log.info("Tulot ladattu: %s", self.setup_path.name)
+        except (FileNotFoundError, KeyError, ValueError, TypeError):
+            pass
+
+    def _save_inputs(self):
+        self.setup_path.write_text(json.dumps(
+            {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp}
+                         for s in self.sources]}, indent=2, ensure_ascii=False))
+
+    def _inputs_changed(self):
+        for i, s in enumerate(self.sources):
+            s.id = i
+        self._save_inputs()
+        self.version += 1
+        self._notify(None, "sources", None, "ui")
+
+    def used_channels(self, skip: Source | None = None) -> set[int]:
+        return {c for s in self.sources if s is not skip for c in s.channels}
+
+    def _silence_channels(self, chans):
+        """Poistettujen tai vaihdettujen kanavien lähetykset kaiuttimiin ja subiin nollaan."""
+        buses = list(self.speaker_buses) + ([self.sub_bus] if self.sub_bus else [])
+        for ch in chans:
+            for bus in buses:
+                addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
+                self.xair.send(addr, 0.0)
+                self._sent.pop(addr, None)
+
+    def add_source(self, stereo: bool = True):
+        if len(self.sources) >= self.MAX_SOURCES:
+            return
+        used = self.used_channels()
+        chans = None
+        if stereo:
+            for a in range(1, 18, 2):
+                if a not in used and a + 1 not in used:
+                    chans = [a, a + 1]
+                    break
+        if chans is None:
+            free = [c for c in range(1, 19) if c not in used]
+            if not free:
+                return
+            chans = [free[0]]
+        src = Source(id=len(self.sources), name=f"Input {len(self.sources) + 1}", channels=chans,
+                     headamp=all(c <= 16 for c in chans))
+        src.tick(0)
+        self.sources.append(src)
+        if self.xair.connected:
+            self._setup_source(src)
+        self._inputs_changed()
+
+    def remove_source(self, idx: int):
+        if 0 <= idx < len(self.sources) and len(self.sources) > 1:
+            self._silence_channels(self.sources.pop(idx).channels)
+            self._inputs_changed()
+
+    def edit_source(self, idx: int, name: str | None = None, channels: list | None = None):
+        s = self.source(idx)
+        if not s:
+            return
+        if name is not None and str(name).strip():
+            s.name = str(name).strip()[:16]
+        if channels is not None:
+            chs = [int(c) for c in channels][:2]
+            ok = (1 <= len(chs) <= 2 and all(1 <= c <= 18 for c in chs)
+                  and len(set(chs)) == len(chs) and not (set(chs) & self.used_channels(skip=s)))
+            if ok and chs != s.channels:
+                self._silence_channels(s.channels)
+                s.channels = chs
+                s.headamp = all(c <= 16 for c in chs)
+                s.tick(0)
+                if self.xair.connected:
+                    self._setup_source(s)
+        self._inputs_changed()
+
+    @property
+    def speaker_buses(self) -> list[int]:
+        return [sp["bus"] for sp in self.speakers]
+
+    # ------------------------------------------------------------- kaiuttimet
+    def _load_layout(self):
+        """layout.json (selaimessa muokattu asettelu) ohittaa config.toml:n."""
+        try:
+            data = json.loads(self.layout_path.read_text())
+            self.speakers = [dict(name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
+                                  y=float(sp["y"])) for sp in data["speakers"]]
+            self.pan.update({k: v for k, v in data.get("pan", {}).items() if k in self.pan})
+            log.info("Kaiutinasettelu ladattu: %s", self.layout_path.name)
+        except (FileNotFoundError, KeyError, ValueError, TypeError):
+            pass
+
+    def _layout_changed(self, save: bool = True):
+        self.version += 1
+        self._notify(None, "layout", None, "ui")
+        if save:
+            loop = asyncio.get_event_loop()
+            if self._layout_save_handle:
+                self._layout_save_handle.cancel()
+            self._layout_save_handle = loop.call_later(1.0, self._save_layout)
+
+    def _save_layout(self):
+        self.layout_path.write_text(json.dumps({"speakers": self.speakers, "pan": self.pan},
+                                               indent=2, ensure_ascii=False))
+
+    def free_buses(self) -> list[int]:
+        used = set(self.speaker_buses) | ({self.sub_bus} if self.sub_bus else set())
+        return [b for b in range(1, 7) if b not in used]
+
+    def _silence_bus(self, bus: int):
+        """Kun kaiutin poistetaan tai vaihtaa väylää, vanhan väylän lähetykset nollaan."""
+        for s in self.sources:
+            for ch in s.channels:
+                addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
+                self.xair.send(addr, 0.0)
+                self._sent.pop(addr, None)
+
+    def move_speaker(self, idx: int, x: float, y: float):
+        if 0 <= idx < len(self.speakers):
+            sp = self.speakers[idx]
+            sp["x"], sp["y"] = round(spatial.clamp(float(x)), 3), round(spatial.clamp(float(y)), 3)
+            self._layout_changed()
+
+    def edit_speaker(self, idx: int, name: str | None = None, bus: int | None = None):
+        if not 0 <= idx < len(self.speakers):
+            return
+        sp = self.speakers[idx]
+        if name is not None:
+            sp["name"] = str(name)[:8] or sp["name"]
+        if bus is not None and int(bus) != sp["bus"] and int(bus) in self.free_buses():
+            self._silence_bus(sp["bus"])
+            sp["bus"] = int(bus)
+            self._send_master()
+        self._layout_changed()
+
+    def add_speaker(self, x: float = 0.0, y: float = 0.0):
+        free = self.free_buses()
+        if not free:
+            return
+        b = free[0]
+        self.speakers.append(dict(name=f"S{b}", bus=b, x=float(x), y=float(y)))
+        self._send_master()
+        self._layout_changed()
+
+    def remove_speaker(self, idx: int):
+        if 0 <= idx < len(self.speakers) and len(self.speakers) > 1:
+            self._silence_bus(self.speakers.pop(idx)["bus"])
+            self._layout_changed()
+
+    def apply_preset(self, name: str):
+        """Valmis asettelu. Väylät jaetaan järjestyksessä vapaista (subin väylä ohitetaan)."""
+        preset = PRESETS.get(name)
+        if not preset:
+            return
+        allowed = [b for b in range(1, 7) if b != self.sub_bus]
+        if len(preset) > len(allowed):
+            log.warning("Asettelussa %s on %d kaiutinta, väyliä vapaana %d (subi AUX %s). "
+                        "Viimeiset jäävät pois.", name, len(preset), len(allowed), self.sub_bus)
+        new = [dict(name=n, bus=b, x=float(x), y=float(y))
+               for (n, _, x, y), b in zip(preset, allowed)]
+        for old in set(self.speaker_buses) - {sp["bus"] for sp in new}:
+            self._silence_bus(old)
+        self.speakers = new
+        self._sent.clear()
+        self._send_master()
+        self._layout_changed()
+
+    def set_pan(self, param: str, value):
+        if param == "algo" and value in ALGOS:
+            self.pan["algo"] = value
+        elif param == "rolloff":
+            self.pan["rolloff"] = min(18.0, max(1.0, float(value)))
+        elif param == "blur":
+            self.pan["blur"] = min(1.0, max(0.01, float(value)))
+        else:
+            return
+        self._layout_changed()
+
+    def source_gains(self, s: Source) -> list[list[float]]:
+        pts = [(sp["x"], sp["y"]) for sp in self.speakers]
+        return [spatial.gains(x, y, pts, self.pan["algo"], self.pan["rolloff"],
+                              self.pan["blur"], s.eff_spread) for x, y in s.points()]
+
+    # ------------------------------------------------------------------ apu
+    def source(self, sid: int) -> Source | None:
+        return self.sources[sid] if 0 <= sid < len(self.sources) else None
+
+    def _source_by_channel(self, ch: int) -> Source | None:
+        for s in self.sources:
+            if s.channels and s.channels[0] == ch:
+                return s
+        return None
+
+    def _notify(self, sid, param, value, origin):
+        self.version += 1
+        for fn in self.listeners:
+            try:
+                fn(sid, param, value, origin)
+            except Exception:
+                log.exception("Kuuntelijavirhe")
+
+    # --------------------------------------------------------------- käynnistys
+    async def start(self):
+        self.xair.on_message = self._on_osc
+        await self.xair.start()
+        asyncio.create_task(self._loop())
+
+    def _setup_mixer(self):
+        """Kanavien perusasetukset. Ajetaan aina, kun yhteys syntyy."""
+        log.info("XR18 löytyi – asetetaan EQ, reititys ja väylät")
+        self._sent.clear()
+        for s in self.sources:
+            self._setup_source(s)
+        self._send_master()
+
+    def _setup_source(self, s: Source):
+        if True:
+            for ch in s.channels:
+                p = f"/ch/{ch:02d}"
+                self.xair.send(f"{p}/eq/on", 1)
+                for band, typ, hz in ((1, X.EQ_LSHV, EQ_LOW_HZ), (2, X.EQ_PEQ, EQ_MID_HZ),
+                                      (3, X.EQ_HSHV, EQ_HIGH_HZ)):
+                    self.xair.send(f"{p}/eq/{band}/type", typ)
+                    self.xair.send(f"{p}/eq/{band}/f", X.hz_to_eqf(hz))
+                    self.xair.send(f"{p}/eq/{band}/q", X.q_to_float(0.7))
+                self.xair.send(f"{p}/mix/lr", int(self.assign_lr))
+                # Kysytään nykyinen faderi ja mute, jotta ohjelma omaksuu mikserin tilan
+                self.xair.send(f"{p}/mix/fader")
+                self.xair.send(f"{p}/mix/on")
+            for param in ("trim", "eq_low", "eq_mid", "eq_high", "filter", "cue"):
+                self._send_strip(s, param, force=True)
+
+    # ------------------------------------------------------------- muutokset
+    def set_param(self, sid: int, param: str, value, origin: str = "ui"):
+        s = self.source(sid)
+        if not s or not s.set(param, value):
+            return
+        if param in STRIP_PARAMS:
+            self._send_strip(s, param)
+        if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size",
+                     "fader", "entry", "entry_x", "entry_y", "bloom"):
+            s.tick(0)
+        self._notify(sid, param, getattr(s, param), origin)
+
+    # ------------------------------------------------------------- crossfader
+    XF_CURVES = ("smooth", "dipless", "cut")
+
+    def xf_gain(self, s: Source) -> float:
+        """Crossfaderin vahvistus lähteelle (lineaarinen 0..1)."""
+        if s.xf == "thru":
+            return 1.0
+        x = self.xfade if s.xf == "a" else 1.0 - self.xfade   # 0 = oma puoli täysillä
+        if self.xf_curve == "cut":                  # lähes kytkin, lyhyt häivytys reunassa
+            return 1.0 if x < 0.92 else max(0.0, (1.0 - x) / 0.08)
+        if self.xf_curve == "dipless":              # täysillä keskelle asti, sitten tasatehopudotus
+            return 1.0 if x <= 0.5 else math.cos((x - 0.5) * math.pi)
+        return math.cos(x * math.pi / 2)            # smooth: tasainen teho, keskellä −3 dB
+
+    def set_xfade(self, v: float, origin: str = "ui"):
+        v = min(1.0, max(0.0, float(v)))
+        if v == self.xfade:
+            return
+        self.xfade = v
+        self._notify(None, "xfade", v, origin)
+
+    def set_xf_curve(self, c: str):
+        if c in self.XF_CURVES and c != self.xf_curve:
+            self.xf_curve = c
+            self._notify(None, "xf_curve", c, "ui")
+
+    def set_master(self, db: float, origin: str = "ui"):
+        db = min(10.0, max(-90.0, float(db)))
+        if db == self.master:
+            return
+        self.master = db
+        self._send_master()
+        self._notify(None, "master", db, origin)
+
+    def _send_master(self):
+        for b in self.speaker_buses:
+            self.xair.send(f"/bus/{b}/mix/fader", X.db_to_fader(self.master))
+        if self.sub_bus:
+            self.xair.send(f"/bus/{self.sub_bus}/mix/fader",
+                           X.db_to_fader(self.master + self.sub_trim))
+
+    def _send_strip(self, s: Source, param: str, force: bool = False):
+        for ch in s.channels:
+            p = f"/ch/{ch:02d}"
+            if param == "fader":
+                self.xair.send(f"{p}/mix/fader", X.db_to_fader(s.fader))
+            elif param == "mute":
+                self.xair.send(f"{p}/mix/on", int(not s.mute))
+            elif param == "cue":
+                self.xair.send(f"/-stat/solosw/{ch:02d}", int(s.cue))
+            elif param == "trim" and s.headamp:
+                self.xair.send(f"/headamp/{ch:02d}/gain", X.headamp_db_to_float(s.trim))
+            elif param in ("eq_low", "eq_mid", "eq_high"):
+                band = {"eq_low": 1, "eq_mid": 2, "eq_high": 3}[param]
+                self.xair.send(f"{p}/eq/{band}/g", X.eqgain_to_float(getattr(s, param)))
+            elif param == "filter":
+                typ, hz = filter_to_eq(s.filter)
+                key = f"{p}/eq/4/type"
+                if force or self._sent.get(key) != typ:
+                    self.xair.send(key, typ)
+                    self._sent[key] = typ
+                self.xair.send(f"{p}/eq/4/f", X.hz_to_eqf(hz))
+
+    # ------------------------------------------------------- XR18:n palaute
+    def _on_osc(self, addr: str, args: list):
+        if not args:
+            return
+        m = RE_CH.match(addr)
+        if m:
+            s = self._source_by_channel(int(m.group(1)))
+            if not s:
+                return
+            if m.group(2) == "fader":
+                db = X.fader_to_db(float(args[0]))
+                db = -90.0 if math.isinf(db) else round(db, 1)
+                if s.set("fader", db):
+                    s.tick(0)
+                    self._notify(s.id, "fader", s.fader, "xr18")
+            else:
+                if s.set("mute", not int(args[0])):
+                    self._notify(s.id, "mute", s.mute, "xr18")
+            return
+        m = RE_SOLO.match(addr)
+        if m:
+            s = self._source_by_channel(int(m.group(1)))
+            if s and s.set("cue", bool(int(args[0]))):
+                self._notify(s.id, "cue", s.cue, "xr18")
+            return
+        m = RE_BUS.match(addr)
+        if m and self.speaker_buses and int(m.group(1)) == self.speaker_buses[0]:
+            db = X.fader_to_db(float(args[0]))
+            db = -90.0 if math.isinf(db) else round(db, 1)
+            if db != self.master:
+                self.master = db
+                self._notify(None, "master", db, "xr18")
+
+    # --------------------------------------------------------- pääsilmukka
+    async def _loop(self):
+        loop = asyncio.get_running_loop()
+        last = loop.time()
+        while True:
+            await asyncio.sleep(1 / TICK_HZ)
+            now = loop.time()
+            dt, last = now - last, now
+            conn = self.xair.connected
+            if conn and not self._was_connected:
+                self._setup_mixer()
+            self._was_connected = conn
+            changed = False
+            for s in self.sources:
+                g = self.xf_gain(s)
+                if abs(g - s.xf_gain) > 1e-6:
+                    s.xf_gain = g
+                    changed = True
+                    if s.entry:
+                        s.tick(0)
+                if s.motion != "off" or s.entry:
+                    before = s.eff_state()
+                    s.tick(dt)
+                    changed |= s.eff_state() != before
+                self._send_spatial(s)
+            if changed:
+                self.version += 1
+
+    def _send_spatial(self, s: Source):
+        xg = s.xf_gain
+        for ch, gains in zip(s.channels, self.source_gains(s)):
+            if self.sub_bus:   # subi seuraa crossfaderia
+                addr = f"/ch/{ch:02d}/mix/{self.sub_bus:02d}/level"
+                val = X.quantize_fader(X.db_to_fader(X.gain_to_db(xg)))
+                if self._sent.get(addr) != val:
+                    self.xair.send(addr, val)
+                    self._sent[addr] = val
+            for bus, g in zip(self.speaker_buses, (g * xg for g in gains)):
+                addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
+                val = X.quantize_fader(X.db_to_fader(X.gain_to_db(g)))
+                if self._sent.get(addr) != val:
+                    self.xair.send(addr, val)
+                    self._sent[addr] = val
+
+    # ------------------------------------------------------------- kohtaukset
+    def _load_scenes(self) -> dict:
+        try:
+            return json.loads(self.scenes_path.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def save_scene(self, name: str):
+        name = name.strip()[:32] or "kohtaus"
+        self.scenes[name] = {"master": self.master,
+                             "sources": [s.to_scene() for s in self.sources]}
+        self.scenes_path.write_text(json.dumps(self.scenes, indent=2, ensure_ascii=False))
+        self._notify(None, "scenes", list(self.scenes), "ui")
+
+    def load_scene(self, name: str, include_levels: bool = False):
+        """Lataa sijainnit ja liikkeet. Tasot (faderi, mute) vain pyydettäessä,
+        ettei kohtauksen vaihto keikalla yllätä äänenvoimakkuudella."""
+        sc = self.scenes.get(name)
+        if not sc:
+            return
+        skip = set() if include_levels else {"fader", "mute", "trim"}
+        for s, data in zip(self.sources, sc.get("sources", [])):
+            for k, v in data.items():
+                if k not in skip:
+                    self.set_param(s.id, k, v, origin="scene")
+        if include_levels:
+            self.set_master(sc.get("master", self.master), origin="scene")
+
+    def delete_scene(self, name: str):
+        if self.scenes.pop(name, None) is not None:
+            self.scenes_path.write_text(json.dumps(self.scenes, indent=2, ensure_ascii=False))
+            self._notify(None, "scenes", list(self.scenes), "ui")
+
+    def state(self) -> dict:
+        return {"type": "state", "connected": self.xair.connected,
+                "master": self.master, "scenes": list(self.scenes),
+                "xfade": self.xfade, "xf_curve": self.xf_curve,
+                "speakers": self.speakers, "pan": self.pan, "free_buses": self.free_buses(),
+                "sub_bus": self.sub_bus, "max_sources": self.MAX_SOURCES,
+                "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
+                                                   for gl in self.source_gains(s)])
+                            for s in self.sources]}
+
+
+def filter_to_eq(v: float) -> tuple[int, float]:
+    """DJ-suodin yhdellä säätimellä EQ-kaistalle 4.
+
+    Keskellä High Cut 20 kHz:ssä (käytännössä ohi). Vasemmalle alipäästö
+    laskee 150 Hz:iin, oikealle ylipäästö nousee 5 kHz:iin. Tyyppi vaihtuu vain
+    keskikohdan ohi kuljettaessa, jolloin taajuus on ääripäässä eikä vaihto kuulu.
+    """
+    a = abs(v)
+    if v <= 0.0:
+        return X.EQ_HCUT, 20000.0 * (FILTER_LP_MIN_HZ / 20000.0) ** (a ** 0.8)
+    return X.EQ_LCUT, 20.0 * (FILTER_HP_MAX_HZ / 20.0) ** (a ** 0.8)

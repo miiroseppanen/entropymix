@@ -1,0 +1,89 @@
+# Tilamikseri QM-4 – asetukset
+
+[xr18]
+ip = "192.168.1.1"     # XR18:n oma WiFi-tukiasema käyttää tätä. Kaapelilla/reitittimellä: tarkista X-Air Editistä.
+port = 10024
+
+[buses]
+sub = 5                 # subin väylä (kaikkien kanavien summa). 0 = ei subia.
+sub_trim_db = 0.0       # subin taso suhteessa masteriin
+master_db = 0.0
+assign_lr = false       # viedäänkö kanavat myös Main LR:ään
+
+# Kaiuttimet: väylä (aux 1–6, ei subin väylää) ja sijainti kentällä.
+# x: -1 vasen .. +1 oikea, y: -1 taka .. +1 etu. Kehä (yksikköympyrä) on kuuntelualue;
+# kaiuttimet voivat olla myös sen ulkopuolella neliön nurkissa. Selaimen Kaiuttimet-tilassa
+# tehdyt muutokset tallentuvat layout.json-tiedostoon, joka ohittaa nämä.
+[[speaker]]
+name = "FL"
+bus = 1
+x = -0.707
+y = 0.707
+
+[[speaker]]
+name = "FR"
+bus = 2
+x = 0.707
+y = 0.707
+
+[[speaker]]
+name = "RL"
+bus = 3
+x = -0.707
+y = -0.707
+
+[[speaker]]
+name = "RR"
+bus = 4
+x = 0.707
+y = -0.707
+
+[panning]
+algo = "dbap"      # "dbap" = etäisyyden mukaan (yleisö keskellä), "vbap" = suunta keskipisteestä
+rolloff_db = 6.0   # DBAP: vaimennus etäisyyden kaksinkertaistuessa
+blur = 0.2         # DBAP: pehmentää ääntä aivan kaiuttimen kohdalla
+
+[web]
+port = 8080
+
+[xtouch]
+enabled = true
+port_match = "X-Touch"  # MIDI-portin nimen osa
+
+# Lähteet. channels = XR18:n kanavat (stereo: kaksi, mono: yksi).
+# headamp = true: trim säätää XR18:n esivahvistinta (vain analogiatulot 1–16).
+# Muut kentät ovat aloitusarvoja: x, y, width, rotation, spread, motion ...
+
+[[source]]
+name = "Deck A"
+channels = [1, 2]
+headamp = true
+x = -0.5
+y = 0.5
+
+[[source]]
+name = "Deck B"
+channels = [3, 4]
+headamp = true
+x = 0.5
+y = 0.5
+
+[[source]]
+name = "Deck C"
+channels = [5, 6]
+headamp = true
+x = -0.5
+y = -0.5
+
+[[source]]
+name = "Deck D"
+channels = [7, 8]
+headamp = true
+x = 0.5
+y = -0.5
+
+[[source]]
+name = "Artisti"
+channels = [9, 10]
+headamp = true
+width = 1.0

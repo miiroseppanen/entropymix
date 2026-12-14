@@ -1,0 +1,38 @@
+"""Käynnistys:  python -m quadmix [config.toml]"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import sys
+import tomllib
+from pathlib import Path
+
+from .engine import Engine
+from .web import WebUI
+from .xtouch import XTouch
+
+
+async def main(cfg_path: Path):
+    cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+    engine = Engine(cfg, scenes_path=cfg_path.parent / "scenes.json")
+    await engine.start()
+    await WebUI(engine, int(cfg.get("web", {}).get("port", 8080))).start()
+    xt = cfg.get("xtouch", {})
+    if xt.get("enabled", True):
+        await XTouch(engine, xt.get("port_match", "X-Touch")).start()
+    logging.info("XR18: %s:%s", engine.xair.ip, engine.xair.port)
+    await asyncio.Event().wait()
+
+
+def run():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s",
+                        datefmt="%H:%M:%S")
+    path = Path(sys.argv[1] if len(sys.argv) > 1 else "config.toml")
+    try:
+        asyncio.run(main(path))
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    run()

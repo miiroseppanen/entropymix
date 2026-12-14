@@ -1,0 +1,10 @@
+# Ajonaikaiset tilatiedostot (keikkapaikkakohtaiset)
+layout.json
+scenes.json
+inputs.json
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.DS_Store

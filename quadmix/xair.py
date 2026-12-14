@@ -1,0 +1,156 @@
+"""XR18 / X-Air -yhteys OSC:llä sekä arvomuunnokset.
+
+Yksi UDP-soketti sekä lähettää että vastaanottaa: XR18 vastaa siihen
+porttiin, josta viesti tuli. Tilaus /xremote uusitaan 8 s välein, jolloin
+XR18 kertoo muutoksista (faderit, mutet) myös muilta ohjaimilta.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import math
+from typing import Callable
+
+from pythonosc.osc_message import OscMessage
+from pythonosc.osc_bundle import OscBundle
+from pythonosc.osc_message_builder import OscMessageBuilder
+
+log = logging.getLogger("xair")
+
+# ---------------------------------------------------------------------------
+# Arvomuunnokset (Behringer X32/X-Air -lait)
+# ---------------------------------------------------------------------------
+
+def db_to_fader(db: float) -> float:
+    """dB -> X-Airin fader-/lähetysarvo 0..1 (0.75 = 0 dB, 1.0 = +10 dB)."""
+    if db is None or db <= -90 or math.isinf(db):
+        return 0.0
+    if db < -60:
+        f = (db + 90) / 480
+    elif db < -30:
+        f = (db + 70) / 160
+    elif db < -10:
+        f = (db + 50) / 80
+    else:
+        f = (db + 30) / 40
+    return min(1.0, max(0.0, f))
+
+
+def fader_to_db(f: float) -> float:
+    if f <= 0:
+        return -math.inf
+    if f < 0.0625:
+        return f * 480 - 90
+    if f < 0.25:
+        return f * 160 - 70
+    if f < 0.5:
+        return f * 80 - 50
+    return f * 40 - 30
+
+
+def gain_to_db(g: float) -> float:
+    return -math.inf if g <= 1e-6 else 20 * math.log10(g)
+
+
+def quantize_fader(f: float) -> float:
+    """XR18:n tasoissa on 1024 askelta; pyöristys estää turhat lähetykset."""
+    return round(f * 1023) / 1023
+
+
+def hz_to_eqf(hz: float) -> float:
+    """20 Hz..20 kHz logaritmisesti -> 0..1."""
+    hz = min(20000.0, max(20.0, hz))
+    return math.log(hz / 20) / math.log(1000)
+
+
+def eqgain_to_float(db: float) -> float:
+    return min(1.0, max(0.0, (db + 15) / 30))
+
+
+def q_to_float(q: float) -> float:
+    q = min(10.0, max(0.3, q))
+    return math.log(10 / q) / math.log(10 / 0.3)
+
+
+def headamp_db_to_float(db: float) -> float:
+    return min(1.0, max(0.0, (db + 12) / 72))
+
+
+# EQ-kaistan tyypit X-Airissa
+EQ_LCUT, EQ_LSHV, EQ_PEQ, EQ_VEQ, EQ_HSHV, EQ_HCUT = range(6)
+
+
+# ---------------------------------------------------------------------------
+# OSC-yhteys
+# ---------------------------------------------------------------------------
+
+class _Proto(asyncio.DatagramProtocol):
+    def __init__(self, owner: "XAir"):
+        self.owner = owner
+
+    def datagram_received(self, data, addr):
+        self.owner._on_packet(data)
+
+    def error_received(self, exc):
+        log.debug("UDP-virhe: %s", exc)
+
+
+class XAir:
+    def __init__(self, ip: str, port: int = 10024):
+        self.ip, self.port = ip, port
+        self.transport: asyncio.DatagramTransport | None = None
+        self.on_message: Callable[[str, list], None] | None = None
+        self.last_rx = 0.0
+        self.sent_count = 0
+
+    @property
+    def connected(self) -> bool:
+        loop = asyncio.get_event_loop()
+        return self.last_rx > 0 and loop.time() - self.last_rx < 12
+
+    async def start(self):
+        loop = asyncio.get_running_loop()
+        self.transport, _ = await loop.create_datagram_endpoint(
+            lambda: _Proto(self), local_addr=("0.0.0.0", 0))
+        asyncio.create_task(self._keepalive())
+
+    def send(self, address: str, *args):
+        if not self.transport:
+            return
+        b = OscMessageBuilder(address)
+        for a in args:
+            if isinstance(a, bool):
+                b.add_arg(int(a), "i")
+            elif isinstance(a, int):
+                b.add_arg(a, "i")
+            elif isinstance(a, float):
+                b.add_arg(a, "f")
+            else:
+                b.add_arg(str(a), "s")
+        try:
+            self.transport.sendto(b.build().dgram, (self.ip, self.port))
+            self.sent_count += 1
+        except OSError as e:  # verkko poissa: ei kaadeta ohjelmaa
+            log.debug("Lähetys epäonnistui: %s", e)
+
+    async def _keepalive(self):
+        while True:
+            self.send("/xremote")
+            self.send("/xinfo")
+            await asyncio.sleep(8)
+
+    def _on_packet(self, data: bytes):
+        self.last_rx = asyncio.get_event_loop().time()
+        try:
+            if data.startswith(b"#bundle"):
+                for item in OscBundle(data):
+                    if isinstance(item, OscMessage):
+                        self._dispatch(item)
+            else:
+                self._dispatch(OscMessage(data))
+        except Exception as e:  # rikkinäinen paketti
+            log.debug("OSC-jäsennysvirhe: %s", e)
+
+    def _dispatch(self, msg: OscMessage):
+        if self.on_message:
+            self.on_message(msg.address, list(msg.params))

@@ -1,0 +1,151 @@
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from quadmix import xair as X
+from quadmix.spatial import gains, stereo_points, ALGOS, PRESETS
+PRESETS_XY = {k: [(x, y) for _, _, x, y in v] for k, v in PRESETS.items()}
+from quadmix.engine import filter_to_eq
+from quadmix.model import Source
+
+
+SQUARE = [(-0.707, 0.707), (0.707, 0.707), (-0.707, -0.707), (0.707, -0.707)]
+ODD = [(-0.9, 0.8), (0.3, 1.0), (1.0, -0.2), (-0.4, -0.95), (0.0, 0.1)]
+
+
+def test_equal_power_all_algos_and_layouts():
+    for spk in (SQUARE, ODD, PRESETS_XY["hexagon"], PRESETS_XY["five"]):
+        for algo in ALGOS:
+            for x in [-1, -0.5, 0, 0.3, 1]:
+                for y in [-1, -0.2, 0, 0.7, 1]:
+                    for sp in [0, 0.5, 1]:
+                        g = gains(x, y, spk, algo, spread=sp)
+                        assert len(g) == len(spk)
+                        assert all(v >= 0 for v in g)
+                        assert abs(sum(v * v for v in g) - 1) < 1e-9
+
+
+def test_source_at_speaker_is_loudest_there():
+    for algo in ALGOS:
+        for i, (sx, sy) in enumerate(ODD):
+            if math.hypot(sx, sy) < 0.4:
+                continue  # VBAP levittää keskellä tarkoituksella
+            g = gains(sx, sy, ODD, algo)
+            assert max(range(len(g)), key=g.__getitem__) == i, (algo, i, g)
+
+
+def test_center_is_even_on_symmetric_square():
+    for algo in ALGOS:
+        assert all(abs(v - 0.5) < 1e-6 for v in gains(0, 0, SQUARE, algo))
+
+
+def test_vbap_between_two_front_speakers():
+    g = gains(0, 1, SQUARE, "vbap")      # suoraan edessä: FL ja FR tasan
+    assert abs(g[0] - g[1]) < 1e-9 and g[2] < 1e-9 and g[3] < 1e-9
+
+
+def test_vbap_wide_gap_layout():
+    front = [(-1, 1), (0, 1), (1, 1)]    # kaikki edessä: takaa tuleva ääni ei saa kaatua
+    for x, y in [(0, -1), (-1, -1), (0.5, -0.5)]:
+        g = gains(x, y, front, "vbap")
+        assert abs(sum(v * v for v in g) - 1) < 1e-9
+
+
+def test_dbap_rolloff_sharpens():
+    soft = gains(-0.5, 0.5, SQUARE, "dbap", rolloff_db=3)
+    hard = gains(-0.5, 0.5, SQUARE, "dbap", rolloff_db=12)
+    assert hard[0] > soft[0]
+
+
+def test_fader_law_roundtrip():
+    assert X.db_to_fader(0) == 0.75
+    assert X.db_to_fader(10) == 1.0
+    assert X.db_to_fader(-90) == 0.0
+    for db in [-80, -45, -20, -6, 0, 5]:
+        assert abs(X.fader_to_db(X.db_to_fader(db)) - db) < 1e-9
+
+
+def test_stereo_points():
+    l, r = stereo_points(0, 0, 0.5, 0)
+    assert l == (-0.5, 0.0) and r == (0.5, 0.0)
+    l, r = stereo_points(0, 0, 0.5, 90)   # käännetty: vasen eteen
+    assert abs(l[1] - 0.5) < 1e-9 and abs(r[1] + 0.5) < 1e-9
+
+
+def test_filter_mapping():
+    t, hz = filter_to_eq(0)
+    assert t == X.EQ_HCUT and hz == 20000
+    t, hz = filter_to_eq(-1)
+    assert t == X.EQ_HCUT and abs(hz - 150) < 1e-6
+    t, hz = filter_to_eq(1)
+    assert t == X.EQ_LCUT and abs(hz - 5000) < 1e-6
+
+
+def test_motion_stays_in_circle():
+    s = Source(id=0, name="t", channels=[1, 2], motion="drift", motion_size=1, motion_speed=0.3)
+    for _ in range(2000):
+        s.tick(0.033)
+        for x, y in s.points():
+            assert math.hypot(x, y) <= 1 + 1e-9
+
+
+def test_param_clamping():
+    s = Source(id=0, name="t", channels=[1])
+    s.set("x", 5)
+    assert s.x == 1
+    assert not s.set("bogus", 1)
+    assert not s.set("motion", "teleport")
+
+
+def test_entry_autopan():
+    s = Source(id=0, name="t", channels=[1, 2], x=0.5, y=-0.5, width=0.6, spread=0.0)
+    s.set("entry", True); s.set("entry_x", 0.0); s.set("entry_y", 1.0); s.set("bloom", 0.8)
+    s.set("fader", -90); s.tick(0)
+    assert (s.eff_x, s.eff_y) == (0.0, 1.0) and s.eff_width == 0 and s.eff_spread == 0
+    l, r = s.points()
+    assert l == r                                    # piste: molemmat puoliskot samassa
+    s.set("fader", 10); s.tick(0)                    # aivan ylhäällä
+    assert abs(s.eff_x - 0.5) < 1e-9 and abs(s.eff_y + 0.5) < 1e-9
+    assert abs(s.eff_width - 0.6) < 1e-9 and abs(s.eff_spread - 0.8) < 1e-9
+    s.set("fader", 0); s.tick(0)                     # 0 dB = 75 % matkasta
+    assert abs(s.eff_spread - 0.6) < 1e-9
+
+
+def test_inputs_setup(tmp_path):
+    from quadmix.engine import Engine
+    cfg = {"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]},
+                                                     {"name": "B", "channels": [3, 4]}]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    e.add_source()                       # seuraava vapaa pari
+    assert e.sources[2].channels == [5, 6]
+    e.edit_source(2, name="Mic", channels=[7])
+    assert e.sources[2].channels == [7] and e.sources[2].name == "Mic"
+    e.edit_source(2, channels=[1])       # varattu: ei muutu
+    assert e.sources[2].channels == [7]
+    e.edit_source(2, channels=[17, 18])  # aux-tulo: ei esivahvistinta
+    assert e.sources[2].headamp is False
+    e.remove_source(0)
+    assert [s.name for s in e.sources] == ["B", "Mic"] and [s.id for s in e.sources] == [0, 1]
+    e2 = Engine(cfg, tmp_path / "scenes.json")   # tallentui inputs.json:iin
+    assert [s.name for s in e2.sources] == ["B", "Mic"]
+
+
+def test_crossfader(tmp_path):
+    from quadmix.engine import Engine
+    cfg = {"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2], "xf": "a"},
+                                                     {"name": "B", "channels": [3, 4], "xf": "b"},
+                                                     {"name": "T", "channels": [5, 6]}]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    a, b, t = e.sources
+    for curve in e.XF_CURVES:
+        e.set_xf_curve(curve)
+        e.set_xfade(0.0)
+        assert e.xf_gain(a) == 1 and e.xf_gain(b) < 1e-9 and e.xf_gain(t) == 1
+        e.set_xfade(1.0)
+        assert e.xf_gain(a) < 1e-9 and e.xf_gain(b) == 1
+    e.set_xf_curve("smooth"); e.set_xfade(0.5)
+    assert abs(e.xf_gain(a) ** 2 + e.xf_gain(b) ** 2 - 1) < 1e-9     # tasainen teho
+    e.set_xf_curve("dipless")
+    assert e.xf_gain(a) == 1 and e.xf_gain(b) == 1                    # ei notkahdusta keskellä
