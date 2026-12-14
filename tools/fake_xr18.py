@@ -5,6 +5,9 @@ Vastaa /xremote- ja kyselyviesteihin ja tulostaa muut viestit (paitsi
 lähetystasot, joita tulee paljon; ne näkyvät yhteenvetona sekunnin välein).
 """
 import asyncio
+import math
+import random
+import struct
 import sys
 from collections import Counter
 
@@ -33,6 +36,10 @@ class P(asyncio.DatagramProtocol):
             self.t.sendto(build("/xinfo", "127.0.0.1", "FAKE-XR18", "XR18", "1.18"), addr)
         elif a == "/xremote":
             pass
+        elif a == "/meters" and args and args[0] == "/meters/1":
+            self.meter_until = asyncio.get_event_loop().time() + 10
+            if not getattr(self, "meter_task", None) or self.meter_task.done():
+                self.meter_task = asyncio.create_task(self.meters(addr))
         elif not args:  # kysely
             v = state.get(a, 0.75 if a.endswith("fader") else 1)
             self.t.sendto(build(a, v), addr)
@@ -42,6 +49,34 @@ class P(asyncio.DatagramProtocol):
                 counter["level"] += 1
             elif "-v" in sys.argv or not a.endswith("/eq/4/f"):
                 print(a, args)
+
+
+def f2db(f):
+    return -90.0 if f <= 0.0625 else (f - 0.75) * 40 if f >= 0.5 else (f - 0.5) * 80 - 10
+
+
+async def _meters(self, addr):
+    """Simuloi /meters/1: kanavat soivat n. -18 dBFS, väylät lähetysten mukaan."""
+    loop = asyncio.get_event_loop()
+    while loop.time() < self.meter_until:
+        t = loop.time()
+        ch = [-18 + 6 * math.sin(t * (1.3 + c * 0.17)) + random.uniform(-2, 0) for c in range(16)]
+        vals = ch + [-90] * 10
+        for b in range(1, 7):
+            p = 0.0
+            for c in range(16):
+                lvl = state.get(f"/ch/{c + 1:02d}/mix/{b:02d}/level", 0)
+                fad = state.get(f"/ch/{c + 1:02d}/mix/fader", 0.75)
+                db = ch[c] + f2db(lvl) + f2db(fad)
+                p += 10 ** (db / 10)
+            vals.append(10 * math.log10(p) if p > 1e-9 else -90)
+        vals += [-90] * 4 + [-20, -20, -90, -90]
+        blob = struct.pack(f"<i{len(vals)}h", len(vals), *[int(max(-128, min(0, v)) * 256) for v in vals])
+        b = OscMessageBuilder("/meters/1"); b.add_arg(blob, "b")
+        self.t.sendto(b.build().dgram, addr)
+        await asyncio.sleep(0.05)
+
+P.meters = _meters
 
 
 async def main():

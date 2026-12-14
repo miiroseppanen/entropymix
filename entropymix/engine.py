@@ -88,6 +88,8 @@ class Engine:
         self._sent: dict[str, float] = {}
         self._was_connected = False
         self.listeners: list[Callable[[int | None, str, object], None]] = []
+        self.meter_vals: list[float] = []
+        self.meter_seq = 0
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
         # Matala viive: muutokset lähetetään heti (koottuna, enintään ~60 Hz)
         self._dirty: set[int] = set()
@@ -550,9 +552,21 @@ class Engine:
             except Exception:
                 log.exception("Kuuntelijavirhe")
 
+    def meters_ui(self) -> dict | None:
+        """Kaiutinväylien todelliset tasot (dBFS) mikseriltä, kaiuttimien järjestyksessä."""
+        v = self.meter_vals
+        if not v:
+            return None
+        def at(bus):
+            i = X.xair_meter_index(bus) if bus else None
+            return round(v[i], 1) if i is not None and i < len(v) else None
+        return {"type": "meters", "spk": [at(sp["bus"]) for sp in self.speakers],
+                "sub": at(self.sub_bus), "ch": [round(x, 1) for x in v[:16]]}
+
     # --------------------------------------------------------------- käynnistys
     async def start(self):
         self.xair.on_message = self._on_osc
+        self.xair.meters = self.profile.get("name") != "X32"
         await self.xair.start()
         asyncio.create_task(self._loop())
 
@@ -706,6 +720,11 @@ class Engine:
     # ------------------------------------------------------- XR18:n palaute
     def _on_osc(self, addr: str, args: list):
         if not args:
+            return
+        if addr == "/meters/1":
+            if isinstance(args[0], (bytes, bytearray)):
+                self.meter_vals = X.parse_meter_blob(bytes(args[0]))
+                self.meter_seq += 1
             return
         m = RE_CH.match(addr)
         if m:

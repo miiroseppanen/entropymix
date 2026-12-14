@@ -138,9 +138,20 @@ class WebUI:
 
     async def _broadcast(self):
         """Lähettää tilan 20 kertaa sekunnissa, jos jokin on muuttunut."""
-        seen, last_conn = -1, None
+        seen, last_conn, mseen, tick = -1, None, -1, 0
         while True:
             await asyncio.sleep(0.05)
+            tick += 1
+            if tick % 2 == 0 and self.engine.meter_seq != mseen and self.clients:
+                mseen = self.engine.meter_seq
+                md = self.engine.meters_ui()
+                if md:
+                    mdata = json.dumps(md)
+                    for ws in list(self.clients):
+                        try:
+                            await ws.send_str(mdata)
+                        except Exception:
+                            self.clients.discard(ws)
             conn = self.engine.xair.connected
             if self.engine.version == seen and conn == last_conn:
                 continue

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import struct
 from typing import Callable
 
 from pythonosc.osc_message import OscMessage
@@ -138,6 +139,30 @@ EQ_LCUT, EQ_LSHV, EQ_PEQ, EQ_VEQ, EQ_HSHV, EQ_HCUT = range(6)
 # OSC-yhteys
 # ---------------------------------------------------------------------------
 
+# X Air /meters/1 (40 arvoa): 16 kanavaa pre, aux L/R + fx1-4 paluu L/R (10), väylät 1-6 pre,
+# fx-sendit 1-4, L/R post, monitori L/R. Arvot int16 little-endian, 1/256 dB.
+XAIR_METER_BUS0, XAIR_METER_LR0 = 26, 36
+
+
+def parse_meter_blob(blob: bytes) -> list[float]:
+    if len(blob) < 4:
+        return []
+    n = struct.unpack_from("<i", blob, 0)[0]
+    n = max(0, min(n, (len(blob) - 4) // 2))
+    return [v / 256.0 for v in struct.unpack_from(f"<{n}h", blob, 4)]
+
+
+def xair_meter_index(bus: int) -> int | None:
+    """Väylän / Main L/R:n paikka /meters/1-listassa."""
+    if bus == MAIN_L:
+        return XAIR_METER_LR0
+    if bus == MAIN_R:
+        return XAIR_METER_LR0 + 1
+    if 1 <= bus <= 6:
+        return XAIR_METER_BUS0 + bus - 1
+    return None
+
+
 class _Proto(asyncio.DatagramProtocol):
     def __init__(self, owner: "XAir"):
         self.owner = owner
@@ -158,6 +183,7 @@ class XAir:
         self.on_message: Callable[[str, list], None] | None = None
         self.last_rx = 0.0
         self.sent_count = 0
+        self.meters = False          # True: tilataan /meters/1 (vain X Air)
 
     @property
     def connected(self) -> bool:
@@ -201,6 +227,8 @@ class XAir:
                 continue
             self.send("/xremote")
             self.send("/xinfo")
+            if self.meters:
+                self.send("/meters", "/meters/1")
             await asyncio.sleep(8)
 
     def _on_packet(self, data: bytes, addr=None):
