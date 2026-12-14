@@ -56,6 +56,7 @@ OWNABLE = {"trim", "eq_low", "eq_mid", "eq_high", "filter"}   # sent to the mixe
 RE_CH = re.compile(r"^/ch/(\d\d)/mix/(fader|on)$")
 RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
 RE_BUS = re.compile(r"^/bus/(\d{1,2})/mix/fader$")
+RE_TAP = re.compile(r"^/ch/(\d\d)/mix/(\d\d)/tap$")
 
 # EQ-kaistat: 1 = basso (hylly), 2 = keski (PEQ), 3 = disku (hylly), 4 = DJ-suodin
 EQ_LOW_HZ, EQ_MID_HZ, EQ_HIGH_HZ = 100.0, 1000.0, 8000.0
@@ -140,6 +141,7 @@ class Engine:
         self.meter_vals: list[float] = []
         self._refresh_acc, self._refresh_i = 0.0, 0
         self.motion_seq = 0
+        self.tap_pre: set = set()
         self.meter_seq = 0
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
         # Matala viive: muutokset lähetetään heti (koottuna, enintään ~60 Hz)
@@ -699,6 +701,14 @@ class Engine:
         for s in self.sources:
             self._setup_source(s)
         self._send_master()
+        # in normal mode the send levels rely on post-fader sends: check what the mixer has
+        self.tap_pre = set()
+        if self.profile["name"] == "XR18" and not self.main_mode:
+            for s in self.sources:
+                for ch in s.channels:
+                    for bus in self.speaker_buses:
+                        if 1 <= bus <= 6:
+                            self.xair.send(f"/ch/{ch:02d}/mix/{bus:02d}/tap")
 
     def _setup_source(self, s: Source):
         self._send_identity(s)
@@ -877,6 +887,13 @@ class Engine:
             if isinstance(args[0], (bytes, bytearray)):
                 self.meter_vals = X.parse_meter_blob(bytes(args[0]))
                 self.meter_seq += 1
+            return
+        m = RE_TAP.match(addr)
+        if m:                                  # a speaker send that is not post-fader: our fader won't silence it
+            key, pre = (int(m.group(1)), int(m.group(2))), int(args[0]) != X.XAIR_TAP_POST
+            if pre != (key in self.tap_pre):
+                (self.tap_pre.add if pre else self.tap_pre.discard)(key)
+                self.version += 1
             return
         m = RE_CH.match(addr)
         if m:
@@ -1086,6 +1103,7 @@ class Engine:
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
                 "size_m": self.size_m, "stage": self.stage,
+                "pre_fader_sends": len(self.tap_pre),
                 "sub_trim": self.sub_trim,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])

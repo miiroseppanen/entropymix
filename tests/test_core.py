@@ -177,7 +177,7 @@ def test_mixer_preset_configures_xr18(tmp_path):
     e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
     e.apply_mixer_preset("five_sub")
     assert e.sub_bus == 6 and [sp["bus"] for sp in e.speakers] == [1, 2, 3, 4, 5]
-    d = dict(sent)
+    d = dict((a, v) for a, v in sent if v)                # queries (no value) left out
     assert d["/routing/aux/06/src"] == (31,) and d["/routing/aux/06/pos"] == (10,)   # Bus6 POST
     assert d["/ch/01/mix/06/tap"] == (4,) and d["/ch/05/mix/03/tap"] == (4,)          # POST
     assert d["/config/chlink/1-2"] == (0,) and d["/config/chlink/5-6"] == (0,)
@@ -520,3 +520,14 @@ def test_pan_laws_roundtrip():
         f, p = X.pan_split(gl, gr, "linear"); assert abs(f * (1 - p) - gl) < 1e-9 and abs(f * p - gr) < 1e-9
         f, p = X.pan_split(gl, gr, "balance"); assert abs(f * min(1, 2 * (1 - p)) - gl) < 1e-9 and abs(f * min(1, 2 * p) - gr) < 1e-9
         f, p = X.pan_split(gl, gr, "power"); t = p * math.pi / 2; assert abs(f * math.cos(t) - gl) < 1e-9
+
+
+def test_pre_fader_sends_are_noticed(tmp_path):
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    e = Engine({}, tmp_path / "s.json")
+    e._on_osc("/ch/01/mix/01/tap", [X.XAIR_TAP_PRE])
+    e._on_osc("/ch/01/mix/02/tap", [X.XAIR_TAP_POST])
+    assert e.state()["pre_fader_sends"] == 1
+    e._on_osc("/ch/01/mix/01/tap", [X.XAIR_TAP_POST])
+    assert e.state()["pre_fader_sends"] == 0
