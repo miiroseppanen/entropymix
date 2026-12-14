@@ -24,8 +24,9 @@ Phone / tablet ─────┼─> EntropyMix (laptop or Raspberry Pi) ──
    (Windows: `py -m venv .venv && .venv\Scripts\pip install -r requirements.txt -r requirements-xtouch.txt && .venv\Scripts\python -m entropymix`)
    X-Touch support is optional; on Linux / Raspberry Pi it needs `sudo apt install libasound2-dev` first.
 3. **Open** `http://localhost:8080` – or the address printed by `start.sh` on a phone or tablet.
-   The dot top-left turns orange when the mixer is found (it is found automatically).
-4. **Set up the mixer:** a banner appears – open **Setup**, pick a mixer preset and
+   The mixer is found automatically. Until it is, the field's top-right corner says
+   **MIXER OFFLINE** (or **NO CONNECTION** if the browser lost EntropyMix).
+4. **Set up the mixer:** a notice appears over the field – open **Setup**, pick a mixer preset and
    press **Configure XR18**. This sets the AUX routing, post-fader sends, unlinks
    the channels and names the buses. Nothing needs to be done in X-Air Edit.
 5. **Plug in** your speakers to the AUX outputs shown in the preset and your
@@ -75,58 +76,97 @@ links and post-fader sends are set by EntropyMix when it connects.
 
 ## Using it
 
-### The field
-- **Sources are balls.** For a stereo source the radius is its width and L/R sit on
-  the edge. Drag the ball to move it, drag the **■ handle** on the edge to change size
-  and rotation, double-tap to centre. A second finger on a stereo source sets width
-  and rotation.
-- **Level is visible:** the core always has the channel colour; glow and ring get
-  stronger with level (fader × crossfader). Silent sources show a faint dashed ring
-  and the reason: **MUTED**, **OFF** (fader down) or **XF** (crossfaded out).
-- **Speakers** show a ring that fills with how much of the selected source plays there.
+### Screen layout
+- **Phone (portrait):** header (logo, field size, master), the field, the view below,
+  tabs at the bottom – **Mix**, **Source**, **Setup**, **Scenes**. The square button in
+  the header sets the field size: *large* → *50/50* → *hidden* (tap to step through);
+  hidden gives the faders the whole height. In Safari, *Share → Add to Home Screen*
+  opens it full screen.
+- **Desktop / tablet:** field and mixer on the left, and on the right a column with
+  **Source · Setup · Scenes** tabs. On wide, low screens (16:10 or wider) it becomes
+  three columns: mixer | field | right column, with full-height faders.
+- Everything is made for touch – no hover needed, touch targets are at least 44 px.
 
-### Channel strips and crossfader
-- Faders use the XR18 scale (0 dB at 75 %) and scale with the number of sources.
-- **EQ · Mute** opens High/Mid/Low knobs and Mute on every strip. Closed strips still
-  show mute (MUTED) and which EQ bands / filter are active.
+### The field
+- **Placed sources** are areas filled with their own pattern (solid, lines, dots,
+  diagonal, grid, rings, crosshatch, columns), so they can be told apart without
+  colour. For a stereo source the radius is its width and L/R sit on the edge. Level
+  (fader × crossfader) shows as pattern strength and ring weight.
+- **Everywhere sources** are lanes on the rim in their own line style, with their
+  number in the centre (see *Everywhere, glide and gestures* below).
+- Drag a number to move a source, drag the **■ handle** to change size and rotation,
+  a second finger on a stereo source sets width and rotation. Silent sources show a
+  dashed ring and why: **MUTED**, **OFF** (fader down) or **XF** (crossfaded out).
+- **Guides for the selected source:** the motion path (dashed) and a fading trail of
+  where it was over the last 4 s – a long trail means fast. While it glides, a dashed
+  line leads to where it is going. While you turn a knob the matching thing lights up:
+  the L–R line and angle for Width/Rotate, the area edge for Spread/Bloom, the path
+  for Rate/Size, a clock arc for Glide (full circle = 20 s).
+- **Speaker rings:** the outer ring is the speaker's real output level from the mixer
+  (−48…0 dBFS: green, yellow above −18, red above −6); the thin inner ring in the
+  source colour is how much of the selected source goes there (−30…0 dB).
+- **Zoom:** pinch (or mouse wheel), drag an empty spot to pan. The button in the corner
+  or a double-tap on an empty spot resets it.
+
+### Channel strips, master and crossfader
+- Faders use the XR18 scale (0 dB at 75 %). The track lights up in the source colour
+  from the bottom to the handle; dB marks sit beside it.
+- **Meters:** the thin bar beside each fader is the channel's input level (pre-fader,
+  so you see signal with the fader down); the bar on the master is the loudest speaker
+  output. Green, yellow above −18 dBFS, red above −6. Meters need an X Air mixer.
+- **EQ · Mute** switches the strips to Mute + High/Mid/Low knobs (as large as fit).
+  The normal view still shows **MUTED** and an orange **EQ / HP / LP** tag when EQ or
+  the filter is on; tall strips also get the Mute button under the fader.
+- **Master:** the value next to the master fader (phone) or the speaker button
+  (desktop) mutes the master. It switches the speaker and sub buses off on the mixer;
+  the faders stay where they are, so unmuting brings back the same level. The booth
+  is not muted.
 - **Crossfader:** `A ▾` and `B ▾` at its ends choose which sources are on each side
   (unticked = Thru, not affected) and the curve – *Smooth* (constant power),
-  *Dipless* or *Cut*. Double-tap centres it. It works on the send levels, so the
-  mixer's faders don't move.
+  *Dipless* or *Cut*. Its track shows A's colour up to the handle and B's after it.
+  Double-tap centres it. It works on the send levels, so the mixer's faders don't move.
 
-### Source panel (right side / Source tab)
-- **Space:** Width, Rotate, Spread.
-- **Motion:** Orbit, Spin, Drift, Swing with Rate and Size.
+### Source panel (Source tab)
+- **Cue · Everywhere · A / Thru / B** at the top.
+- **Space:** Width, Rotate, Spread, Glide.
+- **Motion:** Orbit, Spin, Drift, Swing. *Rate* is the time for one cycle (fine
+  control at the slow end, default 100 s, STOP at zero), *Size* the extent.
 - **Entry (autopan):** pick an entry point (drag it, or *Pick point* and tap). With
   *Autopan* on, the fader drives the space: fader down – the sound gathers into the
   entry point and vanishes; fader up – it travels to its position and blooms wider,
-  fullest at the very top (*Bloom*). The crossfader drives it too. The animated
-  dashed line shows the direction.
+  fullest at the very top (*Bloom*). The crossfader drives it too.
 - **Channel** (fold-out): Filter (one knob: left low-pass, right high-pass), High,
   Mid, Low, Trim, Mute and *EQ flat*.
 
-Knobs: drag up/down, shift for fine, double-tap to reset, mouse wheel works too.
+Knobs: drag right or up for more, left or down for less (shift = fine), mouse wheel
+works too. They snap at zero, double-tap resets. While you turn one, its value shows
+large at the top of the field with the previous value under it.
 
 ### Setup
+- **Speaker test** and phone measuring (see below).
 - **Mixer:** presets and *Configure XR18* (see above).
 - **Inputs:** 1–8 sources, each a stereo pair or a mono channel.
 - **Panning:**
   - **DBAP** (default) – level from the distance to each speaker. No sweet spot,
     works with any layout; best when the audience is inside the ring. *Rolloff* is the
-    drop per doubling of distance (6 dB natural, 9–12 dB sharper), *Blur* softens the
-    sound right at a speaker.
+    drop per doubling of distance (6 dB natural, 9–12 dB keeps a source tighter to its
+    side), *Blur* softens the sound right at a speaker.
   - **VBAP** – direction from the centre, between the two nearest speakers.
+  - **Everywhere · stereo:** *Stereo* (default – left speakers L, right speakers R),
+    *Wide* (L/R alternate around the ring, diffuse) or *Mono*.
 - **Layouts:** Square, Diamond, Stereo + rear, 5.0, Hexagon, Octagon.
-- **Outputs:** name, bus and position of each speaker (drag them on the field).
+- **Outputs:** name, bus and position of each speaker (drag them on the field). The
+  orange orbit button per speaker sets whether it plays Everywhere sources – turn it off
+  for fills you don't want in the "everywhere" sound.
 
 Layouts and inputs are saved to `layout.json` and `inputs.json`, so you can keep one
-per venue. **Scenes** (top bar) store positions, motion, entry and EQ; *Recall* never
-changes fader levels, so switching scenes during a show won't jump in volume.
+per venue.
 
-### Phone and small tablet
-Below 900 px width the UI becomes app-like: the field on top and tabs at the bottom –
-**Mix**, **Source**, **Setup**, **Scenes**. In Safari, *Share → Add to Home Screen*
-opens it full screen. The theme (dark default / light) is under ◐ or Scenes.
+### Scenes
+The **Scenes** tab stores positions, motion, entry, Everywhere and EQ under a name.
+*Recall* never changes fader levels and moves the sources in their Glide time, so
+switching scenes during a show won't jump in volume or position. The tab also has the
+light / dark theme switch.
 
 ### Behringer X-Touch
 Start the X-Touch in **MC mode** (hold CH1 SELECT while powering on, choose MC, USB).
@@ -137,7 +177,7 @@ EntropyMix finds it automatically, also when plugged in later.
 | Faders 1–8 | source faders (motorised, follow changes from anywhere) |
 | Master fader | master (speaker buses + sub) |
 | V-Pots | parameter chosen with the assign buttons; push = reset |
-| TRACK / SEND / PAN / PLUG-IN / EQ / INST | X / Y / width / rotation / filter / motion rate |
+| TRACK / SEND / PAN / PLUG-IN / EQ / INST | X / Y / width / rotation / filter / motion rate (rate steps by ×1.12 per click) |
 | REC | motion on/off |
 | SOLO / MUTE | cue / mute |
 | BANK ◀ ▶ | sources 9–16 |
@@ -150,7 +190,7 @@ colour (the X-Touch colours match the UI).
 
 Most of the time every source plays over the whole area, and now and then one is panned to a side or sent off into a corner. EntropyMix treats that as two states:
 
-- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources keep their image: left-side speakers play L and right-side speakers R (Speakers → Everywhere · stereo). *Wide* alternates L/R around the ring for a diffuse, enveloping sound; *Mono* sends the same sum everywhere and has the most comb filtering.
+- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources keep their image: left-side speakers play L and right-side speakers R (Setup → Panning → Everywhere · stereo). *Wide* alternates L/R around the ring for a diffuse, enveloping sound; *Mono* sends the same sum everywhere and has the most comb filtering.
 - **Placed**: the source plays where its area is, filled with its pattern.
 
 Gestures (touch first, no hover needed):
@@ -158,6 +198,8 @@ Gestures (touch first, no hover needed):
 - Drag any source into the centre circle (it lights up orange) and let go: it goes back to Everywhere. Its last place is kept for the next pull-out.
 - Double-tap a source: Everywhere on/off. The source panel has an Everywhere button too.
 - **Glide** (Space knobs, 0–20 s, default 3 s): how long Everywhere on/off, double-tap and scene recalls take to move. Dragging always follows the finger directly.
+
+**About phase:** when the same signal comes from several speakers at different distances, comb filtering happens; outdoors, with no room reverb to smear it, it is easier to hear. *Stereo* and *Wide* send each channel to half of the speakers; *Mono* to all of them. Turning off Everywhere on fill speakers, keeping bass in the sub and placing sources (fewer speakers each) all help. Decorrelation is on the roadmap.
 
 ## Tuning the speakers (speaker test)
 
@@ -199,10 +241,16 @@ Other sections: default speakers, panning, web port, X-Touch port name and defau
 inputs. Settings changed in the browser are saved to `layout.json` / `inputs.json`
 and take precedence.
 
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md): delay/polarity measurement with the phone, per-speaker
+delay fields, XR18 FX tests for outdoor gigs, and later a Live / Max for Live engine
+(Envelop for Live, IRCAM Spat 5) with EntropyMix as the controller.
+
 ## Testing without a mixer
 
 ```bash
-python tools/fake_xr18.py          # simulator on 127.0.0.1:10024
+python tools/fake_xr18.py          # simulator on 127.0.0.1:10024 (also sends meters)
 # set ip = "127.0.0.1" in config.toml (or run the simulator with --any to test "auto")
 ./start.sh
 python -m pytest tests             # unit tests
@@ -220,6 +268,10 @@ Tested against the simulator only. Worth checking:
   (well under 1 ms in the program, coalesced to at most ~60 updates/s per source);
   the rest is the network. Use a cable to the XR18 for DJ-style playing; Wi-Fi adds jitter.
 - X-Touch scribble strip colours use a community-documented sysex.
+- **Meters** come from `/meters/1` (X Air). The order of buses in that list follows
+  Behringer's document; if a speaker ring shows another speaker's level, the index in
+  `entropymix/xair.py` (`XAIR_METER_BUS0`) needs adjusting.
+- **Master mute** uses `/bus/N/mix/on` and `/lr/mix/on`.
 
 ## Project layout
 
@@ -236,6 +288,7 @@ presets/                XR18 routing as .scn files for X-Air Edit
 local.example/          example of own presets (copy to local/, which git ignores)
 tools/fake_xr18.py      mixer simulator
 start.sh                one-command install and start
+ROADMAP.md              what's next (measurement, Live/Max engine, decorrelation)
 ```
 
 ## Credits
