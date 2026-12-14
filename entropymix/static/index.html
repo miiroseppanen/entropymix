@@ -869,7 +869,8 @@ function drawNow(){
       ctx.lineWidth=3*d; ctx.strokeStyle=theme.faint; ctx.beginPath(); ctx.arc(px,py,ra,B0,B1); ctx.stroke();
       if(mv!=null){ const f=Math.max(0,Math.min(1,(mv+48)/48)), segs=[[0,30/48,"--vu-g"],[30/48,42/48,"--vu-y"],[42/48,1,"--vu-r"]];
         for(const [a,b,v] of segs){ if(f<=a) break; ctx.strokeStyle=theme[v]; ctx.beginPath(); ctx.arc(px,py,ra,B0+a*(B1-B0),B0+Math.min(f,b)*(B1-B0)); ctx.stroke(); } }
-      if(selSrc){ const g=speakerLevel(selSrc,k), db=g>0.001?20*Math.log10(g):-99, fr=Math.max(0,Math.min(1,(db+30)/30));
+      const srcOn=selSrc && !selSrc.mute && selSrc.fader>-80 && (selSrc.xf_gain??1)>0.02;   // a silent source sends nothing: no arc
+      if(srcOn){ const g=speakerLevel(selSrc,k), db=g>0.001?20*Math.log10(g):-99, fr=Math.max(0,Math.min(1,(db+30)/30));
         if(fr>0){ const rb=live?ra+4.5*d:ra; ctx.lineWidth=(live?1.5:3)*d; ctx.strokeStyle=col(sel); ctx.beginPath(); ctx.arc(px,py,rb,B0,B0+fr*(B1-B0)); ctx.stroke(); } }
     }
     // the marker

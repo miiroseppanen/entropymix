@@ -134,6 +134,7 @@ class Engine:
         self._sent: dict[str, float] = {}
         self._was_connected = False
         self.listeners: list[Callable[[int | None, str, object], None]] = []
+        self.point_focus_db = float(cfg.get("panning", {}).get("point_focus_db", 12.0))
         law = str(cfg.get("panning", {}).get("main_pan_law", "power"))
         self.main_pan_law = law if law in X.PAN_LAWS else "power"
         self.meter_vals: list[float] = []
@@ -631,7 +632,10 @@ class Engine:
 
     def source_gains(self, s: Source) -> list[list[float]]:
         pts = [(sp["x"], sp["y"]) for sp in self.speakers]
-        placed = [spatial.gains(x, y, pts, self.pan["algo"], self.pan["rolloff"],
+        # a point source (Spread 0) stays in its own corner: DBAP gets steeper the smaller the
+        # spread – Rolloff + focus at Spread 0, plain Rolloff at Spread 1
+        roll = self.pan["rolloff"] + self.point_focus_db * (1.0 - min(1.0, max(0.0, s.eff_spread)))
+        placed = [spatial.gains(x, y, pts, self.pan["algo"], roll,
                                 self.pan["blur"], s.eff_spread) for x, y in s.points()]
         e = s.ev
         if e <= 0 or not pts:

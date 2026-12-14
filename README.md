@@ -111,7 +111,8 @@ links and post-fader sends are set by EntropyMix when it connects.
 - **Speakers** are round markers with a notch pointing where they face and their beam as
   faint lines. The arc around a marker is the speaker's real output level from the mixer
   (−48…0 dBFS: green, yellow above −18, red above −6); the thin arc outside it in the
-  source colour is how much of the selected source goes there (−30…0 dB).
+  source colour is how much of the selected source goes there (−30…0 dB, so half an arc
+  is about −15 dB; no arc while the source is silent).
 - **Grid:** 1 m lines, 10 m lines a little stronger, scale bar bottom left, the field's
   size top left.
 - **Zoom:** pinch (or mouse wheel), drag an empty spot to pan. The button in the corner
@@ -165,7 +166,10 @@ large at the top of the field with the previous value under it.
   - **DBAP** (default) – level from the distance to each speaker. No sweet spot,
     works with any layout; best when the audience is inside the ring. *Rolloff* is the
     drop per doubling of distance (6 dB natural, 9–12 dB keeps a source tighter to its
-    side), *Blur* softens the sound right at a speaker.
+    side), *Blur* softens the sound right at a speaker. A point source (Spread 0) gets
+    12 dB more rolloff (`point_focus_db`), so a source at the edge plays from the nearest
+    speaker and the far side stays practically silent (about −40 dB); turning Spread up
+    widens it back to plain Rolloff.
   - **VBAP** – direction from the centre, between the two nearest speakers.
   - **Everywhere · stereo:** *Stereo* (default – left speakers L, right speakers R),
     *Wide* (L/R alternate around the ring, diffuse) or *Mono*.
