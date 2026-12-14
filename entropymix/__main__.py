@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -12,8 +13,25 @@ from .web import WebUI
 from .xtouch import XTouch
 
 
+LOGO = {"E": ("█▀▀", "██▄"), "N": ("█▄ █", "█ ▀█"), "T": ("▀█▀", " █ "), "R": ("█▀█", "█▀▄"),
+        "O": ("█▀█", "█▄█"), "P": ("█▀█", "█▀▀"), "Y": ("█▄█", " █ "), "M": ("█▀▄▀█", "█ ▀ █"),
+        "I": ("█", "█"), "X": ("▀▄▀", "█ █")}
+
+
+def banner(mixer: str):
+    """ENTROPYMIX in block letters at start – white, with one orange dot like the UI's accent."""
+    color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    W, ACC, DIM, END = ("\033[1;97m", "\033[38;5;202m", "\033[2m", "\033[0m") if color else ("",) * 4
+    print()
+    for r in range(2):
+        print("  " + W + " ".join(LOGO[c][r] for c in "ENTROPYMIX") + END)
+    print(f"  {ACC}●{END} {DIM}spatial mixer · {mixer} · Ctrl+C to stop{END}\n", flush=True)
+
+
 async def main(cfg_path: Path):
     cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+    from .xair import profile
+    banner(profile(cfg.get("mixer", cfg.get("xr18", {})).get("model", "xr18"))["name"])   # first thing on screen
     engine = Engine(cfg, scenes_path=cfg_path.parent / "scenes.json")
     import atexit
     atexit.register(engine._maybe_save_live)      # Ctrl+C: keep the last changes too
