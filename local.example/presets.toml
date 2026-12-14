@@ -1,0 +1,40 @@
+# EntropyMix – example of own presets.
+# Copy this folder to "local/" (git ignores it) and edit. Presets defined here
+# appear in Setup → Mixer marked with ★.
+#
+# [models.NAME]   speaker model: trim (dB), hpf (Hz, used without a sub),
+#                 hpf_sub (Hz, used when the preset has a sub),
+#                 eq = [[type, Hz, dB, Q], ...]  type: peq, lshv, hshv, veq, lcut, hcut
+#                 (up to 5 bands; band 1 of the bus EQ is the high-pass)
+# [preset.ID]     label, about, sub (bus, 0 = none), booth (bus, 0 = none),
+#                 booth_db, booth_hpf, aux = sources of AUX outs 1–6 (bus numbers, "L", "R"),
+#                 speakers = [{ name, model, bus (1–6, "L" or "R"), x, y, trim?, hpf?, eq? }]
+# Speakers on "L"/"R" use Main L/R (EntropyMix then drives the channel faders and pans)
+# and share one EQ, so put the same model on both.
+
+[models.main_top]
+trim = 0.0
+hpf = 45
+hpf_sub = 90
+
+[models.small_fill]
+trim = -4.0
+hpf = 90
+hpf_sub = 110
+eq = [["peq", 250, -2.0, 1.0]]
+
+[preset.example_6_sub_booth]
+label = "4 tops + 2 fills + sub + booth"
+about = "Example: tops on AUX 1–4, fills on Main L/R, sub AUX 5, booth AUX 6."
+sub = 5
+booth = 6
+booth_db = -6.0
+aux = [1, 2, 3, 4, 5, 6]
+speakers = [
+  { name = "FL", model = "main_top",   bus = 1,   x = -0.707, y = 0.707 },
+  { name = "FR", model = "main_top",   bus = 2,   x = 0.707,  y = 0.707 },
+  { name = "RR", model = "main_top",   bus = 3,   x = 0.707,  y = -0.707 },
+  { name = "RL", model = "main_top",   bus = 4,   x = -0.707, y = -0.707 },
+  { name = "L",  model = "small_fill", bus = "L", x = -1.0,   y = 0.0 },
+  { name = "R",  model = "small_fill", bus = "R", x = 1.0,    y = 0.0 },
+]

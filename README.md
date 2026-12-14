@@ -39,6 +39,8 @@ Phone / tablet ─────┼─> EntropyMix (laptop or Raspberry Pi) ──
 | 4 speakers, sub on Main | AUX 1–4 | Main L/R | AUX 5–6 spare |
 | 5 speakers + sub | AUX 1–5 | AUX 6 | |
 | 6 speakers, sub on Main | AUX 1–6 | Main L/R | |
+| 6 speakers + sub | AUX 1–4 + Main L/R | AUX 5 | uses Main L/R as speakers |
+| 7 speakers + sub | AUX 1–5 + Main L/R | AUX 6 | uses Main L/R as speakers |
 | 8 speakers (AUX + Main L/R) | AUX 1–6 + Main L/R | – | 8.0; or feed a sub from Main L/R and run speakers 7–8 through it |
 
 **How 8 speakers fit on an XR18:** Main L/R is not a send bus, but each channel's
@@ -52,6 +54,20 @@ speakers 7–8, it only gets what plays in those two – place them opposite eac
 A preset can be changed at any time; the speaker layout can still be edited freely
 afterwards. With *sub on Main* the sub follows the channel faders but not the
 crossfader (Main L/R has no per-channel send level).
+
+### Own presets: speaker models, EQ, booth
+
+Rig-specific presets live in `local/presets.toml` – git ignores the `local/` folder,
+so they stay yours. Copy `local.example/` to `local/` to start. A preset there can:
+
+- define **speaker models** with a level trim, a high-pass (one value without a sub,
+  another when the preset has a sub) and up to five EQ bands – sent to the bus EQ of
+  each speaker's output when you press *Configure XR18*;
+- place each speaker exactly (name, model, bus incl. Main `"L"`/`"R"`, position);
+- add a **booth monitor**: an output with all sources summed, following the
+  crossfader, with its own level (Setup → Mixer → Booth) that the master doesn't move.
+
+Local presets appear in Setup → Mixer marked with ★.
 
 Prefer X-Air Edit? The same routing is in `presets/*.scn` (and **Setup → .scn ↓**
 downloads the current one). The .scn files contain the AUX routing only; channel
@@ -175,13 +191,16 @@ Tested against the simulator only. Worth checking:
 - **Message rate:** one moving stereo source sends about 240 OSC messages per second.
   If the XR18 struggles with many moving sources, lower `TICK_HZ` in
   `entropymix/engine.py` from 30 to 20.
+- **Latency:** fader, mute, crossfader and position changes are sent immediately
+  (well under 1 ms in the program, coalesced to at most ~60 updates/s per source);
+  the rest is the network. Use a cable to the XR18 for DJ-style playing; Wi-Fi adds jitter.
 - X-Touch scribble strip colours use a community-documented sysex.
 
 ## Project layout
 
 ```
 entropymix/xair.py      OSC connection, mixer profiles, value conversions, auto-discovery
-entropymix/presets.py   XR18 mixer presets and .scn export
+entropymix/presets.py   XR18 mixer presets, local presets loader, .scn export
 entropymix/spatial.py   panning (DBAP, VBAP) and speaker layouts
 entropymix/model.py     sources, parameters, motion, entry autopan
 entropymix/engine.py    state, send levels, mixer feedback, crossfader, scenes, setup
@@ -189,6 +208,7 @@ entropymix/web.py       HTTP + WebSocket
 entropymix/static/      browser UI
 entropymix/xtouch.py    X-Touch (Mackie Control)
 presets/                XR18 routing as .scn files for X-Air Edit
+local.example/          example of own presets (copy to local/, which git ignores)
 tools/fake_xr18.py      mixer simulator
 start.sh                one-command install and start
 ```

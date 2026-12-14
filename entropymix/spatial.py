@@ -130,6 +130,8 @@ PRESETS = {
     "stereo_rear": [(n, b, round(math.sin(math.radians(a)), 3), round(math.cos(math.radians(a)), 3)) for n, b, a in (("FL", 1, -30), ("FR", 2, 30), ("RL", 3, -150), ("RR", 4, 150))],
     "hexagon": [(f"S{i + 1}", i + 1, round(math.sin(math.radians(i * 60 - 30)), 3),
                      round(math.cos(math.radians(i * 60 - 30)), 3)) for i in range(6)],
+    "heptagon": [(f"S{i + 1}", i + 1, round(math.sin(math.radians(i * 360 / 7)), 3),
+                  round(math.cos(math.radians(i * 360 / 7)), 3)) for i in range(7)],
     "octagon": [(f"S{i + 1}", i + 1, round(math.sin(math.radians(i * 45 - 22.5)), 3),
                  round(math.cos(math.radians(i * 45 - 22.5)), 3)) for i in range(8)],
     "five": [(n, b, round(math.sin(math.radians(a)), 3), round(math.cos(math.radians(a)), 3))

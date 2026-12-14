@@ -747,10 +747,11 @@ function buildSpeakerPanel(){
   box.style.setProperty("--c",theme.acc);
   const opt=b=>`<option value="${b}">${busName(b)}</option>`;
   box.innerHTML=`
-    <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} outputs · sub on AUX ${S.sub_bus||"–"}</div></div></div>
+    <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?"AUX "+S.sub_bus:(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth AUX "+S.booth_bus:""}</div></div></div>
     <div class="group"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
-      ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about}">${p.label}</button>`).join("")}</div>
+      ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?"★ ":""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
+      ${S.booth_bus?`<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor on AUX ${S.booth_bus}: all sources summed, follows the crossfader, own level (not the master).</div></div>`:""}
       <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim)">.scn ↓</a></div>
       <div class="small" id="mconfstat"></div>`:`<div class="small">Automatic routing setup is available for XR18. On ${S.mixer}, set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
     <div class="group"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
@@ -767,7 +768,7 @@ function buildSpeakerPanel(){
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
     <div class="group"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · drag on the field</span></div>
-      <div id="spklist">${S.speakers.map((sp,k)=>`<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
+      <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?sp.model.toUpperCase():"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}">
         <select>${[sp.bus,...S.free_buses].sort((a,b)=>a-b).map(opt).join("")}</select>
         <button title="Remove">✕</button></div>`).join("")}</div>
@@ -788,6 +789,7 @@ function buildSpeakerPanel(){
   box.querySelector("#addspk").onclick=()=>send({type:"speaker_add",x:0,y:0});
   box.querySelectorAll("[data-mp]").forEach(b=>b.onclick=()=>{ if(b.dataset.mp===S.mixer_preset || confirm("Switch to “"+b.textContent+"”? This replaces the speaker layout"+(S.connected?" and sets up the XR18 routing.":"."))) send({type:"mixer_preset",name:b.dataset.mp}); });
   const mc=box.querySelector("#mconf"); if(mc) mc.onclick=()=>send({type:"mixer_configure"});
+  const kb=box.querySelector("#k-booth"); if(kb){ knobEls.booth={}; const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); knobEls.booth.booth=k; }
   box.querySelector("#srcplus").onclick=()=>send({type:"source_add",stereo:true});
   box.querySelector("#srcminus").onclick=()=>{ const s=S.sources[S.sources.length-1]; if(confirm(`Remove ${s.name}?`)) send({type:"source_remove",idx:S.sources.length-1}); };
   box.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ const q=+b.dataset.q, n=S.sources.length;
@@ -803,7 +805,7 @@ function buildSpeakerPanel(){
   });
 }
 // Kaiuttimien enimmäismäärä tällä mikserillä (subin väylä pois)
-function outCap(){ return S.max_buses-(S.sub_bus?1:0)+(S.main_pair?2:0); }
+function outCap(){ return S.max_buses-(S.sub_bus?1:0)-(S.booth_bus?1:0)+(S.main_pair?2:0); }
 // väylän nimi: 101/102 = Main L/R (XR18:n pääparin käyttö kaiuttimina)
 function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":"AUX "+b; }
 function busShort(b){ return b===101?"L":b===102?"R":String(b); }
@@ -818,7 +820,7 @@ function chanOptions(s,k){
   return (curOk?"":`<option value="${cur}">${cur}</option>`)+`<optgroup label="Stereo">${st}</optgroup><optgroup label="Mono">${mo}</optgroup>`;
 }
 function renderSpeakerPanel(){
-  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer,S.sub_bus]);
+  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   box.querySelectorAll("[data-mp]").forEach(b=>b.classList.toggle("on",b.dataset.mp===S.mixer_preset));
@@ -833,6 +835,7 @@ function renderSpeakerPanel(){
     ?"Level from distance to each speaker. No sweet spot — best when the audience is inside the ring and moves around. Rolloff = dB per doubling of distance."
     :"Direction from the centre, panned between the two nearest speakers. Sharper for a centred listener; near the centre the sound spreads to all.";
   setKnob(knobEls.pan.rolloff,S.pan.rolloff); setKnob(knobEls.pan.blur,S.pan.blur);
+  if(knobEls.booth&&knobEls.booth.booth) setKnob(knobEls.booth.booth,S.booth_db);
 }
 
 // ======================= crossfader =======================

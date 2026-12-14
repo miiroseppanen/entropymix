@@ -80,6 +80,8 @@ class WebUI:
             e.apply_preset(m.get("name", ""))
         elif t == "mixer_preset":
             e.apply_mixer_preset(m.get("name", ""))
+        elif t == "booth":
+            e.set_booth(m["value"])
         elif t == "mixer_configure":
             e.configure_mixer()
         elif t == "pan":

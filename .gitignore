@@ -8,3 +8,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 .DS_Store
+
+# Own presets (speaker models, EQ, venue rigs) – see local.example/
+local/

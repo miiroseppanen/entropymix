@@ -188,8 +188,8 @@ def test_mixer_preset_configures_xr18(tmp_path):
 
 
 def test_scn_matches_xair_syntax():
-    from entropymix.presets import scn_text
-    t = scn_text("quad_main").splitlines()
+    from entropymix.presets import scn_text, MIXER_PRESETS
+    t = scn_text(MIXER_PRESETS["quad_main"]).splitlines()
     assert t[0] == "/routing/aux/01 Bus1 POST" and t[-1] == "/routing/main/01 LR"
 
 
@@ -222,3 +222,49 @@ def test_main_pair_mode(tmp_path):
     # pan_split: tasateho
     f, pan = X.pan_split(0.6, 0.8)
     assert abs(f - 1) < 1e-9 and abs(f * math.cos(pan * math.pi / 2) - 0.6) < 1e-9
+
+
+def test_local_presets_booth_and_output_eq(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    (tmp_path / "local").mkdir()
+    (tmp_path / "local" / "presets.toml").write_text('''
+[models.big]
+trim = 0.0
+hpf = 40
+hpf_sub = 80
+[models.small]
+trim = -3.0
+hpf = 90
+eq = [["peq", 300, -2.0, 1.0]]
+
+[preset.rig]
+label = "Rig"
+sub = 5
+booth = 6
+booth_db = -8.0
+booth_hpf = 100
+speakers = [
+  { name = "A", model = "big",   bus = 1,   x = -0.7, y = 0.7 },
+  { name = "B", model = "big",   bus = 2,   x = 0.7,  y = 0.7 },
+  { name = "L", model = "small", bus = "L", x = -1.0, y = 0.0 },
+  { name = "R", model = "small", bus = "R", x = 1.0,  y = 0.0 },
+]
+''')
+    e = Engine({"source": [{"name": "S", "channels": [1, 2], "fader": 0}]}, tmp_path / "s.json")
+    assert "rig" in e.presets and e.presets["rig"]["local"]
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("rig")
+    d = dict(sent)
+    assert e.sub_bus == 5 and e.booth_bus == 6 and e.main_mode
+    assert e.speakers[0]["hpf"] == 80                               # subi käytössä -> hpf_sub
+    assert d["/bus/1/eq/1/type"] == (X.EQ_LCUT,)
+    assert abs(X.fader_to_db(d["/lr/mix/fader"][0]) - (-3.0)) < 0.2   # pienten trim Main-parissa
+    assert d["/lr/eq/2/type"] == (X.EQ_PEQ,) and "/bus/3/eq/1/type" not in d
+    assert abs(X.fader_to_db(d["/bus/6/mix/fader"][0]) - (-8.0)) < 0.2  # booth oma taso
+    assert d["/bus/6/config/name"] == ("BOOTH",)
+    sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
+    assert "/ch/01/mix/06/level" in d and "/ch/01/mix/05/level" in d  # booth ja subi saavat summan

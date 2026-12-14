@@ -6,6 +6,7 @@ viimeisillä arvoilla.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import math
@@ -17,7 +18,7 @@ from . import xair as X
 from .model import Source
 from . import spatial
 from .spatial import PRESETS, ALGOS
-from .presets import MIXER_PRESETS, scn_text
+from .presets import all_presets, scn_text
 
 log = logging.getLogger("engine")
 
@@ -55,6 +56,10 @@ class Engine:
         pc = cfg.get("panning", {})
         self.pan = {"algo": pc.get("algo", "dbap"), "rolloff": float(pc.get("rolloff_db", 6.0)),
                     "blur": float(pc.get("blur", 0.2))}
+        self.booth_bus: int | None = None
+        self.booth_db: float = -6.0
+        self.booth_hpf: float = 0.0
+        self.presets = all_presets(scenes_path.parent / "local" / "presets.toml")
         self.mixer_preset: str | None = None
         self.mixer_configured: bool = False
         self.layout_path = scenes_path.parent / "layout.json"
@@ -81,6 +86,10 @@ class Engine:
         self._was_connected = False
         self.listeners: list[Callable[[int | None, str, object], None]] = []
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
+        # Matala viive: muutokset lähetetään heti (koottuna, enintään ~60 Hz)
+        self._dirty: set[int] = set()
+        self._flush_at = 0.0
+        self._flush_scheduled = False
 
     # ------------------------------------------------------------- tulot
     MAX_SOURCES = 8
@@ -122,7 +131,7 @@ class Engine:
 
     def _silence_channels(self, chans):
         """Poistettujen tai vaihdettujen kanavien lähetykset kaiuttimiin ja subiin nollaan."""
-        buses = list(self.speaker_buses) + ([self.sub_bus] if self.sub_bus else [])
+        buses = list(self.speaker_buses) + [b for b in (self.sub_bus, self.booth_bus) if b]
         for ch in chans:
             for bus in buses:
                 addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
@@ -185,13 +194,16 @@ class Engine:
         """layout.json (selaimessa muokattu asettelu) ohittaa config.toml:n."""
         try:
             data = json.loads(self.layout_path.read_text())
-            sp_list = [dict(name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
+            sp_list = [dict(sp, name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
                             y=float(sp["y"])) for sp in data["speakers"]]
             self.speakers = [sp for sp in sp_list if sp["bus"] in self.all_outputs()] or self.speakers
             self.pan.update({k: v for k, v in data.get("pan", {}).items() if k in self.pan})
             if "sub" in data:
                 self.sub_bus = int(data["sub"]) or None
             self.assign_lr = bool(data.get("assign_lr", self.assign_lr))
+            self.booth_bus = int(data.get("booth", 0)) or None
+            self.booth_db = float(data.get("booth_db", self.booth_db))
+            self.booth_hpf = float(data.get("booth_hpf", 0))
             self.mixer_preset = data.get("mixer_preset")
             self.mixer_configured = bool(data.get("mixer_configured", False))
             log.info("Speaker layout loaded from %s", self.layout_path.name)
@@ -223,11 +235,12 @@ class Engine:
     def _save_layout(self):
         self.layout_path.write_text(json.dumps(
             {"speakers": self.speakers, "pan": self.pan, "sub": self.sub_bus or 0,
+             "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured}, indent=2, ensure_ascii=False))
 
     def free_buses(self) -> list[int]:
-        used = set(self.speaker_buses) | ({self.sub_bus} if self.sub_bus else set())
+        used = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
         return [b for b in self.all_outputs() if b not in used]
 
     def bus_addr(self, n: int) -> str:
@@ -285,12 +298,13 @@ class Engine:
             self._silence_bus(self.speakers.pop(idx)["bus"])
             self._layout_changed()
 
-    def apply_preset(self, name: str):
-        """Valmis asettelu. Väylät jaetaan järjestyksessä vapaista (subin väylä ohitetaan)."""
+    def apply_preset(self, name: str, buses: list[int] | None = None):
+        """Valmis asettelu. Väylät jaetaan järjestyksessä vapaista (subin ja boothin
+        väylät ohitetaan), tai annetusta listasta."""
         preset = PRESETS.get(name)
         if not preset:
             return
-        allowed = [b for b in self.all_outputs() if b != self.sub_bus]
+        allowed = buses or [b for b in self.all_outputs() if b not in (self.sub_bus, self.booth_bus)]
         if len(preset) > len(allowed):
             log.warning("Layout %s has %d speakers but only %d buses are free (sub on AUX %s). "
                         "The last ones are left out.", name, len(preset), len(allowed), self.sub_bus)
@@ -305,39 +319,56 @@ class Engine:
 
     # ------------------------------------------------------------- mikseripresetit
     def apply_mixer_preset(self, name: str):
-        """Vaihtaa kaiutinasettelun, subin ja reitityksen presetin mukaiseksi.
+        """Vaihtaa kaiuttimet, subin, boothin ja reitityksen presetin mukaiseksi.
         Jos mikseri on yhteydessä, asetukset tehdään siihen heti."""
-        p = MIXER_PRESETS.get(name)
+        p = self.presets.get(name)
         if not p:
             return
-        old = set(self.speaker_buses) | ({self.sub_bus} if self.sub_bus else set())
+        old = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
         for s in self.sources:                       # vanhat lähetykset nollaan
             for ch in s.channels:
                 for bus in old:
+                    if bus > self.max_buses:
+                        continue
                     addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
                     self.xair.send(addr, 0.0)
                     self._sent.pop(addr, None)
-        self.sub_bus = p["sub"] or None
-        self.assign_lr = p["assign_lr"]
+        self.sub_bus = p.get("sub") or None
+        self.booth_bus = p.get("booth") or None
+        self.booth_db = float(p.get("booth_db", -6.0))
+        self.booth_hpf = float(p.get("booth_hpf", 0))
+        self.assign_lr = bool(p.get("assign_lr", False))
         self.mixer_preset = name
         self.mixer_configured = False
-        self.apply_preset(p["layout"])               # tallentaa myös layout.jsonin
+        self._sent.clear()
+        if p.get("speakers"):
+            self.speakers = copy.deepcopy(p["speakers"])
+            self._send_master()
+            self._layout_changed()
+        else:
+            self.apply_preset(p["layout"], p.get("buses"))
         if self.xair.connected:
             self.configure_mixer()
+
+    def set_booth(self, db: float):
+        self.booth_db = min(10.0, max(-90.0, float(db)))
+        self._send_master()
+        self._layout_changed()
 
     def configure_mixer(self) -> bool:
         """Tekee XR18:aan kaiken, mitä tilamikseri tarvitsee: aux-lähtöjen reititys,
         lähetysten tap-piste POST, kanava- ja bussilinkitysten poisto ja väylien nimet."""
         if self.profile["name"] != "XR18" or not self.xair.connected:
             return False
-        p = MIXER_PRESETS.get(self.mixer_preset or "", None)
+        p = self.presets.get(self.mixer_preset or "", None)
         send = self.xair.send
         for a in (1, 3, 5):
             send(f"/config/buslink/{a}-{a + 1}", 0)
         pairs = {c if c % 2 else c - 1 for s in self.sources for c in s.channels}
         for a in sorted(pairs):
             send(f"/config/chlink/{a}-{a + 1}", 0)
-        buses = [b for b in self.speaker_buses if b <= self.max_buses] + ([self.sub_bus] if self.sub_bus else [])
+        buses = [b for b in self.speaker_buses if b <= self.max_buses] + \
+            [b for b in (self.sub_bus, self.booth_bus) if b]
         tap = X.XAIR_TAP_PRE if self.main_mode else X.XAIR_TAP_POST
         for s in self.sources:
             for ch in s.channels:
@@ -357,6 +388,22 @@ class Engine:
         if self.sub_bus:
             send(f"/bus/{self.sub_bus}/config/name", "SUB")
             send(f"/bus/{self.sub_bus}/mix/on", 1)
+        if self.booth_bus:
+            send(f"/bus/{self.booth_bus}/config/name", "BOOTH")
+            send(f"/bus/{self.booth_bus}/mix/on", 1)
+            if self.booth_hpf:
+                self._send_output_eq(f"/bus/{self.booth_bus}", self.booth_hpf, [])
+        done_lr = False
+        for sp in self.speakers:                     # kaiutinkohtainen EQ (vain jos määritelty)
+            if "hpf" not in sp and "eq" not in sp:
+                continue
+            if sp["bus"] in (X.MAIN_L, X.MAIN_R):
+                if done_lr:
+                    continue                         # Main L/R jakavat saman EQ:n
+                base, done_lr = "/lr", True
+            else:
+                base = f"/bus/{sp['bus']}"
+            self._send_output_eq(base, sp.get("hpf", 0), sp.get("eq", []))
         if self.assign_lr:
             send("/lr/mix/on", 1)
         self._setup_mixer()                          # EQ:t, LR-assign, tasot uudelleen
@@ -365,8 +412,22 @@ class Engine:
         log.info("XR18 configured (%s)", self.mixer_preset or "custom")
         return True
 
+    def _send_output_eq(self, base: str, hpf: float, eq: list):
+        """Väylän 6-kaistainen EQ: kaista 1 = ylipäästö (LCut), kaistat 2–6 annetusta
+        listasta, loput tasaisiksi."""
+        send = self.xair.send
+        send(f"{base}/eq/on", 1)
+        bands = ([[X.EQ_LCUT, hpf, 0.0, 0.7]] if hpf else [[X.EQ_PEQ, 30.0, 0.0, 0.7]]) + list(eq)
+        bands += [[X.EQ_PEQ, 1000.0, 0.0, 0.7]] * (6 - len(bands))
+        for k, (typ, hz, g, q) in enumerate(bands[:6], start=1):
+            send(f"{base}/eq/{k}/type", int(typ))
+            send(f"{base}/eq/{k}/f", X.hz_to_eqf(hz))
+            send(f"{base}/eq/{k}/g", X.eqgain_to_float(g))
+            send(f"{base}/eq/{k}/q", X.q_to_float(q))
+
     def preset_scn(self) -> str:
-        return scn_text(self.mixer_preset if self.mixer_preset in MIXER_PRESETS else "quad_sub")
+        p = self.presets.get(self.mixer_preset or "") or self.presets["quad_sub"]
+        return scn_text(p)
 
     def set_pan(self, param: str, value):
         if param == "algo" and value in ALGOS:
@@ -434,12 +495,47 @@ class Engine:
                 self._send_strip(s, param, force=True)
 
     # ------------------------------------------------------------- muutokset
+    # ------------------------------------------------------------- matala viive
+    MIN_FLUSH = 1 / 60
+
+    def _kick(self, *sources: Source):
+        """Merkitsee lähteet lähetettäviksi heti seuraavalla tapahtumasilmukan
+        kierroksella. Usea muutos samalla kierroksella kootaan yhdeksi lähetykseksi,
+        ja tahti rajataan noin 60 Hz:iin, ettei mikseri tukehdu viesteihin."""
+        for s in sources:
+            self._dirty.add(s.id)
+        if self._flush_scheduled:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return                                   # ei silmukkaa (testit): 30 Hz silmukka hoitaa
+        self._flush_scheduled = True
+        delay = max(0.0, self._flush_at + self.MIN_FLUSH - loop.time())
+        loop.call_later(delay, self._flush)
+
+    def _flush(self):
+        self._flush_scheduled = False
+        loop = asyncio.get_running_loop()
+        self._flush_at = loop.time()
+        ids, self._dirty = self._dirty, set()
+        for sid in ids:
+            s = self.source(sid)
+            if not s:
+                continue
+            s.xf_gain = self.xf_gain(s)
+            s.tick(0)
+            self._send_spatial(s)
+
     def set_param(self, sid: int, param: str, value, origin: str = "ui"):
         s = self.source(sid)
         if not s or not s.set(param, value):
             return
         if param in STRIP_PARAMS:
             self._send_strip(s, param)
+        if param in ("x", "y", "width", "rotation", "spread", "fader", "mute", "xf",
+                     "entry", "entry_x", "entry_y", "bloom"):
+            self._kick(s)
         if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size",
                      "fader", "entry", "entry_x", "entry_y", "bloom"):
             s.tick(0)
@@ -464,11 +560,13 @@ class Engine:
         if v == self.xfade:
             return
         self.xfade = v
+        self._kick(*[s for s in self.sources if s.xf != "thru"])
         self._notify(None, "xfade", v, origin)
 
     def set_xf_curve(self, c: str):
         if c in self.XF_CURVES and c != self.xf_curve:
             self.xf_curve = c
+            self._kick(*[s for s in self.sources if s.xf != "thru"])
             self._notify(None, "xf_curve", c, "ui")
 
     def set_master(self, db: float, origin: str = "ui"):
@@ -480,11 +578,14 @@ class Engine:
         self._notify(None, "master", db, origin)
 
     def _send_master(self):
-        for b in self.speaker_buses:
-            if b in (X.MAIN_L, X.MAIN_R):
-                self.xair.send("/lr/mix/fader", X.db_to_fader(self.master))
+        for sp in self.speakers:
+            db = self.master + float(sp.get("trim", 0.0))
+            if sp["bus"] in (X.MAIN_L, X.MAIN_R):
+                self.xair.send("/lr/mix/fader", X.db_to_fader(db))
                 continue
-            self.xair.send(f"{self.bus_addr(b)}/mix/fader", X.db_to_fader(self.master))
+            self.xair.send(f"{self.bus_addr(sp['bus'])}/mix/fader", X.db_to_fader(db))
+        if self.booth_bus:                            # booth ei seuraa masteria
+            self.xair.send(f"{self.bus_addr(self.booth_bus)}/mix/fader", X.db_to_fader(self.booth_db))
         if self.sub_bus:
             self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/fader",
                            X.db_to_fader(self.master + self.sub_trim))
@@ -529,6 +630,8 @@ class Engine:
                 db = -90.0 if math.isinf(db) else round(db, 1)
                 if s.set("fader", db):
                     s.tick(0)
+                    if s.entry:
+                        self._kick(s)
                     self._notify(s.id, "fader", s.fader, "xr18")
             else:
                 if s.set("mute", not int(args[0])):
@@ -581,8 +684,10 @@ class Engine:
             return self._send_spatial_main(s)
         xg = s.xf_gain
         for ch, gains in zip(s.channels, self.source_gains(s)):
-            if self.sub_bus:   # subi seuraa crossfaderia
-                addr = f"/ch/{ch:02d}/mix/{self.sub_bus:02d}/level"
+            for agg in (self.sub_bus, self.booth_bus):   # subi ja booth: summa, seuraa crossfaderia
+                if not agg:
+                    continue
+                addr = f"/ch/{ch:02d}/mix/{agg:02d}/level"
                 val = X.quantize_fader(X.db_to_fader(X.gain_to_db(xg)))
                 if self._sent.get(addr) != val:
                     self.xair.send(addr, val)
@@ -619,9 +724,10 @@ class Engine:
             f, pan = X.pan_split(gl, gr)
             put(f"/ch/{ch:02d}/mix/fader", X.quantize_fader(X.db_to_fader(X.gain_to_db(f))))
             put(f"/ch/{ch:02d}/mix/pan", round(pan, 3))
-            if self.sub_bus:
-                put(f"/ch/{ch:02d}/mix/{self.sub_bus:02d}/level",
-                    X.quantize_fader(X.db_to_fader(X.gain_to_db(k))))
+            for agg in (self.sub_bus, self.booth_bus):
+                if agg:
+                    put(f"/ch/{ch:02d}/mix/{agg:02d}/level",
+                        X.quantize_fader(X.db_to_fader(X.gain_to_db(k))))
 
     # ------------------------------------------------------------- kohtaukset
     def _load_scenes(self) -> dict:
@@ -661,12 +767,13 @@ class Engine:
                 "master": self.master, "scenes": list(self.scenes),
                 "xfade": self.xfade, "xf_curve": self.xf_curve,
                 "speakers": self.speakers, "pan": self.pan, "free_buses": self.free_buses(),
-                "sub_bus": self.sub_bus, "max_sources": self.MAX_SOURCES,
+                "sub_bus": self.sub_bus, "assign_lr": self.assign_lr, "max_sources": self.MAX_SOURCES,
                 "mixer": self.profile["name"], "max_buses": self.max_buses,
                 "main_pair": bool(self.profile.get("main_pair")), "main_mode": self.main_mode,
                 "mixer_preset": self.mixer_preset, "mixer_configured": self.mixer_configured,
-                "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"]}
-                                  for k, v in MIXER_PRESETS.items()],
+                "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"],
+                                   "local": bool(v.get("local"))} for k, v in self.presets.items()],
+                "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])

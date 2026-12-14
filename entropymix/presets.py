@@ -1,54 +1,129 @@
-"""Valmiit mikseripresetit XR18:lle (X Air -sarja).
+"""Mikseripresetit XR18:lle (X Air -sarja).
 
-Preset määrää kaiuttimien asettelun, subin väylän ja XR18:n aux-lähtöjen
-reitityksen. Engine.configure_mixer() tekee asetukset mikseriin OSC:llä,
-ja scn_text() tuottaa saman reitityksen X-Air Editin .scn-tekstimuodossa.
+Preset määrää kaiuttimet (asettelu ja väylät), subin, boothin ja XR18:n
+aux-lähtöjen reitityksen. Engine.configure_mixer() tekee asetukset mikseriin
+OSC:llä, ja scn_text() tuottaa reitityksen X-Air Editin .scn-tekstimuodossa.
+
+Neutraalit presetit ovat tässä tiedostossa. Omat, kalustokohtaiset presetit
+(EQ, tasot, booth) voi kirjoittaa tiedostoon local/presets.toml, joka ei mene
+versionhallintaan – ks. local.example/presets.toml.
 """
 from __future__ import annotations
 
+import copy
+import logging
+import tomllib
+from pathlib import Path
+
 from . import xair as X
 
-# aux-lähdöt 1–6: (lähde, numero)
+log = logging.getLogger("presets")
+
 _B = lambda n: ("bus", n)
+AUX_ALL = [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)]
+L, R = X.MAIN_L, X.MAIN_R
+MAIN_NOTE = " EntropyMix drives the channel faders and pans (Main L/R as speakers)."
 
 MIXER_PRESETS = {
     "quad_sub": {
         "label": "4 speakers + sub",
         "about": "Speakers on AUX 1–4, sub on AUX 5, AUX 6 spare. Main L/R untouched.",
-        "layout": "square", "sub": 5, "assign_lr": False,
-        "aux": [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)],
+        "layout": "square", "sub": 5, "assign_lr": False, "aux": AUX_ALL,
     },
     "quad_main": {
         "label": "4 speakers, sub on Main",
         "about": "Speakers on AUX 1–4, sub fed from Main L/R (all channels summed). AUX 5–6 spare.",
-        "layout": "square", "sub": 0, "assign_lr": True,
-        "aux": [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)],
+        "layout": "square", "sub": 0, "assign_lr": True, "aux": AUX_ALL,
     },
     "five_sub": {
         "label": "5 speakers + sub",
         "about": "Speakers on AUX 1–5, sub on AUX 6.",
-        "layout": "five", "sub": 6, "assign_lr": False,
-        "aux": [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)],
-    },
-    "octo_main": {
-        "label": "8 speakers (AUX + Main L/R)",
-        "about": "Speakers 1–6 on AUX 1–6, 7–8 on Main L/R (8.0). For a sub, feed it from Main L/R and run speakers 7–8 through it. EntropyMix takes over the channel faders and pans.",
-        "layout": "octagon", "sub": 0, "assign_lr": False,
-        "aux": [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)],
+        "layout": "five", "sub": 6, "assign_lr": False, "aux": AUX_ALL,
     },
     "hex_main": {
         "label": "6 speakers, sub on Main",
         "about": "Speakers on AUX 1–6, sub fed from Main L/R.",
-        "layout": "hexagon", "sub": 0, "assign_lr": True,
-        "aux": [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)],
+        "layout": "hexagon", "sub": 0, "assign_lr": True, "aux": AUX_ALL,
+    },
+    "hex_sub": {
+        "label": "6 speakers + sub",
+        "about": "Speakers on AUX 1–4 and Main L/R, sub on AUX 5, AUX 6 spare." + MAIN_NOTE,
+        "layout": "hexagon", "buses": [1, 2, L, 3, 4, R], "sub": 5, "assign_lr": False, "aux": AUX_ALL,
+    },
+    "hept_sub": {
+        "label": "7 speakers + sub",
+        "about": "Speakers on AUX 1–5 and Main L/R, sub on AUX 6." + MAIN_NOTE,
+        "layout": "heptagon", "buses": [1, 2, 3, L, 4, 5, R], "sub": 6, "assign_lr": False, "aux": AUX_ALL,
+    },
+    "octo_main": {
+        "label": "8 speakers (AUX + Main L/R)",
+        "about": "Speakers 1–6 on AUX 1–6, 7–8 on Main L/R (8.0). For a sub, feed it from Main L/R "
+                 "and run speakers 7–8 through it." + MAIN_NOTE,
+        "layout": "octagon", "sub": 0, "assign_lr": False, "aux": AUX_ALL,
     },
 }
 
+_EQ_TYPES = {"lcut": X.EQ_LCUT, "lshv": X.EQ_LSHV, "peq": X.EQ_PEQ, "veq": X.EQ_VEQ,
+             "hshv": X.EQ_HSHV, "hcut": X.EQ_HCUT}
+_OUT = {"L": L, "R": R, "main_l": L, "main_r": R}
 
-def scn_text(name: str) -> str:
+
+def _bus(v) -> int:
+    return _OUT[v] if isinstance(v, str) else int(v)
+
+
+def load_local(path: Path) -> dict:
+    """Lukee omat presetit (local/presets.toml). Kaiutinmallit ([models.*])
+    yhdistetään presettien kaiuttimiin: trim, hpf (tai hpf_sub, kun subi on
+    käytössä) ja eq = [[tyyppi, Hz, dB, Q], ...]."""
+    if not path.exists():
+        return {}
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        log.warning("Could not read %s: %s", path, e)
+        return {}
+    models = data.get("models", {})
+    out = {}
+    for pid, p in data.get("preset", {}).items():
+        sub = int(p.get("sub", 0))
+        speakers = []
+        for sp in p.get("speakers", []):
+            m = models.get(sp.get("model", ""), {})
+            spk = {"name": str(sp["name"])[:8], "bus": _bus(sp["bus"]),
+                   "x": float(sp["x"]), "y": float(sp["y"]),
+                   "model": sp.get("model", ""),
+                   "trim": float(sp.get("trim", m.get("trim", 0.0)))}
+            hpf = sp.get("hpf", m.get("hpf_sub" if sub else "hpf", 0))
+            if hpf:
+                spk["hpf"] = float(hpf)
+            eq = sp.get("eq", m.get("eq"))
+            if eq:
+                spk["eq"] = [[_EQ_TYPES[str(t).lower()], float(hz), float(g), float(q)]
+                             for t, hz, g, q in eq][:5]
+            speakers.append(spk)
+        aux = [("bus", int(a)) if not isinstance(a, str) else
+               (("L", 1) if a == "L" else ("R", 1) if a == "R" else ("bus", int(a.lstrip("Bbus"))))
+               for a in p.get("aux", [1, 2, 3, 4, 5, 6])]
+        out[pid] = {"label": p.get("label", pid), "about": p.get("about", ""), "local": True,
+                    "speakers": speakers, "sub": sub, "assign_lr": bool(p.get("assign_lr", False)),
+                    "booth": int(p.get("booth", 0)), "booth_db": float(p.get("booth_db", -6.0)),
+                    "booth_hpf": float(p.get("booth_hpf", 0)), "aux": aux}
+    if out:
+        log.info("Local presets: %s", ", ".join(out))
+    return out
+
+
+def all_presets(local_path: Path | None) -> dict:
+    p = copy.deepcopy(MIXER_PRESETS)
+    if local_path:
+        p.update(load_local(local_path))
+    return p
+
+
+def scn_text(preset: dict) -> str:
     """Reititys X-Air Editin .scn-muodossa (rivi = osoite + arvot)."""
-    p = MIXER_PRESETS[name]
     lines = [f"/routing/aux/{k:02d} {X.xair_aux_src_name(*src)} POST"
-             for k, src in enumerate(p["aux"], start=1)]
+             for k, src in enumerate(preset["aux"], start=1)]
     lines += ["/routing/main/01 LR"]
     return "\n".join(lines) + "\n"
