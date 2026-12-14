@@ -146,6 +146,19 @@ EntropyMix finds it automatically, also when plugged in later.
 The scribble strips show the source name, the value being edited and the source
 colour (the X-Touch colours match the UI).
 
+## Everywhere, glide and gestures
+
+Most of the time every source plays over the whole area, and now and then one is panned to a side or sent off into a corner. EntropyMix treats that as two states:
+
+- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources alternate L and R around the ring instead of sending the same mono sum to every speaker, which keeps comb filtering down.
+- **Placed**: the source plays where its area is, filled with its pattern.
+
+Gestures (touch first, no hover needed):
+- Drag a source's number out of the centre: it leaves Everywhere and plays where you drop it.
+- Drag any source into the centre circle (it lights up orange) and let go: it goes back to Everywhere. Its last place is kept for the next pull-out.
+- Double-tap a source: Everywhere on/off. The source panel has an Everywhere button too.
+- **Glide** (Space knobs, 0–8 s): how long Everywhere on/off, double-tap and scene recalls take to move. Dragging always follows the finger directly.
+
 ## Tuning the speakers (speaker test)
 
 Setup has a **Speaker test** section at the top, and the field shows a **LISTEN** point: the average audience spot. Drag it to where most of the audience will stand.

@@ -39,7 +39,9 @@ CC_JOG = 60          # jog-kiekko -> crossfader
 # Näyttöjen värit (X-Touch MC-tila): 0 pois, 1 punainen, 2 vihreä, 3 keltainen,
 # 4 sininen, 5 magenta, 6 syaani, 7 valkoinen. Järjestys vastaa selainnäkymän
 # lähdevärejä (static/index.html: PALETTE), joten kanava näyttää samalta molemmissa.
-XT_COLORS = [1, 7, 4, 2, 3, 6, 5, 1]
+# Scribble strip colours matching the UI palette: Red, Blue, Lime, Violet, Sand, Aqua, Chalk, Orchid
+# (X-Touch: 1 red, 2 green, 3 yellow, 4 blue, 5 magenta, 6 cyan, 7 white)
+XT_COLORS = [1, 4, 2, 5, 3, 6, 7, 5]
 LABEL = {"x": "X", "y": "Y", "width": "Leveys", "rotation": "Kierto",
          "filter": "Suodin", "motion_speed": "Nopeus"}
 STEP = {"x": 0.02, "y": 0.02, "width": 0.02, "rotation": 3.0, "filter": 0.02,

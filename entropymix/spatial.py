@@ -116,6 +116,28 @@ def gains(x: float, y: float, speakers: Sequence[tuple[float, float]],
     return _apply_spread(g, spread)
 
 
+def everywhere_gains(speakers: Sequence[tuple[float, float]], channels: int,
+                     stereo_split: bool = True) -> list[list[float]]:
+    """Koko alue: tasateho kaikkiin kaiuttimiin. Stereolähteellä L ja R vuorottelevat
+    kaiuttimissa kulmajärjestyksessä, jolloin kaikki kaiuttimet eivät soita samaa
+    signaalia (vähemmän kampasuodatusta kuin monosumma kaikkialla)."""
+    n = len(speakers)
+    if n == 0:
+        return [[] for _ in range(channels)]
+    if channels == 2 and stereo_split and n >= 2:
+        order = sorted(range(n), key=lambda k: math.atan2(speakers[k][0], speakers[k][1]) % (2 * math.pi))
+        out = [[0.0] * n, [0.0] * n]
+        for j, k in enumerate(order):
+            out[j % 2][k] = 1.0
+        for row in out:
+            m = sum(1 for v in row if v)
+            g = 1 / math.sqrt(m)
+            row[:] = [g if v else 0.0 for v in row]
+        return out
+    g = 1 / math.sqrt(n)
+    return [[g] * n for _ in range(channels)]
+
+
 def stereo_points(cx: float, cy: float, width: float, rotation_deg: float):
     """Stereolähteen vasen ja oikea puolisko tilassa."""
     a = math.radians(rotation_deg)

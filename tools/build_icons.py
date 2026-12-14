@@ -13,7 +13,7 @@ ICONS = ["sliders-vertical", "circle-dot", "speaker", "layers", "contrast", "x",
          "chevron-down", "star", "download", "minus", "plus", "folder-open", "save", "volume-2",
          "square", "mic", "check", "plug", "headphones", "volume-x", "circle-off", "orbit",
          "rotate-cw", "wind", "move-horizontal", "crosshair", "spline", "locate-fixed", "equal",
-         "settings-2"]
+         "settings-2", "sliders-horizontal"]
 
 src = Path(sys.argv[1])
 html_path = Path(__file__).resolve().parent.parent / "entropymix" / "static" / "index.html"

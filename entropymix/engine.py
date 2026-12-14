@@ -510,8 +510,15 @@ class Engine:
 
     def source_gains(self, s: Source) -> list[list[float]]:
         pts = [(sp["x"], sp["y"]) for sp in self.speakers]
-        return [spatial.gains(x, y, pts, self.pan["algo"], self.pan["rolloff"],
-                              self.pan["blur"], s.eff_spread) for x, y in s.points()]
+        placed = [spatial.gains(x, y, pts, self.pan["algo"], self.pan["rolloff"],
+                                self.pan["blur"], s.eff_spread) for x, y in s.points()]
+        e = s.ev
+        if e <= 0 or not pts:
+            return placed
+        every = spatial.everywhere_gains(pts, len(placed), self.pan.get("ev_stereo", True))
+        # tasatehoinen sekoitus paikallaan soivan ja koko alueen välillä
+        return [[math.sqrt((1 - e) * a * a + e * b * b) for a, b in zip(gp, ge)]
+                for gp, ge in zip(placed, every)]
 
     # ------------------------------------------------------------------ apu
     def source(self, sid: int) -> Source | None:
@@ -595,14 +602,16 @@ class Engine:
             s.tick(0)
             self._send_spatial(s)
 
-    def set_param(self, sid: int, param: str, value, origin: str = "ui"):
+    def set_param(self, sid: int, param: str, value, origin: str = "ui", glide: bool | None = None):
         s = self.source(sid)
-        if not s or not s.set(param, value):
+        if glide is None:
+            glide = origin == "scene"
+        if not s or not s.set(param, value, glide=glide):
             return
         if param in STRIP_PARAMS:
             self._send_strip(s, param)
         if param in ("x", "y", "width", "rotation", "spread", "fader", "mute", "xf",
-                     "entry", "entry_x", "entry_y", "bloom"):
+                     "entry", "entry_x", "entry_y", "bloom", "everywhere"):
             self._kick(s)
         if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size",
                      "fader", "entry", "entry_x", "entry_y", "bloom"):
@@ -739,7 +748,7 @@ class Engine:
                     changed = True
                     if s.entry:
                         s.tick(0)
-                if s.motion != "off" or s.entry:
+                if s.motion != "off" or s.entry or s.gliding():
                     before = s.eff_state()
                     s.tick(dt)
                     changed |= s.eff_state() != before

@@ -303,3 +303,38 @@ def test_speaker_test_mode_and_trims(tmp_path):
     # lopetus palauttaa normaalin panoroinnin
     e.set_test(None, None)
     assert e.test is None
+
+
+def test_everywhere_and_glide(tmp_path):
+    import asyncio, math
+    from entropymix.engine import Engine
+    from entropymix import spatial
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2], "fader": 0},
+                           {"name": "M", "channels": [3], "fader": 0}]}, tmp_path / "s.json")
+    a, m = e.sources
+    a.set("glide", 0)                    # heti
+    e.set_param(0, "x", 0.6); e.set_param(0, "everywhere", True)
+    a.tick(0.01)
+    g = e.source_gains(a)
+    n = len(e.speakers)
+    # L ja R eri kaiuttimiin, jokainen kaiutin saa jompaakumpaa, teho säilyy
+    assert all((gl > 0) != (gr > 0) for gl, gr in zip(*g))
+    assert abs(sum(v * v for v in g[0]) - 1) < 1e-6
+    assert a.x == 0.6                    # paikka säilyy irrotusta varten
+    gm = spatial.everywhere_gains([(sp["x"], sp["y"]) for sp in e.speakers], 1)
+    assert all(abs(v - 1 / math.sqrt(n)) < 1e-9 for v in gm[0])
+    # Glide: kohtaus liu'uttaa, ei hyppää
+    m.set("glide", 2.0)
+    e.set_param(1, "x", -0.8, origin="scene")
+    m.tick(0.1)
+    assert -0.8 < m.eff_x < 0
+    for _ in range(40):
+        m.tick(0.1)
+    assert abs(m.eff_x + 0.8) < 0.01 and not m.gliding()
+    # Everywhere-sekoitus liukuu Glide-ajassa
+    e.set_param(1, "everywhere", True)
+    m.tick(1.0)
+    assert 0.4 < m.ev < 0.6
+    m.tick(1.5)
+    assert m.ev == 1.0

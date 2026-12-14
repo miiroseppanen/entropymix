@@ -20,12 +20,15 @@ PARAMS = {
     "filter": (-1, 1),
     "motion_speed": (0.0, 1.0), "motion_size": (0, 1),
     "entry_x": (-1, 1), "entry_y": (-1, 1), "bloom": (0, 1),
+    "glide": (0, 8),
 }
-BOOL_PARAMS = ("mute", "cue", "entry")
+BOOL_PARAMS = ("mute", "cue", "entry", "everywhere")
+GLIDED = ("x", "y", "width", "rotation", "spread")   # liukuvat Glide-ajassa (kohtaukset, Everywhere)
 DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
             "fader": -90.0, "trim": 0.0, "eq_low": 0.0, "eq_mid": 0.0,
             "eq_high": 0.0, "filter": 0.0, "motion_speed": 0.05,
-            "motion_size": 0.6, "entry_x": 0.0, "entry_y": 1.0, "bloom": 0.6}
+            "motion_size": 0.6, "entry_x": 0.0, "entry_y": 1.0, "bloom": 0.6,
+            "glide": 1.5}
 
 
 @dataclass
@@ -57,6 +60,9 @@ class Source:
     entry_y: float = 1.0
     bloom: float = 0.6
     xf: str = "thru"             # crossfader-puoli: thru / a / b
+    # Everywhere: lähde soi koko alueella. Paikka säilyy, joten irrotus palaa siihen.
+    everywhere: bool = False
+    glide: float = 1.5           # siirtymäaika sekunteina (Everywhere, kohtaukset, tuplanapautus)
     # Ajonaikaiset (ei tallenneta kohtauksiin)
     phase: float = field(default=0.0, repr=False)
     eff_x: float = field(default=0.0, repr=False)
@@ -65,14 +71,17 @@ class Source:
     eff_width: float = field(default=0.5, repr=False)
     eff_spread: float = field(default=0.0, repr=False)
     xf_gain: float = field(default=1.0, repr=False)   # engine päivittää crossfaderista
+    ev: float = field(default=0.0, repr=False)        # Everywhere-sekoitus 0..1 (liukuu)
+    cur: dict = field(default_factory=dict, repr=False)  # liukuvat nykyarvot
     _seed: float = field(default_factory=lambda: random.uniform(0, 100), repr=False)
 
     @property
     def stereo(self) -> bool:
         return len(self.channels) == 2
 
-    def set(self, param: str, value) -> bool:
-        """Asettaa arvon rajattuna. Palauttaa True, jos arvo muuttui."""
+    def set(self, param: str, value, glide: bool = False) -> bool:
+        """Asettaa arvon rajattuna. Palauttaa True, jos arvo muuttui.
+        glide=True: sijainti/koko liukuu uuteen arvoon Glide-ajassa (muuten heti)."""
         if param in PARAMS:
             lo, hi = PARAMS[param]
             value = min(hi, max(lo, float(value)))
@@ -92,34 +101,73 @@ class Source:
             return False
         if param == "motion":
             self.phase = 0.0
+        if param in GLIDED:
+            if glide and self.glide > 0:
+                self.cur.setdefault(param, getattr(self, param))   # liu'u nykyisestä
+            else:
+                self.cur.pop(param, None)                           # heti perille
         setattr(self, param, value)
         return True
+
+    def g(self, param: str) -> float:
+        """Liukuva nykyarvo (sama kuin kohde, kun mitään ei ole liukumassa)."""
+        return self.cur.get(param, getattr(self, param))
+
+    def gliding(self) -> bool:
+        if abs(self.ev - (1.0 if self.everywhere else 0.0)) > 1e-4:
+            return True
+        return any(abs(self.cur.get(p, getattr(self, p)) - getattr(self, p)) > 1e-4 for p in GLIDED)
+
+    def _advance_glide(self, dt: float):
+        tgt = 1.0 if self.everywhere else 0.0
+        if self.glide <= 0:
+            self.ev = tgt
+            self.cur = {}
+            return
+        if dt <= 0:
+            return
+        step = dt / self.glide
+        self.ev = tgt if abs(tgt - self.ev) <= step else self.ev + math.copysign(step, tgt - self.ev)
+        k = 1 - math.exp(-dt * 5 / self.glide)          # ~99 % perillä Glide-ajassa
+        for p in GLIDED:
+            if p in self.cur:
+                t = getattr(self, p)
+                if p == "rotation":
+                    d = ((t - self.cur[p] + 180) % 360) - 180
+                    v = self.cur[p] + d * k
+                else:
+                    v = self.cur[p] + (t - self.cur[p]) * k
+                if abs(v - t) < 1e-3:
+                    del self.cur[p]
+                else:
+                    self.cur[p] = v
 
     # --- liike -------------------------------------------------------------
     def tick(self, dt: float):
         """Päivittää efektiivisen sijainnin liikkeen perusteella."""
+        self._advance_glide(dt)
         self.phase += dt * self.motion_speed
         ph = 2 * math.pi * self.phase
         r = self.motion_size
-        x, y, rot = self.x, self.y, self.rotation
+        x, y, rot = self.g("x"), self.g("y"), self.g("rotation")
         if self.motion == "orbit":        # kiertää huoneen keskipisteen ympäri
             x, y = r * math.sin(ph), r * math.cos(ph)
         elif self.motion == "spin":       # stereopari pyörii oman keskipisteensä ympäri
             rot = self.rotation + 360 * self.phase
         elif self.motion == "drift":      # hidas satunnaisen oloinen vaellus
             s = self._seed
-            x = self.x + r * 0.6 * (math.sin(ph * 1.00 + s) + 0.6 * math.sin(ph * 2.31 + 2 * s))
-            y = self.y + r * 0.6 * (math.sin(ph * 1.37 + 3 * s) + 0.6 * math.sin(ph * 1.93 + s))
+            x = x + r * 0.6 * (math.sin(ph * 1.00 + s) + 0.6 * math.sin(ph * 2.31 + 2 * s))
+            y = y + r * 0.6 * (math.sin(ph * 1.37 + 3 * s) + 0.6 * math.sin(ph * 1.93 + s))
         elif self.motion == "swing":      # heiluu vasen-oikea
-            x = self.x + r * math.sin(ph)
+            x = x + r * math.sin(ph)
         x, y = clamp_disk(clamp(x), clamp(y))
-        width, spread = self.width, self.spread
+        width, spread = self.g("width"), self.g("spread")
         if self.entry:
             t = self.entry_amount()
             ex, ey = clamp_disk(self.entry_x, self.entry_y)
             x, y = ex + (x - ex) * t, ey + (y - ey) * t
-            width = self.width * t
-            spread = max(self.spread, self.bloom) * t
+            width = width * t
+            spread = max(spread, self.bloom) * t
         self.eff_x, self.eff_y = x, y
         self.eff_width, self.eff_spread = width, spread
         self.eff_rot = ((rot + 180) % 360) - 180
@@ -132,7 +180,7 @@ class Source:
 
     def eff_state(self) -> tuple:
         return (round(self.eff_x, 4), round(self.eff_y, 4), round(self.eff_rot, 2),
-                round(self.eff_width, 4), round(self.eff_spread, 4))
+                round(self.eff_width, 4), round(self.eff_spread, 4), round(self.ev, 4))
 
     def points(self):
         """Efektiiviset sijainnit jokaiselle XR18-kanavalle."""
@@ -143,7 +191,8 @@ class Source:
     # --- sarjallistus -------------------------------------------------------
     SAVED = ("name", "x", "y", "width", "rotation", "spread", "fader", "mute",
              "trim", "eq_low", "eq_mid", "eq_high", "filter", "motion",
-             "motion_speed", "motion_size", "entry", "entry_x", "entry_y", "bloom", "xf")
+             "motion_speed", "motion_size", "entry", "entry_x", "entry_y", "bloom", "xf",
+             "everywhere", "glide")
 
     def to_scene(self) -> dict:
         return {k: getattr(self, k) for k in self.SAVED}
@@ -152,5 +201,6 @@ class Source:
         d = self.to_scene()
         d.update(id=self.id, channels=self.channels, cue=self.cue,
                  points=[[round(a, 3), round(b, 3)] for a, b in self.points()],
-                 eff=[round(self.eff_x, 3), round(self.eff_y, 3)])
+                 eff=[round(self.eff_x, 3), round(self.eff_y, 3)], ev=round(self.ev, 3),
+                 eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3))
         return d

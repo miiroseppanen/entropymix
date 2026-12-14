@@ -60,7 +60,7 @@ class WebUI:
     def handle(self, m: dict):
         e, t = self.engine, m.get("type")
         if t == "set":
-            e.set_param(int(m["source"]), m["param"], m["value"], origin="ui")
+            e.set_param(int(m["source"]), m["param"], m["value"], origin="ui", glide=bool(m.get("glide", False)))
         elif t == "master":
             e.set_master(m["value"])
         elif t == "xfade":
