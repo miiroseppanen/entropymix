@@ -20,7 +20,7 @@ PARAMS = {
     "filter": (-1, 1),
     "motion_speed": (0.0, 1.0), "motion_size": (0, 1),
     "entry_x": (-1, 1), "entry_y": (-1, 1), "bloom": (0, 1),
-    "glide": (0, 20),
+    "glide": (0, 120),
 }
 BOOL_PARAMS = ("mute", "cue", "entry", "everywhere")
 GLIDED = ("x", "y", "width", "rotation", "spread")   # liukuvat Glide-ajassa (kohtaukset, Everywhere)

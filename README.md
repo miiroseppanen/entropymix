@@ -219,7 +219,7 @@ Gestures (touch first, no hover needed):
 - Drag a source's number out of the centre: it leaves Everywhere and plays where you drop it.
 - Drag any source into the centre circle (it lights up orange) and let go: it goes back to Everywhere. Its last place is kept for the next pull-out.
 - Double-tap a source: Everywhere on/off. The source panel has an Everywhere button too.
-- **Glide** (Space knobs, 0–20 s, default 3 s): how long Everywhere on/off, double-tap and scene recalls take to move. Dragging always follows the finger directly.
+- **Glide** (Space knobs, off – 2 min, default 3 s): how long a source takes to get where you send it – when you drag it, turn Everywhere on/off, double-tap or recall a scene. While it travels, a ghost with its number shows where it is going and a dashed line leads there. With Glide off a dragged source follows the finger directly.
 
 **About phase:** when the same signal comes from several speakers at different distances, comb filtering happens; outdoors, with no room reverb to smear it, it is easier to hear. *Stereo* and *Wide* send each channel to half of the speakers; *Mono* to all of them. Turning off Everywhere on fill speakers, keeping bass in the sub and placing sources (fewer speakers each) all help. Decorrelation is on the roadmap.
 

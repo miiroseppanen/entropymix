@@ -673,7 +673,8 @@ function connect(){
   ws.onopen=()=>{ wsUp=true; };
 }
 function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
-function queue(sid,param,value){ pending.set(sid+":"+param,{type:"set",source:sid,param,value}); }
+function queue(sid,param,value,glide){ pending.set(sid+":"+param,glide?{type:"set",source:sid,param,value,glide:true}:{type:"set",source:sid,param,value}); }
+const localGhost={};    // where a dragged source is heading while it glides there
 (function flush(){ for(const m of pending.values()) send(m); pending.clear(); requestAnimationFrame(flush); })();
 
 // ======================= theme =======================
@@ -732,6 +733,23 @@ function motionAt(s,ph){ const a=2*Math.PI*ph, r=s.motion_size; let x=s.x, y=s.y
   else if(s.motion==="drift"){ const k=s.seed||0; x+=r*0.6*(Math.sin(a+k)+0.6*Math.sin(a*2.31+2*k)); y+=r*0.6*(Math.sin(a*1.37+3*k)+0.6*Math.sin(a*1.93+k)); }
   else if(s.motion==="swing"){ x+=r*Math.sin(a); }
   x=Math.max(-1,Math.min(1,x)); y=Math.max(-1,Math.min(1,y)); const m=Math.hypot(x,y); if(m>1){ x/=m; y/=m; } return [x,y]; }
+// glide ghost: where a source is heading – outline, its number and a line from where it is now
+function drawGhost(s,i,cx,cy,rad,d){
+  if(local[i] || s.entry || s.motion!=="off" || (s.ev||0)>0.5) return;
+  const t=localGhost[i]||{x:s.x,y:s.y}, [tx,ty]=toPx(t.x,t.y), dist=Math.hypot(tx-cx,ty-cy);
+  if(dist<6*d) return;
+  const c=col(i), r=Math.max(rad,10*d), MONO='"Inter Variable",Inter,system-ui,sans-serif';
+  ctx.save();
+  ctx.setLineDash([3*d,4*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(tx,ty);
+  ctx.strokeStyle=hexA(theme.bg,0.6); ctx.lineWidth=4*d; ctx.stroke();                      // dark halo so it reads over patterns
+  ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=1.5*d; ctx.stroke();
+  ctx.globalAlpha=0.55; ctx.beginPath(); ctx.arc(tx,ty,r,0,7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+  const a=Math.atan2(ty-cy,tx-cx), hx=tx-Math.cos(a)*(9*d), hy=ty-Math.sin(a)*(9*d);       // arrowhead at the ghost
+  ctx.fillStyle=hexA(c,0.8); ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(hx-Math.cos(a-0.45)*7*d,hy-Math.sin(a-0.45)*7*d); ctx.lineTo(hx-Math.cos(a+0.45)*7*d,hy-Math.sin(a+0.45)*7*d); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=theme.bg; ctx.strokeStyle=c; ctx.lineWidth=1.5*d; ctx.beginPath(); ctx.arc(tx,ty,8.5*d,0,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=c; ctx.font=`600 ${8*d}px ${MONO}`; ctx.textAlign="center"; ctx.fillText(String(i+1).padStart(2,"0"),tx,ty+3*d);
+  ctx.restore();
+}
 function drawGuides(s,i,cx,cy,rad,d){
   const c=col(i), R=scale(), ph=s.phase||0, rate=s.motion_speed||0, hot=k=>activeKnob===k;
   ctx.save();
@@ -750,11 +768,6 @@ function drawGuides(s,i,cx,cy,rad,d){
       else [x,y]=toPx(...motionAt(s,ph-rate*t));
       ctx.fillStyle=hexA(c,a); ctx.strokeStyle=hexA(theme.bg,a*0.8); ctx.lineWidth=1.5*d; ctx.beginPath(); ctx.arc(x,y,(4-k*0.3)*d,0,7); ctx.fill(); ctx.stroke(); }
   }
-  // glide: still on its way – dashed line to where it is going, ring at the target
-  if(s.motion==="off" && !s.entry && !local[i]){ const [tx,ty]=toPx(s.x,s.y);
-    if(Math.hypot(tx-cx,ty-cy)>6*d){ ctx.strokeStyle=hexA(c,0.8); ctx.lineWidth=1.2*d; ctx.setLineDash([2*d,4*d]);
-      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(tx,ty); ctx.stroke(); ctx.setLineDash([]);
-      ctx.beginPath(); ctx.arc(tx,ty,7*d,0,7); ctx.stroke(); } }
   // knob emphasis
   if((hot("rotation")||hot("width")) && s.channels.length===2){ const A=(s.eff_rot??s.rotation)*Math.PI/180, r=Math.max(rad,16*d);
     ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d;
@@ -762,9 +775,9 @@ function drawGuides(s,i,cx,cy,rad,d){
     if(hot("rotation")){ ctx.strokeStyle=theme.dim; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r,cy); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d; ctx.beginPath(); ctx.arc(cx,cy,r*0.45,Math.min(0,A),Math.max(0,A)); ctx.stroke(); } }
   if(hot("spread")||hot("bloom")){ ctx.strokeStyle=hexA(c,0.95); ctx.lineWidth=2.5*d; ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,4*d),0,7); ctx.stroke(); }
-  if(hot("glide")){ const g=s.glide||0, r=Math.max(rad,16*d)+12*d;   // glide time as a clock arc: full circle = 20 s
+  if(hot("glide")){ const g=s.glide||0, r=Math.max(rad,16*d)+12*d;   // glide time as a clock arc: full circle = 2 min
     ctx.strokeStyle=theme.faint; ctx.lineWidth=3*d; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.stroke();
-    ctx.strokeStyle=c; ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.min(1,g/20)*2*Math.PI); ctx.stroke(); }
+    ctx.strokeStyle=c; ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.min(1,g/120)*2*Math.PI); ctx.stroke(); }
   ctx.restore();
 }
 // ---- field 2.0: metres, grid, speaker aim / beam, stage
@@ -912,7 +925,7 @@ function drawNow(){
   });
   if(pickEntry && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("TAP TO SET ENTRY POINT",cx0,cy0+R+30*d); }
   // sources as balls: radius = stereo width (mono: spread), halo = spread
-  let guideArgs=null;
+  let guideArgs=null; const ghosts=[];
   S.sources.forEach((s,i)=>{
     const c=col(i), on=i===sel;
     let pts=s.points, eff=s.eff;
@@ -935,6 +948,7 @@ function drawNow(){
              ctx.strokeStyle=hexA(c,0.35+0.65*lvl); ctx.lineWidth=(0.8+1.6*lvl+(on?0.4:0))*d; }
       ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
     }
+    if(!editMode && pa>0.01) ghosts.push([s,i,cx,cy,rad,d]);
     if(on && !editMode && pa>0.01){ guideArgs=[s,i,cx,cy,rad,d]; }
     else if(s.motion!=="off" && pa>0.01){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,12*d)+6*d,0,7); ctx.stroke(); ctx.setLineDash([]); }
     // L / R on the perimeter
@@ -960,6 +974,7 @@ function drawNow(){
     ctx.globalAlpha=1;
   });
   if(guideArgs) drawGuides(...guideArgs);   // on top of every source's pattern
+  ghosts.forEach(a=>drawGhost(...a));
   // katoamispisteiden päällyskerros: pyörivä ulkorengas ja numero näkyvät, vaikka lähde olisi vetäytynyt pisteeseen
   S.sources.forEach((s,i)=>{
     if(!s.entry || editMode) return;
@@ -1101,7 +1116,9 @@ cv.addEventListener("pointermove",e=>{
   dragZone.in=inZone;
   if(!inZone){
     if(g.ev){ queue(g.sid,"everywhere",false); g.ev=false; }       // pulled out of everywhere: it plays where the finger is
-    g.last=[x,y]; local[g.sid]={x,y}; queue(g.sid,"x",x); queue(g.sid,"y",y);
+    g.last=[x,y];
+    if((S.sources[g.sid].glide||0)>0.05){ localGhost[g.sid]={x,y}; queue(g.sid,"x",x,true); queue(g.sid,"y",y,true); }   // glides there; the finger moves its ghost
+    else { local[g.sid]={x,y}; queue(g.sid,"x",x); queue(g.sid,"y",y); }
   }
   draw();
 });
@@ -1119,7 +1136,7 @@ function up(e){
   else {
     if(g.moved && dragZone.in){   // dropped in the centre: back to everywhere, its last place is kept for the next pull-out
       const [hx,hy]=g.home; queue(g.sid,"x",hx); queue(g.sid,"y",hy); queue(g.sid,"everywhere",true); }
-    delete local[g.sid]; dragZone.on=false; dragZone.in=false; draw();
+    delete local[g.sid]; { const k=g.sid; setTimeout(()=>{ delete localGhost[k]; draw(); },400); } dragZone.on=false; dragZone.in=false; draw();
   }
   drag.delete(e.pointerId);
 }
@@ -1267,7 +1284,7 @@ document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body
 // ======================= right panel: source =======================
 const f2=v=>v.toFixed(2), fdb=v=>(v>0?"+":"")+v.toFixed(1);
 const KNOBS={
-  space:[["width","Width",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Spread",0,1,0,f2,false],["glide","Glide",0,20,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v.toFixed(0)+" s",false,0.1,2]],
+  space:[["width","Width",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Spread",0,1,0,f2,false],["glide","Glide",0,120,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v<60?v.toFixed(0)+" s":Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0")+" min",false,0.1,3]],
   motion:[["motion_speed","Rate",0,0.2,0.01,v=>v<0.0005?"STOP":1/v>=90?(1/v/60).toFixed(1)+" min":(1/v).toFixed(0)+" s",false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
   entry:[["bloom","Bloom",0,1,0.6,f2,false]],
   channel:[["filter","Filter",-1,1,0,v=>Math.abs(v)<0.02?"OFF":(v<0?"LP ":"HP ")+Math.abs(v).toFixed(2),true],
@@ -1297,7 +1314,7 @@ function buildSourcePanel(){
     <div class="group" id="gchan"><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
       <div class="gbody"><div class="knobs" id="k-channel"></div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
-    <div class="group small">Knobs: drag right/up for more, left/down for less · snaps at zero · double-tap = reset · Field: double-tap a source = everywhere on/off, drag it out of the centre to place it, drop it in the centre to send it everywhere</div>`;
+    <div class="group small">Knobs: drag right/up for more, left/down for less · snaps at zero · double-tap = reset · Field: drag a source to move it – it glides there in its Glide time, a ghost shows where it is going (Glide OFF = follows the finger) · double-tap a source = everywhere on/off · drop it in the centre to send it everywhere</div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   box.querySelector(".tabs button.on")?.scrollIntoView?.({inline:"nearest",block:"nearest"});
