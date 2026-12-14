@@ -766,7 +766,7 @@ function drawGhost(s,i,cx,cy,rad,d){
   ctx.fillStyle=c; ctx.font=`600 ${8*d}px ${MONO}`; ctx.textAlign="center"; ctx.fillText(String(i+1).padStart(2,"0"),tx,ty+3*d);
   ctx.restore();
 }
-function drawGuides(s,i,cx,cy,rad,d){
+function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
   const c=col(i), R=scale(), ph=s.phase||0, rate=s.motion_speed||0, hot=k=>activeKnob===k;
   ctx.save();
   // motion: the path it will travel (dashed) and where it was over the last 4 s (fading dots = speed)
@@ -788,16 +788,18 @@ function drawGuides(s,i,cx,cy,rad,d){
   if(S.pan.algo==="dbap" && (s.eff_spread??s.spread)<0.3 && !(s.ev>0.5)){
     const roll=S.pan.rolloff+(S.pan.point_focus??12)*(1-Math.min(1,s.eff_spread??s.spread)), a=roll/6.0206, b=S.pan.blur||0.2;
     const reach=b*Math.sqrt(Math.pow(10,4/a)-1);                 // field units beyond the source's own area
-    const rr=rad+reach*scale();
-    ctx.strokeStyle=hexA(c,0.22); ctx.lineWidth=1*d; ctx.setLineDash([1.5*d,5*d]); ctx.beginPath(); ctx.arc(cx,cy,rr,0,7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle=hexA(c,0.45); ctx.font=`600 ${8*d}px "Inter Variable",Inter,system-ui,sans-serif`; ctx.textAlign="center"; ctx.fillText("−40 dB",cx,cy-rr-4*d); }
+    const rr=(sR||0)+reach*scale(), P=ptsPx||[[cx,cy]];
+    ctx.strokeStyle=hexA(c,0.22); ctx.lineWidth=1*d; ctx.setLineDash([1.5*d,5*d]);
+    P.forEach(([px,py])=>{ ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.stroke(); }); ctx.setLineDash([]);
+    const top=P.reduce((a,p)=>p[1]<a[1]?p:a);
+    ctx.fillStyle=hexA(c,0.45); ctx.font=`600 ${8*d}px "Inter Variable",Inter,system-ui,sans-serif`; ctx.textAlign="center"; ctx.fillText("−40 dB",top[0],top[1]-rr-4*d); }
   // knob emphasis
   if((hot("rotation")||hot("width")) && s.channels.length===2){ const A=(s.eff_rot??s.rotation)*Math.PI/180, r=Math.max(rad,16*d);
     ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d;
     ctx.beginPath(); ctx.moveTo(cx-r*Math.cos(A),cy-r*Math.sin(A)); ctx.lineTo(cx+r*Math.cos(A),cy+r*Math.sin(A)); ctx.stroke();
     if(hot("rotation")){ ctx.strokeStyle=theme.dim; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r,cy); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d; ctx.beginPath(); ctx.arc(cx,cy,r*0.45,Math.min(0,A),Math.max(0,A)); ctx.stroke(); } }
-  if(hot("spread")||hot("bloom")){ ctx.strokeStyle=hexA(c,0.95); ctx.lineWidth=2.5*d; ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,4*d),0,7); ctx.stroke(); }
+  if(hot("spread")||hot("bloom")){ ctx.strokeStyle=hexA(c,0.95); ctx.lineWidth=2.5*d; (ptsPx||[[cx,cy]]).forEach(([px,py])=>{ ctx.beginPath(); ctx.arc(px,py,Math.max(sR||0,4*d),0,7); ctx.stroke(); }); }
   if(hot("glide")){ const g=s.glide||0, r=Math.max(rad,16*d)+12*d;   // glide time as a clock arc: full circle = 2 min
     ctx.strokeStyle=theme.faint; ctx.lineWidth=3*d; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.stroke();
     ctx.strokeStyle=c; ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2,-Math.PI/2+Math.min(1,g/120)*2*Math.PI); ctx.stroke(); }
@@ -951,7 +953,21 @@ function drawNow(){
     ctx.globalAlpha=1;
   });
   if(pickEntry && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("TAP TO SET ENTRY POINT",cx0,cy0+R+30*d); }
-  // sources as balls: radius = stereo width (mono: spread), halo = spread
+  // rays from the selected source's points to the speakers: thickness and brightness = send level
+  if(!editMode && selSrc && selSrc.gains && !(selSrc.ev>0.5)){
+    let pts=selSrc.points;
+    if(local[sel] && selSrc.motion==="off" && !selSrc.entry){ const dx=local[sel].x-selSrc.eff[0], dy=local[sel].y-selSrc.eff[1]; pts=pts.map(p=>[p[0]+dx,p[1]+dy]); }
+    const c=col(sel), quiet=selSrc.mute||selSrc.fader<=-80;
+    ctx.save(); ctx.lineCap="round";
+    pts.forEach((p,j)=>{ const gl=selSrc.gains[j]||[], [ax,ay]=toPx(...p);
+      spk.forEach((sp,k)=>{ const g=gl[k]||0; if(g<0.01) return;                 // below −40 dB: no ray
+        const db=20*Math.log10(g), f=Math.max(0,Math.min(1,(db+40)/40));         // −40..0 dB → 0..1
+        const [bx,by]=toPx(sp.x,sp.y), L=Math.hypot(bx-ax,by-ay); if(L<16*d) return;
+        const ux=(bx-ax)/L, uy=(by-ay)/L, ex=bx-ux*14*d, ey=by-uy*14*d;
+        ctx.strokeStyle=quiet?hexA(theme.ink,0.12*f):hexA(c,0.08+0.6*f*f); ctx.lineWidth=(0.6+3.4*f*f)*d;
+        ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(ex,ey); ctx.stroke(); }); });
+    ctx.restore(); }
+  // sources: stereo = L and R points joined by a line, each with a Blur area; mono = one point with its Blur area
   let guideArgs=null; const ghosts=[];
   S.sources.forEach((s,i)=>{
     const c=col(i), on=i===sel;
@@ -965,21 +981,25 @@ function drawNow(){
     ctx.globalAlpha=alpha;
     const [cx,cy]=toPx(...eff), stereo=pts.length===2;
     const eW=stereo?Math.hypot(pts[1][0]-eff[0],pts[1][1]-eff[1]):0;
-    const eS=effSpread(s), rad=(stereo?eW:eS*MONO_R)*R;
+    const eS=effSpread(s), sR=eS*MONO_R*R, rad=stereo?eW*R+sR:sR;   // rad = outer extent (labels, ghost)
+    const ptsPx=pts.map(p=>toPx(...p));
     const ghost=silent?theme.dim:c, ev=s.ev||0, pa=1-ev;
     ctx.globalAlpha=alpha*pa;
     // area filled with the source's own pattern; level = pattern opacity + ring weight; silent = dashed outline
-    if(rad>2*d && pa>0.01){
+    const areas=stereo?ptsPx:[[cx,cy]];
+    if(sR>2*d && pa>0.01) areas.forEach(([ax,ay])=>{
       if(silent){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([3*d,4*d]); }
-      else { ctx.globalAlpha=alpha*pa*(0.25+0.5*lvl); ctx.fillStyle=srcPattern(i); ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill(); ctx.globalAlpha=alpha*pa;
+      else { ctx.globalAlpha=alpha*pa*(0.25+0.5*lvl); ctx.fillStyle=srcPattern(i); ctx.beginPath(); ctx.arc(ax,ay,sR,0,7); ctx.fill(); ctx.globalAlpha=alpha*pa;
              ctx.strokeStyle=hexA(c,0.35+0.65*lvl); ctx.lineWidth=(0.8+1.6*lvl+(on?0.4:0))*d; }
-      ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.stroke(); ctx.setLineDash([]);
-    }
+      ctx.beginPath(); ctx.arc(ax,ay,sR,0,7); ctx.stroke(); ctx.setLineDash([]); });
+    if(stereo && eW*R>2*d && pa>0.01){                                    // the stereo line L — R
+      ctx.strokeStyle=silent?ghost:hexA(c,0.4+0.6*lvl); ctx.lineWidth=(silent?1:1.2+1.6*lvl)*d; if(silent) ctx.setLineDash([3*d,4*d]);
+      ctx.beginPath(); ctx.moveTo(...ptsPx[0]); ctx.lineTo(...ptsPx[1]); ctx.stroke(); ctx.setLineDash([]); }
     if(!editMode && pa>0.01) ghosts.push([s,i,cx,cy,rad,d]);
-    if(on && !editMode && pa>0.01){ guideArgs=[s,i,cx,cy,rad,d]; }
+    if(on && !editMode && pa>0.01){ guideArgs=[s,i,cx,cy,rad,d,stereo?ptsPx:[[cx,cy]],sR]; }
     else if(s.motion!=="off" && pa>0.01){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,12*d)+6*d,0,7); ctx.stroke(); ctx.setLineDash([]); }
     // L / R on the perimeter
-    if(stereo && rad>2*d && pa>0.01){ ctx.font=`600 ${7*d}px ${MONO}`;
+    if(stereo && eW*R>2*d && pa>0.01){ ctx.font=`600 ${7*d}px ${MONO}`;
       [[pts[0],"L"],[pts[1],"R"]].forEach(([p,t])=>{ const [x,y]=toPx(...p); ctx.fillStyle=theme.panel; ctx.strokeStyle=silent?ghost:c; ctx.lineWidth=(silent?1:1.2)*d;
         ctx.beginPath(); ctx.arc(x,y,(silent?4.5:5.5)*d,0,7); ctx.fill(); ctx.stroke(); if(!silent){ ctx.fillStyle=c; ctx.fillText(t,x,y+2.5*d); } }); }
     // core: aina kanavan värillä
@@ -1312,7 +1332,7 @@ document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body
 // ======================= right panel: source =======================
 const f2=v=>v.toFixed(2), fdb=v=>(v>0?"+":"")+v.toFixed(1);
 const KNOBS={
-  space:[["width","Width",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Spread",0,1,0,f2,false],["glide","Glide",0,120,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v<60?v.toFixed(0)+" s":Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0")+" min",false,0.1,3]],
+  space:[["width","L–R",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Blur",0,1,0,f2,false],["glide","Glide",0,120,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v<60?v.toFixed(0)+" s":Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0")+" min",false,0.1,3]],
   motion:[["motion_speed","Rate",0,0.2,0.01,v=>v<0.0005?"STOP":1/v>=90?(1/v/60).toFixed(1)+" min":(1/v).toFixed(0)+" s",false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
   entry:[["bloom","Bloom",0,1,0.6,f2,false]],
   channel:[["filter","Filter",-1,1,0,v=>Math.abs(v)<0.02?"OFF":(v<0?"LP ":"HP ")+Math.abs(v).toFixed(2),true],

@@ -213,6 +213,7 @@ class Source:
         return d
 
     MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "eff_rot", "xf_gain")
+    # web.py adds "gains" (per point, per speaker) so the speaker rays and dB labels follow motion
 
     def to_motion(self) -> dict:
         """Only what moves: sent many times a second while sources move or glide."""

@@ -220,7 +220,10 @@ class WebUI:
             if self.engine.version == seen and conn == last_conn:
                 if self.engine.motion_seq != motseen and self.clients:   # only positions moved
                     motseen = self.engine.motion_seq
-                    data = json.dumps({"type": "motion", "sources": [s.to_motion() for s in self.engine.sources]},
+                    eng = self.engine
+                    data = json.dumps({"type": "motion", "sources": [
+                        dict(s.to_motion(), gains=[[round(g, 3) for g in gl] for gl in eng.source_gains(s)])
+                        for s in eng.sources]},
                                       separators=(",", ":"))
                     for ws in list(self.clients):
                         try:

@@ -100,12 +100,19 @@ links and post-fader sends are set by EntropyMix when it connects.
   (fader × crossfader) shows as pattern strength and ring weight.
 - **Everywhere sources** are lanes on the rim in their own line style, with their
   number in the centre (see *Everywhere, glide and gestures* below).
+- **The field draws what you hear.** A stereo source is its L and R points joined by a
+  line; the knob *L–R* (Width) sets how far apart they are, *Rotate* the direction. Each
+  point plays mostly from its nearest speakers, so a wide source at the rim reaches the
+  other speakers only a little. *Blur* (Spread) is the shaded area around each point:
+  the sound really spreads over more speakers.
+- **Rays:** thin lines from the selected source's points to each speaker; thicker and
+  brighter = louder send, no line = below −40 dB.
 - Drag a number to move a source, drag the **■ handle** to change size and rotation.
   For a stereo source, *L / R spread* in the Source panel turns the spread off: L and R
   then play from the same point (the handle disappears, Width is kept for later),
   a second finger on a stereo source sets width and rotation. Silent sources show a
   dashed ring and why: **MUTED**, **OFF** (fader down) or **XF** (crossfaded out).
-- **Reach:** a faint dotted ring around the selected source marks where it fades to about
+- **Reach:** a faint dotted ring around each point of the selected source marks where it fades to about
   −40 dB – beyond it a speaker gets practically nothing (DBAP, Spread under 0.3).
 - **Guides for the selected source:** the motion path (dashed) and a fading trail of
   where it was over the last 4 s – a long trail means fast. While it glides, a dashed
@@ -142,7 +149,7 @@ links and post-fader sends are set by EntropyMix when it connects.
 
 ### Source panel (Source tab)
 - **Cue · Everywhere · A / Thru / B** at the top.
-- **Space:** Width, Rotate, Spread, Glide.
+- **Space:** L–R (width), Rotate, Blur (spread), Glide.
 - **Motion:** Orbit, Spin, Drift, Swing. *Rate* is the time for one cycle (fine
   control at the slow end, default 100 s, STOP at zero), *Size* the extent.
 - **Entry (autopan):** pick an entry point (drag it, or *Pick point* and tap). With
