@@ -418,20 +418,18 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
   #zreset{top:26px;right:2px}
 }
 
-/* phone: a field bar on top of every view – hide the field, share 50/50, or show it full */
-#fieldbar{display:none}
+/* phone: field size switch in the header (hide / 50-50 / large), on the same row as the logo and master */
+#fieldmode{display:none}
 @media (max-width:899px) and (orientation:portrait){
-  #fieldbar{display:flex;order:0;flex:none;width:100%;align-items:center;gap:8px;min-height:44px;padding:0 4px 0 12px;background:var(--panel);border-radius:10px}
-  #fieldbtn{display:flex;flex:1;min-width:0;align-items:center;gap:8px;height:44px;padding:0;background:none;box-shadow:none;font:600 11px/1 var(--display);letter-spacing:.1em;text-transform:uppercase}
-  #fieldbtn b{margin-left:auto;font:500 10px/1 var(--mono);color:var(--dim);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #fieldbtn .ic{width:18px;height:18px;flex:none}
-  #fieldmode{display:flex;gap:2px;flex:none}
-  #fieldmode button{width:40px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--key);box-shadow:none;border-radius:6px}
-  #fieldmode button.on{background:var(--acc);color:#111}
+  header h1{margin-right:8px!important;font-size:12px;letter-spacing:.1em}
+  #fieldmode{display:flex;gap:2px;flex:none;margin-right:4px}
+  #fieldmode button{width:36px;height:32px;padding:0;display:none;align-items:center;justify-content:center;background:var(--key);box-shadow:none;border-radius:6px;color:var(--dim)}
+  #fieldmode button.on{display:flex;color:var(--ink)}
   #fieldmode .ic{width:16px;height:16px;margin:0}
   body.fm-fold .fieldwrap{display:none}
   body.fm-half .fieldwrap .card,body.fm-full .fieldwrap .card{width:var(--fsize,min(100%,50dvh))!important}
 }
+@media (max-width:380px) and (orientation:portrait){ header h1{font-size:11px;letter-spacing:.1em} .master output{display:none} }
 /* desktop: master and Setup sit on the right with the other controls */
 @media (min-width:900px) and (min-height:501px){
   header .grow{order:1}
@@ -448,7 +446,7 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d2c9}
 body.light .vfader .vu i{background:linear-gradient(to top,#8d887e 0%,#0d0d0d 70%,var(--acc) 87.5%)}
 body.light .hfader .vu i{background:linear-gradient(to right,#8d887e 0%,#0d0d0d 70%,var(--acc) 87.5%)}
 body.light .banner{background:#ffe1d6;color:#0d0d0d}
-body.light #fieldbar{background:var(--panel)}
+
 
 /* desktop: Source / Setup / Scenes tabs at the top of the right column (like the phone's tab bar) */
 #dtabs{display:none}
@@ -485,6 +483,7 @@ body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 <!--icons:end-->
 <header>
   <h1>Entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
+  <div id="fieldmode" role="group" aria-label="Field size"><button data-fm="fold" aria-label="Hide field"><svg class="ic"><use href="#i-minus"/></svg></button><button data-fm="half" aria-label="Field 50/50"><svg class="ic"><use href="#i-rows-2"/></svg></button><button data-fm="full" aria-label="Field large"><svg class="ic"><use href="#i-square"/></svg></button></div>
   <div class="master"><span class="lbl">Master</span><span class="vol" aria-label="Master volume"><svg class="ic"><use href="#i-volume-2"/></svg></span><output id="masterv"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <span class="grow"></span>
@@ -496,8 +495,6 @@ body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 </header>
 <main>
   <section class="left">
-    <div id="fieldbar"><button id="fieldbtn" aria-label="Show or hide the field"><svg class="ic"><use href="#i-orbit"/></svg><span>Field</span><b id="fieldsum"></b></button>
-      <div id="fieldmode"><button data-fm="fold" aria-label="Hide field"><svg class="ic"><use href="#i-minus"/></svg></button><button data-fm="half" aria-label="Field 50/50"><svg class="ic"><use href="#i-rows-2"/></svg></button><button data-fm="full" aria-label="Field large"><svg class="ic"><use href="#i-square"/></svg></button></div></div>
     <div class="fcap lbl"><span><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
     <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
     <div id="mixwrap"><div class="strips" id="strips"></div>
@@ -1387,7 +1384,7 @@ function checkFold(){
   document.querySelectorAll("#fieldmode button").forEach(x=>x.classList.toggle("on",x.dataset.fm===fieldMode));
   if(!isCompact()||innerHeight<innerWidth) return;
   const hd=document.querySelector("header").offsetHeight, tb=document.getElementById("tabbar").offsetHeight;
-  const avail=innerHeight-hd-tb-44-26, W=innerWidth+12;
+  const avail=innerHeight-hd-tb-20, W=innerWidth+12;
   const minBelow=view==="mix"?260:200;
   const fs=fieldMode==="half"?Math.min(W,avail*0.5):Math.min(W,Math.max(avail*0.5,avail-minBelow));
   document.documentElement.style.setProperty("--fsize",Math.round(fs)+"px");
@@ -1395,9 +1392,9 @@ function checkFold(){
 }
 function setFieldMode(m){ fieldMode=m; try{ localStorage.setItem("em-fieldmode",m); }catch(e){} checkFold(); }
 addEventListener("resize",checkFold);
-let lastOpenMode="full";
-document.getElementById("fieldbtn").onclick=()=>{ if(fieldMode==="fold") setFieldMode(lastOpenMode); else { lastOpenMode=fieldMode; setFieldMode("fold"); } };
-document.querySelectorAll("#fieldmode button").forEach(x=>x.onclick=()=>{ if(x.dataset.fm!=="fold") lastOpenMode=x.dataset.fm; setFieldMode(x.dataset.fm); });
+// one button in the header: shows the current field size, tap = next (large → 50/50 → hidden → large)
+const FM_NEXT={full:"half",half:"fold",fold:"full"};
+document.querySelectorAll("#fieldmode button").forEach(x=>x.onclick=()=>setFieldMode(FM_NEXT[fieldMode]||"full"));
 function setView(v){
   view=v; ["mix","source","speakers","scenes"].forEach(k=>document.body.classList.toggle("v-"+k,k===v));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
@@ -1454,9 +1451,7 @@ document.querySelectorAll("#dtabs button").forEach(b=>b.onclick=()=>setDeskView(
 editbtn.onclick=()=>{ if(isCompact()) return; if(editMode){ testStop(); measuring=false; } editMode=!editMode; editbtn.classList.toggle("on",editMode); document.body.classList.toggle("edit",editMode); builtFor=null; render(); };
 
 function render(){
-  if(S){ const fs=document.getElementById("fieldsum"), ev=S.sources.filter(s=>s.everywhere).length;
-    fs.textContent=`${ev} everywhere · ${S.sources.length-ev} placed`;
-    if(!render.once){ render.once=1; requestAnimationFrame(checkFold); } }
+  if(S && !render.once){ render.once=1; requestAnimationFrame(checkFold); }
   if(!S) return;
 
   document.getElementById("mixmodel").textContent=S.mixer||"";
