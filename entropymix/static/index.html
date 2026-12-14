@@ -519,6 +519,9 @@ button.icon{width:36px;height:36px}
 body.xp .strips.roomy .strip .mute{order:0;margin-top:0}
 /* EQ view: knobs spread over the fader's height when there is room */
 body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
+
+/* EQ knobs in the strips: as big as the other knobs (52 px) when they fit, smaller only if needed */
+.strip .knob.mini svg{width:var(--ek,40px)!important;height:var(--ek,40px)!important}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1089,14 +1092,18 @@ function renderStrips(){
   });
 }
 // roomy: the fader track is long enough to give the mute button a place under it
-function checkRoomy(){ const st=document.getElementById("strips"), f=st&&st.querySelector(".strip .vfader");
+function sizeEqKnobs(){ const st=document.getElementById("strips"), eb=st&&st.querySelector(".strip .eqblock");
+  if(!eb||!eb.offsetHeight) return; const strip=eb.closest(".strip");
+  const byW=strip.clientWidth-8, byH=eb.clientHeight/3-18;             // three knobs + their labels
+  st.style.setProperty("--ek",Math.round(Math.max(26,Math.min(52,byW,byH)))+"px"); }
+function checkRoomy(){ sizeEqKnobs(); const st=document.getElementById("strips"), f=st&&st.querySelector(".strip .vfader");
   if(!f) return; const h=f.getBoundingClientRect().height+(st.classList.contains("roomy")?44:0);
   st.classList.toggle("roomy",h>230); }
 addEventListener("resize",()=>requestAnimationFrame(checkRoomy));
 new ResizeObserver(()=>checkRoomy()).observe(document.getElementById("strips"));
 let expanded=false; try{ expanded=localStorage.getItem("em-xp")==="1"; }catch(e){}
 document.body.classList.toggle("xp",expanded);
-document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body.classList.toggle("xp",expanded); try{ localStorage.setItem("em-xp",expanded?"1":"0"); }catch(e){} };
+document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body.classList.toggle("xp",expanded); try{ localStorage.setItem("em-xp",expanded?"1":"0"); }catch(e){} requestAnimationFrame(checkRoomy); };
 
 // ======================= right panel: source =======================
 const f2=v=>v.toFixed(2), fdb=v=>(v>0?"+":"")+v.toFixed(1);
