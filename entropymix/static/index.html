@@ -105,7 +105,13 @@ main>section{min-width:0}
 .gh::before{content:"";width:6px;height:6px;background:var(--acc)}
 .gh .r{margin-left:auto}
 .knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px 4px}
-.knob{display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:none;cursor:ns-resize;user-select:none;padding:4px 0}
+.knob{display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:none;cursor:move;user-select:none;padding:4px 0}
+#knobov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;opacity:0;transition:opacity .12s;background:color-mix(in srgb,var(--panel) 72%,transparent);border-radius:inherit}
+#knobov.on{opacity:1}
+#knobov b{font:600 64px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--ink)}
+#knobov b.snap{color:var(--acc)}
+#knobov i{font:500 15px/1 var(--mono);font-style:normal;font-variant-numeric:tabular-nums;color:var(--dim)}
+#knobov .kl{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
 .knob svg{width:52px;height:52px;overflow:visible}
 .knob .kv{font:11px/1 var(--mono);font-variant-numeric:tabular-nums}
 .knob .kl{font:9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
@@ -308,7 +314,7 @@ body.xp .strip .mute{display:block}
   <section class="left">
     <div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div>
     <div class="fcap lbl"><span><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
-    <div class="fieldwrap"><div class="card"><canvas id="field"></canvas></div></div>
+    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div></div></div>
     <div id="mixwrap"><div class="striphead">
         <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
         <div class="hfader xf" id="xfader"><div class="mid"></div><div class="cap"></div></div>
@@ -640,12 +646,20 @@ function makeKnob(def){ // def: {p,label,min,max,def,fmt,bipolar,step,send,mini}
   el.innerHTML=`<svg viewBox="0 0 52 52"><path class="tr" fill="none" stroke-width="3" stroke-linecap="round"/><path class="va" fill="none" stroke-width="3" stroke-linecap="round"/><circle cx="26" cy="26" r="15" class="body"/><line class="ptr" x1="26" y1="26" x2="26" y2="14" stroke-width="2" stroke-linecap="round"/></svg><div class="kv"></div><div class="kl">${def.label}</div>`;
   el.querySelector(".tr").setAttribute("d",arcPath(26,26,22,KA0,KA1));
   el.def=def; el.value=def.def;
-  let startY=0, startV=0, lastTapT=0;
-  el.addEventListener("pointerdown",e=>{ el.setPointerCapture(e.pointerId); busy.add(el); el.classList.add("active"); startY=e.clientY; startV=el.value;
-    const now=Date.now(); if(now-lastTapT<300){ apply(def.def); } lastTapT=now; });
-  el.addEventListener("pointermove",e=>{ if(!busy.has(el)) return; const fine=e.shiftKey?0.2:1;
-    apply(startV+(startY-e.clientY)/160*(def.max-def.min)*fine); });
-  const end=()=>{ busy.delete(el); el.classList.remove("active"); }; el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
+  let startX=0, startY=0, startV=0, lastTapT=0, snapped=false;
+  // Snap point: 0 for bipolar knobs (EQ, rotate, filter), else the knob's default
+  const snapAt=def.snap!==undefined?def.snap:(def.bipolar||(def.min<0&&def.max>0)?0:null);
+  el.addEventListener("pointerdown",e=>{ el.setPointerCapture(e.pointerId); busy.add(el); el.classList.add("active");
+    startX=e.clientX; startY=e.clientY; startV=el.value; snapped=snapAt!==null&&Math.abs(startV-snapAt)<1e-9;
+    const now=Date.now(); if(now-lastTapT<300){ apply(def.def); } lastTapT=now; knobOverlay(el,startV,true); });
+  // Right or up = more, left or down = less (both axes add up, so any diagonal works too)
+  el.addEventListener("pointermove",e=>{ if(!busy.has(el)) return; const fine=e.shiftKey?0.2:1, range=def.max-def.min;
+    let v=startV+((e.clientX-startX)+(startY-e.clientY))/240*range*fine;
+    if(snapAt!==null){ const near=Math.abs(v-snapAt)<range*0.04;
+      if(near){ v=snapAt; if(!snapped && navigator.vibrate) navigator.vibrate(8); }
+      snapped=near; }
+    apply(v); knobOverlay(el,startV,true); });
+  const end=()=>{ busy.delete(el); el.classList.remove("active"); knobOverlay(el,startV,false); }; el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
   el.addEventListener("wheel",e=>{ e.preventDefault(); apply(el.value-Math.sign(e.deltaY)*(def.max-def.min)/100); },{passive:false});
   function apply(v){ v=Math.max(def.min,Math.min(def.max,v)); if(def.step) v=Math.round(v/def.step)*def.step; paint(el,v); def.send(v); }
   paint(el,def.def); return el;
@@ -663,6 +677,16 @@ function paint(el,v){
   el.querySelector(".kv").textContent=def.fmt(v);
 }
 function setKnob(el,v){ if(!busy.has(el)) paint(el,v); }
+// Big readout over the field while a knob is held: label, value, and the value it had before
+function knobOverlay(el,was,on){
+  const ov=document.getElementById("knobov"); if(!ov) return;
+  if(!on){ ov.classList.remove("on"); return; }
+  const def=el.def, sn=def.snap!==undefined?def.snap:(def.bipolar||(def.min<0&&def.max>0)?0:null);
+  ov.querySelector(".kl").textContent=def.label;
+  const b=ov.querySelector("b"); b.textContent=def.fmt(el.value); b.classList.toggle("snap",sn!==null&&Math.abs(el.value-sn)<1e-9);
+  ov.querySelector("i").textContent="was "+def.fmt(was);
+  ov.classList.add("on");
+}
 
 // ======================= strips =======================
 const EQB=[["eq_high","H"],["eq_mid","M"],["eq_low","L"]];
@@ -743,7 +767,7 @@ function buildSourcePanel(){
     <div class="group" id="gchan"><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
       <div class="gbody"><div class="knobs" id="k-channel"></div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
-    <div class="group small">Drag knobs up/down · shift = fine · double-tap = reset</div>`;
+    <div class="group small">Drag a knob right/up for more, left/down for less · snaps at zero · double-tap = reset</div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   box.querySelector(".tabs button.on")?.scrollIntoView?.({inline:"nearest",block:"nearest"});
