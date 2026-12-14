@@ -11,10 +11,37 @@ import json
 import logging
 import math
 import re
+import os
+import time
 from pathlib import Path
 from typing import Callable
 
 from . import xair as X
+
+
+def write_json(path: Path, data) -> None:
+    """Atomic: write a temp file next to it, then rename over the old one.
+    A crash or power cut mid-write leaves either the old or the new file, never half."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_json(path: Path):
+    """None if missing. A corrupt file is moved aside (name.corrupt-<time>) and logged,
+    so the next save cannot overwrite what was in it."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (ValueError, UnicodeDecodeError) as e:
+        bad = path.with_name(f"{path.name}.corrupt-{int(time.time())}")
+        try:
+            path.rename(bad)
+        except OSError:
+            pass
+        logging.getLogger(__name__).error("%s could not be read (%s) – moved to %s", path.name, e, bad.name)
+        return None
 from .drivers import make_driver
 from .model import Source
 from . import spatial
@@ -25,6 +52,7 @@ log = logging.getLogger("engine")
 
 TICK_HZ = 30
 STRIP_PARAMS = {"fader", "mute", "cue", "trim", "eq_low", "eq_mid", "eq_high", "filter"}
+OWNABLE = {"trim", "eq_low", "eq_mid", "eq_high", "filter"}   # sent to the mixer only once owned
 RE_CH = re.compile(r"^/ch/(\d\d)/mix/(fader|on)$")
 RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
 RE_BUS = re.compile(r"^/bus/(\d{1,2})/mix/fader$")
@@ -95,12 +123,18 @@ class Engine:
             self.sources.append(src)
         self.setup_path = scenes_path.parent / "inputs.json"
         self._load_inputs()
+        self.live_path = scenes_path.parent / "live.json"
+        self._live_saved = None
+        self._load_live()
         self.scenes_path = scenes_path
         self.scenes: dict[str, dict] = self._load_scenes()
         self._sent: dict[str, float] = {}
         self._was_connected = False
         self.listeners: list[Callable[[int | None, str, object], None]] = []
+        law = str(cfg.get("panning", {}).get("main_pan_law", "power"))
+        self.main_pan_law = law if law in X.PAN_LAWS else "power"
         self.meter_vals: list[float] = []
+        self._refresh_acc, self._refresh_i = 0.0, 0
         self.motion_seq = 0
         self.meter_seq = 0
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
@@ -115,7 +149,9 @@ class Engine:
     def _load_inputs(self):
         """inputs.json (selaimen Setup-näkymässä muokattu) ohittaa config.toml:n lähteet."""
         try:
-            data = json.loads(self.setup_path.read_text())
+            data = read_json(self.setup_path)
+            if data is None:
+                return
             new = []
             for i, d in enumerate(data["sources"][: self.MAX_SOURCES]):
                 chs = [int(c) for c in d["channels"]][:2]
@@ -133,9 +169,9 @@ class Engine:
             pass
 
     def _save_inputs(self):
-        self.setup_path.write_text(json.dumps(
-            {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp}
-                         for s in self.sources]}, indent=2, ensure_ascii=False))
+        write_json(self.setup_path,
+                   {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp}
+                                for s in self.sources]})
 
     # Mikserin kanavien nimet ja värit EntropyMixin mukaan (EntropyMix on johtava).
     # X Air / X32 -värit: 1 punainen, 2 vihreä, 3 keltainen, 4 sininen, 5 magenta, 6 syaani, 7 valkoinen
@@ -225,7 +261,9 @@ class Engine:
     def _load_layout(self):
         """layout.json (selaimessa muokattu asettelu) ohittaa config.toml:n."""
         try:
-            data = json.loads(self.layout_path.read_text())
+            data = read_json(self.layout_path)
+            if data is None:
+                return
             sp_list = [dict(sp, name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
                             y=float(sp["y"])) for sp in data["speakers"]]
             self.speakers = [sp for sp in sp_list if sp["bus"] in self.all_outputs()] or self.speakers
@@ -264,19 +302,22 @@ class Engine:
         self.version += 1
         self._notify(None, "layout", None, "ui")
         if save:
-            loop = asyncio.get_event_loop()
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:                     # no loop (tests, start-up): save right away
+                self._save_layout()
+                return
             if self._layout_save_handle:
                 self._layout_save_handle.cancel()
             self._layout_save_handle = loop.call_later(1.0, self._save_layout)
 
     def _save_layout(self):
-        self.layout_path.write_text(json.dumps(
+        write_json(self.layout_path,
             {"speakers": self.speakers, "pan": self.pan, "sub": self.sub_bus or 0,
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
-             "listen": self.listen, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")},
-            indent=2, ensure_ascii=False))
+             "listen": self.listen, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
@@ -612,6 +653,7 @@ class Engine:
         self.xair.meters = self.profile.get("name") == "XR18"
         await self.xair.start()
         asyncio.create_task(self._loop())
+        asyncio.create_task(self._live_saver())
 
     def _setup_mixer(self):
         """Kanavien perusasetukset. Ajetaan aina, kun yhteys syntyy."""
@@ -623,21 +665,26 @@ class Engine:
 
     def _setup_source(self, s: Source):
         self._send_identity(s)
-        if True:
-            for ch in s.channels:
-                p = f"/ch/{ch:02d}"
+        eq_owned = bool(s.owned & {"eq_low", "eq_mid", "eq_high"})
+        for ch in s.channels:
+            p = f"/ch/{ch:02d}"
+            if eq_owned:                             # EQ bands are ours only once we have touched them
                 self.xair.send(f"{p}/eq/on", 1)
                 for band, typ, hz in ((1, X.EQ_LSHV, EQ_LOW_HZ), (2, X.EQ_PEQ, EQ_MID_HZ),
                                       (3, X.EQ_HSHV, EQ_HIGH_HZ)):
                     self.xair.send(f"{p}/eq/{band}/type", typ)
                     self.xair.send(f"{p}/eq/{band}/f", X.hz_to_eqf(hz))
                     self.xair.send(f"{p}/eq/{band}/q", X.q_to_float(0.7))
-                self.xair.send(f"{p}/mix/lr", int(self.assign_lr or self.main_mode))
-                # Kysytään nykyinen faderi ja mute, jotta ohjelma omaksuu mikserin tilan
+            self.xair.send(f"{p}/mix/lr", int(self.assign_lr or self.main_mode))
+            if not self.main_mode:
+                # ask for the current fader and mute so the program takes over the mixer's state
+                # (in Main L/R mode the faders are the program's, restored from live.json)
                 self.xair.send(f"{p}/mix/fader")
                 self.xair.send(f"{p}/mix/on")
-            for param in ("trim", "eq_low", "eq_mid", "eq_high", "filter", "cue"):
+        for param in ("trim", "eq_low", "eq_mid", "eq_high", "filter"):
+            if param in s.owned:
                 self._send_strip(s, param, force=True)
+        self._send_strip(s, "cue", force=True)
 
     # ------------------------------------------------------------- muutokset
     # ------------------------------------------------------------- matala viive
@@ -678,6 +725,8 @@ class Engine:
             glide = origin == "scene"
         if not s or not s.set(param, value, glide=glide):
             return
+        if param in OWNABLE and origin != "xr18":
+            s.owned.add(param)
         if param in STRIP_PARAMS:
             self._send_strip(s, param)
         if param in ("x", "y", "width", "rotation", "spread", "fader", "mute", "xf",
@@ -820,7 +869,8 @@ class Engine:
         m = RE_BUS.match(addr)
         if m and self.speaker_buses and int(m.group(1)) == self.speaker_buses[0]:
             db = X.fader_to_db(float(args[0]))
-            db = -90.0 if math.isinf(db) else round(db, 1)
+            # the bus fader is master + this speaker's trim (see _send_master)
+            db = -90.0 if math.isinf(db) else round(db - float(self.speakers[0].get("trim", 0.0)), 1)
             if db != self.master:
                 self.master = db
                 self._notify(None, "master", db, "xr18")
@@ -837,6 +887,8 @@ class Engine:
             if conn and not self._was_connected:
                 self._setup_mixer()
             self._was_connected = conn
+            if conn:
+                self._refresh_slice(dt)
             changed = False
             for s in self.sources:
                 g = self.xf_gain(s)
@@ -852,6 +904,24 @@ class Engine:
                 self._send_spatial(s)
             if changed:
                 self.motion_seq += 1        # kevyt "motion"-viesti UI:lle, ei koko tilaa
+
+    REFRESH_S = 2.0    # every cached send value is sent again within this time
+
+    def _refresh_slice(self, dt: float):
+        """UDP can lose packets and _put only sends changes, so a lost 'level 0' would stick.
+        Forget a slice of the cache each tick: everything is resent once per REFRESH_S."""
+        keys = sorted(self._sent)                   # stable order, so the rotation covers every key
+        if not keys:
+            return
+        self._refresh_acc += len(keys) * dt / self.REFRESH_S
+        n = int(self._refresh_acc)
+        if n <= 0:
+            return
+        self._refresh_acc -= n
+        for _ in range(min(n, len(keys))):
+            self._refresh_i %= len(keys)
+            self._sent.pop(keys[self._refresh_i], None)
+            self._refresh_i += 1
 
     def _put(self, addr: str, val):
         if self._sent.get(addr) != val:
@@ -882,22 +952,64 @@ class Engine:
                 else:
                     self._put(f"/ch/{ch:02d}/mix/{bus:02d}/level",
                               X.quantize_fader(X.db_to_fader(X.gain_to_db(g * k))))
-            f, pan = X.pan_split(gl, gr)
+            f, pan = X.pan_split(gl, gr, self.main_pan_law)
             self._put(f"/ch/{ch:02d}/mix/fader", X.quantize_fader(X.db_to_fader(X.gain_to_db(f))))
             self._put(f"/ch/{ch:02d}/mix/pan", round(pan, 3))
 
+    # ------------------------------------------------------------- live state
+    # Positions, levels, EQ, trim, master and crossfader survive a restart: saved to
+    # live.json a moment after they change, restored at start.
+    def _live_data(self) -> dict:
+        return {"master": self.master, "xfade": self.xfade, "xf_curve": self.xf_curve,
+                "sources": [dict(s.to_scene(), channels=s.channels, owned=sorted(s.owned))
+                            for s in self.sources]}
+
+    def _load_live(self):
+        data = read_json(self.live_path)
+        if not isinstance(data, dict):
+            return
+        try:
+            self.master = float(data.get("master", self.master))
+            self.xfade = min(1.0, max(0.0, float(data.get("xfade", self.xfade))))
+            if data.get("xf_curve") in self.XF_CURVES:
+                self.xf_curve = data["xf_curve"]
+            for s, d in zip(self.sources, data.get("sources", [])):
+                if d.get("channels") != s.channels:   # inputs changed since: don't guess
+                    continue
+                for k, v in d.items():
+                    if k in Source.SAVED and k != "name":
+                        s.set(k, v)
+                s.owned = set(d.get("owned", [])) & OWNABLE
+                s.tick(0)
+            self._live_saved = json.dumps(self._live_data(), sort_keys=True)
+            log.info("Live state restored from %s", self.live_path.name)
+        except (TypeError, ValueError) as e:
+            log.warning("live.json ignored: %s", e)
+
+    def _maybe_save_live(self):
+        cur = json.dumps(self._live_data(), sort_keys=True)
+        if cur != self._live_saved:
+            try:
+                write_json(self.live_path, self._live_data())
+                self._live_saved = cur
+            except OSError as e:
+                log.warning("Could not save live state: %s", e)
+
+    async def _live_saver(self):
+        while True:                                  # cheap: compares, writes only on change
+            await asyncio.sleep(2.0)
+            self._maybe_save_live()
+
     # ------------------------------------------------------------- kohtaukset
     def _load_scenes(self) -> dict:
-        try:
-            return json.loads(self.scenes_path.read_text())
-        except (FileNotFoundError, json.JSONDecodeError):
-            return {}
+        data = read_json(self.scenes_path)
+        return data if isinstance(data, dict) else {}
 
     def save_scene(self, name: str):
         name = name.strip()[:32] or "kohtaus"
         self.scenes[name] = {"master": self.master,
                              "sources": [s.to_scene() for s in self.sources]}
-        self.scenes_path.write_text(json.dumps(self.scenes, indent=2, ensure_ascii=False))
+        write_json(self.scenes_path, self.scenes)
         self._notify(None, "scenes", list(self.scenes), "ui")
 
     def load_scene(self, name: str, include_levels: bool = False):
@@ -916,7 +1028,7 @@ class Engine:
 
     def delete_scene(self, name: str):
         if self.scenes.pop(name, None) is not None:
-            self.scenes_path.write_text(json.dumps(self.scenes, indent=2, ensure_ascii=False))
+            write_json(self.scenes_path, self.scenes)
             self._notify(None, "scenes", list(self.scenes), "ui")
 
     def state(self) -> dict:

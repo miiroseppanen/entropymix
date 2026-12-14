@@ -14,6 +14,8 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 - [x] WING and Soundcraft Ui drivers (simulator-tested)
 - [ ] Check WING and Soundcraft on real mixers: send levels, feedback, WING colour order, Ui fader curve
 - [ ] Meters for WING (native protocol) and Soundcraft (VU2 messages); EQ for Soundcraft
+- [x] Robustness: periodic resend, live state saved, mixer EQ/preamp not reset, atomic files, PIN
+- [ ] Measure the XR18 Main L/R pan law (README → Checking a new mixer)
 - [ ] First gig test: pan law on Main L/R, message rate, X-Touch colours
 
 ## Later: research

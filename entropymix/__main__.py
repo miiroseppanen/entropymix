@@ -15,10 +15,13 @@ from .xtouch import XTouch
 async def main(cfg_path: Path):
     cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
     engine = Engine(cfg, scenes_path=cfg_path.parent / "scenes.json")
+    import atexit
+    atexit.register(engine._maybe_save_live)      # Ctrl+C: keep the last changes too
     await engine.start()
     wc = cfg.get("web", {})
     await WebUI(engine, int(wc.get("port", 8080)), int(wc.get("https_port", 8443)),
-                cfg_path.parent / "local").start()
+                cfg_path.parent / "local", pin=str(wc.get("pin", "")),
+                host=str(wc.get("host", "0.0.0.0"))).start()
     xt = cfg.get("xtouch", {})
     if xt.get("enabled", True):
         await XTouch(engine, xt.get("port_match", "X-Touch")).start()

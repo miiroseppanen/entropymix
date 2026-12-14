@@ -646,9 +646,18 @@ function onMotion(m){
   m.sources.forEach((d,i)=>{ const s=S.sources[i]; if(!s) return; const xg=s.xf_gain; Object.assign(s,d);
     if(xg!==s.xf_gain){ const st=document.querySelectorAll("#strips .strip")[i]; const v=st&&st.querySelector(".vfader"); if(v) v.style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2); } });
   draw(); }
+// PIN ([web] pin in config.toml): asked once per device, kept in this browser
+let pinAsked=false, pinRefused=false;
+function savedPin(){ try{ return localStorage.getItem("em-pin")||""; }catch(e){ return ""; } }
+function askPin(){ if(pinAsked||pinRefused) return; pinAsked=true;
+  const p=prompt(savedPin()?"Wrong PIN. EntropyMix PIN:":"EntropyMix PIN:");
+  if(p!==null){ try{ localStorage.setItem("em-pin",p.trim()); }catch(e){} } else pinRefused=true;   // cancelled: ask again after a reload
+  setTimeout(()=>{ pinAsked=false; },500); }
 function connect(){
-  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
+  const pin=savedPin();
+  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws"+(pin?"?pin="+encodeURIComponent(pin):""));
   ws.onmessage=e=>{ const m=JSON.parse(e.data);
+    if(m.type==="auth"){ askPin(); return; }
     if(m.type==="state"){ S=m; scheduleRender(); }
     else if(m.type==="motion"){ if(S) onMotion(m); }
     else if(m.type==="meters") onMeters(m); };

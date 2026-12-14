@@ -44,9 +44,15 @@ y = -0.707
 algo = "dbap"          # "dbap" = by distance (audience inside the ring), "vbap" = by direction from the centre
 rolloff_db = 6.0       # DBAP: level drop per doubling of distance
 blur = 0.2             # DBAP: softens the sound right at a speaker
+main_pan_law = "power" # 8-speaker Main L/R mode only: the mixer's pan law – "power" (−3 dB centre),
+                       # "linear" (−6 dB) or "balance" (0 dB). Check it: README → Checking a new mixer
 
 [web]
 port = 8080
+# PIN for the controls. Empty = anyone on the network can control the mixer – fine on
+# your own network; set one on shared or festival Wi-Fi. Asked once per device.
+pin = ""
+# host = "127.0.0.1"   # only this computer (default: all network interfaces)
 # https for measuring with the phone mic (Safari only allows the mic over https).
 # A self-signed certificate is created in local/ on first start. 0 = off.
 https_port = 8443

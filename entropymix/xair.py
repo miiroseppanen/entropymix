@@ -7,6 +7,7 @@ XR18 kertoo muutoksista (faderit, mutet) myös muilta ohjaimilta.
 from __future__ import annotations
 
 import asyncio
+import time
 import logging
 import math
 import struct
@@ -127,14 +128,24 @@ XAIR_TAP_PRE = 3
 MAIN_L, MAIN_R = 101, 102
 
 
-def pan_split(gl: float, gr: float) -> tuple[float, float]:
-    """L/R-tasopari -> (kanavafaderin lineaarinen taso, pan 0..1).
-    Oletus: tasatehoinen pan-laki (L = F·cos θ, R = F·sin θ, θ = pan·π/2).
-    Tarkistettava oikealla XR18:lla."""
-    f = math.hypot(gl, gr)
-    if f < 1e-9:
+PAN_LAWS = ("power", "linear", "balance")
+
+
+def pan_split(gl: float, gr: float, law: str = "power") -> tuple[float, float]:
+    """L/R level pair -> (channel fader as linear gain, pan 0..1), for the mixer's pan law:
+    power   – L = F·cos θ, R = F·sin θ (θ = pan·π/2), −3 dB in the centre (assumed default)
+    linear  – L = F·(1−p), R = F·p, −6 dB in the centre
+    balance – L = F·min(1, 2(1−p)), R = F·min(1, 2p), 0 dB in the centre
+    Which one the XR18 uses is to be measured ([panning] main_pan_law)."""
+    if max(gl, gr) < 1e-9:
         return 0.0, 0.5
-    return f, math.atan2(gr, gl) / (math.pi / 2)
+    if law == "linear":
+        f = gl + gr
+        return f, gr / f
+    if law == "balance":
+        f = max(gl, gr)
+        return f, (gr / (2 * f) if gl >= gr else 1 - gl / (2 * f))
+    return math.hypot(gl, gr), math.atan2(gr, gl) / (math.pi / 2)
 
 # Nimet .scn-tiedostoja varten (X-Air Editin tekstimuoto)
 def xair_aux_src_name(kind: str, n: int = 1) -> str:
@@ -199,8 +210,7 @@ class XAir:
 
     @property
     def connected(self) -> bool:
-        loop = asyncio.get_event_loop()
-        return self.last_rx > 0 and loop.time() - self.last_rx < 12
+        return self.last_rx > 0 and time.monotonic() - self.last_rx < 12
 
     async def start(self):
         loop = asyncio.get_running_loop()
@@ -236,7 +246,7 @@ class XAir:
 
     def mixers(self) -> list[dict]:
         """Verkosta löytyneet mikserit (vastannut 30 s sisällä)."""
-        now = asyncio.get_event_loop().time()
+        now = time.monotonic()
         return [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30]
 
     def _broadcast_info(self):
@@ -263,7 +273,7 @@ class XAir:
             try:
                 a = [str(x) for x in OscMessage(data).params] + ["", "", "", ""]
                 self.found[addr[0]] = {"name": a[1], "model": a[2], "fw": a[3],
-                                       "t": asyncio.get_event_loop().time()}
+                                       "t": time.monotonic()}
             except Exception:
                 pass
         if self.ip is None and addr and self.auto:
@@ -271,7 +281,7 @@ class XAir:
             log.info("Mixer found at %s", self.ip)
         elif addr and addr[0] != self.ip:
             return                               # muiden laitteiden vastaukset ohitetaan
-        self.last_rx = asyncio.get_event_loop().time()
+        self.last_rx = time.monotonic()
         try:
             if data.startswith(b"#bundle"):
                 for item in OscBundle(data):

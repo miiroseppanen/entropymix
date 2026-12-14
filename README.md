@@ -48,8 +48,10 @@ Phone / tablet ─────┼─> EntropyMix (laptop or Raspberry Pi) ──
 share of it is set by the channel fader (total) and pan (L/R split) – which gives any
 L/R level pair. In this mode EntropyMix takes over the channel faders and pans, the
 AUX sends become pre-fader and the source faders in the UI are EntropyMix's own.
-Don't move the channel faders in X-Air Edit while it runs. (The pan law is assumed to
-be constant power; to be confirmed on a real XR18.) If you run a sub through
+Don't move the channel faders in X-Air Edit while it runs. The pan law is set with
+`[panning] main_pan_law` – constant power is assumed until measured (see *Checking a new
+mixer*). In this mode the source faders start silent on the very first start (there is no
+mixer fader to read); after that they come back from `live.json`. If you run a sub through
 speakers 7–8, it only gets what plays in those two – place them opposite each other.
 
 A preset can be changed at any time; the speaker layout can still be edited freely
@@ -170,7 +172,7 @@ large at the top of the field with the previous value under it.
   for fills you don't want in the "everywhere" sound.
 
 Layouts and inputs are saved to `layout.json` and `inputs.json`, so you can keep one
-per venue.
+per venue. The live state (positions, levels, EQ) is in `live.json`.
 
 ### Scenes
 The **Scenes** tab stores positions, motion, entry, Everywhere and EQ under a name.
@@ -269,6 +271,47 @@ A mixer chosen in Setup → Mixer → *Connected to* overrides `ip`.
 Other sections: default speakers, panning, web port, X-Touch port name and default
 inputs. Settings changed in the browser are saved to `layout.json` / `inputs.json`
 and take precedence.
+
+## Reliability and safety
+
+- **Lost packets:** OSC runs over UDP, which can drop packets on Wi-Fi. EntropyMix sends
+  only changes, so every send level, fader and pan is also re-sent once every 2 s – a
+  lost "level 0" can't leave a source stuck in a speaker.
+- **Restarts:** positions, levels, EQ, trim, filter, master and crossfader are saved to
+  `live.json` a moment after they change (and on Ctrl+C) and restored at start.
+- **The mixer's own settings:** trim (preamp), EQ and the filter are sent to the mixer
+  only after you have used them in EntropyMix (or a scene / `live.json` has them).
+  Connecting never resets a preamp gain or EQ that was set on the mixer.
+- **Files:** `scenes.json`, `layout.json`, `inputs.json` and `live.json` are written
+  atomically (temp file + rename). A file that can't be read is moved aside as
+  `name.corrupt-<time>` and logged, so the next save can't overwrite it.
+- **Access:** by default anyone on the network can open the controls – fine on your own
+  network. On shared or festival Wi-Fi set a PIN in `config.toml`:
+  ```toml
+  [web]
+  pin = "2580"          # asked once per device
+  # host = "127.0.0.1"  # or: only this computer
+  ```
+  The log warns at start when no PIN is set.
+
+## Checking a new mixer
+
+Only the XR18 has been connected for real so far; X32, WING and the Soundcraft Ui are
+simulator-tested. Before a gig on a new mixer (or the first 8-speaker XR18 gig), check
+with the mixer's own app open next to EntropyMix:
+
+1. **Connection:** Setup shows *Online*, the right model, name and IP.
+2. **Sends:** place one source in a corner – only that speaker's bus send goes up in the
+   mixer's app; drag it across and watch the levels follow.
+3. **Feedback:** move a channel fader in the mixer's app – the EntropyMix fader follows
+   (not in Main L/R mode).
+4. **Names and colours** on the channels match EntropyMix (WING colours are a guess).
+5. **Mute and master mute** silence what they should; unmute brings back the same level.
+6. **Meters** (XR18): each speaker ring shows its own speaker – if not, adjust
+   `XAIR_METER_BUS0` in `entropymix/xair.py`.
+7. **Main L/R pan law** (8-speaker mode): Setup → Speaker test on *Main L*; with a
+   source in the centre between L and R, measure L with the phone, then compare with
+   one speaker alone. About −3 dB = `power`, −6 dB = `linear`, 0 dB = `balance`.
 
 ## Roadmap
 

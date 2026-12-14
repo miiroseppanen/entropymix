@@ -12,6 +12,7 @@ Messages a mixer has no counterpart for are dropped quietly (e.g. X Air routing)
 from __future__ import annotations
 
 import asyncio
+import time
 import logging
 import math
 import re
@@ -56,7 +57,7 @@ class _Base:
 
     @property
     def connected(self) -> bool:
-        return self.last_rx > 0 and asyncio.get_event_loop().time() - self.last_rx < 12
+        return self.last_rx > 0 and time.monotonic() - self.last_rx < 12
 
     def select(self, ip: str | None):
         self.auto = not ip
@@ -68,7 +69,7 @@ class _Base:
         pass
 
     def mixers(self) -> list[dict]:
-        now = asyncio.get_event_loop().time()
+        now = time.monotonic()
         return [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30]
 
     def _emit(self, addr: str, *args):
@@ -76,7 +77,7 @@ class _Base:
             self.on_message(addr, list(args))
 
     def _alive(self):
-        self.last_rx = asyncio.get_event_loop().time()
+        self.last_rx = time.monotonic()
 
 
 # ---------------------------------------------------------------------------
@@ -148,7 +149,7 @@ class WingDriver(_Base):
                     parts[3], "WING " + parts[3] if parts[3] else "WING")
                 self.found[ip] = {"name": parts[2], "model": model,
                                   "fw": parts[5] if len(parts) > 5 else "",
-                                  "t": asyncio.get_event_loop().time()}
+                                  "t": time.monotonic()}
                 if self.ip is None and self.auto:
                     self.ip = ip
                     log.info("WING found at %s", ip)
@@ -349,7 +350,7 @@ class SoundcraftDriver(_Base):
                         log.info("Soundcraft %s connected at %s", self.model, ip)
                         self.info = {"ip": ip, "name": "", "model": self.model, "fw": ""}
                         self.found[ip] = {"name": "", "model": self.model, "fw": "",
-                                          "t": asyncio.get_event_loop().time()}
+                                          "t": time.monotonic()}
                         sender = asyncio.create_task(self._sender(ws))
                         try:
                             async for msg in ws:

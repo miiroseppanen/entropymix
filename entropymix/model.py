@@ -71,6 +71,10 @@ class Source:
     eff_width: float = field(default=0.5, repr=False)
     eff_spread: float = field(default=0.0, repr=False)
     xf_gain: float = field(default=1.0, repr=False)   # engine päivittää crossfaderista
+    # mixer settings EntropyMix has taken over (set by the user, a scene or the saved
+    # live state). Trim/EQ/filter are only sent to the mixer once they are owned, so
+    # connecting never resets a preamp or EQ the user set on the mixer itself.
+    owned: set = field(default_factory=set, repr=False)
     ev: float = field(default=0.0, repr=False)        # Everywhere-sekoitus 0..1 (liukuu)
     cur: dict = field(default_factory=dict, repr=False)  # liukuvat nykyarvot
     _seed: float = field(default_factory=lambda: random.uniform(0, 100), repr=False)

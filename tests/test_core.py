@@ -460,3 +460,63 @@ def test_soundcraft_translation():
     u.on_message = lambda a, v: got.append((a, v))
     u._feedback("SETD^i.0.mix^" + str(ui_db_to_value(-12)))
     assert got[0][0] == "/ch/01/mix/fader" and abs(X.fader_to_db(got[0][1][0]) + 12) < 0.1
+
+
+def test_atomic_json_and_corrupt_file(tmp_path):
+    from entropymix.engine import write_json, read_json
+    p = tmp_path / "scenes.json"
+    write_json(p, {"a": 1})
+    assert read_json(p) == {"a": 1} and not (tmp_path / "scenes.json.tmp").exists()
+    p.write_text("{broken")
+    assert read_json(p) is None
+    assert not p.exists() and list(tmp_path.glob("scenes.json.corrupt-*"))   # kept, not overwritten
+
+
+def test_live_state_and_ownership(tmp_path):
+    from entropymix.engine import Engine
+    cfg = {"source": [{"name": "Deck", "channels": [1, 2]}]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e._setup_source(e.sources[0])
+    assert not any("/eq/" in a or "headamp" in a for a, _ in sent)   # mixer's own EQ/preamp untouched
+    e.set_param(0, "x", 0.4); e.set_param(0, "fader", -6); e.set_param(0, "eq_low", 3)
+    e.set_master(-3)
+    e._maybe_save_live()
+    e2 = Engine(cfg, tmp_path / "scenes.json")
+    s = e2.sources[0]
+    assert (s.x, s.fader, s.eq_low, e2.master) == (0.4, -6, 3, -3)
+    assert "eq_low" in s.owned and "trim" not in s.owned
+
+
+def test_lost_packets_are_resent(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({}, tmp_path / "scenes.json")
+    keys = [f"/ch/01/mix/{k:02d}/level" for k in range(40)]
+    resent = set()
+    for k in keys:
+        e._sent[k] = 0.0
+    for _ in range(int(e.REFRESH_S * 20 * 1.1)):  # 20 Hz ticks for about one refresh period
+        e._refresh_slice(1 / 20)
+        for k in keys:                            # the loop sends forgotten values again
+            if k not in e._sent:
+                resent.add(k); e._sent[k] = 0.0
+    assert resent == set(keys)
+
+
+def test_master_readback_minus_trim(tmp_path):
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    e = Engine({}, tmp_path / "scenes.json")
+    e.speakers[0]["trim"] = -2.0
+    e._on_osc(f"/bus/{e.speakers[0]['bus']}/mix/fader", [X.db_to_fader(-5.0)])
+    assert abs(e.master - (-3.0)) < 0.15
+
+
+def test_pan_laws_roundtrip():
+    import math
+    from entropymix import xair as X
+    for gl, gr in ((1, 0), (0.7, 0.3), (0.5, 0.5), (0.2, 0.9)):
+        f, p = X.pan_split(gl, gr, "linear"); assert abs(f * (1 - p) - gl) < 1e-9 and abs(f * p - gr) < 1e-9
+        f, p = X.pan_split(gl, gr, "balance"); assert abs(f * min(1, 2 * (1 - p)) - gl) < 1e-9 and abs(f * min(1, 2 * p) - gr) < 1e-9
+        f, p = X.pan_split(gl, gr, "power"); t = p * math.pi / 2; assert abs(f * math.cos(t) - gl) < 1e-9

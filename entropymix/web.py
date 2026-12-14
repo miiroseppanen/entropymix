@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import shutil
@@ -20,8 +21,9 @@ STATIC = Path(__file__).parent / "static"
 
 class WebUI:
     def __init__(self, engine: Engine, port: int = 8080, https_port: int = 8443,
-                 cert_dir: Path | None = None):
+                 cert_dir: Path | None = None, pin: str = "", host: str = "0.0.0.0"):
         self.engine, self.port, self.https_port = engine, port, https_port
+        self.pin, self.host = str(pin or ""), host or "0.0.0.0"
         self.cert_dir = cert_dir or Path("local")
         self.clients: set[web.WebSocketResponse] = set()
         self.app = web.Application()
@@ -50,9 +52,21 @@ class WebUI:
         return web.Response(text=self.engine.preset_scn(), content_type="text/plain",
                             headers={"Content-Disposition": f'attachment; filename="entropymix-{name}.scn"'})
 
+    def _authorized(self, request) -> bool:
+        """No PIN set = open (as before). With [web] pin, the control connection needs it."""
+        if not self.pin:
+            return True
+        given = request.query.get("pin", "") or request.cookies.get("em_pin", "")
+        return hmac.compare_digest(given.encode(), self.pin.encode())
+
     async def ws(self, request):
         ws = web.WebSocketResponse(heartbeat=10)
         await ws.prepare(request)
+        if not self._authorized(request):
+            await ws.send_str(json.dumps({"type": "auth", "need_pin": True}))
+            await ws.close(code=4001, message=b"pin")
+            log.warning("Refused a control connection without the right PIN from %s", request.remote)
+            return ws
         self.clients.add(ws)
         await ws.send_str(json.dumps(self.engine.state()))
         try:
@@ -122,13 +136,16 @@ class WebUI:
     async def start(self):
         runner = web.AppRunner(self.app)
         await runner.setup()
-        await web.TCPSite(runner, "0.0.0.0", self.port).start()
+        await web.TCPSite(runner, self.host, self.port).start()
         asyncio.create_task(self._broadcast())
         log.info("Web UI: http://localhost:%d (or http://%s:%d on a phone)", self.port, lan_ip(), self.port)
+        if not self.pin and self.host not in ("127.0.0.1", "localhost"):
+            log.warning("No [web] pin set: anyone on this network can control the mixer. "
+                        "Set pin = \"…\" in config.toml for gigs on shared Wi-Fi.")
         if self.https_port:
             ctx = self._ssl_context()
             if ctx:
-                await web.TCPSite(runner, "0.0.0.0", self.https_port, ssl_context=ctx).start()
+                await web.TCPSite(runner, self.host, self.https_port, ssl_context=ctx).start()
                 log.info("Phone measuring (mic needs https): https://%s:%d – accept the certificate warning once",
                          lan_ip(), self.https_port)
 
