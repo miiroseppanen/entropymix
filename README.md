@@ -134,7 +134,7 @@ links and post-fader sends are set by EntropyMix when it connects.
 - **Entry (autopan):** pick an entry point (drag it, or *Pick point* and tap). With
   *Autopan* on, the fader drives the space: fader down – the sound gathers into the
   entry point and vanishes; fader up – it travels to its position and blooms wider,
-  fullest at the very top (*Bloom*). The crossfader drives it too.
+  fullest at the very top (*Bloom*). The crossfader drives it too. Dragging the source on the field turns Autopan off.
 - **Channel** (fold-out): Filter (one knob: left low-pass, right high-pass), High,
   Mid, Low, Trim, Mute and *EQ flat*.
 

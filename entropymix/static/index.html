@@ -916,7 +916,8 @@ function pickHandle(px,py){
   let best=null,bd=1e9;
   const tryH=(h,x,y)=>{ const [hx,hy]=toPx(x,y), dd=Math.hypot(hx-px,hy-py); if(dd<bd){bd=dd;best=h;} };
   S.sources.forEach((s,i)=>{
-    if(s.entry){ tryH({kind:"src",i},...diskc(s.x,s.y)); tryH({kind:"entry",i},...diskc(s.entry_x,s.entry_y)); }
+    if(s.entry){ if(corePos[i]){ const [hx,hy]=corePos[i], dd=Math.hypot(hx-px,hy-py); if(dd<bd){bd=dd;best={kind:"src",i};} }
+      tryH({kind:"entry",i},...diskc(s.entry_x,s.entry_y)); }
     else if(corePos[i]){ const [hx,hy]=corePos[i], dd=Math.hypot(hx-px,hy-py); if(dd<bd){bd=dd;best={kind:"src",i};} }
     else tryH({kind:"src",i},...s.eff);
   });
@@ -994,7 +995,8 @@ cv.addEventListener("pointermove",e=>{
   if(g.listen){ const [x,y]=fromPx(px,py,false); localListen={x,y}; pending.set("listen",{type:"listen",x,y}); draw(); return; }
   if(g.spk!==undefined && !g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(devicePixelRatio||1)) return; g.moved=true; }
   if(g.spk!==undefined){ const [x,y]=fromPx(px,py,false); localSpk[g.spk]={x,y}; pending.set("spk"+g.spk,{type:"speaker_move",idx:g.spk,x,y}); draw(); return; }
-  if(!g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(devicePixelRatio||1)) return; g.moved=true; dragZone.on=true; }
+  if(!g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(devicePixelRatio||1)) return; g.moved=true; dragZone.on=true;
+    if(S.sources[g.sid].entry) queue(g.sid,"entry",false); }   // moving a source by hand releases Autopan
   g.pos=[px,py]; const [x,y]=fromPx(px,py,true), inZone=Math.hypot(x,y)<EV_ZONE;
   dragZone.in=inZone;
   if(!inZone){
@@ -1189,7 +1191,7 @@ function buildSourcePanel(){
     <div class="group"><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
       <div style="display:flex;gap:6px"><button class="led" id="pentry" style="flex:1">${ic("spline")}Autopan</button><button class="led" id="ppick" style="flex:1">${ic("locate-fixed")}Pick point</button></div>
       <div style="display:flex;gap:14px;align-items:center;margin-top:10px"><div class="knobs" id="k-entry" style="flex:0 0 80px"></div>
-        <div class="small" style="margin:0">Fader down: the sound gathers into the entry point and vanishes. Fader up: it travels to its position and blooms wider – fullest at the very top.</div></div></div>
+        <div class="small" style="margin:0">Fader down: the sound gathers into the entry point and vanishes. Fader up: it travels to its position and blooms wider – fullest at the very top. Dragging the source on the field turns Autopan off.</div></div></div>
     <div class="group" id="gchan"><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
       <div class="gbody"><div class="knobs" id="k-channel"></div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
