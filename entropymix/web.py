@@ -29,9 +29,20 @@ class WebUI:
         self.app.router.add_get("/ws", self.ws)
         self.app.router.add_get("/preset.scn", self.scn)
         self.app.router.add_static("/fonts/", STATIC / "fonts")
+        self.app.router.add_static("/icons/", STATIC / "icons")
+        self.app.router.add_get("/manifest.webmanifest", self.manifest)
+        self.app.router.add_get("/sw.js", self.sw)
 
     async def index(self, request):
         return web.FileResponse(STATIC / "index.html")
+
+    async def manifest(self, request):
+        return web.FileResponse(STATIC / "manifest.webmanifest",
+                                headers={"Content-Type": "application/manifest+json"})
+
+    async def sw(self, request):
+        return web.FileResponse(STATIC / "sw.js", headers={"Content-Type": "text/javascript",
+                                                         "Cache-Control": "no-cache"})
 
     async def scn(self, request):
         """Nykyisen presetin reititys X-Air Editin .scn-tiedostona."""

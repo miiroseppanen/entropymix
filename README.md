@@ -80,8 +80,12 @@ links and post-fader sends are set by EntropyMix when it connects.
 - **Phone (portrait):** header (logo, field size, master), the field, the view below,
   tabs at the bottom – **Mix**, **Source**, **Setup**, **Scenes**. The square button in
   the header sets the field size: *large* → *50/50* → *hidden* (tap to step through);
-  hidden gives the faders the whole height. In Safari, *Share → Add to Home Screen*
-  opens it full screen.
+  hidden gives the faders the whole height.
+- **As an app (PWA):** on iPhone/iPad open the address in Safari and choose
+  *Share → Add to Home Screen* – it opens full screen with its own icon (works over
+  plain http). On Android, Chrome's *Install app* needs the https address
+  (`https://<computer-ip>:8443`); over http, *Add to Home screen* still makes a shortcut.
+  The app needs EntropyMix running on the same network; if it isn't, it says so.
 - **Desktop / tablet:** field and mixer on the left, and on the right a column with
   **Source · Setup · Scenes** tabs. On wide, low screens (16:10 or wider) it becomes
   three columns: mixer | field | right column, with full-height faders.
@@ -286,7 +290,7 @@ entropymix/spatial.py   panning (DBAP, VBAP) and speaker layouts
 entropymix/model.py     sources, parameters, motion, entry autopan
 entropymix/engine.py    state, send levels, mixer feedback, crossfader, scenes, setup
 entropymix/web.py       HTTP + WebSocket
-entropymix/static/      browser UI
+entropymix/static/      browser UI (index.html, PWA manifest, service worker, icons)
 entropymix/xtouch.py    X-Touch (Mackie Control)
 presets/                XR18 routing as .scn files for X-Air Edit
 local.example/          example of own presets (copy to local/, which git ignores)

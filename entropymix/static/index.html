@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="EntropyMix">
 <meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <title>EntropyMix</title>
 <style>
 :root, body.dark{
@@ -1616,6 +1619,8 @@ let lastAnim=0;
 (function anim(t){ if(S && t-lastAnim>33 && (S.test || (!editMode && S.sources.some(s=>s.entry)))){ lastAnim=t; draw(); } requestAnimationFrame(anim); })(0);
 
 let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
+// installable app (needs https or localhost; on iPhone "Add to Home Screen" works over plain http too)
+if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 setTheme(saved); setView("mix"); size(); connect(); if(!isCompact()) setDeskView("source");
 if(document.fonts) document.fonts.ready.then(()=>{ builtFor=null; render(); size(); });
 </script>
