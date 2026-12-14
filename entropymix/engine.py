@@ -226,6 +226,8 @@ class Engine:
             self.booth_hpf = float(data.get("booth_hpf", 0))
             self.mixer_preset = data.get("mixer_preset")
             self.mixer_configured = bool(data.get("mixer_configured", False))
+            if "mixer_ip" in data:                      # mikserivalinta Setupista ohittaa config.toml:n
+                self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
@@ -261,7 +263,8 @@ class Engine:
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
-             "listen": self.listen}, indent=2, ensure_ascii=False))
+             "listen": self.listen, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")},
+            indent=2, ensure_ascii=False))
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
@@ -700,6 +703,16 @@ class Engine:
         self._send_master()
         self._notify(None, "master", db, origin)
 
+    def select_mixer(self, ip: str | None):
+        ip = (ip or "").strip() or None
+        if ip == (None if self.xair.auto else self.xair.ip):
+            return
+        self.xair.select(ip)
+        self._was_connected = False                  # uusi mikseri saa perusasetukset, kun se vastaa
+        self.mixer_configured = False
+        self._save_layout()
+        self.version += 1
+
     def set_master_mute(self, on: bool, origin: str = "ui"):
         on = bool(on)
         if on == self.master_mute:
@@ -889,6 +902,7 @@ class Engine:
         x = self.xair
         return {"type": "state", "connected": x.connected,
                 "link": {"ip": x.ip or "", "auto": x.auto, "port": x.port, **x.info},
+                "mixers": [{k: m[k] for k in ("ip", "name", "model", "fw")} for m in x.mixers()],
                 "master": self.master, "master_mute": self.master_mute, "scenes": list(self.scenes),
                 "xfade": self.xfade, "xf_curve": self.xf_curve,
                 "speakers": self.speakers, "pan": self.pan, "free_buses": self.free_buses(),

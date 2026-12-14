@@ -74,6 +74,8 @@ class WebUI:
             e.set_param(int(m["source"]), m["param"], m["value"], origin="ui", glide=bool(m.get("glide", False)))
         elif t == "master":
             e.set_master(m["value"])
+        elif t == "mixer_select":
+            e.select_mixer(m.get("ip"))
         elif t == "master_mute":
             e.set_master_mute(m["value"])
         elif t == "xfade":

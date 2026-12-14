@@ -185,6 +185,7 @@ class XAir:
         self.sent_count = 0
         self.meters = False          # True: tilataan /meters/1 (vain X Air)
         self.info: dict = {}         # /xinfo-vastaus: ip, nimi, malli, firmware
+        self.found: dict[str, dict] = {}   # kaikki verkosta vastanneet mikserit (ip -> tiedot)
 
     @property
     def connected(self) -> bool:
@@ -216,16 +217,31 @@ class XAir:
         except OSError as e:  # verkko poissa: ei kaadeta ohjelmaa
             log.debug("Lähetys epäonnistui: %s", e)
 
+    def select(self, ip: str | None):
+        """Vaihtaa ohjattavan mikserin. None = automaattinen (ensimmäinen löytynyt)."""
+        self.auto = not ip
+        self.ip = ip or None
+        self.last_rx, self.info = 0.0, {}
+        log.info("Mixer selection: %s", ip or "auto")
+
+    def mixers(self) -> list[dict]:
+        """Verkosta löytyneet mikserit (vastannut 30 s sisällä)."""
+        now = asyncio.get_event_loop().time()
+        return [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30]
+
+    def _broadcast_info(self):
+        try:
+            self.transport.sendto(OscMessageBuilder("/xinfo").build().dgram, ("255.255.255.255", self.port))
+        except OSError as e:
+            log.debug("Broadcast epäonnistui: %s", e)
+
     async def _keepalive(self):
         while True:
             if not self.ip:                      # haku: broadcast 2 s välein, kunnes mikseri vastaa
-                try:
-                    self.transport.sendto(OscMessageBuilder("/xinfo").build().dgram,
-                                          ("255.255.255.255", self.port))
-                except OSError as e:
-                    log.debug("Broadcast epäonnistui: %s", e)
+                self._broadcast_info()
                 await asyncio.sleep(2)
                 continue
+            self._broadcast_info()               # pidetään listaa muistakin verkon miksereistä
             self.send("/xremote")
             self.send("/xinfo")
             if self.meters:
@@ -233,7 +249,14 @@ class XAir:
             await asyncio.sleep(8)
 
     def _on_packet(self, data: bytes, addr=None):
-        if self.ip is None and addr:
+        if addr and data.startswith(b"/xinfo"):  # kuka tahansa vastaaja kirjataan valintalistaan
+            try:
+                a = [str(x) for x in OscMessage(data).params] + ["", "", "", ""]
+                self.found[addr[0]] = {"name": a[1], "model": a[2], "fw": a[3],
+                                       "t": asyncio.get_event_loop().time()}
+            except Exception:
+                pass
+        if self.ip is None and addr and self.auto:
             self.ip = addr[0]
             log.info("Mixer found at %s", self.ip)
         elif addr and addr[0] != self.ip:

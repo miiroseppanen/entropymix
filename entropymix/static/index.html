@@ -534,6 +534,9 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 #mixstat .pill.off{background:var(--acc);color:#111}
 #mixstat .who{font:600 11px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 #mixstat .det{font:10px/1.2 var(--mono);color:var(--dim);letter-spacing:.04em;white-space:nowrap}
+
+.mixpick{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin:0 0 10px}
+.mixpick select{width:100%;min-height:40px}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1254,7 +1257,18 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
   const det=S.connected?[L.ip||"",L.fw?"fw "+esc(L.fw):""].filter(Boolean).join(" · ")
     :(L.ip?(L.auto?"lost "+esc(L.ip)+" – searching":"no reply from "+esc(L.ip)+":"+L.port):"searching the network…");
   const html=`<span class="pill ${S.connected?"on":"off"}">${S.connected?"Online":"Offline"}</span><span class="who">${who}</span><span class="det">${det}</span>`;
-  if(el.innerHTML!==html) el.innerHTML=html; }
+  if(el.innerHTML!==html) el.innerHTML=html;
+  // mixer picker: Auto, every mixer that answered on the network, and a fixed address that doesn't answer
+  const sel=document.getElementById("mixsel"); if(!sel) return;
+  const list=(S.mixers||[]).slice(); const cur=L.auto?"":L.ip;
+  if(cur && !list.some(m=>m.ip===cur)) list.push({ip:cur,model:"",name:"",missing:true});
+  const opts=[`<option value="">Auto – first mixer found${L.auto&&L.ip?" ("+esc(L.ip)+")":""}</option>`].concat(list.map(m=>
+    `<option value="${esc(m.ip)}">${m.missing?esc(m.ip)+" – no reply":[esc(m.model),m.name&&m.name!==m.model?esc(m.name):""].filter(Boolean).join(" · ")+" — "+esc(m.ip)}</option>`)).join("");
+  if(sel.dataset.o!==opts){ sel.dataset.o=opts; sel.innerHTML=opts; }
+  if(document.activeElement!==sel) sel.value=cur;
+  sel.onchange=()=>{ const ip=sel.value;
+    if(!confirm(ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
+    send({type:"mixer_select",ip}); }; }
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
   box.style.setProperty("--c",theme.acc);
@@ -1270,6 +1284,7 @@ function buildSpeakerPanel(){
       <div class="meter"><i id="tmeter"></i></div>
       <div class="small" id="tmstat"></div></div>
     <div class="group"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
+      <div class="mixpick"><span class="lbl">Connected to</span><select id="mixsel" aria-label="Mixer to control"></select></div>
       ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
       ${S.booth_bus?`<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor on AUX ${S.booth_bus}: all sources summed, follows the crossfader, own level (not the master).</div></div>`:""}

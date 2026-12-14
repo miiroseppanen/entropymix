@@ -381,3 +381,28 @@ def test_channel_names_and_colours(tmp_path):
     assert d["/ch/13/config/name"] == ("Norns L",) and d["/ch/14/config/name"] == ("Norns R",)
     assert d["/ch/07/config/name"] == ("Mic",)
     assert d["/ch/13/config/color"] == (1,) and d["/ch/07/config/color"] == (4,)
+
+
+def test_mixer_discovery_and_select():
+    import asyncio
+    from pythonosc.osc_message_builder import OscMessageBuilder
+    from entropymix.xair import XAir
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    x = XAir("auto")
+    def info(name):
+        b = OscMessageBuilder("/xinfo")
+        for a in ("0.0.0.0", name, "XR18", "1.22"):
+            b.add_arg(a)
+        return b.build().dgram
+    x._on_packet(info("STAGE-A"), ("10.0.0.5", 10024))
+    x._on_packet(info("STAGE-B"), ("10.0.0.6", 10024))
+    assert x.ip == "10.0.0.5"                          # auto: first one
+    assert [m["name"] for m in x.mixers()] == ["STAGE-A", "STAGE-B"]
+    x.select("10.0.0.6")
+    assert x.ip == "10.0.0.6" and not x.auto and not x.connected
+    x._on_packet(info("STAGE-A"), ("10.0.0.5", 10024))  # the other one keeps answering broadcasts
+    assert not x.connected and x.ip == "10.0.0.6"
+    x._on_packet(info("STAGE-B"), ("10.0.0.6", 10024))
+    assert x.connected and x.info["name"] == "STAGE-B"
+    x.select(None)
+    assert x.auto and x.ip is None

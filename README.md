@@ -149,7 +149,9 @@ large at the top of the field with the previous value under it.
 ### Setup
 - **Mixer status** (top-right corner): Online / Offline, model and name, IP address and firmware.
 - **Speaker test** and phone measuring (see below).
-- **Mixer:** presets and *Configure XR18* (see above).
+- **Mixer:** *Connected to* picks the mixer when there are several on the network
+  (each listed with its name and IP; *Auto* = the first one that answers). The choice is
+  remembered in `layout.json`. Then presets and *Configure XR18* (see above).
 - **Inputs:** 1–8 sources, each a stereo pair or a mono channel. EntropyMix leads: it
   writes the source names (stereo: "Name L" / "Name R") and colours to the mixer's
   channels when it connects and whenever inputs change, so X-Air Edit, the X-Touch and
@@ -244,6 +246,8 @@ post-fader and route them to outputs on the console.
 model = "xr18"   # or "x32"
 ip = "auto"      # or a fixed address, e.g. "192.168.1.1"
 ```
+
+A mixer chosen in Setup → Mixer → *Connected to* overrides `ip`.
 
 Other sections: default speakers, panning, web port, X-Touch port name and default
 inputs. Settings changed in the browser are saved to `layout.json` / `inputs.json`
