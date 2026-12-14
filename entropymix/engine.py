@@ -560,8 +560,12 @@ class Engine:
         def at(bus):
             i = X.xair_meter_index(bus) if bus else None
             return round(v[i], 1) if i is not None and i < len(v) else None
+        def ch(c):
+            return v[c - 1] if 1 <= c <= min(16, len(v)) else -90.0
         return {"type": "meters", "spk": [at(sp["bus"]) for sp in self.speakers],
-                "sub": at(self.sub_bus), "ch": [round(x, 1) for x in v[:16]]}
+                "sub": at(self.sub_bus),
+                # lähteen tulotaso (pre-fader), stereolähteestä kovempi puoli
+                "src": [round(max([ch(c) for c in s.channels] or [-90.0]), 1) for s in self.sources]}
 
     # --------------------------------------------------------------- käynnistys
     async def start(self):

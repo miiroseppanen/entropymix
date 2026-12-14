@@ -393,6 +393,14 @@ body.xp #xpand{background:var(--acc);color:#111}
   .master .hfader{flex:1;width:auto;min-width:80px}
   #editbtn{margin-left:14px}
 }
+
+/* minimal meters: -48…0 dBFS, grey → white, orange above -6 */
+.vfader .vu{position:absolute;top:14px;bottom:14px;left:calc(50% - 10px);width:3px;border-radius:2px;background:#111;pointer-events:none}
+.hfader .vu{position:absolute;top:14px;left:14px;right:14px;height:3px;border-radius:2px;background:#111;pointer-events:none}
+.vu i{position:absolute;inset:0;border-radius:2px;clip-path:inset(100% 0 0 0)}
+.vfader .vu i{background:linear-gradient(to top,#6d6a63 0%,var(--ink) 70%,var(--acc) 87.5%)}
+.hfader .vu i{background:linear-gradient(to right,#6d6a63 0%,var(--ink) 70%,var(--acc) 87.5%);clip-path:inset(0 100% 0 0)}
+body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -402,7 +410,7 @@ body.xp #xpand{background:var(--acc);color:#111}
 <!--icons:end-->
 <header>
   <h1>Entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
-  <div class="master"><span class="lbl">Master</span><span class="vol" aria-label="Master volume"><svg class="ic"><use href="#i-volume-2"/></svg></span><output id="masterv"></output><div class="hfader" id="master"><div class="fill"></div><div class="cap"></div></div></div>
+  <div class="master"><span class="lbl">Master</span><span class="vol" aria-label="Master volume"><svg class="ic"><use href="#i-volume-2"/></svg></span><output id="masterv"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <span class="grow"></span>
   <span class="desk dgrp"><select id="scenes"><option value="">Scenes</option></select>
@@ -478,9 +486,18 @@ let wsUp=false, meters=null, meterT=0, meterRaf=0;
 function onMeters(m){ const now=performance.now(), dt=Math.min(0.5,(now-(meterT||now))/1000); meterT=now;
   const fall=20*dt;   // dB per second
   const prev=meters&&meters.spk||[];
-  meters={spk:m.spk.map((v,k)=>v==null?null:Math.max(v,(prev[k]??-90)-fall)), sub:m.sub};
+  const ps=meters&&meters.src||[];
+  meters={spk:m.spk.map((v,k)=>v==null?null:Math.max(v,(prev[k]??-90)-fall)), sub:m.sub,
+          src:(m.src||[]).map((v,k)=>Math.max(v,(ps[k]??-90)-fall))};
+  const frac=v=>Math.max(0,Math.min(1,((v??-90)+48)/48));
+  document.querySelectorAll("#strips .strip").forEach((st,i)=>{ const el=st.querySelector(".vu i"); if(el) el.style.clipPath=`inset(${(1-frac(meters.src[i]))*100}% 0 0 0)`; });
+  const out=Math.max(-90,...meters.spk.filter(v=>v!=null));   // master = loudest speaker output
+  const mi=document.querySelector("#master .vu i"); if(mi) mi.style.clipPath=`inset(0 ${(1-frac(out))*100}% 0 0)`;
   if(!meterRaf) meterRaf=requestAnimationFrame(()=>{ meterRaf=0; draw(); }); }
 const metersLive=()=>meters && performance.now()-meterT<1500;
+setInterval(()=>{ if(meters && !metersLive()){ meters=null;
+  document.querySelectorAll(".vfader .vu i").forEach(el=>el.style.clipPath="inset(100% 0 0 0)");
+  const mi=document.querySelector("#master .vu i"); if(mi) mi.style.clipPath="inset(0 100% 0 0)"; draw(); } },700);
 function connect(){
   ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
   ws.onmessage=e=>{ const m=JSON.parse(e.data); if(m.type==="state"){ S=m; render(); } else if(m.type==="meters") onMeters(m); };
@@ -881,7 +898,7 @@ function renderStrips(){
         <div class="eqsig" title="EQ / filter active"><i></i><i></i><i></i><span class="f">F</span></div>
         <button class="cue" title="Cue" aria-label="Cue">${ic("headphones")}</button>
         <button class="mute" title="Mute" aria-label="Mute">${ic("volume-x")}</button><div class="eqline"></div><div class="eqblock"></div>
-        <div class="vfader"><div class="fill"></div><div class="cap"></div></div><div class="val"></div><div class="state"></div>`;
+        <div class="vfader"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div><div class="val"></div><div class="state"></div>`;
       const vf=d.querySelector(".vfader");
       DB_TICKS.forEach(db=>{ const t=document.createElement("div"); t.className="tick"; t.style.top=`calc(14px + ${(1-dbToPos(db))*100}% - ${(1-dbToPos(db))*28}px)`; vf.prepend(t); });
       makeFader(vf,true,db=>{ d.querySelector(".val").textContent=fmtDb(db); queue(i,"fader",db); });
