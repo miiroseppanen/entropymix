@@ -20,7 +20,7 @@ async def main(cfg_path: Path):
     xt = cfg.get("xtouch", {})
     if xt.get("enabled", True):
         await XTouch(engine, xt.get("port_match", "X-Touch")).start()
-    logging.info("%s: %s:%s", engine.profile["name"], engine.xair.ip, engine.xair.port)
+    logging.info("%s: %s", engine.profile["name"], f"{engine.xair.ip}:{engine.xair.port}" if engine.xair.ip else f"searching the network (port {engine.xair.port})…")
     await asyncio.Event().wait()
 
 

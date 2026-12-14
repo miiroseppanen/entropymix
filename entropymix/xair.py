@@ -94,6 +94,28 @@ def profile(model: str) -> dict:
     return PROFILES.get(str(model).lower(), PROFILES["xr18"])
 
 
+# X Air -reitityksen lähteet (/routing/aux/NN/src), behringer.world X-Air OSC -wikin mukaan:
+# Ch01-16, AuxL-R, Fx1L-Fx4R, Bus1-6, Send1-4, L, R, U1-18
+def xair_aux_src(kind: str, n: int = 1) -> int:
+    if kind == "bus":
+        return 25 + n          # Bus1 = 26
+    if kind == "send":
+        return 31 + n          # Send1 = 32
+    if kind == "L":
+        return 36
+    if kind == "R":
+        return 37
+    raise ValueError(kind)
+
+
+XAIR_POS_POST = 10            # /routing/aux/NN/pos: ... PRE+M, POST
+XAIR_TAP_POST = 4             # /ch/NN/mix/BB/tap: IN, PREEQ, POSTEQ, PRE, POST, GRP
+
+# Nimet .scn-tiedostoja varten (X-Air Editin tekstimuoto)
+def xair_aux_src_name(kind: str, n: int = 1) -> str:
+    return {"bus": f"Bus{n}", "send": f"Send{n}", "L": "L", "R": "R"}[kind]
+
+
 # EQ-kaistan tyypit X-Airissa
 EQ_LCUT, EQ_LSHV, EQ_PEQ, EQ_VEQ, EQ_HSHV, EQ_HCUT = range(6)
 
@@ -107,7 +129,7 @@ class _Proto(asyncio.DatagramProtocol):
         self.owner = owner
 
     def datagram_received(self, data, addr):
-        self.owner._on_packet(data)
+        self.owner._on_packet(data, addr)
 
     def error_received(self, exc):
         log.debug("UDP-virhe: %s", exc)
@@ -115,7 +137,9 @@ class _Proto(asyncio.DatagramProtocol):
 
 class XAir:
     def __init__(self, ip: str, port: int = 10024):
-        self.ip, self.port = ip, port
+        # ip = "auto": etsitään mikseri lähiverkosta /xinfo-broadcastilla
+        self.auto = str(ip).lower() in ("auto", "", "0.0.0.0")
+        self.ip, self.port = (None if self.auto else ip), port
         self.transport: asyncio.DatagramTransport | None = None
         self.on_message: Callable[[str, list], None] | None = None
         self.last_rx = 0.0
@@ -129,11 +153,11 @@ class XAir:
     async def start(self):
         loop = asyncio.get_running_loop()
         self.transport, _ = await loop.create_datagram_endpoint(
-            lambda: _Proto(self), local_addr=("0.0.0.0", 0))
+            lambda: _Proto(self), local_addr=("0.0.0.0", 0), allow_broadcast=True)
         asyncio.create_task(self._keepalive())
 
     def send(self, address: str, *args):
-        if not self.transport:
+        if not self.transport or not self.ip:
             return
         b = OscMessageBuilder(address)
         for a in args:
@@ -153,11 +177,24 @@ class XAir:
 
     async def _keepalive(self):
         while True:
+            if not self.ip:                      # haku: broadcast 2 s välein, kunnes mikseri vastaa
+                try:
+                    self.transport.sendto(OscMessageBuilder("/xinfo").build().dgram,
+                                          ("255.255.255.255", self.port))
+                except OSError as e:
+                    log.debug("Broadcast epäonnistui: %s", e)
+                await asyncio.sleep(2)
+                continue
             self.send("/xremote")
             self.send("/xinfo")
             await asyncio.sleep(8)
 
-    def _on_packet(self, data: bytes):
+    def _on_packet(self, data: bytes, addr=None):
+        if self.ip is None and addr:
+            self.ip = addr[0]
+            log.info("Mixer found at %s", self.ip)
+        elif addr and addr[0] != self.ip:
+            return                               # muiden laitteiden vastaukset ohitetaan
         self.last_rx = asyncio.get_event_loop().time()
         try:
             if data.startswith(b"#bundle"):

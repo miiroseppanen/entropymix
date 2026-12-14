@@ -1,215 +1,185 @@
 # EntropyMix
 
-Tilamikseri Behringer XR18:lle ja X32/M32:lle: vapaasti sijoitettavat kaiuttimet
-(XR18: enintään 6, X32/M32: enintään 16), lähteet palloina tilassa, Entry-autopan,
-crossfader ja X-Touch-tuki. XR18 toimii DJ-mikserinä ja tekee kaiken
-äänenkäsittelyn. Tämä ohjelma on pelkkä ohjauslogiikka: se laskee jokaiselle
-kanavalle lähetystasot kaiuttimiin sijainnin perusteella ja lähettää ne OSC:llä.
-Jos ohjelma kaatuu, ääni jatkuu viimeisillä arvoilla.
+A spatial mixer for the **Behringer XR18** (and X32/M32). Place your speakers
+anywhere, drag sound sources around the room, let them orbit, drift, fade in from a
+point and bloom out – live, from a phone, tablet, laptop or a Behringer X-Touch.
+
+The mixer does all the audio processing. EntropyMix only computes and sends the
+send levels over OSC, so there is no added latency, and if the program stops the
+sound keeps playing.
 
 ```
-X-Touch (USB, MC-tila) ─┐
-Puhelin / tabletti ─────┼─> entropymix (Raspberry Pi tai läppäri) ──OSC──> XR18 ──> aux-väylät = kaiuttimet
-                        │                                                        aux 5      = subi
+X-Touch (USB) ──────┐
+Phone / tablet ─────┼─> EntropyMix (laptop or Raspberry Pi) ──OSC──> XR18 ──> AUX outs = speakers
+                    │                                                         one bus  = sub
 ```
 
-## 0. Mikseri ja kaiutinmäärä
+## Quick start
 
-Kaiutinmäärää rajoittaa mikserin väylien määrä, koska jokainen kaiutin on oma aux-/mix-väylänsä:
+1. **Connect** your computer to the XR18 – its own Wi-Fi, a router, or a network cable.
+2. **Start** EntropyMix (first run installs everything):
+   ```bash
+   ./start.sh
+   ```
+   (Windows: `py -m venv .venv && .venv\Scripts\pip install -r requirements.txt -r requirements-xtouch.txt && .venv\Scripts\python -m entropymix`)
+   X-Touch support is optional; on Linux / Raspberry Pi it needs `sudo apt install libasound2-dev` first.
+3. **Open** `http://localhost:8080` – or the address printed by `start.sh` on a phone or tablet.
+   The dot top-left turns orange when the mixer is found (it is found automatically).
+4. **Set up the mixer:** a banner appears – open **Setup**, pick a mixer preset and
+   press **Configure XR18**. This sets the AUX routing, post-fader sends, unlinks
+   the channels and names the buses. Nothing needs to be done in X-Air Edit.
+5. **Plug in** your speakers to the AUX outputs shown in the preset and your
+   sources to the input channels listed under **Setup → Inputs**. Done.
 
-| `[mixer] model` | Mikserit | Väyliä | Kaiuttimia (subilla) | OSC-portti |
+### Mixer presets (XR18)
+
+| Preset | Speakers | Sub | Notes |
+|---|---|---|---|
+| 4 speakers + sub | AUX 1–4 | AUX 5 | AUX 6 spare, Main L/R untouched |
+| 4 speakers, sub on Main | AUX 1–4 | Main L/R | AUX 5–6 spare |
+| 5 speakers + sub | AUX 1–5 | AUX 6 | |
+| 6 speakers, sub on Main | AUX 1–6 | Main L/R | |
+
+A preset can be changed at any time; the speaker layout can still be edited freely
+afterwards. With *sub on Main* the sub follows the channel faders but not the
+crossfader (Main L/R has no per-channel send level).
+
+Prefer X-Air Edit? The same routing is in `presets/*.scn` (and **Setup → .scn ↓**
+downloads the current one). The .scn files contain the AUX routing only; channel
+links and post-fader sends are set by EntropyMix when it connects.
+
+## Using it
+
+### The field
+- **Sources are balls.** For a stereo source the radius is its width and L/R sit on
+  the edge. Drag the ball to move it, drag the **■ handle** on the edge to change size
+  and rotation, double-tap to centre. A second finger on a stereo source sets width
+  and rotation.
+- **Level is visible:** the core always has the channel colour; glow and ring get
+  stronger with level (fader × crossfader). Silent sources show a faint dashed ring
+  and the reason: **MUTED**, **OFF** (fader down) or **XF** (crossfaded out).
+- **Speakers** show a ring that fills with how much of the selected source plays there.
+
+### Channel strips and crossfader
+- Faders use the XR18 scale (0 dB at 75 %) and scale with the number of sources.
+- **EQ · Mute** opens High/Mid/Low knobs and Mute on every strip. Closed strips still
+  show mute (MUTED) and which EQ bands / filter are active.
+- **Crossfader:** `A ▾` and `B ▾` at its ends choose which sources are on each side
+  (unticked = Thru, not affected) and the curve – *Smooth* (constant power),
+  *Dipless* or *Cut*. Double-tap centres it. It works on the send levels, so the
+  mixer's faders don't move.
+
+### Source panel (right side / Source tab)
+- **Space:** Width, Rotate, Spread.
+- **Motion:** Orbit, Spin, Drift, Swing with Rate and Size.
+- **Entry (autopan):** pick an entry point (drag it, or *Pick point* and tap). With
+  *Autopan* on, the fader drives the space: fader down – the sound gathers into the
+  entry point and vanishes; fader up – it travels to its position and blooms wider,
+  fullest at the very top (*Bloom*). The crossfader drives it too. The animated
+  dashed line shows the direction.
+- **Channel** (fold-out): Filter (one knob: left low-pass, right high-pass), High,
+  Mid, Low, Trim, Mute and *EQ flat*.
+
+Knobs: drag up/down, shift for fine, double-tap to reset, mouse wheel works too.
+
+### Setup
+- **Mixer:** presets and *Configure XR18* (see above).
+- **Inputs:** 1–8 sources, each a stereo pair or a mono channel.
+- **Panning:**
+  - **DBAP** (default) – level from the distance to each speaker. No sweet spot,
+    works with any layout; best when the audience is inside the ring. *Rolloff* is the
+    drop per doubling of distance (6 dB natural, 9–12 dB sharper), *Blur* softens the
+    sound right at a speaker.
+  - **VBAP** – direction from the centre, between the two nearest speakers.
+- **Layouts:** Square, Diamond, Stereo + rear, 5.0, Hexagon, Octagon.
+- **Outputs:** name, bus and position of each speaker (drag them on the field).
+
+Layouts and inputs are saved to `layout.json` and `inputs.json`, so you can keep one
+per venue. **Scenes** (top bar) store positions, motion, entry and EQ; *Recall* never
+changes fader levels, so switching scenes during a show won't jump in volume.
+
+### Phone and small tablet
+Below 900 px width the UI becomes app-like: the field on top and tabs at the bottom –
+**Mix**, **Source**, **Setup**, **Scenes**. In Safari, *Share → Add to Home Screen*
+opens it full screen. The theme (dark default / light) is under ◐ or Scenes.
+
+### Behringer X-Touch
+Start the X-Touch in **MC mode** (hold CH1 SELECT while powering on, choose MC, USB).
+EntropyMix finds it automatically, also when plugged in later.
+
+| Control | Function |
+|---|---|
+| Faders 1–8 | source faders (motorised, follow changes from anywhere) |
+| Master fader | master (speaker buses + sub) |
+| V-Pots | parameter chosen with the assign buttons; push = reset |
+| TRACK / SEND / PAN / PLUG-IN / EQ / INST | X / Y / width / rotation / filter / motion rate |
+| REC | motion on/off |
+| SOLO / MUTE | cue / mute |
+| BANK ◀ ▶ | sources 9–16 |
+| Jog wheel | crossfader |
+
+The scribble strips show the source name, the value being edited and the source
+colour (the X-Touch colours match the UI).
+
+## Mixers and how many speakers
+
+Each speaker needs its own bus with per-channel send levels:
+
+| `[mixer] model` | Mixers | Buses | Speakers (with sub) | OSC port |
 |---|---|---|---|---|
 | `xr18` | XR18, X18, XR16, XR12 | 6 | 6 (5) | 10024 |
-| `x32` | X32, M32 (myös Compact, Producer, Rack) | 16 | 16 (15) | 10023 |
+| `x32` | X32, M32 (Compact, Producer, Rack) | 16 | 16 (15) | 10023 |
 
-8 kaiutinta tai enemmän vaatii siis X32/M32:n. X32-profiili käyttää samoja OSC-osoitteita
-kuin X Air -sarja (erot: väylät `/bus/01`, esivahvistimet `/headamp/000`); sitä ei ole
-vielä testattu oikealla mikserillä.
+Set the model in `config.toml`. Eight or more speakers need an X32/M32. The X32
+profile uses the same OSC messages with X32 addressing (`/bus/01`, `/headamp/000`)
+and has not yet been tested on a real console; on X32, set the speaker buses to
+post-fader and route them to outputs on the console.
 
-## 1. XR18:n asetukset X-Air Editissä (kerran)
+## Configuration
 
-1. **Kanavien linkitys pois** kaikilta lähdekanavilta (1–2, 3–4, …). Linkitettynä
-   XR18 kopioi lähetykset parille, eikä stereon puoliskoja voi sijoittaa erikseen.
-2. **Aux 1–4 monoina**, väylien linkitys pois. Lähtö 1 = etu-vasen, 2 = etu-oikea,
-   3 = taka-vasen, 4 = taka-oikea.
-3. **Lähetykset post-fader** väylille 1–5 (väylän asetuksista "Tap: Post").
-   Kanavafaderi toimii silloin kanavan kokonaistasona.
-4. **Aux 5 subille.** Ohjelma asettaa jokaisen kanavan lähetyksen siihen 0 dB:iin.
-   Alipäästö subin omasta DSP:stä tai väylän EQ:sta, ylipäästö topeille EVERSEjen sovelluksesta.
-5. Tallenna snapshot, jotta asetukset löytyvät seuraavalla kerralla.
+`config.toml` rarely needs changes – everything else is set in the browser.
 
-Ohjelma asettaa itse lähdekanavien EQ:n: kaista 1 basso (hylly 100 Hz),
-2 keski (1 kHz), 3 disku (hylly 8 kHz) ja 4 DJ-suodin.
+```toml
+[mixer]
+model = "xr18"   # or "x32"
+ip = "auto"      # or a fixed address, e.g. "192.168.1.1"
+```
 
-## 2. Asennus
+Other sections: default speakers, panning, web port, X-Touch port name and default
+inputs. Settings changed in the browser are saved to `layout.json` / `inputs.json`
+and take precedence.
 
-Python 3.11 tai uudempi (Raspberry Pi OS Bookworm käy).
+## Testing without a mixer
 
 ```bash
-cd entropymix
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+python tools/fake_xr18.py          # simulator on 127.0.0.1:10024
+# set ip = "127.0.0.1" in config.toml (or run the simulator with --any to test "auto")
+./start.sh
+python -m pytest tests             # unit tests
 ```
 
-Raspberry Pi:llä `python-rtmidi` voi vaatia: `sudo apt install libasound2-dev libjack-dev`.
+## Notes for the first test with a real XR18
 
-## 3. Käyttö
+Tested against the simulator only. Worth checking:
+- *Configure XR18* sets the routing and sends as expected (X-Air Edit shows the result).
+- Cue (`/-stat/solosw/NN`) lights the solo, Trim (`/headamp/NN/gain`) moves the preamp.
+- **Message rate:** one moving stereo source sends about 240 OSC messages per second.
+  If the XR18 struggles with many moving sources, lower `TICK_HZ` in
+  `entropymix/engine.py` from 30 to 20.
+- X-Touch scribble strip colours use a community-documented sysex.
 
-Muokkaa `config.toml`: XR18:n IP-osoite, lähteet ja niiden kanavat.
-
-```bash
-python -m entropymix config.toml
-```
-
-Avaa puhelimella tai tabletilla `http://<koneen-ip>:8080`. Vasemman yläkulman piste
-muuttuu oranssiksi, kun XR18 vastaa.
-
-**Testaus ilman mikseriä:** käynnistä `python tools/fake_xr18.py`, aseta
-konfiguraatioon `ip = "127.0.0.1"` ja käynnistä ohjelma. Simulaattori tulostaa viestit.
-
-**Testit:** `python -m pytest tests`
-
-## 4. Selainnäkymä (englanniksi)
-
-Tumma teema on oletus, ◐-napista vaalea (valinta muistetaan selaimessa).
-
-- **Kenttä on kehä:** lähteet liikkuvat ympyrän sisällä. Raahaa lähdettä, kaksoisnapautus
-  keskittää, toinen sormi stereolähteen päällä säätää leveyttä ja kiertoa.
-- **Lähteet ovat palloja:** stereolähteen pallon säde on stereoleveys ja L/R ovat kehällä.
-  Valitun lähteen kehällä oleva ■-tarttuma säätää leveyttä ja kiertoa yhdellä vedolla
-  (monolähteellä levitystä). Levitys (spread) näkyy pehmeänä hehkuna pallon ympärillä.
-- **Taso näkyy tilassa:** keskipiste on aina kanavan värinen. Hehkun voimakkuus ja kehän
-  paksuus ja peittävyys seuraavat tasoa (faderi × crossfader). Hiljaisen lähteen kehä on
-  haalea katkoviiva, ja syy lukee pallon alla: **MUTED**, **OFF** tai **XF**.
-- **Kaiuttimen kehä:** jokaisen kaiuttimen ympärillä oleva kaari näyttää, kuinka paljon
-  valittua lähdettä siitä soi (täysi kehä = 0 dB, tyhjä = −30 dB).
-- **Liuskat:** faderi (sama asteikko kuin XR18:ssa, 0 dB 75 %:ssa) ja Cue. Liuskaa
-  napauttamalla lähde valitaan. **EQ · Mute** -nappi avaa kaikkiin liuskoihin pienet
-  H/M/L-nupit ja Mute-napin (valinta muistetaan). Suljettunakin muten tila näkyy: liuska
-  himmenee ja tason tilalla lukee MUTED. Kolmen palkin merkki nimen alla näyttää, mitkä
-  EQ-kaistat ovat käytössä, ja F suotimen.
-- **Oikea paneeli:** lähteet välilehtinä. Ylhäällä Cue ja Center. Ryhmät: *Space* (Width,
-  Rotate, Spread), *Motion* (Off/Orbit/Spin/Drift/Swing, Rate, Size), *Entry* ja taitettava
-  *Channel* (Filter, High, Mid, Low, Trim, Mute, EQ flat). Taitetun Channel-ryhmän otsikossa
-  näkyy tiivistelmä, esim. `LP 0.30 · LOW +4.0`, ja muten aikana MUTED-merkki näkyy tason alla. Nuppia vedetään ylös/alas, shift hienosäätää,
-  kaksoisnapautus palauttaa oletuksen, hiiren rulla toimii myös.
-- **Entry (autopan):** lähteelle valitaan tulopiste eli katoamispiste, joka piirretään
-  lähteen pienoisversiona (haalea täyttö, katkokehä, pieni ydin ja numero). Virtaava katkoviiva ja nuoli näyttävät
-  katoamissuunnan kohteesta pisteeseen. Pistettä voi raahata millä tahansa lähteellä. Sitä raahataan kentällä, tai
-  *Pick point* asetetaan napauttamalla kenttää. Kun *Autopan* on päällä, faderi ohjaa tilaa:
-  alhaalla ääni on kapeana pisteenä tulopisteessä (ja katoaa siihen), nostettaessa se liukuu
-  kohdesijaintiinsa (rengas) ja levenee. Aivan ylhäällä levitys on *Bloom*-arvossa. 0 dB:ssä
-  matkasta on kuljettu 75 %. Toimii myös X-Touchin ja XR18:n omilla fadereilla, ja
-  yhdessä liikkeiden kanssa (liike määrää kohteen).
-- **Scenes:** Store tallentaa sijainnit, liikkeet ja EQ:t, Recall lataa ne muuttamatta
-  faderitasoja, ettei kohtauksen vaihto keikalla yllätä äänenvoimakkuudella.
-
-## 5. Tulot (Setup → Inputs)
-
-Lähteitä voi olla 1–8. Setup-näkymän **Inputs**-osiossa määrä vaihdetaan +/−-napeilla tai
-pikanapeilla 2 / 4 / 6, ja jokaiselle valitaan nimi ja mikserin kanava: stereopari (XR18: 1–2 … 15–16,
-X32: … 31–32) tai monokanava. Valikko näyttää vain vapaat kanavat. Asetukset tallentuvat
-`inputs.json`-tiedostoon, joka ohittaa `config.toml`:n `[[source]]`-taulukot. Poistetun tai
-vaihdetun kanavan lähetykset kaiuttimiin nollataan, ja uusi kanava saa EQ- ja reititysasetukset.
-
-Faderiliuskat jakavat tilan lähteiden määrän mukaan: kahdella lähteellä liuskat ja faderit
-ovat isoja, kahdeksalla kapeampia. Faderinupit ovat kanavan värisiä.
-
-## 5a. Crossfader
-
-Crossfader on liuskojen yläpuolella samalla rivillä EQ · Mute -napin kanssa:
-**A ▾** · crossfader · **B ▾**. Päiden napit näyttävät puolen lähteet värillisinä
-pisteinä, ja aktiivinen puoli korostuu. Napautus avaa valikon, jossa lähteet ruksataan
-puolelle (lähde voi olla vain toisella puolella; ruksaamaton = Thru, crossfader ei
-vaikuta) ja valitaan käyrä. Saman valinnan voi tehdä Source-paneelin A / Thru / B
--napeilla. Crossfaderin kaksoisnapautus keskittää. Käyrät:
-
-- **Smooth** – tasainen teho, keskellä molemmat −3 dB.
-- **Dipless** – molemmat täysillä keskelle asti, sitten tasatehopudotus.
-- **Cut** – lähes kytkin (häivytys vain reunan viimeisillä 8 %:lla), scratch-tyyliin.
-
-XR18:ssa ei ole crossfaderia, joten ohjelma kertoo sillä jokaisen kanavan kaiutin- ja
-sublähetykset. XR18:n faderit eivät liiku, joten palaute ja moottorifaderit pysyvät oikein.
-Jos lähteellä on Entry-autopan päällä, crossfader ohjaa sitäkin: pois häivytettävä lähde
-vetäytyy tulopisteeseensä ja tuleva levittyy tilaan. Kentällä häivytetty lähde himmenee.
-X-Touchissa crossfaderia ohjataan jog-kiekolla.
-
-## 5b. Kaiutinasettelu ja panorointi
-
-Kaiuttimet voi sijoittaa vapaasti. Paina **Setup**, raahaa kaiuttimia kentällä
-ja valitse jokaiselle aux-väylä. Asettelu tallentuu `layout.json`-tiedostoon (ohittaa
-`config.toml`:n `[[speaker]]`-taulukot), joten jokaiselle keikkapaikalle voi pitää oman.
-Kaiuttimia voi olla yhtä monta kuin mikserissä on väyliä (XR18: 6, X32: 16). Subin väylä on
-varattu, joten XR18:lla subin kanssa topeille jää viisi väylää. Kuuteen toppiin: `sub = 0` ja
-subi esim. Main LR:stä.
-
-Panorointitavat:
-
-- **DBAP (etäisyys, oletus).** Jokaisen kaiuttimen taso lasketaan etäisyydestä lähteeseen.
-  Ei kuuntelupistettä eikä sweet spotia, toimii millä tahansa epäsäännöllisellä sijoittelulla.
-  Paras, kun yleisö on keskellä ja liikkuu. *Vaimennus* (dB per etäisyyden kaksinkertaistus)
-  määrää, kuinka terävästi ääni paikantuu; 6 dB on luonnollinen, 9–12 dB tarkempi.
-  *Pehmennys* estää äänen hyppäämisen yhteen kaiuttimeen sen kohdalla.
-- **VBAP (suunta).** Ääni panoroidaan kentän keskipisteestä katsottuna kahden vierekkäisen
-  kaiuttimen väliin. Tarkempi suunta keskellä seisovalle, mutta reunoilla seisova kuulee
-  lähimmän kaiuttimen. Lähellä keskipistettä ääni levittyy kaikkiin.
-
-Valmiit asettelut (Square, Diamond, Stereo + rear, 5.0, Hexagon, Octagon) sijoittavat kaiuttimet
-kehälle ja jakavat vapaat aux-väylät järjestyksessä.
-
-Kaikki tavat ovat equal-power: kokonaisvoimakkuus pysyy samana, kun ääni tai kaiutin liikkuu.
-
-## 6. X-Touch
-
-Käynnistä X-Touch **MC-tilassa** (pidä CH1 SELECT pohjassa virran kytkeytyessä ja valitse MC,
-liitäntä USB). Ohjelma löytää sen automaattisesti, myös kesken ajon kytkettynä.
-
-| Ohjain | Toiminto |
-|---|---|
-| Faderit 1–8 | lähteiden faderit (moottorit seuraavat muutoksia) |
-| Master-faderi | master (aux 1–4 + subi) |
-| V-Pot | valittu parametri, painallus palauttaa oletuksen |
-| TRACK / SEND / PAN / PLUG-IN / EQ / INST | V-Potit säätävät: X / Y / leveys / kierto / suodin / liikkeen nopeus |
-| REC | liike päälle/pois |
-| SOLO / MUTE | cue / mute |
-| BANK ◀ ▶ | lähteet 9–16 |
-| Jog-kiekko | crossfader |
-
-Näytöillä näkyy lähteen nimi ja säädettävän parametrin arvo. Näyttöjen taustaväri on
-sama kuin lähteen väri selainnäkymässä (punainen, valkoinen, sininen, vihreä, keltainen,
-syaani, magenta). Värit lähetetään Behringerin MC-tilan sysexillä `F0 00 00 66 14 72 c1..c8 F7`;
-tämä on yhteisön dokumentoima, joten tarkista ensimmäisellä kerralla, että värit vaihtuvat.
-
-## 7. Puhelin ja pieni tabletti
-
-Alle 900 px leveällä näytöllä (iPhone, iPad mini pystyssä) ja matalalla vaakanäytöllä
-näkymä vaihtuu sovellusmaiseksi: kenttä ylhäällä ja alareunassa välilehdet
-**Mix** (faderit), **Source** (valitun lähteen nupit), **Speakers** (asettelu) ja
-**Scenes** (kohtaukset, master, teema). Sivu ei vieritä; sisältö vierittää omalla alueellaan.
-Vaakasuunnassa kenttä on vasemmalla. Safarissa *Jaa → Lisää Koti-valikkoon* avaa
-näkymän koko näytölle ilman selaimen palkkeja.
-
-## 8. Tarkistettavaa ensimmäisellä XR18-testillä
-
-Koodi on testattu simulaattoria vasten, ei vielä oikeaa XR18:aa. Tarkista nämä:
-
-- EQ-kaistan tyyppinumerot (0 = LCut … 5 = HCut) ja että DJ-suodin kuulostaa oikealta.
-- Cue-osoite `/-stat/solosw/NN` sytyttää soolon.
-- Trim (`/headamp/NN/gain`) toimii vain, jos kanavan lähde on analogiatulo NN.
-- **Viestimäärä:** yksi liikkuva stereolähde tuottaa noin 240 viestiä sekunnissa.
-  Jos XR18 alkaa takkuilla monen yhtäaikaisen liikkeen kanssa, laske `TICK_HZ`
-  tiedostossa `entropymix/engine.py` 30:stä 20:een.
-- Kuuluuko nopeassa liikkeessä porrastusta. Jos kuuluu, nosta `TICK_HZ`:ää tai hidasta liikettä.
-
-## Rakenne
+## Project layout
 
 ```
-entropymix/xair.py      OSC-yhteys ja Behringerin arvomuunnokset
-entropymix/spatial.py   panorointi (DBAP, VBAP) ja valmiit asettelut
-entropymix/model.py     lähteet, parametrit ja liikkeet
-entropymix/engine.py    tila, lähetystasot, palaute XR18:sta, kohtaukset
+entropymix/xair.py      OSC connection, mixer profiles, value conversions, auto-discovery
+entropymix/presets.py   XR18 mixer presets and .scn export
+entropymix/spatial.py   panning (DBAP, VBAP) and speaker layouts
+entropymix/model.py     sources, parameters, motion, entry autopan
+entropymix/engine.py    state, send levels, mixer feedback, crossfader, scenes, setup
 entropymix/web.py       HTTP + WebSocket
-entropymix/static/      selainnäkymä
+entropymix/static/      browser UI
 entropymix/xtouch.py    X-Touch (Mackie Control)
-tools/fake_xr18.py   XR18-simulaattori
+presets/                XR18 routing as .scn files for X-Air Edit
+tools/fake_xr18.py      mixer simulator
+start.sh                one-command install and start
 ```

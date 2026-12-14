@@ -1,20 +1,21 @@
-# EntropyMix – asetukset
+# EntropyMix – settings
+# Most things (mixer preset, speakers, inputs) are set in the browser under Setup
+# and saved to layout.json / inputs.json. Usually nothing here needs changing.
 
 [mixer]
-model = "xr18"         # "xr18" (X Air: 6 aux-väylää = max 6 kaiutinta) tai "x32" (X32/M32: 16 väylää)
-ip = "192.168.1.1"     # XR18:n oma WiFi-tukiasema käyttää tätä. Kaapelilla/reitittimellä: tarkista X-Air Editistä.
-# port = 10024         # oletus profiilista: XR18 10024, X32 10023
+model = "xr18"         # "xr18" (X Air: 6 aux buses = up to 6 speakers) or "x32" (X32/M32: 16 buses)
+ip = "auto"            # "auto" finds the mixer on the network; or a fixed address, e.g. "192.168.1.1"
+# port = 10024         # default from the model: XR18 10024, X32 10023
 
 [buses]
-sub = 5                 # subin väylä (kaikkien kanavien summa). 0 = ei subia.
-sub_trim_db = 0.0       # subin taso suhteessa masteriin
+sub = 5                # sub bus (sum of all sources). 0 = no sub bus. A mixer preset overrides this.
+sub_trim_db = 0.0      # sub level relative to master
 master_db = 0.0
-assign_lr = false       # viedäänkö kanavat myös Main LR:ään
+assign_lr = false      # also send the sources to Main LR (used by the "sub on Main" presets)
 
-# Kaiuttimet: väylä (XR18: aux 1–6, X32: mix 1–16; ei subin väylää) ja sijainti kentällä.
-# x: -1 vasen .. +1 oikea, y: -1 taka .. +1 etu. Kehä (yksikköympyrä) on kuuntelualue;
-# kaiuttimet voivat olla myös sen ulkopuolella neliön nurkissa. Selaimen Kaiuttimet-tilassa
-# tehdyt muutokset tallentuvat layout.json-tiedostoon, joka ohittaa nämä.
+# Default speakers (a mixer preset or the Setup view replaces these).
+# x: -1 left .. +1 right, y: -1 back .. +1 front. The ring (unit circle) is the
+# listening area; speakers may also sit outside it.
 [[speaker]]
 name = "FL"
 bus = 1
@@ -40,21 +41,19 @@ x = 0.707
 y = -0.707
 
 [panning]
-algo = "dbap"      # "dbap" = etäisyyden mukaan (yleisö keskellä), "vbap" = suunta keskipisteestä
-rolloff_db = 6.0   # DBAP: vaimennus etäisyyden kaksinkertaistuessa
-blur = 0.2         # DBAP: pehmentää ääntä aivan kaiuttimen kohdalla
+algo = "dbap"          # "dbap" = by distance (audience inside the ring), "vbap" = by direction from the centre
+rolloff_db = 6.0       # DBAP: level drop per doubling of distance
+blur = 0.2             # DBAP: softens the sound right at a speaker
 
 [web]
 port = 8080
 
 [xtouch]
 enabled = true
-port_match = "X-Touch"  # MIDI-portin nimen osa
+port_match = "X-Touch" # part of the MIDI port name
 
-# Lähteet. channels = XR18:n kanavat (stereo: kaksi, mono: yksi).
-# headamp = true: trim säätää XR18:n esivahvistinta (vain analogiatulot 1–16).
-# Muut kentät ovat aloitusarvoja: x, y, width, rotation, spread, motion ...
-
+# Default inputs (Setup → Inputs replaces these). channels = mixer channels
+# (stereo: two, mono: one). headamp = true: Trim controls the mixer's preamp.
 [[source]]
 name = "Deck A"
 channels = [1, 2]
@@ -84,7 +83,7 @@ x = 0.5
 y = -0.5
 
 [[source]]
-name = "Artisti"
+name = "Artist"
 channels = [9, 10]
 headamp = true
 width = 1.0

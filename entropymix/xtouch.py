@@ -61,8 +61,9 @@ class XTouch:
     async def start(self):
         try:
             import mido
+            import rtmidi  # noqa: F401  (mido's MIDI backend)
         except ImportError:
-            log.warning("mido/python-rtmidi puuttuu – X-Touch ei käytössä")
+            log.warning("X-Touch support not installed (pip install -r requirements-xtouch.txt) – continuing without it")
             return
         self.loop = asyncio.get_running_loop()
         self.engine.listeners.append(self._on_change)
@@ -78,7 +79,7 @@ class XTouch:
                     if ins and outs:
                         self.out = mido.open_output(outs[0])
                         self.inp = mido.open_input(ins[0], callback=self._midi_cb)
-                        log.info("X-Touch yhdistetty: %s", ins[0])
+                        log.info("X-Touch connected: %s", ins[0])
                         self.refresh_all()
                 except Exception as e:
                     log.debug("X-Touch ei saatavilla: %s", e)
@@ -86,7 +87,7 @@ class XTouch:
             else:
                 try:
                     if not any(self.port_match.lower() in n.lower() for n in mido.get_output_names()):
-                        log.info("X-Touch irrotettu")
+                        log.info("X-Touch disconnected")
                         self._close()
                 except Exception:
                     pass

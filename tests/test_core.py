@@ -165,3 +165,29 @@ def test_mixer_profiles(tmp_path):
     assert [sp["bus"] for sp in x.speakers] == list(range(1, 9))
     x.edit_source(0, channels=[31, 32])
     assert x.sources[0].channels == [31, 32] and x.sources[0].headamp
+
+
+def test_mixer_preset_configures_xr18(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}, {"name": "M", "channels": [5]}]},
+               tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("five_sub")
+    assert e.sub_bus == 6 and [sp["bus"] for sp in e.speakers] == [1, 2, 3, 4, 5]
+    d = dict(sent)
+    assert d["/routing/aux/06/src"] == (31,) and d["/routing/aux/06/pos"] == (10,)   # Bus6 POST
+    assert d["/ch/01/mix/06/tap"] == (4,) and d["/ch/05/mix/03/tap"] == (4,)          # POST
+    assert d["/config/chlink/1-2"] == (0,) and d["/config/chlink/5-6"] == (0,)
+    assert d["/bus/6/config/name"] == ("SUB",) and e.mixer_configured
+    e._save_layout()
+    e2 = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    assert e2.sub_bus == 6 and e2.mixer_preset == "five_sub" and e2.mixer_configured
+
+
+def test_scn_matches_xair_syntax():
+    from entropymix.presets import scn_text
+    t = scn_text("quad_main").splitlines()
+    assert t[0] == "/routing/aux/01 Bus1 POST" and t[-1] == "/routing/main/01 LR"

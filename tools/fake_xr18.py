@@ -46,7 +46,7 @@ class P(asyncio.DatagramProtocol):
 
 async def main():
     loop = asyncio.get_running_loop()
-    await loop.create_datagram_endpoint(P, local_addr=("127.0.0.1", 10024))
+    await loop.create_datagram_endpoint(P, local_addr=("0.0.0.0" if "--any" in sys.argv else "127.0.0.1", 10024), allow_broadcast=True)
     print("Fake XR18 kuuntelee 127.0.0.1:10024")
     while True:
         await asyncio.sleep(1)

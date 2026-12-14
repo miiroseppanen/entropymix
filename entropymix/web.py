@@ -21,9 +21,16 @@ class WebUI:
         self.app = web.Application()
         self.app.router.add_get("/", self.index)
         self.app.router.add_get("/ws", self.ws)
+        self.app.router.add_get("/preset.scn", self.scn)
 
     async def index(self, request):
         return web.FileResponse(STATIC / "index.html")
+
+    async def scn(self, request):
+        """Nykyisen presetin reititys X-Air Editin .scn-tiedostona."""
+        name = (self.engine.mixer_preset or "quad_sub")
+        return web.Response(text=self.engine.preset_scn(), content_type="text/plain",
+                            headers={"Content-Disposition": f'attachment; filename="entropymix-{name}.scn"'})
 
     async def ws(self, request):
         ws = web.WebSocketResponse(heartbeat=10)
@@ -71,6 +78,10 @@ class WebUI:
             e.remove_speaker(int(m["idx"]))
         elif t == "layout_preset":
             e.apply_preset(m.get("name", ""))
+        elif t == "mixer_preset":
+            e.apply_mixer_preset(m.get("name", ""))
+        elif t == "mixer_configure":
+            e.configure_mixer()
         elif t == "pan":
             e.set_pan(m["param"], m["value"])
         elif t == "scene_delete":
@@ -81,7 +92,7 @@ class WebUI:
         await runner.setup()
         await web.TCPSite(runner, "0.0.0.0", self.port).start()
         asyncio.create_task(self._broadcast())
-        log.info("Selainnäkymä: http://<tämän-koneen-ip>:%d", self.port)
+        log.info("Web UI: http://localhost:%d (or http://<this-computer-ip>:%d on a phone)", self.port, self.port)
 
     async def _broadcast(self):
         """Lähettää tilan 20 kertaa sekunnissa, jos jokin on muuttunut."""
