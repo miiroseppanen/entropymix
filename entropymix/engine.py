@@ -187,7 +187,7 @@ class Engine:
             data = json.loads(self.layout_path.read_text())
             sp_list = [dict(name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
                             y=float(sp["y"])) for sp in data["speakers"]]
-            self.speakers = [sp for sp in sp_list if 1 <= sp["bus"] <= self.max_buses] or self.speakers
+            self.speakers = [sp for sp in sp_list if sp["bus"] in self.all_outputs()] or self.speakers
             self.pan.update({k: v for k, v in data.get("pan", {}).items() if k in self.pan})
             if "sub" in data:
                 self.sub_bus = int(data["sub"]) or None
@@ -199,6 +199,19 @@ class Engine:
             pass
 
     def _layout_changed(self, save: bool = True):
+        mm = self.main_mode
+        if mm != getattr(self, "_main_mode_prev", mm):
+            self.mixer_configured = False            # tap-pisteet vaihtuvat: Configure uudelleen
+            for s in self.sources:
+                for ch in s.channels:
+                    self._sent.pop(f"/ch/{ch:02d}/mix/fader", None)
+                    self._sent.pop(f"/ch/{ch:02d}/mix/pan", None)
+                if not mm:                           # takaisin normaaliksi: oikeat faderit ja pan keskelle
+                    self._send_strip(s, "fader")
+                    for ch in s.channels:
+                        self.xair.send(f"/ch/{ch:02d}/mix/pan", 0.5)
+                        self.xair.send(f"/ch/{ch:02d}/mix/lr", int(self.assign_lr))
+        self._main_mode_prev = mm
         self.version += 1
         self._notify(None, "layout", None, "ui")
         if save:
@@ -215,10 +228,22 @@ class Engine:
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | ({self.sub_bus} if self.sub_bus else set())
-        return [b for b in range(1, self.max_buses + 1) if b not in used]
+        return [b for b in self.all_outputs() if b not in used]
 
     def bus_addr(self, n: int) -> str:
         return self.profile["bus"].format(n=n)
+
+    # Main L/R kaiuttimina (XR18): kanavan faderi + pan ohjaavat L/R-paria,
+    # aux-lähetykset ovat pre-fader ja lähteen faderi on ohjelman sisäinen.
+    @property
+    def main_mode(self) -> bool:
+        return any(sp["bus"] in (X.MAIN_L, X.MAIN_R) for sp in self.speakers)
+
+    def all_outputs(self) -> list[int]:
+        outs = list(range(1, self.max_buses + 1))
+        if self.profile.get("main_pair"):
+            outs += [X.MAIN_L, X.MAIN_R]
+        return outs
 
     def _silence_bus(self, bus: int):
         """Kun kaiutin poistetaan tai vaihtaa väylää, vanhan väylän lähetykset nollaan."""
@@ -265,7 +290,7 @@ class Engine:
         preset = PRESETS.get(name)
         if not preset:
             return
-        allowed = [b for b in range(1, self.max_buses + 1) if b != self.sub_bus]
+        allowed = [b for b in self.all_outputs() if b != self.sub_bus]
         if len(preset) > len(allowed):
             log.warning("Layout %s has %d speakers but only %d buses are free (sub on AUX %s). "
                         "The last ones are left out.", name, len(preset), len(allowed), self.sub_bus)
@@ -312,18 +337,23 @@ class Engine:
         pairs = {c if c % 2 else c - 1 for s in self.sources for c in s.channels}
         for a in sorted(pairs):
             send(f"/config/chlink/{a}-{a + 1}", 0)
-        buses = list(self.speaker_buses) + ([self.sub_bus] if self.sub_bus else [])
+        buses = [b for b in self.speaker_buses if b <= self.max_buses] + ([self.sub_bus] if self.sub_bus else [])
+        tap = X.XAIR_TAP_PRE if self.main_mode else X.XAIR_TAP_POST
         for s in self.sources:
             for ch in s.channels:
                 for bus in buses:
-                    send(f"/ch/{ch:02d}/mix/{bus:02d}/tap", X.XAIR_TAP_POST)
+                    send(f"/ch/{ch:02d}/mix/{bus:02d}/tap", tap)
         if p:
             for k, (kind, n) in enumerate(p["aux"], start=1):
                 send(f"/routing/aux/{k:02d}/src", X.xair_aux_src(kind, n))
                 send(f"/routing/aux/{k:02d}/pos", X.XAIR_POS_POST)
         for sp in self.speakers:
+            if sp["bus"] > self.max_buses:
+                continue
             send(f"/bus/{sp['bus']}/config/name", sp["name"][:12])
             send(f"/bus/{sp['bus']}/mix/on", 1)
+        if self.main_mode:
+            send("/lr/mix/on", 1)
         if self.sub_bus:
             send(f"/bus/{self.sub_bus}/config/name", "SUB")
             send(f"/bus/{self.sub_bus}/mix/on", 1)
@@ -396,7 +426,7 @@ class Engine:
                     self.xair.send(f"{p}/eq/{band}/type", typ)
                     self.xair.send(f"{p}/eq/{band}/f", X.hz_to_eqf(hz))
                     self.xair.send(f"{p}/eq/{band}/q", X.q_to_float(0.7))
-                self.xair.send(f"{p}/mix/lr", int(self.assign_lr))
+                self.xair.send(f"{p}/mix/lr", int(self.assign_lr or self.main_mode))
                 # Kysytään nykyinen faderi ja mute, jotta ohjelma omaksuu mikserin tilan
                 self.xair.send(f"{p}/mix/fader")
                 self.xair.send(f"{p}/mix/on")
@@ -451,6 +481,9 @@ class Engine:
 
     def _send_master(self):
         for b in self.speaker_buses:
+            if b in (X.MAIN_L, X.MAIN_R):
+                self.xair.send("/lr/mix/fader", X.db_to_fader(self.master))
+                continue
             self.xair.send(f"{self.bus_addr(b)}/mix/fader", X.db_to_fader(self.master))
         if self.sub_bus:
             self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/fader",
@@ -460,7 +493,8 @@ class Engine:
         for ch in s.channels:
             p = f"/ch/{ch:02d}"
             if param == "fader":
-                self.xair.send(f"{p}/mix/fader", X.db_to_fader(s.fader))
+                if not self.main_mode:               # main-tilassa faderin hoitaa _send_spatial
+                    self.xair.send(f"{p}/mix/fader", X.db_to_fader(s.fader))
             elif param == "mute":
                 self.xair.send(f"{p}/mix/on", int(not s.mute))
             elif param == "cue":
@@ -489,6 +523,8 @@ class Engine:
             if not s:
                 return
             if m.group(2) == "fader":
+                if self.main_mode:                   # faderit ovat ohjelman omia tässä tilassa
+                    return
                 db = X.fader_to_db(float(args[0]))
                 db = -90.0 if math.isinf(db) else round(db, 1)
                 if s.set("fader", db):
@@ -541,6 +577,8 @@ class Engine:
                 self.version += 1
 
     def _send_spatial(self, s: Source):
+        if self.main_mode:
+            return self._send_spatial_main(s)
         xg = s.xf_gain
         for ch, gains in zip(s.channels, self.source_gains(s)):
             if self.sub_bus:   # subi seuraa crossfaderia
@@ -555,6 +593,35 @@ class Engine:
                 if self._sent.get(addr) != val:
                     self.xair.send(addr, val)
                     self._sent[addr] = val
+
+    def _send_spatial_main(self, s: Source):
+        """Main L/R -tila: aux-lähetykset pre-fader (sisältävät lähteen faderin, muten
+        ja crossfaderin), Main-pari kanavan faderilla ja panilla."""
+        lvl = 0.0 if s.mute else 10 ** (s.fader / 20) if s.fader > -89 else 0.0
+        k = lvl * s.xf_gain
+        buses = self.speaker_buses
+
+        def put(addr, val):
+            if self._sent.get(addr) != val:
+                self.xair.send(addr, val)
+                self._sent[addr] = val
+
+        for ch, gains in zip(s.channels, self.source_gains(s)):
+            gl = gr = 0.0
+            for bus, g in zip(buses, gains):
+                if bus == X.MAIN_L:
+                    gl = g * k
+                elif bus == X.MAIN_R:
+                    gr = g * k
+                else:
+                    put(f"/ch/{ch:02d}/mix/{bus:02d}/level",
+                        X.quantize_fader(X.db_to_fader(X.gain_to_db(g * k))))
+            f, pan = X.pan_split(gl, gr)
+            put(f"/ch/{ch:02d}/mix/fader", X.quantize_fader(X.db_to_fader(X.gain_to_db(f))))
+            put(f"/ch/{ch:02d}/mix/pan", round(pan, 3))
+            if self.sub_bus:
+                put(f"/ch/{ch:02d}/mix/{self.sub_bus:02d}/level",
+                    X.quantize_fader(X.db_to_fader(X.gain_to_db(k))))
 
     # ------------------------------------------------------------- kohtaukset
     def _load_scenes(self) -> dict:
@@ -596,6 +663,7 @@ class Engine:
                 "speakers": self.speakers, "pan": self.pan, "free_buses": self.free_buses(),
                 "sub_bus": self.sub_bus, "max_sources": self.MAX_SOURCES,
                 "mixer": self.profile["name"], "max_buses": self.max_buses,
+                "main_pair": bool(self.profile.get("main_pair")), "main_mode": self.main_mode,
                 "mixer_preset": self.mixer_preset, "mixer_configured": self.mixer_configured,
                 "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"]}
                                   for k, v in MIXER_PRESETS.items()],

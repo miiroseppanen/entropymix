@@ -39,6 +39,15 @@ Phone / tablet ─────┼─> EntropyMix (laptop or Raspberry Pi) ──
 | 4 speakers, sub on Main | AUX 1–4 | Main L/R | AUX 5–6 spare |
 | 5 speakers + sub | AUX 1–5 | AUX 6 | |
 | 6 speakers, sub on Main | AUX 1–6 | Main L/R | |
+| 8 speakers (AUX + Main L/R) | AUX 1–6 + Main L/R | – | 8.0; or feed a sub from Main L/R and run speakers 7–8 through it |
+
+**How 8 speakers fit on an XR18:** Main L/R is not a send bus, but each channel's
+share of it is set by the channel fader (total) and pan (L/R split) – which gives any
+L/R level pair. In this mode EntropyMix takes over the channel faders and pans, the
+AUX sends become pre-fader and the source faders in the UI are EntropyMix's own.
+Don't move the channel faders in X-Air Edit while it runs. (The pan law is assumed to
+be constant power; to be confirmed on a real XR18.) If you run a sub through
+speakers 7–8, it only gets what plays in those two – place them opposite each other.
 
 A preset can be changed at any time; the speaker layout can still be edited freely
 afterwards. With *sub on Main* the sub follows the channel faders but not the
@@ -127,10 +136,10 @@ Each speaker needs its own bus with per-channel send levels:
 
 | `[mixer] model` | Mixers | Buses | Speakers (with sub) | OSC port |
 |---|---|---|---|---|
-| `xr18` | XR18, X18, XR16, XR12 | 6 | 6 (5) | 10024 |
+| `xr18` | XR18, X18, XR16, XR12 | 6 + Main L/R | 8 (8 with sub through 7–8) | 10024 |
 | `x32` | X32, M32 (Compact, Producer, Rack) | 16 | 16 (15) | 10023 |
 
-Set the model in `config.toml`. Eight or more speakers need an X32/M32. The X32
+Set the model in `config.toml`. More than eight speakers need an X32/M32. The X32
 profile uses the same OSC messages with X32 addressing (`/bus/01`, `/headamp/000`)
 and has not yet been tested on a real console; on X32, set the speaker buses to
 post-fader and route them to outputs on the console.

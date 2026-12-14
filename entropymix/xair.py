@@ -83,10 +83,10 @@ def headamp_db_to_float(db: float) -> float:
 PROFILES = {
     # XR18 / X18 / XR16 / XR12: 6 aux-väylää, kanavat /ch/01–16
     "xr18": {"name": "XR18", "port": 10024, "buses": 6, "channels": 16, "headamps": 16,
-             "bus": "/bus/{n}", "headamp": "/headamp/{ch:02d}/gain"},
+             "bus": "/bus/{n}", "headamp": "/headamp/{ch:02d}/gain", "main_pair": True},
     # X32 / M32 (myös Compact, Producer, Rack): 16 mix-väylää, kanavat /ch/01–32
     "x32": {"name": "X32", "port": 10023, "buses": 16, "channels": 32, "headamps": 32,
-            "bus": "/bus/{n:02d}", "headamp": "/headamp/{i:03d}/gain"},
+            "bus": "/bus/{n:02d}", "headamp": "/headamp/{i:03d}/gain", "main_pair": False},
 }
 
 
@@ -110,6 +110,20 @@ def xair_aux_src(kind: str, n: int = 1) -> int:
 
 XAIR_POS_POST = 10            # /routing/aux/NN/pos: ... PRE+M, POST
 XAIR_TAP_POST = 4             # /ch/NN/mix/BB/tap: IN, PREEQ, POSTEQ, PRE, POST, GRP
+XAIR_TAP_PRE = 3
+
+# Main L/R kaiuttimina 7–8: sisäiset "väylänumerot"
+MAIN_L, MAIN_R = 101, 102
+
+
+def pan_split(gl: float, gr: float) -> tuple[float, float]:
+    """L/R-tasopari -> (kanavafaderin lineaarinen taso, pan 0..1).
+    Oletus: tasatehoinen pan-laki (L = F·cos θ, R = F·sin θ, θ = pan·π/2).
+    Tarkistettava oikealla XR18:lla."""
+    f = math.hypot(gl, gr)
+    if f < 1e-9:
+        return 0.0, 0.5
+    return f, math.atan2(gr, gl) / (math.pi / 2)
 
 # Nimet .scn-tiedostoja varten (X-Air Editin tekstimuoto)
 def xair_aux_src_name(kind: str, n: int = 1) -> str:

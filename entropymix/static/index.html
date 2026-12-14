@@ -389,7 +389,7 @@ function draw(){
     // label outwards from centre
     const ang=Math.atan2(py-cy0,px-cx0), off=rr+12*d;
     ctx.fillStyle=theme.dim; ctx.font=`500 ${9*d}px ${MONO}`;
-    ctx.fillText(`${sp.name}·${sp.bus}`,px+Math.cos(ang)*off,py+Math.sin(ang)*off+3*d);
+    ctx.fillText(`${sp.name}·${busShort(sp.bus)}`,px+Math.cos(ang)*off,py+Math.sin(ang)*off+3*d);
   });
 
   // entry points (vanishing points) and animated paths toward them
@@ -745,7 +745,7 @@ function renderSourcePanel(){
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
   box.style.setProperty("--c",theme.acc);
-  const opt=b=>`<option value="${b}">AUX ${b}</option>`;
+  const opt=b=>`<option value="${b}">${busName(b)}</option>`;
   box.innerHTML=`
     <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} outputs · sub on AUX ${S.sub_bus||"–"}</div></div></div>
     <div class="group"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
@@ -765,7 +765,7 @@ function buildSpeakerPanel(){
       <div class="small" id="algohint"></div></div>
     <div class="group"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
-      <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}. More speakers need a mixer with more buses, e.g. X32/M32 (16).</div></div>
+      <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
     <div class="group"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · drag on the field</span></div>
       <div id="spklist">${S.speakers.map((sp,k)=>`<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}">
@@ -803,7 +803,10 @@ function buildSpeakerPanel(){
   });
 }
 // Kaiuttimien enimmäismäärä tällä mikserillä (subin väylä pois)
-function outCap(){ return S.max_buses-(S.sub_bus?1:0); }
+function outCap(){ return S.max_buses-(S.sub_bus?1:0)+(S.main_pair?2:0); }
+// väylän nimi: 101/102 = Main L/R (XR18:n pääparin käyttö kaiuttimina)
+function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":"AUX "+b; }
+function busShort(b){ return b===101?"L":b===102?"R":String(b); }
 // Kanavavalinta: stereoparit ja monokanavat, joita muut lähteet eivät käytä
 function chanOptions(s,k){
   const used=new Set(); S.sources.forEach((o,j)=>{ if(j!==k) o.channels.forEach(c=>used.add(c)); });

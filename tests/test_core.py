@@ -157,8 +157,8 @@ def test_mixer_profiles(tmp_path):
     (tmp_path / "xr").mkdir(); (tmp_path / "x32").mkdir()
     e = Engine({**base, "mixer": {"model": "xr18"}}, tmp_path / "xr" / "s.json")
     assert e.max_buses == 6 and e.xair.port == 10024 and e.bus_addr(3) == "/bus/3"
-    e.apply_preset("octagon")                       # 8 kaiutinta ei mahdu: 5 (subi AUX 5)
-    assert len(e.speakers) == 5 and 5 not in e.speaker_buses
+    e.apply_preset("octagon")                       # subi AUX 5:ssä: 1–4, 6 ja Main L/R = 7
+    assert len(e.speakers) == 7 and 5 not in e.speaker_buses and e.speaker_buses[-2:] == [101, 102]
     x = Engine({**base, "mixer": {"model": "x32"}, "buses": {"sub": 16}}, tmp_path / "x32" / "s.json")
     assert x.max_buses == 16 and x.xair.port == 10023 and x.bus_addr(3) == "/bus/03"
     x.apply_preset("octagon")
@@ -191,3 +191,34 @@ def test_scn_matches_xair_syntax():
     from entropymix.presets import scn_text
     t = scn_text("quad_main").splitlines()
     assert t[0] == "/routing/aux/01 Bus1 POST" and t[-1] == "/routing/main/01 LR"
+
+
+def test_main_pair_mode(tmp_path):
+    import asyncio, types, math
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("octo_main")
+    assert e.main_mode and e.sub_bus is None and len(e.speakers) == 8
+    assert e.speaker_buses == [1, 2, 3, 4, 5, 6, 101, 102]
+    d = dict(sent)
+    assert d["/ch/01/mix/01/tap"] == (X.XAIR_TAP_PRE,)               # aux pre-fader
+    # lähde Main L:n kohdalle, faderi 0 dB: kanavan faderi kantaa tason, pan vasemmalle
+    sp = e.speakers[6]
+    s0 = e.sources[0]
+    s0.set("width", 0); s0.set("x", sp["x"]); s0.set("y", sp["y"]); s0.set("fader", 0); s0.tick(0)
+    sent.clear(); e._send_spatial(s0); d = dict(sent)
+    assert d["/ch/01/mix/pan"][0] < 0.2
+    assert X.fader_to_db(d["/ch/01/mix/fader"][0]) > -3
+    # mute nollaa kaiken (myös Main-parin faderin)
+    s0.set("mute", True); sent.clear(); e._send_spatial(s0); d = dict(sent)
+    assert d["/ch/01/mix/fader"] == (0.0,)
+    # XR18:n faderikaiku ei ylikirjoita sisäistä faderia
+    s0.set("mute", False); e._on_osc("/ch/01/mix/fader", [0.2])
+    assert s0.fader == 0
+    # pan_split: tasateho
+    f, pan = X.pan_split(0.6, 0.8)
+    assert abs(f - 1) < 1e-9 and abs(f * math.cos(pan * math.pi / 2) - 0.6) < 1e-9

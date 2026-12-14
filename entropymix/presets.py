@@ -30,6 +30,12 @@ MIXER_PRESETS = {
         "layout": "five", "sub": 6, "assign_lr": False,
         "aux": [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)],
     },
+    "octo_main": {
+        "label": "8 speakers (AUX + Main L/R)",
+        "about": "Speakers 1–6 on AUX 1–6, 7–8 on Main L/R (8.0). For a sub, feed it from Main L/R and run speakers 7–8 through it. EntropyMix takes over the channel faders and pans.",
+        "layout": "octagon", "sub": 0, "assign_lr": False,
+        "aux": [_B(1), _B(2), _B(3), _B(4), _B(5), _B(6)],
+    },
     "hex_main": {
         "label": "6 speakers, sub on Main",
         "about": "Speakers on AUX 1–6, sub fed from Main L/R.",
