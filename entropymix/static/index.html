@@ -365,6 +365,23 @@ body.xp #xpand{background:var(--acc);color:#111}
   .knob.mini svg{width:34px;height:34px}
   .eqblock{gap:2px}
 }
+
+/* wide & low: three columns – field | strips | source panel */
+@media (min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10){
+  html,body{height:100%}
+  body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+  main{flex:1;min-height:0;grid-template-columns:auto minmax(330px,1fr) minmax(420px,1.15fr);grid-template-rows:minmax(0,1fr);align-items:stretch}
+  .left{display:contents}
+  .fcap,.left>.hint{display:none}
+  .fieldwrap{grid-column:1;grid-row:1;min-height:0;display:flex}
+  .fieldwrap .card{height:100%;width:auto;max-width:42vw;aspect-ratio:1}
+  .fieldwrap #field{height:100%;width:100%}
+  #mixwrap{grid-column:2;grid-row:1;min-height:0;display:flex;flex-direction:column}
+  #strips{flex:1;min-height:0;margin-top:0;align-items:stretch}
+  .strip .vfader{height:auto;flex:1;min-height:90px}
+  #mixwrap .striphead{flex:none}
+  #panel{grid-column:3;grid-row:1;min-height:0;overflow:auto}
+}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
