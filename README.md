@@ -224,3 +224,7 @@ local.example/          example of own presets (copy to local/, which git ignore
 tools/fake_xr18.py      mixer simulator
 start.sh                one-command install and start
 ```
+
+## Credits
+
+Icons: [Lucide](https://lucide.dev) (ISC licence), embedded in the page as an SVG sprite so the UI works offline. Add icons with `tools/build_icons.py`.

@@ -47,6 +47,10 @@ button.cue.on::before{background:var(--cue);box-shadow:0 0 5px var(--cue)}
 button.mute.on{background:var(--ink);color:var(--bg)}
 button.mute.on::before{background:var(--acc)}
 .icon{padding:8px 10px}
+.ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}
+button .ic+*,button .ic{margin-right:0}
+button:has(.ic){display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.icon .ic{width:15px;height:15px}
 /* segmented control */
 .seg{display:flex;gap:2px;border-radius:5px;overflow:hidden}
 .seg button{flex:1;border:0;border-radius:0;box-shadow:none;padding:9px 6px;background:var(--key)}
@@ -179,9 +183,9 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
   body.v-scenes #scenesView{display:block}
   #tabbar{display:flex;gap:2px;padding:6px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);background:var(--bg)}
   #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:transparent;box-shadow:none;color:var(--dim);padding:8px 0 6px;font-size:10px}
-  #tabbar button i{font-style:normal;font-size:16px;line-height:1}
+  #tabbar button .ic{width:20px;height:20px;stroke-width:1.6;margin:0}
   #tabbar button.on{color:var(--ink)}
-  #tabbar button.on i{color:var(--acc)}
+  #tabbar button.on .ic{color:var(--acc)}
   button{min-height:40px}
   .tabs button{min-height:44px}
   .knobs{grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}
@@ -205,7 +209,7 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
 /* strips: expandable EQ + mute */
 .striphead{display:flex;align-items:center;justify-content:space-between;margin:12px 4px 2px}
 .chipbtn{padding:6px 10px;font-size:10px;min-height:0;background:var(--key)}
-.chipbtn b{display:inline-block;transition:transform .15s;font-weight:400;margin-left:4px}
+.chipbtn b{display:inline-flex;transition:transform .15s;font-weight:400;margin-left:2px}
 body.xp .chipbtn{background:var(--acc);color:#111}
 body.xp .chipbtn b{transform:rotate(180deg)}
 .strips{margin-top:6px}
@@ -282,28 +286,31 @@ body.xp .strip .mute{display:block}
 </style>
 </head>
 <body class="dark">
+<!--icons:start Lucide icons, ISC licence, (c) Lucide Contributors. Built by tools/build_icons.py-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol></svg>
+<!--icons:end-->
 <header>
   <span class="dot" id="conn" title="Mixer connection"></span>
   <h1>Entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
   <div class="master"><span class="lbl">Master</span><div class="hfader" id="master"><div class="cap"></div></div><output id="masterv"></output></div>
-  <button class="led desk" id="editbtn">Setup</button>
+  <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <span class="grow"></span>
   <span class="desk dgrp"><select id="scenes"><option value="">Scenes</option></select>
-  <button id="sload">Recall</button>
-  <button id="ssave">Store</button>
-  <button id="sdel" class="icon" title="Delete scene">✕</button>
-  <button id="theme" class="icon" title="Light / dark">◐</button></span>
+  <button id="sload"><svg class="ic"><use href="#i-folder-open"/></svg>Recall</button>
+  <button id="ssave"><svg class="ic"><use href="#i-save"/></svg>Store</button>
+  <button id="sdel" class="icon" title="Delete scene"><svg class="ic"><use href="#i-x"/></svg></button>
+  <button id="theme" class="icon" title="Light / dark"><svg class="ic"><use href="#i-contrast"/></svg></button></span>
 </header>
 <main>
   <section class="left">
     <div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div>
-    <div class="fcap lbl"><span>▲ Front</span><span id="algo-cap"></span></div>
+    <div class="fcap lbl"><span><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
     <div class="fieldwrap"><div class="card"><canvas id="field"></canvas></div></div>
     <div id="mixwrap"><div class="striphead">
-        <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i>▾</i></button>
+        <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
         <div class="hfader xf" id="xfader"><div class="mid"></div><div class="cap"></div></div>
-        <button class="xfside" id="xfB" data-side="b"><b>B</b><span></span><i>▾</i></button>
-        <button class="chipbtn" id="xpand">EQ · Mute <b>▾</b></button></div>
+        <button class="xfside" id="xfB" data-side="b"><b>B</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
+        <button class="chipbtn" id="xpand">EQ · Mute <b><svg class="ic"><use href="#i-chevron-down"/></svg></b></button></div>
       <div class="strips" id="strips"></div></div>
     <div class="hint" id="hint"></div>
   </section>
@@ -312,17 +319,18 @@ body.xp .strip .mute{display:block}
 </main>
 <div id="xfpop" class="pop"></div>
 <nav id="tabbar">
-  <button data-v="mix"><i>▤</i>Mix</button>
-  <button data-v="source"><i>◉</i>Source</button>
-  <button data-v="speakers"><i>◇</i>Setup</button>
-  <button data-v="scenes"><i>≡</i>Scenes</button>
+  <button data-v="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg>Mix</button>
+  <button data-v="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button>
+  <button data-v="speakers"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
+  <button data-v="scenes"><svg class="ic"><use href="#i-layers"/></svg>Scenes</button>
 </nav>
 <script>
 "use strict";
+const ic=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
 // ======================= state & connection =======================
 // Lähdevärit = X-Touchin näyttövärit (punainen, valkoinen, sininen, vihreä, keltainen, syaani, magenta)
 const PALETTE=["#ff5a1f",null,"#4c86ff","#38b27a","#f2b705","#2ec4d6","#d9468f","#ff5a1f"];
-const MOTIONS=[["off","Off"],["orbit","Orbit"],["spin","Spin"],["drift","Drift"],["swing","Swing"]];
+const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["spin","Spin","rotate-cw"],["drift","Drift","wind"],["swing","Swing","move-horizontal"]];
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false;
 const busy=new Set(), drag=new Map(), local={}, localSpk={}, pending=new Map();
@@ -651,8 +659,8 @@ function renderStrips(){
       const d=document.createElement("div"); d.className="strip card"; d.style.setProperty("--c",col(i));
       d.innerHTML=`<div class="nm"></div>
         <div class="eqsig" title="EQ / filter active"><i></i><i></i><i></i><span class="f">F</span></div>
-        <button class="led cue">Cue</button><div class="eqblock"></div>
-        <div class="vfader"><div class="cap"></div></div><div class="val"></div><button class="led mute">Mute</button>`;
+        <button class="led cue" title="Cue">${ic("headphones")}</button><div class="eqblock"></div>
+        <div class="vfader"><div class="cap"></div></div><div class="val"></div><button class="led mute" title="Mute">${ic("volume-x")}</button>`;
       const vf=d.querySelector(".vfader");
       [0,-10,-30].forEach(db=>{ const t=document.createElement("div"); t.className="tick"; t.style.top=`calc(14px + ${(1-dbToPos(db))*100}% - ${(1-dbToPos(db))*28}px)`; vf.prepend(t); });
       makeFader(vf,true,db=>{ d.querySelector(".val").textContent=fmtDb(db); queue(i,"fader",db); });
@@ -705,18 +713,18 @@ function buildSourcePanel(){
     <div class="phead"><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
       <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div>
     <div class="group" style="padding-top:4px"><div class="btns" style="display:flex;gap:6px">
-      <button class="led cue" id="pcue" style="flex:1">Cue</button><button id="pcenter" style="flex:1">Center</button>
+      <button class="led cue" id="pcue" style="flex:1">${ic("headphones")}Cue</button><button id="pcenter" style="flex:1">${ic("crosshair")}Center</button>
       <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
     <div class="group"><div class="gh"><span class="t">Space</span><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
-    <div class="group"><div class="gh"><span class="t">Motion</span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t])=>`<button data-m="${k}">${t}</button>`).join("")}</div>
+    <div class="group"><div class="gh"><span class="t">Motion</span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
     <div class="group"><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
-      <div style="display:flex;gap:6px"><button class="led" id="pentry" style="flex:1">Autopan</button><button class="led" id="ppick" style="flex:1">Pick point</button></div>
+      <div style="display:flex;gap:6px"><button class="led" id="pentry" style="flex:1">${ic("spline")}Autopan</button><button class="led" id="ppick" style="flex:1">${ic("locate-fixed")}Pick point</button></div>
       <div style="display:flex;gap:14px;align-items:center;margin-top:10px"><div class="knobs" id="k-entry" style="flex:0 0 80px"></div>
         <div class="small" style="margin:0">Fader down: the sound gathers into the entry point and vanishes. Fader up: it travels to its position and blooms wider – fullest at the very top.</div></div></div>
-    <div class="group" id="gchan"><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">▾</span><span class="r sum" id="pchsum"></span></div>
+    <div class="group" id="gchan"><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
       <div class="gbody"><div class="knobs" id="k-channel"></div>
-        <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">Mute</button><button id="peqflat" style="flex:1">EQ flat</button></div></div></div>
+        <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
     <div class="group small">Drag knobs up/down · shift = fine · double-tap = reset</div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
@@ -777,21 +785,21 @@ function buildSpeakerPanel(){
         <button id="tgo" style="flex:0 0 96px">Test</button></div>
       <div class="small">Play pink noise on this source. Test sends it to one output at a time – tap a speaker on the field or a row below. Level follows the source fader.</div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
-      <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">Measure with this phone</button><button id="tapply" style="flex:0 0 110px" disabled>Apply trims</button></div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
       <div class="meter"><i id="tmeter"></i></div>
       <div class="small" id="tmstat"></div></div>
     <div class="group"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
-      ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?"★ ":""}${p.label}</button>`).join("")}</div>
+      ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
       ${S.booth_bus?`<div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor on AUX ${S.booth_bus}: all sources summed, follows the crossfader, own level (not the master).</div></div>`:""}
-      <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim)">.scn ↓</a></div>
+      <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim);display:inline-flex;gap:5px;align-items:center">${ic("download")}.scn</a></div>
       <div class="small" id="mconfstat"></div>`:`<div class="small">Automatic routing setup is available for XR18. On ${S.mixer}, set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
     <div class="group"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
-      <div class="stepper"><button id="srcminus" ${S.sources.length<=1?"disabled":""}>−</button><b>${S.sources.length}</b><span class="lbl">sources</span><button id="srcplus" ${S.sources.length>=S.max_sources?"disabled":""}>+</button>
+      <div class="stepper"><button id="srcminus" ${S.sources.length<=1?"disabled":""}>${ic("minus")}</button><b>${S.sources.length}</b><span class="lbl">sources</span><button id="srcplus" ${S.sources.length>=S.max_sources?"disabled":""}>${ic("plus")}</button>
         <span class="grow"></span><span class="chips"><button data-q="2">2</button><button data-q="4">4</button><button data-q="6">6</button></span></div>
       <div id="srclist">${S.sources.map((s,k)=>`<div class="spk" data-k="${k}"><span class="n" style="color:${col(k)}">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="16" value="${s.name.replace(/"/g,"")}">
-        <select>${chanOptions(s,k)}</select><button title="Remove" ${S.sources.length<=1?"disabled":""}>✕</button></div>`).join("")}</div></div>
+        <select>${chanOptions(s,k)}</select><button title="Remove" ${S.sources.length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div></div>
     <div class="group"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="knobs" id="k-pan" style="margin-top:10px"></div>
@@ -803,8 +811,8 @@ function buildSpeakerPanel(){
       <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?sp.model.toUpperCase():"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}">
         <select>${[sp.bus,...S.free_buses].sort((a,b)=>a-b).map(opt).join("")}</select>
-        <button title="Remove">✕</button></div>`).join("")}</div>
-      <div style="margin-top:8px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>+ Add speaker</button></div></div>`;
+        <button title="Remove">${ic("x")}</button></div>`).join("")}</div>
+      <div style="margin-top:8px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button></div></div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
   const host=box.querySelector("#k-pan"); knobEls.pan={};
@@ -859,12 +867,12 @@ function bindTest(box){
 }
 function renderTest(box){
   const tg=box.querySelector("#tgo"); if(!tg) return;
-  tg.textContent=S.test?"Stop":"Test"; tg.classList.toggle("on",!!S.test);
+  tg.innerHTML=S.test?ic("square")+"Stop":ic("volume-2")+"Test"; tg.classList.toggle("on",!!S.test);
   testOuts().forEach(o=>{ const row=box.querySelector(`.tout[data-b="${o.bus}"]`); if(!row) return;
     row.querySelector("button").classList.toggle("on",!!S.test&&S.test.bus===o.bus);
     const inp=row.querySelector("input"); if(document.activeElement!==inp) inp.value=(+o.trim).toFixed(1);
     const m=meas[o.bus]; row.querySelector(".lv").textContent=m===undefined?"":m.toFixed(1)+" dB"; });
-  box.querySelector("#tmeas").textContent=measuring?"Stop measuring":"Measure with this phone";
+  box.querySelector("#tmeas").innerHTML=measuring?ic("square")+"Stop measuring":ic("mic")+"Measure with this phone";
   box.querySelector("#tapply").disabled=measuring||!testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
   const st=box.querySelector("#tmstat");
   if(!measuring && !st.dataset.msg) st.innerHTML=window.isSecureContext
@@ -936,7 +944,7 @@ function renderSpeakerPanel(){
   if(ab) ab.textContent=mp?mp.about:"Custom layout. Pick a preset to set up speakers, sub and routing in one go.";
   const ms=box.querySelector("#mconfstat"), mc=box.querySelector("#mconf");
   if(ms){ ms.innerHTML=!S.connected?"XR18 offline – connect to configure.":(S.mixer_configured?'<span style="color:var(--acc)">✓ XR18 configured</span> – routing, post-fader sends, links off, bus names.':"Not configured yet: sets AUX routing, post-fader sends, unlinks channels and names the buses.");
-    mc.disabled=!S.connected; mc.textContent=S.mixer_configured?"Configure again":"Configure XR18"; }
+    mc.disabled=!S.connected; mc.innerHTML=ic("plug")+(S.mixer_configured?"Configure again":"Configure XR18"); }
   box.querySelectorAll("#algos button").forEach(b=>b.classList.toggle("on",b.dataset.a===S.pan.algo));
   box.querySelector("#k-pan").style.display=dbap?"":"none";
   box.querySelector("#algohint").textContent=dbap
@@ -1023,7 +1031,7 @@ function renderScenesView(){
         <div id="sclist"></div>
         <div class="scrow" style="grid-template-columns:1fr auto"><input type="text" id="scname" placeholder="NEW SCENE" maxlength="32"><button id="scstore">Store</button></div></div>
       <div class="group"><div class="gh"><span class="t">System</span></div>
-        <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl" id="sysconn"></span><button id="theme2">◐ Theme</button></div></div>`;
+        <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl" id="sysconn"></span><button id="theme2">${ic("contrast")}Theme</button></div></div>`;
     makeFader(box.querySelector("#master2"),false,db=>{ box.querySelector("#m2v").textContent=fmtDb(db); send({type:"master",value:db}); });
     box.querySelector("#scstore").onclick=()=>{ const n=box.querySelector("#scname").value.trim(); if(n){ send({type:"scene_save",name:n}); box.querySelector("#scname").value=""; } };
     box.querySelector("#theme2").onclick=()=>document.getElementById("theme").click();
@@ -1031,7 +1039,7 @@ function renderScenesView(){
   const sig=S.scenes.join("|");
   if(sig!==scenesSig){ scenesSig=sig;
     const list=box.querySelector("#sclist");
-    list.innerHTML=S.scenes.length?S.scenes.map((n,i)=>`<div class="scrow"><span class="nm">${n.replace(/</g,"&lt;")}</span><button data-r="${i}">Recall</button><button class="icon" data-d="${i}">✕</button></div>`).join(""):'<div class="small">No scenes yet – store one below.</div>';
+    list.innerHTML=S.scenes.length?S.scenes.map((n,i)=>`<div class="scrow"><span class="nm">${n.replace(/</g,"&lt;")}</span><button data-r="${i}">${ic("folder-open")}Recall</button><button class="icon" data-d="${i}">${ic("x")}</button></div>`).join(""):'<div class="small">No scenes yet – store one below.</div>';
     list.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>send({type:"scene_load",name:S.scenes[+b.dataset.r],levels:false}));
     list.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ const n=S.scenes[+b.dataset.d]; if(confirm("Delete "+n+"?")) send({type:"scene_delete",name:n}); });
   }
