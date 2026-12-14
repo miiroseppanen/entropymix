@@ -143,6 +143,7 @@ class Engine:
         self._refresh_acc, self._refresh_i = 0.0, 0
         self.motion_seq = 0
         self.tap_pre: set = set()
+        self.searching_until = 0.0
         self.linked: set = set()        # e.g. "chlink 15-16" while the mixer has them linked
         self._repairs = 0
         self.meter_seq = 0
@@ -843,6 +844,39 @@ class Engine:
         self._send_master()
         self._notify(None, "master", db, origin)
 
+    def search_mixers(self):
+        self.searching_until = time.monotonic() + 4.0
+        self.xair.search()
+        self.version += 1
+        try:
+            asyncio.get_running_loop().call_later(4.1, self._bump)
+        except RuntimeError:
+            pass
+
+    def _bump(self):
+        self.version += 1
+
+    def resend_all(self):
+        """Send everything EntropyMix owns to the mixer again: names, colours, sends, faders,
+        mutes, owned EQ/trim, master. (Routing and links: Configure.)"""
+        if not self.xair.connected:
+            return False
+        self._sent.clear()
+        self._setup_mixer()
+        if not self.main_mode:
+            for s in self.sources:
+                self._send_strip(s, "fader")
+                self._send_strip(s, "mute")
+        for s in self.sources:
+            self._send_spatial(s)
+        log.info("All settings sent to the mixer again")
+        return True
+
+    def tx_ui(self) -> dict:
+        pr = self.xair.progress()
+        return {"type": "tx", "done": pr[0] if pr else 0, "total": pr[1] if pr else 0,
+                "sent": self.xair.sent_count}
+
     def select_mixer(self, ip: str | None):
         ip = (ip or "").strip() or None
         if ip == (None if self.xair.auto else self.xair.ip):
@@ -1142,6 +1176,7 @@ class Engine:
                 "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
+                "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])

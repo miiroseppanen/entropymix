@@ -6,6 +6,8 @@ import hmac
 import json
 import logging
 import shutil
+import sys
+import time
 import socket
 import ssl
 import subprocess
@@ -88,6 +90,10 @@ class WebUI:
             e.set_param(int(m["source"]), m["param"], m["value"], origin="ui", glide=bool(m.get("glide", False)))
         elif t == "master":
             e.set_master(m["value"])
+        elif t == "mixer_search":
+            e.search_mixers()
+        elif t == "mixer_resend":
+            e.resend_all()
         elif t == "mixer_select":
             e.select_mixer(m.get("ip"))
         elif t == "master_mute":
@@ -172,12 +178,34 @@ class WebUI:
         ctx.load_cert_chain(cert, key)
         return ctx
 
+    def _term_progress(self, tx):
+        _term_progress_line(tx)
+
     async def _broadcast(self):
         """Lähettää tilan 20 kertaa sekunnissa, jos jokin on muuttunut."""
         seen, last_conn, mseen, tick, motseen = -1, None, -1, 0, -1
+        tx_last, rate_t, rate_n, rate = None, time.monotonic(), self.engine.xair.sent_count, 0
         while True:
             await asyncio.sleep(0.05)
             tick += 1
+            if tick % 4 == 0:                        # 5×/s: mixer traffic (progress bar + messages per second)
+                now = time.monotonic()
+                if now - rate_t >= 1.0:
+                    sc = self.engine.xair.sent_count
+                    rate, rate_n, rate_t = round((sc - rate_n) / (now - rate_t)), sc, now
+                tx = self.engine.tx_ui()
+                tx["rate"] = rate
+                key = (tx["done"], tx["total"], rate)
+                if key != tx_last:
+                    tx_last = key
+                    self._term_progress(tx)
+                    if self.clients:
+                        data = json.dumps(tx)
+                        for ws in list(self.clients):
+                            try:
+                                await ws.send_str(data)
+                            except Exception:
+                                self.clients.discard(ws)
             if tick % 2 == 0 and self.engine.meter_seq != mseen and self.clients:
                 mseen = self.engine.meter_seq
                 md = self.engine.meters_ui()
@@ -209,6 +237,32 @@ class WebUI:
                     await ws.send_str(data)
                 except Exception:
                     self.clients.discard(ws)
+
+
+_term_open = False
+
+
+def _term_progress_line(tx: dict) -> None:
+    """A progress bar in the terminal while a burst goes out to the mixer."""
+    global _term_open
+    done, total = tx["done"], tx["total"]
+    if total >= 20 and done < total:
+        n = 24
+        k = int(n * done / total)
+        line = f"  Sending to mixer [{'█' * k}{'░' * (n - k)}] {done}/{total}"
+        if sys.stderr.isatty():
+            sys.stderr.write("\r" + line)
+            sys.stderr.flush()
+        elif not _term_open:
+            log.info("Sending %d messages to the mixer…", total)
+        _term_open = True
+    elif _term_open:
+        if sys.stderr.isatty():
+            sys.stderr.write("\r  Sent to mixer ✓" + " " * 40 + "\n")
+            sys.stderr.flush()
+        else:
+            log.info("Sent to the mixer ✓")
+        _term_open = False
 
 
 def lan_ip() -> str:

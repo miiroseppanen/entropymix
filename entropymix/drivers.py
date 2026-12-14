@@ -72,6 +72,12 @@ class _Base:
         now = time.monotonic()
         return [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30]
 
+    def progress(self):
+        return None
+
+    def search(self):
+        pass
+
     def _emit(self, addr: str, *args):
         if self.on_message:
             self.on_message(addr, list(args))
@@ -126,6 +132,12 @@ class WingDriver(_Base):
             self.sent_count += 1
         except OSError as e:
             log.debug("WING send failed: %s", e)
+
+    def search(self):
+        try:
+            self.disc.sendto(b"WING?", ("255.255.255.255", self.DISCOVERY_PORT))
+        except (OSError, AttributeError):
+            pass
 
     async def _keepalive(self):
         while True:

@@ -248,7 +248,10 @@ class XAir:
             self._sendto(dgram)
             return
         self._tokens = tokens
+        if not q:                                # a new burst starts: count it for the progress bar
+            self.burst_total, self.burst_done = 0, 0
         q.append(dgram)
+        self.burst_total = getattr(self, "burst_total", 0) + 1
         if not getattr(self, "_draining", False):
             self._draining = True
             try:
@@ -265,6 +268,7 @@ class XAir:
                 await asyncio.sleep(1 / self.RATE)
                 for _ in range(min(len(q), max(1, int(self.RATE / 1000)))):
                     self._sendto(q.popleft())
+                    self.burst_done = getattr(self, "burst_done", 0) + 1
         finally:
             self._draining = False
 
@@ -281,6 +285,17 @@ class XAir:
         self.ip = ip or None
         self.last_rx, self.info = 0.0, {}
         log.info("Mixer selection: %s", ip or "auto")
+
+    def progress(self) -> tuple[int, int] | None:
+        """(sent, total) of the burst still going out, None when nothing is waiting."""
+        q = getattr(self, "_q", None)
+        if not q:
+            return None
+        return getattr(self, "burst_done", 0), getattr(self, "burst_total", len(q))
+
+    def search(self):
+        """Ask the network for mixers right now (also done every few seconds anyway)."""
+        self._broadcast_info()
 
     def mixers(self) -> list[dict]:
         """Verkosta löytyneet mikserit (vastannut 30 s sisällä)."""

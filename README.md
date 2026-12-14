@@ -156,7 +156,12 @@ large at the top of the field with the previous value under it.
 - **Mixer status** (top-right corner): Online / Offline, model and name, IP address and firmware.
 - **Speaker test** and phone measuring (see below).
 - **Mixer:** *Connected to* picks the mixer when there are several on the network
-  (each listed with its name and IP; *Auto* = the first one that answers). The choice is
+  (each listed with its name and IP; *Auto* = the first one that answers); the search
+  button asks the network again right away. *Send settings to the mixer again* pushes
+  everything EntropyMix owns (names, colours, sends, faders, mutes, EQ, master) – handy
+  after someone has changed things on the mixer. While a burst goes out, a thin orange bar
+  runs along the top of the window, the status corner shows the progress (and messages
+  per second otherwise), and the terminal shows a progress bar. The choice is
   remembered in `layout.json`. Then presets and *Configure XR18* (see above).
 - **Inputs:** 1–8 sources, each a stereo pair or a mono channel. EntropyMix leads: it
   writes the source names (stereo: "Name L" / "Name R") and colours to the mixer's
