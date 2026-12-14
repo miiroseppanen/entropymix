@@ -18,15 +18,15 @@ body.light{
   --bg:#e8e6e1;--panel:#f3f2ee;--key:#fbfaf7;--key2:#eeece7;--line:#d3d0c8;--ink:#161616;--dim:#77746c;--faint:#cdc9c0;
   --acc:#ff4f00;--cue:#e0a800;--sh:0 1px 0 #fff inset,0 1px 2px rgba(0,0,0,.12);--tile:#161616;--tilehole:#3a3a3a;
 }
-:root{--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace}
+:root{--mono:"Inter Variable",Inter,system-ui,sans-serif;--display:"Work Sans Variable","Work Sans",system-ui,sans-serif}
 *{box-sizing:border-box}
 html,body{background:var(--bg)}
-body{margin:0;color:var(--ink);font:13px/1.35 "Helvetica Neue",Helvetica,Inter,Arial,sans-serif;touch-action:manipulation;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--ink);font:13px/1.35 var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum","cv11";touch-action:manipulation;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .mono{font-family:var(--mono)}
 .lbl{font:10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 /* ---------- header ---------- */
 header{display:flex;gap:10px;align-items:center;padding:12px 14px;flex-wrap:wrap}
-header h1{font:600 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;margin:0 10px 0 2px}
+header h1{font:600 13px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;margin:0 10px 0 2px}
 header h1 small{color:var(--dim);font-weight:400;margin-left:8px;letter-spacing:.1em}
 header h1 .h1m{color:var(--acc)}
 .dot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
@@ -51,6 +51,7 @@ button.mute.on::before{background:var(--acc)}
 button .ic+*,button .ic{margin-right:0}
 button:has(.ic){display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .icon .ic{width:15px;height:15px}
+.mpreset button,.tout button{justify-content:flex-start}
 /* segmented control */
 .seg{display:flex;gap:2px;border-radius:5px;overflow:hidden}
 .seg button{flex:1;border:0;border-radius:0;box-shadow:none;padding:9px 6px;background:var(--key)}
@@ -70,7 +71,7 @@ main>section{min-width:0}
 
 .strip .num{font:600 10px/1 var(--mono);color:var(--dim);letter-spacing:.1em;display:flex;gap:6px;align-items:center}
 .strip .sw{width:8px;height:8px;border-radius:50%;background:var(--c)}
-.strip .nm{font:600 11px/1.1 var(--mono);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;max-width:100%}
+.strip .nm{font:600 11.5px/1.1 var(--display);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;max-width:100%}
 .strip .val{font:11px/1 var(--mono);color:var(--dim)}
 .strips[data-n="1"],.strips[data-n="2"]{--fh:240px}
 .strips[data-n="3"],.strips[data-n="4"]{--fh:210px}
@@ -93,14 +94,14 @@ main>section{min-width:0}
 .tabs button .sw{width:8px;height:8px;border-radius:50%;background:var(--c)}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--c)}
 .phead{display:flex;align-items:center;gap:12px;padding:16px 16px 6px}
-.phead .big{font:600 18px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.phead .big{font:600 20px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 .phead .sub{font:10px/1 var(--mono);color:var(--dim);letter-spacing:.1em;margin-top:6px;text-transform:uppercase}
 .phead .lvl{margin-left:auto;text-align:right}
-.phead .lvl b{display:block;font:600 18px/1 var(--mono)}
+.phead .lvl b{display:block;font:500 20px/1 var(--display);font-variant-numeric:tabular-nums}
 .group{padding:10px 16px 14px}
 .group:first-of-type{border-top:0}
 .gh{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
-.gh .t{font:600 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.gh .t{font:600 10.5px/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
 .gh::before{content:"";width:6px;height:6px;background:var(--acc)}
 .gh .r{margin-left:auto}
 .knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px 4px}
@@ -126,7 +127,7 @@ main>section{min-width:0}
 .spk button{padding:7px 0}
 .stepper{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .stepper>button{width:40px;font-size:16px;padding:6px 0}
-.stepper b{font:600 20px/1 var(--mono);min-width:24px;text-align:center}
+.stepper b{font:500 22px/1 var(--display);min-width:24px;text-align:center}
 .small{font:10px/1.6 var(--mono);color:var(--dim);letter-spacing:.04em;margin-top:10px}
 body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--acc) 5%,transparent) 10px 20px)}
 @media (max-width:860px){
@@ -142,7 +143,7 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
 .dgrp{display:flex;gap:10px;align-items:center}
 #tabbar,#scenesView{display:none}
 .scrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin:6px 0}
-.scrow .nm{font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:0 4px}
+.scrow .nm{font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:0 4px}
 .hfader.big{width:100%}
 
 /* ================= compact: iPhone & small tablets ================= */
@@ -253,7 +254,7 @@ body.xp .strip .mute{display:block}
 .hfader.xf{flex:1;min-width:90px;width:auto;transition:opacity .15s}
 .hfader.xf .mid{position:absolute;left:50%;top:8px;width:1px;height:20px;background:var(--faint)}
 .xfside{display:flex;align-items:center;gap:5px;padding:7px 9px;min-height:0}
-.xfside b{font:700 14px/1 var(--mono);color:var(--dim)}
+.xfside b{font:600 15px/1 var(--display);color:var(--dim)}
 .xfside span{font:10px/1 var(--mono);color:var(--dim);display:flex;gap:2px}
 .xfside span i{display:block;width:6px;height:6px;border-radius:50%;font-style:normal}
 .xfside>i{font-style:normal;font-size:9px;color:var(--dim)}
@@ -284,6 +285,7 @@ body.xp .strip .mute{display:block}
   box-shadow:inset 0 -4px 0 var(--acc),0 2px 6px rgba(0,0,0,.4)}
 .hfader .cap::after{content:"";position:absolute;top:6px;bottom:9px;left:50%;width:2px;margin-left:-1px;border-radius:1px;background:var(--bg)}
 </style>
+<link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="dark">
 <!--icons:start Lucide icons, ISC licence, (c) Lucide Contributors. Built by tools/build_icons.py-->
@@ -378,9 +380,9 @@ function speakerLevel(src,k){ let pw=0; src.gains.forEach(gl=>pw+=(gl[k]||0)**2)
 
 function draw(){
   if(!S||!cv.width) return;
-  const w=cv.width, d=devicePixelRatio||1, MONO='ui-monospace,"SF Mono",Menlo,monospace', R=scale();
+  const w=cv.width, d=devicePixelRatio||1, MONO='"Inter Variable",Inter,system-ui,sans-serif', R=scale();
   const [cx0,cy0]=toPx(0,0);
-  ctx.clearRect(0,0,w,w);
+  ctx.clearRect(0,0,w,w); ctx.textAlign="center";
   // rings
   ctx.lineWidth=1*d; ctx.strokeStyle=theme.faint;
   ctx.setLineDash([2*d,5*d]); [0.5].forEach(r=>{ ctx.beginPath(); ctx.arc(cx0,cy0,R*r,0,7); ctx.stroke(); }); ctx.setLineDash([]);
@@ -1086,6 +1088,7 @@ let lastAnim=0;
 
 let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
 setTheme(saved); setView("mix"); size(); connect();
+if(document.fonts) document.fonts.ready.then(()=>{ builtFor=null; render(); size(); });
 </script>
 </body>
 </html>

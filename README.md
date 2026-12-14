@@ -228,3 +228,4 @@ start.sh                one-command install and start
 ## Credits
 
 Icons: [Lucide](https://lucide.dev) (ISC licence), embedded in the page as an SVG sprite so the UI works offline. Add icons with `tools/build_icons.py`.
+Fonts: [Inter](https://rsms.me/inter/) and [Work Sans](https://github.com/weiweihuanghuang/Work-Sans) (SIL Open Font License 1.1), bundled in `entropymix/static/fonts` via Fontsource.

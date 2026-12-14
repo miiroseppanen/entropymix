@@ -28,6 +28,7 @@ class WebUI:
         self.app.router.add_get("/", self.index)
         self.app.router.add_get("/ws", self.ws)
         self.app.router.add_get("/preset.scn", self.scn)
+        self.app.router.add_static("/fonts/", STATIC / "fonts")
 
     async def index(self, request):
         return web.FileResponse(STATIC / "index.html")
