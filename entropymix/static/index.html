@@ -474,6 +474,12 @@ body.light .banner{background:#ffe1d6;color:#0d0d0d}
 body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 .vfader .vu i,body.light .vfader .vu i{background:linear-gradient(to top,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
 .hfader .vu i,body.light .hfader .vu i{background:linear-gradient(to right,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
+
+/* master: no speaker icon, value right next to the fader */
+.master .vol{display:none!important}
+.master{gap:0!important}
+.master output{min-width:36px!important;text-align:right}
+.master .hfader{margin-left:-4px}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
