@@ -365,3 +365,19 @@ def test_master_mute(tmp_path):
     assert any(a.endswith("/mix/on") and v == (0,) for a, v in sent)
     sent.clear(); e.set_master_mute(False)
     assert any(a.endswith("/mix/on") and v == (1,) for a, v in sent)
+
+
+def test_channel_names_and_colours(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "Norns", "channels": [13, 14]}, {"name": "Mic", "channels": [7]}]},
+               tmp_path / "s.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    for s in e.sources:
+        e._send_identity(s)
+    d = dict(sent)
+    assert d["/ch/13/config/name"] == ("Norns L",) and d["/ch/14/config/name"] == ("Norns R",)
+    assert d["/ch/07/config/name"] == ("Mic",)
+    assert d["/ch/13/config/color"] == (1,) and d["/ch/07/config/color"] == (4,)

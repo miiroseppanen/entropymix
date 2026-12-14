@@ -125,9 +125,23 @@ class Engine:
             {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp}
                          for s in self.sources]}, indent=2, ensure_ascii=False))
 
+    # Mikserin kanavien nimet ja värit EntropyMixin mukaan (EntropyMix on johtava).
+    # X Air / X32 -värit: 1 punainen, 2 vihreä, 3 keltainen, 4 sininen, 5 magenta, 6 syaani, 7 valkoinen
+    CH_COLORS = [1, 4, 2, 5, 3, 6, 7, 5]   # UI:n paletin järjestyksessä (Red Blue Lime Violet Sand Aqua Chalk Orchid)
+
+    def _send_identity(self, s: Source):
+        col = self.CH_COLORS[s.id % len(self.CH_COLORS)]
+        stereo = len(s.channels) == 2
+        for k, ch in enumerate(s.channels):
+            name = s.name if not stereo else f"{s.name[:10]} {'LR'[k]}"
+            self.xair.send(f"/ch/{ch:02d}/config/name", name[:12])
+            self.xair.send(f"/ch/{ch:02d}/config/color", col)
+
     def _inputs_changed(self):
         for i, s in enumerate(self.sources):
             s.id = i
+        for s in self.sources:
+            self._send_identity(s)
         self._save_inputs()
         self.version += 1
         self._notify(None, "sources", None, "ui")
@@ -584,6 +598,7 @@ class Engine:
         self._send_master()
 
     def _setup_source(self, s: Source):
+        self._send_identity(s)
         if True:
             for ch in s.channels:
                 p = f"/ch/{ch:02d}"

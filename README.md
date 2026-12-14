@@ -146,7 +146,10 @@ large at the top of the field with the previous value under it.
 - **Mixer status** (top-right corner): Online / Offline, model and name, IP address and firmware.
 - **Speaker test** and phone measuring (see below).
 - **Mixer:** presets and *Configure XR18* (see above).
-- **Inputs:** 1–8 sources, each a stereo pair or a mono channel.
+- **Inputs:** 1–8 sources, each a stereo pair or a mono channel. EntropyMix leads: it
+  writes the source names (stereo: "Name L" / "Name R") and colours to the mixer's
+  channels when it connects and whenever inputs change, so X-Air Edit, the X-Touch and
+  the UI match.
 - **Panning:**
   - **DBAP** (default) – level from the distance to each speaker. No sweet spot,
     works with any layout; best when the audience is inside the ring. *Rolloff* is the
