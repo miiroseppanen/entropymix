@@ -511,6 +511,14 @@ button.icon{width:36px;height:36px}
   header .master output{min-width:44px!important}
   header .master .hfader{flex:none;width:var(--mw,300px);margin-left:0}
 }
+
+/* strip buttons: icon centred (no LED padding any more) */
+.strips .strip button.cue,.strips .strip button.mute{padding:0!important;justify-content:center}
+/* tall strips: mute sits under the fader in the normal view too */
+.strips.roomy .strip .mute{display:flex;order:20;min-height:40px;margin-top:2px}
+body.xp .strips.roomy .strip .mute{order:0;margin-top:0}
+/* EQ view: knobs spread over the fader's height when there is room */
+body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1075,6 +1083,12 @@ function renderStrips(){
     for(const [p,k] of Object.entries(d.knobs)) setKnob(k,s[p]);
   });
 }
+// roomy: the fader track is long enough to give the mute button a place under it
+function checkRoomy(){ const st=document.getElementById("strips"), f=st&&st.querySelector(".strip .vfader");
+  if(!f) return; const h=f.getBoundingClientRect().height+(st.classList.contains("roomy")?44:0);
+  st.classList.toggle("roomy",h>230); }
+addEventListener("resize",()=>requestAnimationFrame(checkRoomy));
+new ResizeObserver(()=>checkRoomy()).observe(document.getElementById("strips"));
 let expanded=false; try{ expanded=localStorage.getItem("em-xp")==="1"; }catch(e){}
 document.body.classList.toggle("xp",expanded);
 document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body.classList.toggle("xp",expanded); try{ localStorage.setItem("em-xp",expanded?"1":"0"); }catch(e){} };
