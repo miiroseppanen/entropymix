@@ -480,6 +480,15 @@ body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 .master{gap:0!important}
 .master output{min-width:36px!important;text-align:right}
 .master .hfader{margin-left:-4px}
+
+/* icon-only buttons are square; buttons with text stay rectangular (cue/mute keep the strip width) */
+button.icon,.spk .evb,.spk .rm,#zreset,.stepper button,#fieldmode button{aspect-ratio:1;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+button.icon{width:36px;height:36px}
+.spk{grid-template-columns:22px 1fr 96px 34px 34px!important}
+.spk .evb,.spk .rm{width:34px;height:34px;min-height:34px}
+.stepper button{width:36px;height:36px}
+@media (max-width:899px) and (orientation:portrait){ #fieldmode button:not(.on){display:none!important} #fieldmode button.on{width:40px;height:40px;min-height:40px!important} }
+@media (max-width:899px), (max-height:500px){ #xpand{width:44px;height:44px;padding:0!important;justify-content:center} }
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
