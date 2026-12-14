@@ -480,7 +480,11 @@ body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 @media (max-width:899px), (max-height:500px){
   .master .vol{display:none!important}
   .master{gap:0!important}
-  .master output{min-width:40px!important;text-align:center}
+  .master output{min-width:48px!important;height:40px;display:inline-flex!important;align-items:center;justify-content:center;gap:4px;background:var(--key);border-radius:6px;padding:0 6px!important;margin-right:6px}
+  .master output::before{content:"";width:12px;height:12px;flex:none;background:currentColor;opacity:.7;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z'/%3E%3C/svg%3E") center/contain no-repeat}
+  .master.muted output::before{opacity:1}
   .master .hfader{margin-left:-2px}
 }
 
@@ -1468,7 +1472,9 @@ function renderScenesView(){
 // ======================= header =======================
 const master=document.getElementById("master"), masterv=document.getElementById("masterv");
 makeFader(master,false,db=>{ masterv.textContent=fmtDb(db); send({type:"master",value:db}); });
-const toggleMasterMute=()=>{ if(S) send({type:"master_mute",value:!S.master_mute}); };
+const toggleMasterMute=()=>{ if(!S) return;
+  if(S.master_mute===undefined){ alert("Master mute needs the updated EntropyMix – restart it (Ctrl+C, then ./start.sh)."); return; }
+  send({type:"master_mute",value:!S.master_mute}); };
 masterv.onclick=toggleMasterMute; document.getElementById("mmute").onclick=toggleMasterMute;
 // desktop: the master fader is as wide as the right column
 function sizeMaster(){ const t=document.getElementById("dtabs"); if(isCompact()||!t.offsetWidth) return;
