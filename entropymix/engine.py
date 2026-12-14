@@ -871,7 +871,9 @@ class Engine:
             self._notify(None, "scenes", list(self.scenes), "ui")
 
     def state(self) -> dict:
-        return {"type": "state", "connected": self.xair.connected,
+        x = self.xair
+        return {"type": "state", "connected": x.connected,
+                "link": {"ip": x.ip or "", "auto": x.auto, "port": x.port, **x.info},
                 "master": self.master, "master_mute": self.master_mute, "scenes": list(self.scenes),
                 "xfade": self.xfade, "xf_curve": self.xf_curve,
                 "speakers": self.speakers, "pan": self.pan, "free_buses": self.free_buses(),

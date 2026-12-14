@@ -184,6 +184,7 @@ class XAir:
         self.last_rx = 0.0
         self.sent_count = 0
         self.meters = False          # True: tilataan /meters/1 (vain X Air)
+        self.info: dict = {}         # /xinfo-vastaus: ip, nimi, malli, firmware
 
     @property
     def connected(self) -> bool:
@@ -249,5 +250,8 @@ class XAir:
             log.debug("OSC-jäsennysvirhe: %s", e)
 
     def _dispatch(self, msg: OscMessage):
+        if msg.address == "/xinfo":
+            a = [str(x) for x in msg.params] + ["", "", "", ""]
+            self.info = {"ip": a[0], "name": a[1], "model": a[2], "fw": a[3]}
         if self.on_message:
             self.on_message(msg.address, list(msg.params))

@@ -523,6 +523,14 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 
 /* EQ knobs in the strips: as big as the other knobs (52 px) when they fit, smaller only if needed */
 .strip .knob.mini svg{width:var(--ek,40px)!important;height:var(--ek,40px)!important}
+
+/* Setup: which mixer is connected and whether it is online */
+#mixstat{margin-left:auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0}
+#mixstat .pill{font:700 9px/1 var(--mono);letter-spacing:.12em;padding:5px 7px;border-radius:4px;text-transform:uppercase}
+#mixstat .pill.on{color:var(--vu-g);box-shadow:inset 0 0 0 1.5px var(--vu-g)}
+#mixstat .pill.off{background:var(--acc);color:#111}
+#mixstat .who{font:600 11px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+#mixstat .det{font:10px/1.2 var(--mono);color:var(--dim);letter-spacing:.04em;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1235,12 +1243,19 @@ function renderSourcePanel(){
 }
 
 // ======================= right panel: speakers =======================
+function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!S) return;
+  const L=S.link||{}, esc=t=>String(t||"").replace(/[<>&]/g,"");
+  const who=esc(L.model||S.mixer)+(L.name&&L.name!==L.model?" · "+esc(L.name):"");
+  const det=S.connected?[L.ip||"",L.fw?"fw "+esc(L.fw):""].filter(Boolean).join(" · ")
+    :(L.ip?(L.auto?"lost "+esc(L.ip)+" – searching":"no reply from "+esc(L.ip)+":"+L.port):"searching the network…");
+  const html=`<span class="pill ${S.connected?"on":"off"}">${S.connected?"Online":"Offline"}</span><span class="who">${who}</span><span class="det">${det}</span>`;
+  if(el.innerHTML!==html) el.innerHTML=html; }
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
   box.style.setProperty("--c",theme.acc);
   const opt=b=>`<option value="${b}">${busName(b)}</option>`;
   box.innerHTML=`
-    <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?"AUX "+S.sub_bus:(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth AUX "+S.booth_bus:""}</div></div></div>
+    <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?"AUX "+S.sub_bus:(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth AUX "+S.booth_bus:""}</div></div><div id="mixstat" aria-live="polite"></div></div>
     <div class="group"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">tune · trim</span></div>
       <div style="display:flex;gap:8px;align-items:center"><select id="tsrc" style="flex:1">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select>
         <button id="tgo" style="flex:0 0 96px">Test</button></div>
@@ -1405,6 +1420,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
+  renderMixStat();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   box.querySelectorAll("[data-mp]").forEach(b=>b.classList.toggle("on",b.dataset.mp===S.mixer_preset));
   const mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), ab=box.querySelector("#mpabout");

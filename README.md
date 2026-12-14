@@ -143,6 +143,7 @@ works too. They snap at zero, double-tap resets. While you turn one, its value s
 large at the top of the field with the previous value under it.
 
 ### Setup
+- **Mixer status** (top-right corner): Online / Offline, model and name, IP address and firmware.
 - **Speaker test** and phone measuring (see below).
 - **Mixer:** presets and *Configure XR18* (see above).
 - **Inputs:** 1–8 sources, each a stereo pair or a mono channel.
