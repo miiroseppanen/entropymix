@@ -5,7 +5,7 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 
 - [x] Design system (palette, patterns, faders, field) in the app
 - [x] Everywhere mode with glide, pull-out / drop-in gestures
-- [x] Everywhere plays stereo sources L/R alternating around the ring (less comb filtering than mono everywhere)
+- [x] Everywhere stereo modes: Stereo (side split, default), Wide (alternating), Mono
 - [ ] Speaker test: measure arrival time and polarity per speaker with the phone (chirp), to align the DSP latency of different speaker models
 - [ ] Per-speaker delay and polarity fields (X32 output delay, speaker DSP)
 - [ ] Field: tap a rim lane to select its source

@@ -322,6 +322,13 @@ def test_everywhere_and_glide(tmp_path):
     assert all((gl > 0) != (gr > 0) for gl, gr in zip(*g))
     assert abs(sum(v * v for v in g[0]) - 1) < 1e-6
     assert a.x == 0.6                    # paikka säilyy irrotusta varten
+    # oletus "side": L vasemman puolen kaiuttimiin, R oikean
+    assert all((gl > 0) == (sp["x"] < 0) for gl, sp in zip(g[0], e.speakers))
+    e.set_pan("ev_stereo", "wide")       # diagonaalit: kumpikin kanava saa yhden vasemman ja yhden oikean
+    gw = e.source_gains(a)
+    assert sorted(sp["x"] < 0 for gl, sp in zip(gw[0], e.speakers) if gl > 0) == [False, True]
+    e.set_pan("ev_stereo", "mono")
+    assert all(abs(gl - gr) < 1e-9 for gl, gr in zip(*e.source_gains(a)))
     gm = spatial.everywhere_gains([(sp["x"], sp["y"]) for sp in e.speakers], 1)
     assert all(abs(v - 1 / math.sqrt(n)) < 1e-9 for v in gm[0])
     # Glide: kohtaus liu'uttaa, ei hyppää

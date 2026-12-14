@@ -55,7 +55,8 @@ class Engine:
                              for (n, _, x, y), b in zip(PRESETS["square"], buses)]
         pc = cfg.get("panning", {})
         self.pan = {"algo": pc.get("algo", "dbap"), "rolloff": float(pc.get("rolloff_db", 6.0)),
-                    "blur": float(pc.get("blur", 0.2))}
+                    "blur": float(pc.get("blur", 0.2)),
+                    "ev_stereo": pc.get("ev_stereo", "side")}
         self.booth_bus: int | None = None
         self.booth_db: float = -6.0
         self.booth_hpf: float = 0.0
@@ -504,6 +505,8 @@ class Engine:
             self.pan["rolloff"] = min(18.0, max(1.0, float(value)))
         elif param == "blur":
             self.pan["blur"] = min(1.0, max(0.01, float(value)))
+        elif param == "ev_stereo" and value in spatial.EV_MODES:
+            self.pan["ev_stereo"] = value
         else:
             return
         self._layout_changed()
@@ -515,7 +518,7 @@ class Engine:
         e = s.ev
         if e <= 0 or not pts:
             return placed
-        every = spatial.everywhere_gains(pts, len(placed), self.pan.get("ev_stereo", True))
+        every = spatial.everywhere_gains(pts, len(placed), self.pan.get("ev_stereo", "side") if self.pan.get("ev_stereo") in spatial.EV_MODES else "side")
         # tasatehoinen sekoitus paikallaan soivan ja koko alueen välillä
         return [[math.sqrt((1 - e) * a * a + e * b * b) for a, b in zip(gp, ge)]
                 for gp, ge in zip(placed, every)]

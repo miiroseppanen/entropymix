@@ -150,7 +150,7 @@ colour (the X-Touch colours match the UI).
 
 Most of the time every source plays over the whole area, and now and then one is panned to a side or sent off into a corner. EntropyMix treats that as two states:
 
-- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources alternate L and R around the ring instead of sending the same mono sum to every speaker, which keeps comb filtering down.
+- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources keep their image: left-side speakers play L and right-side speakers R (Speakers → Everywhere · stereo). *Wide* alternates L/R around the ring for a diffuse, enveloping sound; *Mono* sends the same sum everywhere and has the most comb filtering.
 - **Placed**: the source plays where its area is, filled with its pattern.
 
 Gestures (touch first, no hover needed):

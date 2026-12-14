@@ -116,23 +116,38 @@ def gains(x: float, y: float, speakers: Sequence[tuple[float, float]],
     return _apply_spread(g, spread)
 
 
+EV_MODES = ("side", "wide", "mono")
+
+
 def everywhere_gains(speakers: Sequence[tuple[float, float]], channels: int,
-                     stereo_split: bool = True) -> list[list[float]]:
-    """Koko alue: tasateho kaikkiin kaiuttimiin. Stereolähteellä L ja R vuorottelevat
-    kaiuttimissa kulmajärjestyksessä, jolloin kaikki kaiuttimet eivät soita samaa
-    signaalia (vähemmän kampasuodatusta kuin monosumma kaikkialla)."""
+                     mode: str = "side") -> list[list[float]]:
+    """Koko alue, tasateho kaikkiin kaiuttimiin.
+    side: stereokuva säilyy, vasemman puolen kaiuttimet L, oikean R, keskilinjalla molemmat.
+    wide: L ja R vuorottelevat kulmajärjestyksessä (diffuusi, ympäröivä, ei vasen/oikea-kuvaa).
+    mono: sama summa kaikkiin (eniten kampasuodatusta)."""
     n = len(speakers)
     if n == 0:
         return [[] for _ in range(channels)]
-    if channels == 2 and stereo_split and n >= 2:
-        order = sorted(range(n), key=lambda k: math.atan2(speakers[k][0], speakers[k][1]) % (2 * math.pi))
+    if channels == 2 and n >= 2 and mode in ("side", "wide"):
         out = [[0.0] * n, [0.0] * n]
-        for j, k in enumerate(order):
-            out[j % 2][k] = 1.0
+        if mode == "wide":
+            order = sorted(range(n), key=lambda k: math.atan2(speakers[k][0], speakers[k][1]) % (2 * math.pi))
+            for j, k in enumerate(order):
+                out[j % 2][k] = 1.0
+        else:
+            span = max(abs(x) for x, _ in speakers) or 1.0
+            for k, (x, _) in enumerate(speakers):
+                if x < -0.1 * span:
+                    out[0][k] = 1.0
+                elif x > 0.1 * span:
+                    out[1][k] = 1.0
+                else:
+                    out[0][k] = out[1][k] = math.sqrt(0.5)
+            if not any(out[0]) or not any(out[1]):
+                return everywhere_gains(speakers, channels, "wide")
         for row in out:
-            m = sum(1 for v in row if v)
-            g = 1 / math.sqrt(m)
-            row[:] = [g if v else 0.0 for v in row]
+            norm = math.sqrt(sum(v * v for v in row))
+            row[:] = [v / norm for v in row]
         return out
     g = 1 / math.sqrt(n)
     return [[g] * n for _ in range(channels)]

@@ -246,7 +246,7 @@ body.xp .strip .mute{display:block}
 .gh .sum.on{color:var(--acc)}
 
 /* setup banner */
-.banner{display:none;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--acc) 16%,var(--panel));font:11px/1.4 var(--mono);letter-spacing:.04em}
+.banner{display:none;position:absolute;left:10px;right:10px;bottom:10px;z-index:3;align-items:center;gap:10px;margin:0;box-shadow:0 6px 24px rgba(0,0,0,.6);padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--acc) 16%,var(--panel));font:11px/1.4 var(--mono);letter-spacing:.04em}
 .banner.on{display:flex}
 .banner span{flex:1}
 .banner button{background:var(--acc);color:#111;font-weight:600}
@@ -363,7 +363,6 @@ body.xp #xpand{background:var(--acc);color:#111}
   .strip .vfader{min-height:60px}
   .knob.mini svg{width:34px;height:34px}
   .eqblock{gap:2px}
-  body.xp.v-mix .fieldwrap .card{width:min(100%,34dvh)}
 }
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
@@ -386,9 +385,8 @@ body.xp #xpand{background:var(--acc);color:#111}
 </header>
 <main>
   <section class="left">
-    <div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div>
     <div class="fcap lbl"><span><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
-    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div></div></div>
+    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
     <div id="mixwrap"><div class="strips" id="strips"></div>
       <div class="striphead">
         <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
@@ -973,7 +971,10 @@ function buildSpeakerPanel(){
     <div class="group"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="knobs" id="k-pan" style="margin-top:10px"></div>
-      <div class="small" id="algohint"></div></div>
+      <div class="small" id="algohint"></div>
+      <div class="gh" style="margin-top:14px"><span class="t">Everywhere · stereo</span></div>
+      <div class="seg" id="evst"><button data-e="side">Stereo</button><button data-e="wide">Wide</button><button data-e="mono">Mono</button></div>
+      <div class="small" id="evhint"></div></div>
     <div class="group"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
@@ -985,6 +986,7 @@ function buildSpeakerPanel(){
       <div style="margin-top:8px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button></div></div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
+  box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
   const host=box.querySelector("#k-pan"); knobEls.pan={};
   [["rolloff","Rolloff",1,18,6,v=>v.toFixed(1)+"dB",0.5],["blur","Blur",0.01,1,0.2,f2,0.01]].forEach(([p,label,min,max,def,fmt,step])=>{
     const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:v})}); host.appendChild(k); knobEls.pan[p]=k; });
@@ -1120,6 +1122,11 @@ function renderSpeakerPanel(){
   box.querySelector("#algohint").textContent=dbap
     ?"Level from distance to each speaker. No sweet spot — best when the audience is inside the ring and moves around. Rolloff = dB per doubling of distance."
     :"Direction from the centre, panned between the two nearest speakers. Sharper for a centred listener; near the centre the sound spreads to all.";
+  const ev=S.pan.ev_stereo||"side";
+  box.querySelectorAll("#evst button").forEach(b=>b.classList.toggle("on",b.dataset.e===ev));
+  box.querySelector("#evhint").textContent={side:"Left-side speakers play L, right-side R. Keeps the stereo image; each channel comes from half the speakers.",
+    wide:"L and R alternate around the ring (diagonals). Enveloping and diffuse, no left/right image. Same amount of overlap as Stereo.",
+    mono:"Same mono sum from every speaker. Most comb filtering — use only for mono material."}[ev];
   setKnob(knobEls.pan.rolloff,S.pan.rolloff); setKnob(knobEls.pan.blur,S.pan.blur);
   if(knobEls.booth&&knobEls.booth.booth) setKnob(knobEls.booth.booth,S.booth_db);
   renderTest(box);
