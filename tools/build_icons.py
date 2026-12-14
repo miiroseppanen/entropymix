@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-ICONS = ["sliders-vertical", "scan", "rows-2", "search", "refresh-cw", "circle-dot", "speaker", "layers", "contrast", "x", "chevron-up",
+ICONS = ["sliders-vertical", "scan", "rows-2", "search", "refresh-cw", "move", "circle-dot", "speaker", "layers", "contrast", "x", "chevron-up",
          "chevron-down", "star", "download", "minus", "plus", "folder-open", "save", "volume-2",
          "square", "mic", "check", "plug", "headphones", "volume-x", "circle-off", "orbit",
          "rotate-cw", "wind", "move-horizontal", "crosshair", "spline", "locate-fixed", "equal",

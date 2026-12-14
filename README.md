@@ -100,9 +100,12 @@ links and post-fader sends are set by EntropyMix when it connects.
   (fader × crossfader) shows as pattern strength and ring weight.
 - **Everywhere sources** are lanes on the rim in their own line style, with their
   number in the centre (see *Everywhere, glide and gestures* below).
-- Drag a number to move a source, drag the **■ handle** to change size and rotation,
+- Drag a number to move a source, drag the **■ handle** to change size and rotation
+  (*Handle* in the Source panel hides it),
   a second finger on a stereo source sets width and rotation. Silent sources show a
   dashed ring and why: **MUTED**, **OFF** (fader down) or **XF** (crossfaded out).
+- **Reach:** a faint dotted ring around the selected source marks where it fades to about
+  −40 dB – beyond it a speaker gets practically nothing (DBAP, Spread under 0.3).
 - **Guides for the selected source:** the motion path (dashed) and a fading trail of
   where it was over the last 4 s – a long trail means fast. While it glides, a dashed
   line leads to where it is going. While you turn a knob the matching thing lights up:
