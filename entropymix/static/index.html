@@ -415,6 +415,28 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
   .banner button{padding:8px 10px;min-height:36px}
   #zreset{top:26px;right:2px}
 }
+
+/* short phone screens (e.g. Safari with its toolbars): the field folds behind a bar at the top */
+#fieldbtn{display:none}
+@media (max-width:899px), (max-height:500px){
+  body.fold #fieldbtn{display:flex;order:0;flex:none;width:100%;box-sizing:border-box;align-items:center;gap:8px;min-height:44px;padding:0 12px;background:var(--panel);border-radius:10px;font:600 11px/1 var(--display);letter-spacing:.1em;text-transform:uppercase}
+  #fieldbtn b{margin-left:auto;font:500 10px/1 var(--mono);color:var(--dim);letter-spacing:.06em}
+  #fieldbtn .ic{width:18px;height:18px}
+  #fieldbtn .chev{transition:transform .2s}
+  body.fold.fopen #fieldbtn{background:var(--acc);color:#111}
+  body.fold.fopen #fieldbtn b{color:#111}
+  body.fold.fopen #fieldbtn .chev{transform:rotate(180deg)}
+  body.fold .fieldwrap{display:none}
+  body.fold.fopen .fieldwrap{display:flex;position:fixed;z-index:30;left:0;right:0;top:var(--foldtop,100px);margin:0;padding:8px 10px 14px;background:var(--bg);box-shadow:0 18px 40px rgba(0,0,0,.8);justify-content:center}
+  body.fold.fopen .fieldwrap .card{width:min(100%,62dvh)}
+}
+/* desktop: master and Setup sit on the right with the other controls */
+@media (min-width:900px) and (min-height:501px){
+  header .grow{order:1}
+  header .dgrp{order:2}
+  #editbtn{order:3;margin-left:0}
+  header .master{order:4;width:300px!important;margin-left:6px}
+}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -435,6 +457,7 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
 </header>
 <main>
   <section class="left">
+    <button id="fieldbtn" aria-expanded="false"><svg class="ic"><use href="#i-orbit"/></svg><span>Field</span><b id="fieldsum"></b><svg class="ic chev"><use href="#i-chevron-down"/></svg></button>
     <div class="fcap lbl"><span><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
     <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
     <div id="mixwrap"><div class="strips" id="strips"></div>
@@ -538,7 +561,7 @@ document.getElementById("zreset").onclick=()=>setZoom(1,0,0);
 const threeColMQ=matchMedia("(min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10)");
 // desktop: logo + volume + master fader in the field column, the fader ending at the field's right edge (like mobile)
 function alignMaster(){ const m=document.querySelector("header .master");
-  if(isCompact()){ m.style.width=""; return; }
+  if(true){ m.style.width=""; return; }    // desktop: fixed width on the right (CSS)
   // three columns: mixer is the left column, so the master ends at its right edge
   const c=(threeColMQ.matches?document.getElementById("mixwrap"):document.querySelector(".fieldwrap .card")).getBoundingClientRect(), r=m.getBoundingClientRect();
   m.style.width=Math.max(220,c.right-r.left)+"px"; }
@@ -1309,11 +1332,26 @@ function renderXF(){
 }
 
 // ======================= compact views (iPhone / small tablet) =======================
+// fold the field when it and the faders don't fit nicely on top of each other
+function checkFold(){
+  const b=document.body, port=innerHeight>innerWidth;
+  if(!isCompact()||!port){ b.classList.remove("fold","fopen"); return; }
+  const hd=document.querySelector("header").offsetHeight, tb=document.getElementById("tabbar").offsetHeight;
+  const fw=Math.min(innerWidth, innerHeight*(view==="mix"?0.5:0.4));
+  const avail=innerHeight-hd-tb-fw-(view==="mix"?60:0)-20, need=view==="mix"?200:200;
+  const fold=avail<need, was=b.classList.contains("fold");
+  b.classList.toggle("fold",fold); if(!fold) b.classList.remove("fopen");
+  if(fold!==was) requestAnimationFrame(size);
+  const fb=document.getElementById("fieldbtn"); document.documentElement.style.setProperty("--foldtop",(fb.getBoundingClientRect().bottom+4)+"px");
+}
+addEventListener("resize",checkFold);
+document.getElementById("fieldbtn").onclick=()=>{ const o=document.body.classList.toggle("fopen");
+  document.getElementById("fieldbtn").setAttribute("aria-expanded",o); checkFold(); requestAnimationFrame(size); };
 function setView(v){
   view=v; ["mix","source","speakers","scenes"].forEach(k=>document.body.classList.toggle("v-"+k,k===v));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   if(isCompact()){ const em=v==="speakers"; if(em!==editMode){ if(!em){ testStop(); measuring=false; } editMode=em; document.body.classList.toggle("edit",em); editbtn.classList.toggle("on",em); builtFor=null; } }
-  render(); requestAnimationFrame(size);
+  render(); checkFold(); requestAnimationFrame(size);
 }
 document.querySelectorAll("#tabbar button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
 compactMQ.addEventListener("change",()=>{ if(!isCompact() && view==="speakers"){} setView(view); });
@@ -1359,6 +1397,9 @@ const editbtn=document.getElementById("editbtn");
 editbtn.onclick=()=>{ if(isCompact()) return; if(editMode){ testStop(); measuring=false; } editMode=!editMode; editbtn.classList.toggle("on",editMode); document.body.classList.toggle("edit",editMode); builtFor=null; render(); };
 
 function render(){
+  if(S){ const fs=document.getElementById("fieldsum"), ev=S.sources.filter(s=>s.everywhere).length;
+    fs.textContent=`${ev} everywhere · ${S.sources.length-ev} placed`;
+    if(!render.once){ render.once=1; requestAnimationFrame(checkFold); } }
   if(!S) return;
 
   document.getElementById("mixmodel").textContent=S.mixer||"";
