@@ -262,15 +262,18 @@ engine's messages into each mixer's own protocol and back. Simulators for testin
 
 ```toml
 [mixer]
-model = "xr18"   # or "x32"
+model = "xr18"   # "x32", "wing", "ui24r", "ui16", "ui12"
 ip = "auto"      # or a fixed address, e.g. "192.168.1.1"
+
+[web]
+pin = ""         # set one on shared Wi-Fi (see Reliability and safety)
 ```
 
 A mixer chosen in Setup → Mixer → *Connected to* overrides `ip`.
 
-Other sections: default speakers, panning, web port, X-Touch port name and default
-inputs. Settings changed in the browser are saved to `layout.json` / `inputs.json`
-and take precedence.
+Other sections: default speakers, panning (incl. `main_pan_law`), web ports and host,
+X-Touch port name and default inputs. Settings changed in the browser are saved to
+`layout.json` / `inputs.json` / `live.json` and take precedence.
 
 ## Reliability and safety
 
@@ -322,18 +325,23 @@ delay fields, XR18 FX tests for outdoor gigs, and later a Live / Max for Live en
 ## Testing without a mixer
 
 ```bash
-python tools/fake_xr18.py          # simulator on 127.0.0.1:10024 (also sends meters)
-# set ip = "127.0.0.1" in config.toml (or run the simulator with --any to test "auto")
+python tools/fake_xr18.py          # XR18 simulator on 127.0.0.1:10024 (also sends meters)
+python tools/fake_wing.py          # WING simulator (UDP 2222/2223)    – model = "wing"
+python tools/fake_ui.py 8099       # Soundcraft Ui simulator (WebSocket) – model = "ui24r", port = 8099
+# set ip = "127.0.0.1" in config.toml (or run fake_xr18 with --any to test "auto")
 ./start.sh
 python -m pytest tests             # unit tests
 ```
 
-## Notes for the first test with a real XR18
+## Technical notes
 
-Tested against the simulator only. Worth checking:
-- *Configure XR18* sets the routing and sends as expected (X-Air Edit shows the result).
-- Cue (`/-stat/solosw/NN`) lights the solo, Trim (`/headamp/NN/gain`) moves the preamp.
-- **Message rate:** one moving stereo source sends about 240 OSC messages per second.
+The XR18 is connected and in use; see *Checking a new mixer* for what to verify on
+other mixers. Details worth knowing:
+- *Configure XR18* sets the routing and sends (X-Air Edit shows the result).
+- Cue (`/-stat/solosw/NN`) lights the solo, Trim (`/headamp/NN/gain`) moves the preamp
+  (only once Trim has been used in EntropyMix).
+- **Message rate:** one moving stereo source sends about 240 OSC messages per second,
+  plus the 2-second refresh of every send value (about 50 messages per second).
   If the XR18 struggles with many moving sources, lower `TICK_HZ` in
   `entropymix/engine.py` from 30 to 20.
 - **Latency:** fader, mute, crossfader and position changes are sent immediately
