@@ -47,6 +47,9 @@ blur = 0.2             # DBAP: softens the sound right at a speaker
 
 [web]
 port = 8080
+# https for measuring with the phone mic (Safari only allows the mic over https).
+# A self-signed certificate is created in local/ on first start. 0 = off.
+https_port = 8443
 
 [xtouch]
 enabled = true

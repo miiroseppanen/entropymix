@@ -35,11 +35,11 @@ header h1 .h1m{color:var(--acc)}
 .master{display:flex;align-items:center;gap:8px}
 .master output{font:12px/1 var(--mono);min-width:42px}
 /* ---------- keys ---------- */
-button,select,input[type=text]{background:var(--key);color:var(--ink);border:0;border-radius:4px;padding:8px 11px;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;box-shadow:var(--sh);cursor:pointer}
+button,select,input[type=text],input[type=number]{background:var(--key);color:var(--ink);border:0;border-radius:4px;padding:8px 11px;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;box-shadow:var(--sh);cursor:pointer}
 button:active{transform:translateY(1px);box-shadow:none}
 button:disabled{opacity:.4;cursor:default}
 select{appearance:none;-webkit-appearance:none;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px;background-repeat:no-repeat}
-input[type=text]{cursor:text;text-transform:uppercase}
+input[type=text],input[type=number]{cursor:text;text-transform:uppercase}
 button.led{position:relative;padding-left:22px}
 button.led::before{content:"";position:absolute;left:9px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--faint)}
 button.led.on::before{background:var(--acc);box-shadow:0 0 5px var(--acc)}
@@ -107,6 +107,14 @@ main>section{min-width:0}
 .knob.active .kv{color:var(--acc)}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{padding:7px 9px;font-size:10px}
+.tout{display:grid;grid-template-columns:1fr 64px 76px;gap:8px;align-items:center;margin:6px 0}
+.tout button{text-align:left;padding:8px 10px}
+.tout button.on{background:var(--acc);color:#111}
+.tout button.on .lbl{color:#111;opacity:.6}
+.tout .lv{font:500 11px/1 var(--mono);color:var(--dim);text-align:right}
+.tout input{width:100%;padding:7px 6px;font:500 12px var(--mono);text-align:right}
+.meter{height:6px;background:var(--faint);border-radius:3px;overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;width:0;background:var(--acc);transition:width .08s}
 .spk{display:grid;grid-template-columns:22px 1fr 128px 34px;gap:8px;align-items:center;margin:6px 0}
 .spk .n{font:600 10px/1 var(--mono);color:var(--dim)}
 .spk input[type=text],.spk select{width:100%;padding:7px 8px}
@@ -322,6 +330,7 @@ let gesture=null, theme={}, pickEntry=false, view="mix";
 const compactMQ=matchMedia("(max-width: 899px), (max-height: 500px)");
 const isCompact=()=>compactMQ.matches;
 const localEntry={};
+let testSrc=0, localListen=null, mic=null, meas={}, measuring=false;
 
 function css(n){ return getComputedStyle(document.body).getPropertyValue(n).trim(); }
 function readTheme(){ theme={ink:css("--ink"),dim:css("--dim"),faint:css("--faint"),line:css("--line"),panel:css("--panel"),acc:css("--acc"),tile:css("--tile"),key2:css("--key2"),hole:css("--tilehole"),bg:css("--bg")}; }
@@ -384,13 +393,21 @@ function draw(){
       ctx.lineWidth=3*d; ctx.strokeStyle=theme.faint; ctx.beginPath(); ctx.arc(px,py,rr,0,7); ctx.stroke();
       if(frac>0){ ctx.strokeStyle=col(sel); ctx.beginPath(); ctx.arc(px,py,rr,-Math.PI/2,-Math.PI/2+frac*2*Math.PI); ctx.stroke(); }
     }
-    ctx.fillStyle=editMode?theme.acc:theme.tile; ctx.beginPath(); ctx.roundRect(px-r,py-r,2*r,2*r,2*d); ctx.fill();
+    if(S.test && S.test.bus===sp.bus){ const ph=(performance.now()/600)%1;
+      ctx.strokeStyle=hexA(theme.acc,1-ph); ctx.lineWidth=2*d; ctx.beginPath(); ctx.arc(px,py,r+4*d+ph*22*d,0,7); ctx.stroke(); }
+    ctx.fillStyle=editMode?(S.test&&S.test.bus!==sp.bus?theme.tile:theme.acc):theme.tile; ctx.beginPath(); ctx.roundRect(px-r,py-r,2*r,2*r,2*d); ctx.fill();
     ctx.fillStyle=editMode?"#111":theme.hole; ctx.beginPath(); ctx.arc(px,py,r*0.5,0,7); ctx.fill();
     // label outwards from centre
     const ang=Math.atan2(py-cy0,px-cx0), off=rr+12*d;
     ctx.fillStyle=theme.dim; ctx.font=`500 ${9*d}px ${MONO}`;
     ctx.fillText(`${sp.name}·${busShort(sp.bus)}`,px+Math.cos(ang)*off,py+Math.sin(ang)*off+3*d);
   });
+
+  // listening point (audience average): where to stand when measuring
+  { const L=localListen||S.listen, [lx,ly]=toPx(L.x,L.y), r=(editMode?9:6)*d;
+    ctx.strokeStyle=editMode?theme.acc:theme.faint; ctx.lineWidth=1.5*d;
+    ctx.beginPath(); ctx.arc(lx,ly,r,0,7); ctx.moveTo(lx-r-5*d,ly); ctx.lineTo(lx+r+5*d,ly); ctx.moveTo(lx,ly-r-5*d); ctx.lineTo(lx,ly+r+5*d); ctx.stroke();
+    if(editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="center"; ctx.fillText("LISTEN",lx,ly+r+16*d); } }
 
   // entry points (vanishing points) and animated paths toward them
   const tnow=performance.now()/1000;
@@ -516,7 +533,10 @@ let lastTap={t:0,i:-1};
 cv.addEventListener("pointerdown",e=>{
   if(!S) return;
   const [px,py]=evPx(e);
-  if(editMode){ const k=pickSpk(px,py); if(k<0) return; cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{spk:k}); return; }
+  if(editMode){
+    const [lx,ly]=toPx(S.listen.x,S.listen.y);
+    if(Math.hypot(lx-px,ly-py)<22*(devicePixelRatio||1)){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{listen:true}); return; }
+    const k=pickSpk(px,py); if(k<0) return; cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{spk:k,start:[px,py],moved:false}); return; }
   if(drag.size===1 && !gesture && S.sources[sel].channels.length===2){
     const first=[...drag.values()][0], s=S.sources[sel];
     gesture={id:e.pointerId,start:[px,py],other:first.pos,width:s.width,rot:s.rotation}; cv.setPointerCapture(e.pointerId); return;
@@ -549,13 +569,17 @@ cv.addEventListener("pointermove",e=>{
     else queue(g.size,"spread",Math.min(1,dist/MONO_R));
     return; }
   if(g.entry!==undefined){ const [x,y]=fromPx(px,py,true); localEntry[g.entry]={x,y}; queue(g.entry,"entry_x",x); queue(g.entry,"entry_y",y); draw(); return; }
+  if(g.listen){ const [x,y]=fromPx(px,py,false); localListen={x,y}; pending.set("listen",{type:"listen",x,y}); draw(); return; }
+  if(g.spk!==undefined && !g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(devicePixelRatio||1)) return; g.moved=true; }
   if(g.spk!==undefined){ const [x,y]=fromPx(px,py,false); localSpk[g.spk]={x,y}; pending.set("spk"+g.spk,{type:"speaker_move",idx:g.spk,x,y}); draw(); return; }
   g.pos=[px,py]; const [x,y]=fromPx(px,py,true); local[g.sid]={x,y}; queue(g.sid,"x",x); queue(g.sid,"y",y); draw();
 });
 function up(e){
   if(gesture && e.pointerId===gesture.id){ gesture=null; return; }
   const g=drag.get(e.pointerId); if(!g) return;
-  if(g.spk!==undefined){ const k=g.spk; setTimeout(()=>{ delete localSpk[k]; draw(); },200); }
+  if(g.listen){ setTimeout(()=>{ localListen=null; draw(); },200); }
+  else if(g.spk!==undefined && !g.moved){ if(S.test) testTo(S.speakers[g.spk].bus); }
+  else if(g.spk!==undefined){ const k=g.spk; setTimeout(()=>{ delete localSpk[k]; draw(); },200); }
   else if(g.size!==undefined){}
   else if(g.entry!==undefined){ const k=g.entry; setTimeout(()=>{ delete localEntry[k]; draw(); },200); }
   else delete local[g.sid];
@@ -748,6 +772,14 @@ function buildSpeakerPanel(){
   const opt=b=>`<option value="${b}">${busName(b)}</option>`;
   box.innerHTML=`
     <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?"AUX "+S.sub_bus:(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth AUX "+S.booth_bus:""}</div></div></div>
+    <div class="group"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">tune · trim</span></div>
+      <div style="display:flex;gap:8px;align-items:center"><select id="tsrc" style="flex:1">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select>
+        <button id="tgo" style="flex:0 0 96px">Test</button></div>
+      <div class="small">Play pink noise on this source. Test sends it to one output at a time – tap a speaker on the field or a row below. Level follows the source fader.</div>
+      <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">Measure with this phone</button><button id="tapply" style="flex:0 0 110px" disabled>Apply trims</button></div>
+      <div class="meter"><i id="tmeter"></i></div>
+      <div class="small" id="tmstat"></div></div>
     <div class="group"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
       ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?"★ ":""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
@@ -803,6 +835,82 @@ function buildSpeakerPanel(){
     row.querySelector("input").onchange=e=>send({type:"source_edit",idx:k,name:e.target.value.toUpperCase()});
     row.querySelector("button").onclick=()=>{ if(confirm(`Remove ${sv.name}?`)) send({type:"source_remove",idx:k}); };
   });
+  bindTest(box);
+}
+// ======================= speaker test & phone measuring =======================
+function testOuts(){
+  const o=S.speakers.map(sp=>({bus:sp.bus,name:sp.name,kind:"AUX "+sp.bus,trim:sp.trim||0,spk:true}));
+  if(S.sub_bus) o.push({bus:S.sub_bus,name:"SUB",kind:"AUX "+S.sub_bus,trim:S.sub_trim||0,sub:true});
+  if(S.booth_bus) o.push({bus:S.booth_bus,name:"BOOTH",kind:"AUX "+S.booth_bus,trim:S.booth_db,booth:true});
+  return o;
+}
+function testTo(bus){ send({type:"test",source:testSrc,bus}); }
+function testStop(){ if(S&&S.test) send({type:"test",source:null,bus:null}); }
+function bindTest(box){
+  if(testSrc>=S.sources.length) testSrc=0;
+  const ts=box.querySelector("#tsrc"); ts.value=testSrc;
+  ts.onchange=()=>{ testSrc=+ts.value; if(S.test) testTo(S.test.bus); };
+  box.querySelector("#tgo").onclick=()=>S.test?testStop():testTo(testOuts()[0].bus);
+  box.querySelectorAll(".tout").forEach(row=>{ const b=+row.dataset.b;
+    row.querySelector("button").onclick=()=>(S.test&&S.test.bus===b)?testStop():testTo(b);
+    row.querySelector("input").onchange=e=>send({type:"output_trim",bus:b,db:+e.target.value}); });
+  box.querySelector("#tmeas").onclick=()=>measuring?(measuring=false):measureAll();
+  box.querySelector("#tapply").onclick=applyTrims;
+}
+function renderTest(box){
+  const tg=box.querySelector("#tgo"); if(!tg) return;
+  tg.textContent=S.test?"Stop":"Test"; tg.classList.toggle("on",!!S.test);
+  testOuts().forEach(o=>{ const row=box.querySelector(`.tout[data-b="${o.bus}"]`); if(!row) return;
+    row.querySelector("button").classList.toggle("on",!!S.test&&S.test.bus===o.bus);
+    const inp=row.querySelector("input"); if(document.activeElement!==inp) inp.value=(+o.trim).toFixed(1);
+    const m=meas[o.bus]; row.querySelector(".lv").textContent=m===undefined?"":m.toFixed(1)+" dB"; });
+  box.querySelector("#tmeas").textContent=measuring?"Stop measuring":"Measure with this phone";
+  box.querySelector("#tapply").disabled=measuring||!testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
+  const st=box.querySelector("#tmstat");
+  if(!measuring && !st.dataset.msg) st.innerHTML=window.isSecureContext
+    ?"Stand at the LISTEN point (drag it on the field), phone at ear height, mic towards the stage. Each output gets noise for ~4 s."
+    :`The phone mic needs https: open <b>https://${location.hostname}:8443</b> and accept the certificate warning once.`;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function micOpen(){
+  if(mic) return mic;
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const ac=new (window.AudioContext||window.webkitAudioContext)(); await ac.resume();
+  const src=ac.createMediaStreamSource(st), hp=ac.createBiquadFilter(), lp=ac.createBiquadFilter(), an=ac.createAnalyser();
+  hp.type="highpass"; lp.type="lowpass"; an.fftSize=2048;
+  src.connect(hp); hp.connect(lp); lp.connect(an);
+  mic={ac,st,hp,lp,an,buf:new Float32Array(2048)};
+  (function meter(){ if(!mic) return; const db=micPow(); const el=document.getElementById("tmeter");
+    if(el) el.style.width=Math.max(0,Math.min(100,(10*Math.log10(db+1e-12)+70)*100/70))+"%"; requestAnimationFrame(meter); })();
+  return mic;
+}
+function micBand(sub){ mic.hp.frequency.value=sub?30:150; mic.lp.frequency.value=sub?120:8000; }
+function micPow(){ mic.an.getFloatTimeDomainData(mic.buf); let p=0; for(const v of mic.buf) p+=v*v; return p/mic.buf.length; }
+async function micLevel(ms){ let acc=0,n=0; const t0=performance.now(); while(performance.now()-t0<ms && measuring){ acc+=micPow(); n++; await sleep(40); } return 10*Math.log10(acc/Math.max(1,n)+1e-12); }
+async function measureAll(){
+  const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
+  try{ await micOpen(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
+  measuring=true; meas={}; render();
+  const outs=testOuts().filter(o=>!o.booth);
+  micBand(false);
+  say("Measuring background noise…"); testStop(); await sleep(300);
+  const floor=await micLevel(1500);
+  for(const o of outs){ if(!measuring) break;
+    micBand(!!o.sub); say(`${o.name}: noise on…`); testTo(o.bus); await sleep(1300);
+    say(`${o.name}: measuring…`); const v=await micLevel(2500); if(!measuring) break;
+    meas[o.bus]=v; render(); }
+  testStop(); const done=measuring; measuring=false;
+  const sp=outs.filter(o=>o.spk&&meas[o.bus]!==undefined).map(o=>meas[o.bus]);
+  const low=sp.length?Math.min(...sp):0;
+  say(!done?"Stopped.":low-floor<10?`Warning: noise is only ${Math.max(0,low-floor).toFixed(0)} dB above the room – raise the test level and measure again.`
+    :`Done. Spread ${(Math.max(...sp)-low).toFixed(1)} dB. Apply trims lowers the louder speakers to match the quietest. The phone is not reliable below ~100 Hz, so set the sub by ear.`);
+  render();
+}
+function applyTrims(){
+  const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined); if(!outs.length) return;
+  const low=Math.min(...outs.map(o=>meas[o.bus]));
+  outs.forEach(o=>{ const t=Math.max(-24,Math.min(6,Math.round((o.trim+low-meas[o.bus])*2)/2)); send({type:"output_trim",bus:o.bus,db:t}); });
+  meas={}; const st=document.getElementById("tmstat"); st.dataset.msg=1; st.textContent="Trims applied. Measure again to check.";
 }
 // Kaiuttimien enimmäismäärä tällä mikserillä (subin väylä pois)
 function outCap(){ return S.max_buses-(S.sub_bus?1:0)-(S.booth_bus?1:0)+(S.main_pair?2:0); }
@@ -836,6 +944,7 @@ function renderSpeakerPanel(){
     :"Direction from the centre, panned between the two nearest speakers. Sharper for a centred listener; near the centre the sound spreads to all.";
   setKnob(knobEls.pan.rolloff,S.pan.rolloff); setKnob(knobEls.pan.blur,S.pan.blur);
   if(knobEls.booth&&knobEls.booth.booth) setKnob(knobEls.booth.booth,S.booth_db);
+  renderTest(box);
 }
 
 // ======================= crossfader =======================
@@ -896,7 +1005,7 @@ function renderXF(){
 function setView(v){
   view=v; ["mix","source","speakers","scenes"].forEach(k=>document.body.classList.toggle("v-"+k,k===v));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
-  if(isCompact()){ const em=v==="speakers"; if(em!==editMode){ editMode=em; document.body.classList.toggle("edit",em); editbtn.classList.toggle("on",em); builtFor=null; } }
+  if(isCompact()){ const em=v==="speakers"; if(em!==editMode){ if(!em){ testStop(); measuring=false; } editMode=em; document.body.classList.toggle("edit",em); editbtn.classList.toggle("on",em); builtFor=null; } }
   render(); requestAnimationFrame(size);
 }
 document.querySelectorAll("#tabbar button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
@@ -939,7 +1048,7 @@ document.getElementById("sload").onclick=()=>{ if(scenesSel.value) send({type:"s
 document.getElementById("sdel").onclick=()=>{ if(scenesSel.value && confirm("Delete "+scenesSel.value+"?")) send({type:"scene_delete",name:scenesSel.value}); };
 document.getElementById("bannerbtn").onclick=()=>{ if(S.mixer_preset) send({type:"mixer_configure"}); else { if(isCompact()) setView("speakers"); else if(!editMode) editbtn.click(); } };
 const editbtn=document.getElementById("editbtn");
-editbtn.onclick=()=>{ if(isCompact()) return; editMode=!editMode; editbtn.classList.toggle("on",editMode); document.body.classList.toggle("edit",editMode); builtFor=null; render(); };
+editbtn.onclick=()=>{ if(isCompact()) return; if(editMode){ testStop(); measuring=false; } editMode=!editMode; editbtn.classList.toggle("on",editMode); document.body.classList.toggle("edit",editMode); builtFor=null; render(); };
 
 function render(){
   if(!S) return;
@@ -956,7 +1065,7 @@ function render(){
     scenesSel.innerHTML='<option value="">Scenes</option>'+S.scenes.map(n=>`<option>${n.replace(/</g,"&lt;")}</option>`).join(""); scenesSel.value=cur; }
   if(sel>=S.sources.length) sel=0;
   document.getElementById("hint").textContent=editMode
-    ?"Setup · drag speakers on the field · inputs and outputs on the right"
+    ?(S.test?"Speaker test · tap a speaker to move the noise · drag LISTEN to the audience spot":"Setup · drag speakers and the LISTEN point on the field · Speaker test on the right")
     :pickEntry?"Tap the field to set the entry point":"Drag a source · drag ■ on the ball edge = size & rotation · double-tap = centre · ◇ = entry point";
   renderStrips(); renderXF(); editMode?renderSpeakerPanel():renderSourcePanel();
   if(isCompact() && view==="scenes") renderScenesView();
@@ -965,7 +1074,7 @@ function render(){
 
 // animoi katoamissuuntaa ~30 fps, kun jollain lähteellä on Entry päällä
 let lastAnim=0;
-(function anim(t){ if(S && !editMode && t-lastAnim>33 && S.sources.some(s=>s.entry)){ lastAnim=t; draw(); } requestAnimationFrame(anim); })(0);
+(function anim(t){ if(S && t-lastAnim>33 && (S.test || (!editMode && S.sources.some(s=>s.entry)))){ lastAnim=t; draw(); } requestAnimationFrame(anim); })(0);
 
 let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
 setTheme(saved); setView("mix"); size(); connect();

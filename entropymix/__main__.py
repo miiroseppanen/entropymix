@@ -16,7 +16,9 @@ async def main(cfg_path: Path):
     cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
     engine = Engine(cfg, scenes_path=cfg_path.parent / "scenes.json")
     await engine.start()
-    await WebUI(engine, int(cfg.get("web", {}).get("port", 8080))).start()
+    wc = cfg.get("web", {})
+    await WebUI(engine, int(wc.get("port", 8080)), int(wc.get("https_port", 8443)),
+                cfg_path.parent / "local").start()
     xt = cfg.get("xtouch", {})
     if xt.get("enabled", True):
         await XTouch(engine, xt.get("port_match", "X-Touch")).start()

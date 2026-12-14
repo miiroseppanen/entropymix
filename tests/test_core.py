@@ -262,9 +262,44 @@ speakers = [
     assert e.sub_bus == 5 and e.booth_bus == 6 and e.main_mode
     assert e.speakers[0]["hpf"] == 80                               # subi käytössä -> hpf_sub
     assert d["/bus/1/eq/1/type"] == (X.EQ_LCUT,)
-    assert abs(X.fader_to_db(d["/lr/mix/fader"][0]) - (-3.0)) < 0.2   # pienten trim Main-parissa
+    assert abs(X.fader_to_db(d["/lr/mix/fader"][0])) < 0.2            # Main-parin trim on lähetyksissä
     assert d["/lr/eq/2/type"] == (X.EQ_PEQ,) and "/bus/3/eq/1/type" not in d
     assert abs(X.fader_to_db(d["/bus/6/mix/fader"][0]) - (-8.0)) < 0.2  # booth oma taso
     assert d["/bus/6/config/name"] == ("BOOTH",)
     sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
     assert "/ch/01/mix/06/level" in d and "/ch/01/mix/05/level" in d  # booth ja subi saavat summan
+
+
+def test_speaker_test_mode_and_trims(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2], "fader": 0},
+                           {"name": "B", "channels": [3, 4], "fader": 0}]}, tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("octo_main")
+    lvl = lambda d, ch, b: X.fader_to_db(d[f"/ch/{ch:02d}/mix/{b:02d}/level"][0])
+    # testi aux 3:een: vain lähde A, vain väylä 3, täysi taso
+    e.set_test(0, 3)
+    sent.clear(); [e._send_spatial(s) for s in e.sources]; d = dict(sent)
+    assert abs(lvl(d, 1, 3)) < 0.2 and lvl(d, 1, 1) < -80 and lvl(d, 3, 3) < -80
+    assert d["/ch/01/mix/fader"] == (0.0,)                              # Main-pari hiljaa
+    # testi Main R:ään: pan oikealle, aux kiinni
+    e.set_test(0, X.MAIN_R)
+    sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
+    assert d["/ch/01/mix/pan"][0] > 0.95 and lvl(d, 1, 3) < -80
+    # Main L/R -trimmi vaikuttaa lähetykseen
+    e.set_output_trim(X.MAIN_R, -6)
+    sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
+    assert abs(X.fader_to_db(d["/ch/01/mix/fader"][0]) + 6) < 0.3
+    # aux-trimmi väylän faderiin, kuuntelupiste tallentuu
+    sent.clear(); e.set_output_trim(2, -2.5); d = dict(sent)
+    assert abs(X.fader_to_db(d["/bus/2/mix/fader"][0]) + 2.5) < 0.2
+    e.set_listen(0.1, -0.4); e._save_layout()
+    e2 = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    assert e2.listen == {"x": 0.1, "y": -0.4} and e2.speakers[1]["trim"] == -2.5
+    # lopetus palauttaa normaalin panoroinnin
+    e.set_test(None, None)
+    assert e.test is None

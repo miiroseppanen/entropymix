@@ -146,6 +146,18 @@ EntropyMix finds it automatically, also when plugged in later.
 The scribble strips show the source name, the value being edited and the source
 colour (the X-Touch colours match the UI).
 
+## Tuning the speakers (speaker test)
+
+Setup has a **Speaker test** section at the top, and the field shows a **LISTEN** point: the average audience spot. Drag it to where most of the audience will stand.
+
+1. Play pink noise on one source (e.g. from a phone or laptop into its channel) and pick that source in Speaker test.
+2. Press **Test**. The noise now plays from one output at a time. Tap a speaker on the field (or a row) to move it. The level follows that source's fader. Leaving Setup stops the test.
+3. **Measure with this phone**: stand at the LISTEN point with the phone at ear height. EntropyMix measures the room first, then each output for about 4 s, and shows the levels. **Apply trims** turns the louder speakers down to match the quietest. Trims can also be typed in by hand.
+
+The phone mic needs https, so EntropyMix also serves `https://<computer-ip>:8443` with a self-signed certificate (created in `local/` on first start). Open that on the phone and accept the warning once. The mic measures 150 Hz–8 kHz, where phone mics are reliable. The sub is measured on its own band, but its trim is not set automatically: set the sub by ear or with an SPL meter. The booth output is skipped.
+
+Trims on Main L/R are applied in the channel sends, because the pair shares one fader.
+
 ## Mixers and how many speakers
 
 Each speaker needs its own bus with per-channel send levels:

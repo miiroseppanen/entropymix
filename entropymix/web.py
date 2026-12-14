@@ -4,6 +4,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import shutil
+import socket
+import ssl
+import subprocess
 from pathlib import Path
 
 from aiohttp import web, WSMsgType
@@ -15,8 +19,10 @@ STATIC = Path(__file__).parent / "static"
 
 
 class WebUI:
-    def __init__(self, engine: Engine, port: int = 8080):
-        self.engine, self.port = engine, port
+    def __init__(self, engine: Engine, port: int = 8080, https_port: int = 8443,
+                 cert_dir: Path | None = None):
+        self.engine, self.port, self.https_port = engine, port, https_port
+        self.cert_dir = cert_dir or Path("local")
         self.clients: set[web.WebSocketResponse] = set()
         self.app = web.Application()
         self.app.router.add_get("/", self.index)
@@ -46,6 +52,8 @@ class WebUI:
                         log.exception("Virheellinen viesti: %s", msg.data[:200])
         finally:
             self.clients.discard(ws)
+            if not self.clients and self.engine.test:   # kukaan ei kuuntele: testikohina pois
+                self.engine.set_test(None, None)
         return ws
 
     def handle(self, m: dict):
@@ -86,6 +94,12 @@ class WebUI:
             e.configure_mixer()
         elif t == "pan":
             e.set_pan(m["param"], m["value"])
+        elif t == "test":
+            e.set_test(m.get("source"), m.get("bus"))
+        elif t == "output_trim":
+            e.set_output_trim(m["bus"], m["db"])
+        elif t == "listen":
+            e.set_listen(m["x"], m["y"])
         elif t == "scene_delete":
             e.delete_scene(m.get("name", ""))
 
@@ -94,7 +108,32 @@ class WebUI:
         await runner.setup()
         await web.TCPSite(runner, "0.0.0.0", self.port).start()
         asyncio.create_task(self._broadcast())
-        log.info("Web UI: http://localhost:%d (or http://<this-computer-ip>:%d on a phone)", self.port, self.port)
+        log.info("Web UI: http://localhost:%d (or http://%s:%d on a phone)", self.port, lan_ip(), self.port)
+        if self.https_port:
+            ctx = self._ssl_context()
+            if ctx:
+                await web.TCPSite(runner, "0.0.0.0", self.https_port, ssl_context=ctx).start()
+                log.info("Phone measuring (mic needs https): https://%s:%d – accept the certificate warning once",
+                         lan_ip(), self.https_port)
+
+    def _ssl_context(self):
+        """Itse allekirjoitettu varmenne local/-kansioon (puhelimen mikrofoni vaatii https:n)."""
+        cert, key = self.cert_dir / "cert.pem", self.cert_dir / "key.pem"
+        if not (cert.exists() and key.exists()):
+            if not shutil.which("openssl"):
+                log.warning("openssl not found: https (phone mic measuring) disabled")
+                return None
+            self.cert_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650",
+                                "-subj", "/CN=entropymix", "-keyout", str(key), "-out", str(cert)],
+                               check=True, capture_output=True)
+            except (subprocess.CalledProcessError, OSError) as ex:
+                log.warning("Could not create a certificate (%s): https disabled", ex)
+                return None
+        ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        ctx.load_cert_chain(cert, key)
+        return ctx
 
     async def _broadcast(self):
         """Lähettää tilan 20 kertaa sekunnissa, jos jokin on muuttunut."""
@@ -113,3 +152,13 @@ class WebUI:
                     await ws.send_str(data)
                 except Exception:
                     self.clients.discard(ws)
+
+
+def lan_ip() -> str:
+    """Koneen osoite lähiverkossa (puhelimen osoiteriville)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+            sk.connect(("10.255.255.255", 1))
+            return sk.getsockname()[0]
+    except OSError:
+        return "<this-computer-ip>"

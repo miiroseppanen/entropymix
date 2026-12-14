@@ -63,9 +63,11 @@ class Engine:
         self.mixer_preset: str | None = None
         self.mixer_configured: bool = False
         self.layout_path = scenes_path.parent / "layout.json"
+        self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
+        self.listen = {"x": 0.0, "y": -0.35}   # yleisön keskimääräinen kuuntelupiste
+        self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
         self._load_layout()
         self._layout_save_handle = None
-        self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
         self.master: float = float(bc.get("master_db", 0.0))
         self.xfade: float = 0.5          # 0 = A, 1 = B
         self.xf_curve: str = "smooth"
@@ -206,6 +208,9 @@ class Engine:
             self.booth_hpf = float(data.get("booth_hpf", 0))
             self.mixer_preset = data.get("mixer_preset")
             self.mixer_configured = bool(data.get("mixer_configured", False))
+            self.sub_trim = float(data.get("sub_trim", self.sub_trim))
+            if "listen" in data:
+                self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             log.info("Speaker layout loaded from %s", self.layout_path.name)
         except (FileNotFoundError, KeyError, ValueError, TypeError):
             pass
@@ -237,7 +242,8 @@ class Engine:
             {"speakers": self.speakers, "pan": self.pan, "sub": self.sub_bus or 0,
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
-             "mixer_configured": self.mixer_configured}, indent=2, ensure_ascii=False))
+             "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
+             "listen": self.listen}, indent=2, ensure_ascii=False))
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
@@ -349,6 +355,68 @@ class Engine:
             self.apply_preset(p["layout"], p.get("buses"))
         if self.xair.connected:
             self.configure_mixer()
+
+    # ------------------------------------------------------------- kaiutintesti
+    def test_buses(self) -> list[int]:
+        return self.speaker_buses + [b for b in (self.sub_bus, self.booth_bus) if b]
+
+    def set_test(self, source: int | None, bus: int | None):
+        """Kaiutintesti: valittu lähde soi vain yhdestä lähdöstä, kaikki muut hiljaa.
+        Taso seuraa lähteen faderia. None lopettaa testin."""
+        old = self.test
+        if source is None or bus is None or not self.source(int(source)) or int(bus) not in self.test_buses():
+            self.test = None
+        else:
+            self.test = {"source": int(source), "bus": int(bus)}
+        # normaalitilassa kanava menee myös Mainiin (assign_lr): testin ajaksi pois
+        if not self.main_mode and self.assign_lr:
+            was = self.source(old["source"]) if old else None
+            now = self.source(self.test["source"]) if self.test else None
+            if was is not now:
+                for s, lr in ((was, 1), (now, 0)):
+                    for ch in (s.channels if s else []):
+                        self.xair.send(f"/ch/{ch:02d}/mix/lr", lr)
+        if self.test != old:
+            log.info("Speaker test: %s", self.test or "off")
+            self._kick(*self.sources)
+            self._notify(None, "test", self.test, "ui")
+
+    def set_output_trim(self, bus: int, db: float):
+        db = round(min(6.0, max(-24.0, float(db))), 1)
+        bus = int(bus)
+        if bus == self.sub_bus:
+            self.sub_trim = db
+        elif bus == self.booth_bus:
+            self.booth_db = db
+        else:
+            for sp in self.speakers:
+                if sp["bus"] == bus:
+                    sp["trim"] = db
+            self._kick(*self.sources)                # Main L/R -trimmi on lähetyksissä
+        self._send_master()
+        self._layout_changed()
+
+    def set_listen(self, x: float, y: float):
+        self.listen = {"x": round(spatial.clamp(float(x), -1.2, 1.2), 3),
+                       "y": round(spatial.clamp(float(y), -1.2, 1.2), 3)}
+        self._layout_changed()
+
+    def _targets(self, s: Source) -> list[dict[int, float]]:
+        """Kanavakohtaiset lineaariset vahvistukset jokaiselle lähdölle (kaiuttimet,
+        sub, booth), crossfader mukana. Kaiutintestissä vain testilähtö auki."""
+        if self.test:
+            on = s.id == self.test["source"]
+            return [{b: float(on and b == self.test["bus"]) for b in self.test_buses()}
+                    for _ in s.channels]
+        xg = s.xf_gain
+        out = []
+        for gains in self.source_gains(s):
+            d = {bus: g * xg for bus, g in zip(self.speaker_buses, gains)}
+            for agg in (self.sub_bus, self.booth_bus):   # subi ja booth: summa, seuraa crossfaderia
+                if agg:
+                    d[agg] = xg
+            out.append(d)
+        return out
 
     def set_booth(self, db: float):
         self.booth_db = min(10.0, max(-90.0, float(db)))
@@ -580,8 +648,8 @@ class Engine:
     def _send_master(self):
         for sp in self.speakers:
             db = self.master + float(sp.get("trim", 0.0))
-            if sp["bus"] in (X.MAIN_L, X.MAIN_R):
-                self.xair.send("/lr/mix/fader", X.db_to_fader(db))
+            if sp["bus"] in (X.MAIN_L, X.MAIN_R):    # L/R-trimmit ovat lähetyksissä (_send_spatial_main)
+                self.xair.send("/lr/mix/fader", X.db_to_fader(self.master))
                 continue
             self.xair.send(f"{self.bus_addr(sp['bus'])}/mix/fader", X.db_to_fader(db))
         if self.booth_bus:                            # booth ei seuraa masteria
@@ -679,55 +747,38 @@ class Engine:
             if changed:
                 self.version += 1
 
+    def _put(self, addr: str, val):
+        if self._sent.get(addr) != val:
+            self.xair.send(addr, val)
+            self._sent[addr] = val
+
     def _send_spatial(self, s: Source):
         if self.main_mode:
             return self._send_spatial_main(s)
-        xg = s.xf_gain
-        for ch, gains in zip(s.channels, self.source_gains(s)):
-            for agg in (self.sub_bus, self.booth_bus):   # subi ja booth: summa, seuraa crossfaderia
-                if not agg:
-                    continue
-                addr = f"/ch/{ch:02d}/mix/{agg:02d}/level"
-                val = X.quantize_fader(X.db_to_fader(X.gain_to_db(xg)))
-                if self._sent.get(addr) != val:
-                    self.xair.send(addr, val)
-                    self._sent[addr] = val
-            for bus, g in zip(self.speaker_buses, (g * xg for g in gains)):
-                addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
-                val = X.quantize_fader(X.db_to_fader(X.gain_to_db(g)))
-                if self._sent.get(addr) != val:
-                    self.xair.send(addr, val)
-                    self._sent[addr] = val
+        for ch, tg in zip(s.channels, self._targets(s)):
+            for bus, g in tg.items():
+                self._put(f"/ch/{ch:02d}/mix/{bus:02d}/level",
+                          X.quantize_fader(X.db_to_fader(X.gain_to_db(g))))
 
     def _send_spatial_main(self, s: Source):
         """Main L/R -tila: aux-lähetykset pre-fader (sisältävät lähteen faderin, muten
-        ja crossfaderin), Main-pari kanavan faderilla ja panilla."""
-        lvl = 0.0 if s.mute else 10 ** (s.fader / 20) if s.fader > -89 else 0.0
-        k = lvl * s.xf_gain
-        buses = self.speaker_buses
-
-        def put(addr, val):
-            if self._sent.get(addr) != val:
-                self.xair.send(addr, val)
-                self._sent[addr] = val
-
-        for ch, gains in zip(s.channels, self.source_gains(s)):
+        ja crossfaderin), Main-pari kanavan faderilla ja panilla. L- ja R-kaiuttimen
+        trimmit lasketaan tähän, koska pareilla on vain yksi yhteinen faderi."""
+        k = 0.0 if s.mute else 10 ** (s.fader / 20) if s.fader > -89 else 0.0
+        trim = {sp["bus"]: 10 ** (float(sp.get("trim", 0.0)) / 20) for sp in self.speakers}
+        for ch, tg in zip(s.channels, self._targets(s)):
             gl = gr = 0.0
-            for bus, g in zip(buses, gains):
+            for bus, g in tg.items():
                 if bus == X.MAIN_L:
-                    gl = g * k
+                    gl = g * k * trim[bus]
                 elif bus == X.MAIN_R:
-                    gr = g * k
+                    gr = g * k * trim[bus]
                 else:
-                    put(f"/ch/{ch:02d}/mix/{bus:02d}/level",
-                        X.quantize_fader(X.db_to_fader(X.gain_to_db(g * k))))
+                    self._put(f"/ch/{ch:02d}/mix/{bus:02d}/level",
+                              X.quantize_fader(X.db_to_fader(X.gain_to_db(g * k))))
             f, pan = X.pan_split(gl, gr)
-            put(f"/ch/{ch:02d}/mix/fader", X.quantize_fader(X.db_to_fader(X.gain_to_db(f))))
-            put(f"/ch/{ch:02d}/mix/pan", round(pan, 3))
-            for agg in (self.sub_bus, self.booth_bus):
-                if agg:
-                    put(f"/ch/{ch:02d}/mix/{agg:02d}/level",
-                        X.quantize_fader(X.db_to_fader(X.gain_to_db(k))))
+            self._put(f"/ch/{ch:02d}/mix/fader", X.quantize_fader(X.db_to_fader(X.gain_to_db(f))))
+            self._put(f"/ch/{ch:02d}/mix/pan", round(pan, 3))
 
     # ------------------------------------------------------------- kohtaukset
     def _load_scenes(self) -> dict:
@@ -774,7 +825,8 @@ class Engine:
                 "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"],
                                    "local": bool(v.get("local"))} for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
-                "max_channels": self.max_channels,
+                "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
+                "sub_trim": self.sub_trim,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])
                             for s in self.sources]}
