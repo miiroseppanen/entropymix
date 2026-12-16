@@ -354,7 +354,7 @@ body.xp #xpand{background:var(--acc);color:#111}
 #tap.beat{border-color:var(--acc)}
 .strip.fx .cue,.strip.fx .eqblock,.strip.fx .eqsig{visibility:hidden}
 .strip.fx .num::after{content:" FX";font-size:8px;letter-spacing:.12em}
-.usbb.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.usbb.on{background:var(--sel,var(--acc));color:var(--ink);box-shadow:var(--lit,none)}
 .ctlrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .ctlrow .lbl{min-width:64px}
 .xfside{min-height:44px;padding:0 12px}
@@ -567,6 +567,97 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 .gh .ghbtn{min-height:30px;padding:0 10px;margin-left:12px;font-size:10px;gap:6px;display:inline-flex;align-items:center;background:var(--key)}
 .gh .ghbtn.on{background:var(--acc);color:#111}
 .gh .ghbtn .ic{width:13px;height:13px}
+
+/* ================= unslop pass (2026-12) =================
+   Sentence case and readable sizes instead of tiny tracked caps; orange only for
+   live states (mute, cue, master mute, offline); a selection is a raised key with
+   a lit line along its bottom edge, like the fader caps. Remove this block to revert. */
+:root, body.dark{--sel:#383733;--lit:inset 0 -2px 0 var(--acc)}
+body.light{--sel:#ffffff}
+.lbl,.hint,.small,.gh .t,.gh .sum,.phead .big,.phead .sub,.strip .num,.strip .nm,.knob .kl,#knobov .kl,
+.pop .ph,.pop .row .nm,.muted-badge,#mixstat .pill,#mixstat .who,.scrow .nm,header h1,header h1 small,
+button,select,input[type=text],input[type=number]{text-transform:none;letter-spacing:0}
+.lbl{font-size:11px}
+.hint,.small{font-size:11px;line-height:1.5}
+/* wordmark */
+header{padding:12px 16px;gap:8px}
+header h1{font:600 16px/1 var(--display);letter-spacing:-.005em}
+header h1 small{font:400 12px/1 var(--mono)}
+/* keys */
+button,select,input[type=text],input[type=number]{font:500 12px/1 var(--mono);padding:8px 12px;border-radius:6px}
+select{padding-right:28px}
+.icon{padding:8px}
+.ic{stroke-width:1.5}
+.dot.on{box-shadow:none}
+/* one accent: choices and view toggles are a raised key with a lit bottom edge */
+.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
+.spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,
+button.led.on,#xpand.on,body.xp #xpand,body.xp .chipbtn,.xfside.open,#dtabs button.on{
+  background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
+.tout button.on .lbl{color:var(--dim);opacity:1}
+/* live states keep the full orange */
+button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute{background:var(--acc);color:#111;box-shadow:none}
+.master.muted #masterv{font-weight:600;letter-spacing:0}
+/* layout rhythm on a 4 px grid */
+main{gap:16px;padding:4px 16px 16px}
+.card{border-radius:12px}
+.group{padding:12px 16px 16px}
+.gh{gap:8px;margin:4px 0 12px}
+.gh::before{display:none}
+.gh .t{font:600 13px/1 var(--display);color:var(--ink)}
+.gh .sum{font-size:11px}
+.gh .ghbtn{font-size:12px;min-height:32px;padding:0 12px}
+.phead{gap:12px;padding:16px 16px 8px}
+.phead .big{font:600 20px/1.1 var(--display);letter-spacing:-.005em}
+.phead .sub{font-size:11px;margin-top:4px}
+.tabs button{padding:12px 12px 12px;gap:8px}
+.knobs{gap:8px 4px}
+.knob .kl{font-size:11px}
+.knob.mini .kl,.strip .knob.mini .kl{font-size:10px;letter-spacing:0}
+.knob .kv{font-size:12px}
+#knobov .kl{font-size:12px}
+.chips{gap:4px}
+.chips button{padding:8px 12px;font-size:12px}
+.tout{margin:4px 0}
+.tout .lv{font-size:12px}
+/* strips */
+.strip{padding:12px 8px;gap:8px}
+.strip .hd{gap:4px}
+.strip .num{font:500 11px/1 var(--mono)}
+.strip .nm{font:600 13px/1.1 var(--display)}
+.strips[data-n="1"] .strip .nm,.strips[data-n="2"] .strip .nm{font-size:14px}
+.strip .val,.strip .state{font-size:12px;letter-spacing:0}
+.strip button{font-size:11px}
+.strip .val .eqt{font:600 10px/1 var(--mono);letter-spacing:0;margin-left:4px}
+.muted-badge{font:600 11px/1 var(--mono);padding:4px 8px;border-radius:4px}
+body.xp .strip.muted .state{font-weight:600}
+/* popover, banner, setup status */
+.pop{border-radius:12px;padding:8px}
+.pop .ph{font:500 11px/1 var(--mono);padding:8px 8px}
+.pop .row{border-radius:4px;padding:8px}
+.pop .row .nm{font:500 12px/1 var(--mono)}
+.pop .row .st{font-size:11px}
+.banner{border-radius:12px;padding:12px;font:12px/1.4 var(--mono);letter-spacing:0;gap:12px}
+#mixstat .pill{font:600 11px/1 var(--mono);padding:4px 8px}
+#mixstat .who{font:600 13px/1.2 var(--display)}
+#mixstat .det{font-size:11px;letter-spacing:0}
+.scrow .nm{font:500 13px/1 var(--display)}
+.spkcard{padding:12px;border-radius:12px}
+.mstat{gap:12px}
+#zreset{border-radius:8px}
+@media (max-width:899px), (max-height:500px){
+  header{padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 8px calc(env(safe-area-inset-left) + 12px)}
+  main{gap:8px;padding:0 calc(env(safe-area-inset-right) + 12px) 0 calc(env(safe-area-inset-left) + 12px)}
+  .group{padding:8px 16px 12px}
+  .phead{padding:12px 16px 4px}
+  .phead .big{font-size:17px}
+  .strip{padding:8px 4px}
+  #tabbar button{font-size:11px}
+  .strips:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]) .strip button{font-size:10px;letter-spacing:0}
+  .banner{padding:8px 12px;font-size:11px}
+}
+@media (max-width:899px) and (orientation:portrait){ header h1{font-size:15px;letter-spacing:-.005em} }
+@media (max-width:380px) and (orientation:portrait){ header h1{font-size:14px;letter-spacing:0} }
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -575,7 +666,7 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol></svg>
 <!--icons:end-->
 <header>
-  <h1>Entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
+  <h1>Entropy<span class="h1m">Mix</span><small id="mixmodel">XR18</small></h1>
   <div id="fieldmode" role="group" aria-label="Field size"><button data-fm="fold" aria-label="Hide field"><svg class="ic"><use href="#i-minus"/></svg></button><button data-fm="half" aria-label="Field 50/50"><svg class="ic"><use href="#i-rows-2"/></svg></button><button data-fm="full" aria-label="Field large"><svg class="ic"><use href="#i-square"/></svg></button></div>
   <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
@@ -861,7 +952,7 @@ function drawStage(d){
   ctx.fillStyle=hexA(theme.ink,0.05); ctx.strokeStyle=hexA(theme.ink,editMode?0.5:0.25); ctx.lineWidth=1*d; ctx.setLineDash([4*d,3*d]);
   ctx.beginPath(); if(st.kind==="performer") ctx.arc(x,y,ww/2,0,7); else ctx.roundRect(x-ww/2,y-hh/2,ww,hh,3*d); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle=hexA(theme.ink,0.45); ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.textAlign="center";
-  ctx.fillText({stage:"STAGE",dj:"DJ",performer:"ARTIST"}[st.kind]||"STAGE",x,y+(st.kind==="performer"?ww/2+12*d:3*d));
+  ctx.fillText({stage:"Stage",dj:"DJ",performer:"Artist"}[st.kind]||"Stage",x,y+(st.kind==="performer"?ww/2+12*d:3*d));
 }
 let localStage=null, spkSel=-1;
 // canvas resolution: at most 2× – a 3× phone canvas costs over twice the pixels for no visible gain
@@ -880,16 +971,16 @@ function drawNow(){
   ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
   drawStage(d);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
-  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" M",12*d,20*d);
+  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
   ctx.textAlign="right";
-  if(!S.connected||!wsUp){ ctx.fillStyle=theme.acc; ctx.fillText(wsUp?"MIXER OFFLINE":"NO CONNECTION",w-12*d,20*d); }
+  if(!S.connected||!wsUp){ ctx.fillStyle=theme.acc; ctx.fillText(wsUp?"Mixer offline":"No connection",w-12*d,20*d); }
   else ctx.fillText(S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT",w-12*d,20*d);
   ctx.textAlign="center";
   document.getElementById("algo-cap").textContent=S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT";
   // centre target while dragging a source: drop here = everywhere
   if(dragZone.on){ const zr=EV_ZONE*R; ctx.strokeStyle=dragZone.in?theme.acc:theme.faint; ctx.lineWidth=(dragZone.in?2:1)*d; ctx.setLineDash(dragZone.in?[]:[3*d,4*d]);
     ctx.beginPath(); ctx.arc(cx0,cy0,zr,0,7); ctx.stroke(); ctx.setLineDash([]);
-    if(dragZone.in){ ctx.fillStyle=hexA(theme.acc,0.12); ctx.fill(); } ctx.fillStyle=dragZone.in?theme.acc:theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("EVERYWHERE",cx0,cy0+zr+14*d); }
+    if(dragZone.in){ ctx.fillStyle=hexA(theme.acc,0.12); ctx.fill(); } ctx.fillStyle=dragZone.in?theme.acc:theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("Everywhere",cx0,cy0+zr+14*d); }
   // everywhere sources: one lane each along the rim, drawn in the source's line style
   const evList=S.sources.map((s,i)=>[s,i]).filter(([s])=>(s.ev||0)>0.001);
   evList.forEach(([s,i],k)=>{ const c=col(i), lvl=s.mute?0:dbToPos(s.fader)*(s.xf_gain??1), kind=PATTERNS[i%PATTERNS.length], rr=R-5*d-k*8*d;
@@ -900,7 +991,7 @@ function drawNow(){
     ctx.setLineDash(DASH[kind].map(v=>v*d)); ctx.beginPath(); ctx.arc(cx0,cy0,rr,0,7); ctx.stroke();
     ctx.setLineDash([]); ctx.lineCap="butt"; ctx.globalAlpha=1; });
   const clusterIdx={}; evList.forEach(([s,i],k)=>clusterIdx[i]=k); const nCl=evList.length;
-  if(S.sources.some(s=>(s.ev||0)>0.5) && !dragZone.on){ ctx.fillStyle=theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("EVERYWHERE",cx0,cy0-(nCl>1?42:28)*d); }
+  if(S.sources.some(s=>(s.ev||0)>0.5) && !dragZone.on){ ctx.fillStyle=theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("Everywhere",cx0,cy0-(nCl>1?42:28)*d); }
 
   // speakers: round marker with a notch where it faces, its beam, and a level arc
   const selSrc=S.sources[sel];
@@ -953,7 +1044,7 @@ function drawNow(){
   { const L=localListen||S.listen, [lx,ly]=toPx(L.x,L.y), r=(editMode?9:6)*d;
     ctx.strokeStyle=editMode?theme.acc:theme.faint; ctx.lineWidth=1.5*d;
     ctx.beginPath(); ctx.arc(lx,ly,r,0,7); ctx.moveTo(lx-r-5*d,ly); ctx.lineTo(lx+r+5*d,ly); ctx.moveTo(lx,ly-r-5*d); ctx.lineTo(lx,ly+r+5*d); ctx.stroke();
-    if(editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="center"; ctx.fillText("LISTEN",lx,ly+r+16*d); } }
+    if(editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="center"; ctx.fillText("Listen",lx,ly+r+16*d); } }
 
   // entry points (vanishing points) and animated paths toward them
   const tnow=performance.now()/1000;
@@ -980,8 +1071,8 @@ function drawNow(){
     ctx.fillStyle=c; ctx.beginPath(); ctx.arc(ex,ey,(on?4.5:3.8)*d,0,7); ctx.fill();
     ctx.globalAlpha=1;
   });
-  if(pickEntry && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("TAP TO SET ENTRY POINT",cx0,cy0+R+30*d); }
-  if(drawPath && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("DRAW A PATH WITH ONE FINGER – IT LOOPS",cx0,cy0+R+30*d);
+  if(pickEntry && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("Tap to set entry point",cx0,cy0+R+30*d); }
+  if(drawPath && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("Draw a path with one finger – it loops",cx0,cy0+R+30*d);
     if(pathDraft && pathDraft.length>1){ ctx.save(); ctx.strokeStyle=col(sel); ctx.lineWidth=2.5*d; ctx.lineJoin=ctx.lineCap="round"; ctx.beginPath();
       pathDraft.forEach(([x,y],k)=>{ const [px,py]=toPx(x,y); k?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke(); ctx.restore(); } }
   // rays from the selected source's points to the speakers: thickness and brightness = send level
@@ -1045,7 +1136,7 @@ function drawNow(){
     ctx.fillStyle=lum(c)>0.6?"#111":"#fff"; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText(String(i+1).padStart(2,"0"),kx,ky+3*d);
     ctx.globalAlpha=alpha*pa;
     const ty=cy-Math.max(rad,10*d)-8*d;
-    if(pa>0.5){ ctx.fillStyle=silent?theme.dim:theme.ink; ctx.font=`500 ${9*d}px ${MONO}`; ctx.fillText(s.name.toUpperCase(),cx,ty); }
+    if(pa>0.5){ ctx.fillStyle=silent?theme.dim:theme.ink; ctx.font=`500 ${10.5*d}px ${MONO}`; ctx.fillText(s.name,cx,ty); }
     if(silent && pa>0.5){ ctx.font=`600 ${7.5*d}px ${MONO}`; const tw=ctx.measureText(why).width+8*d, by=cy+Math.max(rad,10*d)+6*d;
       ctx.fillStyle=why==="MUTED"?theme.acc:theme.faint; ctx.beginPath(); ctx.roundRect(cx-tw/2,by,tw,12*d,2*d); ctx.fill();
       ctx.fillStyle=why==="MUTED"?"#111":theme.ink; ctx.fillText(why,cx,by+8.8*d); }
@@ -1062,7 +1153,7 @@ function drawNow(){
     ctx.globalAlpha=on?1:0.8; ctx.strokeStyle=c; ctx.lineWidth=(on?1.4:1.1)*d; ctx.setLineDash([2.5*d,2.5*d]);
     ctx.beginPath(); ctx.arc(ex,ey,er,0,7); ctx.stroke(); ctx.setLineDash([]);
     ctx.font=`600 ${7.5*d}px ${MONO}`; ctx.fillStyle=c; ctx.fillText(String(i+1).padStart(2,"0"),ex,ey-er-5*d);
-    if(on){ ctx.fillStyle=theme.dim; ctx.fillText("ENTRY",ex,ey+er+11*d); }
+    if(on){ ctx.fillStyle=theme.dim; ctx.fillText("Entry",ex,ey+er+11*d); }
     ctx.globalAlpha=1;
   });
   // size handle of the selected source
@@ -1340,9 +1431,9 @@ function renderStrips(){
     setFader(d.querySelector(".vfader"),s.fader,true);
     const eqa=eqActive(s), eqOn=eqa.h||eqa.m||eqa.l, ftag=eqa.f?(s.filter<0?"LP":"HP"):"";
     const tags=[eqOn?"EQ":"",ftag].filter(Boolean);
-    d.querySelector(".val").innerHTML=s.mute?"MUTED":fmtDb(s.fader)+(tags.length?` <b class="eqt">${tags.join("·")}</b>`:"");
+    d.querySelector(".val").innerHTML=s.mute?"Muted":fmtDb(s.fader)+(tags.length?` <b class="eqt">${tags.join("·")}</b>`:"");
     d.classList.toggle("eqon",tags.length>0);
-    d.querySelector(".state").textContent=s.mute?"MUTED":(tags.length?tags.join(" · "):"FLAT");
+    d.querySelector(".state").textContent=s.mute?"Muted":(tags.length?tags.join(" · "):"Flat");
     d.querySelector(".mute").classList.toggle("on",s.mute);
     d.querySelector(".cue").classList.toggle("on",s.cue);
     const a=eqActive(s), bars=d.querySelectorAll(".eqsig i");
@@ -1371,7 +1462,7 @@ document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body
 const f2=v=>v.toFixed(2), fdb=v=>(v>0?"+":"")+v.toFixed(1);
 const KNOBS={
   space:[["width","L–R",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Blur",0,1,0,f2,false],["glide","Glide",0,120,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v<60?v.toFixed(0)+" s":Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0")+" min",false,0.1,3]],
-  motion:[["motion_speed","Rate",0,0.2,0.01,v=>v<0.0005?"STOP":1/v>=90?(1/v/60).toFixed(1)+" min":(1/v).toFixed(0)+" s",false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
+  motion:[["motion_speed","Rate",0,0.2,0.01,v=>v<0.0005?"Stop":1/v>=90?(1/v/60).toFixed(1)+" min":(1/v).toFixed(0)+" s",false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
   entry:[["bloom","Bloom",0,1,0.6,f2,false]],
   fx:[1,2,3,4].map(k=>["fx"+k,"FX "+k,-60,10,-90,v=>v<=-59.5?"OFF":fdb(v),false,0.5]),
   channel:[["filter","Filter",-1,1,0,v=>Math.abs(v)<0.02?"OFF":(v<0?"LP ":"HP ")+Math.abs(v).toFixed(2),true],
@@ -1478,7 +1569,7 @@ function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S)
     html=`<div class="spkcard"><div class="gh"><span class="t">${sp.name.replace(/</g,"")} · ${busName(sp.bus)}</span><span class="r lbl">${(sp.x*mpu()).toFixed(1)} m, ${(sp.y*mpu()).toFixed(1)} m</span></div>
       <div class="sprow"><span class="lbl">Beam</span><span class="chips">${[60,80,90,100,120,0].map(v=>`<button data-beam="${v}" class="${b===v?"on":""}">${v?v+"°":"Omni"}</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">Aim</span><span class="chips"><button data-aim="auto" class="${sp.aim==null?"on":""}">At centre</button></span><span class="lbl" style="margin-left:auto">${b?brg+"°":"–"}</span></div>
-      <div class="small">To LISTEN ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. Beam and aim are drawn on the field; they don't change the panning yet.</div></div>`; }
+      <div class="small">To Listen ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. Beam and aim are drawn on the field; they don't change the panning yet.</div></div>`; }
   if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html;
     el.querySelectorAll("[data-beam]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,beam:+x.dataset.beam}));
     el.querySelectorAll("[data-aim]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,aim:"auto"})); } }
@@ -1575,7 +1666,7 @@ function buildSpeakerPanel(){
     const k=+row.dataset.k, sp=S.speakers[k];
     row.querySelector("select").value=sp.bus;
     row.querySelector("select").onchange=e=>send({type:"speaker_edit",idx:k,bus:+e.target.value});
-    row.querySelector("input").onchange=e=>send({type:"speaker_edit",idx:k,name:e.target.value.toUpperCase()});
+    row.querySelector("input").onchange=e=>send({type:"speaker_edit",idx:k,name:e.target.value});
     row.querySelector(".evb").onclick=()=>send({type:"speaker_edit",idx:k,ev:sp.ev===false});
     row.querySelector(".rm").onclick=()=>{ if(confirm(`Remove ${sp.name}?`)) send({type:"speaker_remove",idx:k}); };
   });
@@ -1603,7 +1694,7 @@ function buildSpeakerPanel(){
     const k=+row.dataset.k, sv=S.sources[k], sl=row.querySelector("select");
     if(sl){ sl.value=sv.channels.join(",");
       sl.onchange=e=>send({type:"source_edit",idx:k,channels:e.target.value.split(",").map(Number)}); }
-    row.querySelector("input").onchange=e=>send({type:"source_edit",idx:k,name:e.target.value.toUpperCase()});
+    row.querySelector("input").onchange=e=>send({type:"source_edit",idx:k,name:e.target.value});
     const ub=row.querySelector(".usbb"); if(ub) ub.onclick=()=>send({type:"usb",idx:k,value:!S.sources[k].usb});
     row.querySelector(".rm").onclick=()=>{ if(confirm(`Remove ${sv.name}?`)) send({type:"source_remove",idx:k}); };
   });
@@ -1644,7 +1735,7 @@ function renderTest(box){
   box.querySelector("#tapply").disabled=measuring||!testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
   const st=box.querySelector("#tmstat");
   if(!measuring && !st.dataset.msg) st.innerHTML=window.isSecureContext
-    ?"Stand at the LISTEN point (drag it on the field), phone at ear height, mic towards the stage. Each output gets noise for ~4 s."
+    ?"Stand at the Listen point (drag it on the field), phone at ear height, mic towards the stage. Each output gets noise for ~4 s."
     :`The phone mic needs https: open <b>https://${location.hostname}:8443</b> and accept the certificate warning once.`;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1842,7 +1933,7 @@ function renderScenesView(){
         <div class="hfader big" id="master2"><div class="cap"></div></div></div>
       <div class="group"><div class="gh"><span class="t">Scenes</span><span class="r lbl">recall keeps fader levels</span></div>
         <div id="sclist"></div>
-        <div class="scrow" style="grid-template-columns:1fr auto"><input type="text" id="scname" placeholder="NEW SCENE" maxlength="32"><button id="scstore">Store</button></div></div>
+        <div class="scrow" style="grid-template-columns:1fr auto"><input type="text" id="scname" placeholder="New scene" maxlength="32"><button id="scstore">Store</button></div></div>
       <div class="group"><div class="gh"><span class="t">System</span></div>
         <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl" id="sysconn"></span><button id="theme2">${ic("contrast")}Theme</button></div></div>`;
     makeFader(box.querySelector("#master2"),false,db=>{ box.querySelector("#m2v").textContent=fmtDb(db); send({type:"master",value:db}); });
@@ -1852,7 +1943,7 @@ function renderScenesView(){
   const sig=S.scenes.join("|");
   if(sig!==scenesSig){ scenesSig=sig;
     const list=box.querySelector("#sclist");
-    list.innerHTML=S.scenes.length?S.scenes.map((n,i)=>`<div class="scrow"><span class="nm">${n.replace(/</g,"&lt;")}</span><button data-r="${i}">${ic("folder-open")}Recall</button><button class="icon" data-d="${i}">${ic("x")}</button></div>`).join(""):'<div class="small">No scenes yet – store one below.</div>';
+    list.innerHTML=S.scenes.length?S.scenes.map((n,i)=>`<div class="scrow"><span class="nm">${n.replace(/</g,"&lt;")}</span><button data-r="${i}">${ic("folder-open")}Recall</button><button class="icon" data-d="${i}">${ic("x")}</button></div>`).join(""):'<div class="small">No scenes yet – store one below</div>';
     list.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>send({type:"scene_load",name:S.scenes[+b.dataset.r],levels:false}));
     list.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ const n=S.scenes[+b.dataset.d]; if(confirm("Delete "+n+"?")) send({type:"scene_delete",name:n}); });
   }
@@ -1905,7 +1996,7 @@ function render(){
     :S.mixer_preset
     ?"XR18 found. Apply the “"+((S.mixer_presets.find(p=>p.id===S.mixer_preset)||{}).label||"")+"” routing to the mixer?"
     :"XR18 found. Pick a speaker preset in Setup to configure the mixer.";
-  setFader(master,S.master,false); masterv.textContent=S.master_mute?"MUTE":fmtDb(S.master);
+  setFader(master,S.master,false); masterv.textContent=S.master_mute?"Mute":fmtDb(S.master);
   const mw=document.querySelector("header .master"); mw.classList.toggle("muted",!!S.master_mute);
   document.querySelector("#mmute use").setAttribute("href",S.master_mute?"#i-volume-x":"#i-volume-2");
   const names=S.scenes.join("|");
@@ -1913,7 +2004,7 @@ function render(){
     scenesSel.innerHTML='<option value="">Scenes</option>'+S.scenes.map(n=>`<option>${n.replace(/</g,"&lt;")}</option>`).join(""); scenesSel.value=cur; }
   if(sel>=S.sources.length) sel=0;
   document.getElementById("hint").textContent=editMode
-    ?(S.test?"Speaker test · tap a speaker to move the noise · drag LISTEN to the audience spot":"Setup · drag speakers and the LISTEN point on the field · Speaker test on the right")
+    ?(S.test?"Speaker test · tap a speaker to move the noise · drag Listen to the audience spot":"Setup · drag speakers and the Listen point on the field · Speaker test on the right")
     :pickEntry?"Tap the field to set the entry point":"Drag a source · drag ■ on the ball edge = size & rotation · double-tap = centre · ◇ = entry point";
   renderStrips(); renderXF(); editMode?renderSpeakerPanel():renderSourcePanel();
   if(isCompact() ? view==="scenes" : deskView==="scenes") renderScenesView();
