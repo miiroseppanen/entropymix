@@ -710,3 +710,24 @@ def test_stereo_test_preset(tmp_path):
     e.set_param(0, "x", -0.7); e.set_param(0, "y", 0.5)
     gl, gr = e.source_gains(e.sources[0])[0]
     assert gl > 0.9 and gr < 0.3
+
+
+def test_setup_export_import(tmp_path):
+    from entropymix.engine import Engine
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    a = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "a" / "scenes.json")
+    a.xair.send = lambda *x: None
+    a.apply_mixer_preset("stereo_test")
+    a.edit_source(0, name="Deck 1"); a.set_usb(0, True); a.add_source(); a.add_fx()
+    a.set_param(0, "x", -0.5); a.learn("dry"); a.controller_button(6, 0x58); a.save_scene("intro")
+    data = a.export_setup()
+    assert "mixer_ip" not in data["layout"]
+    b = Engine({"source": [{"name": "X", "channels": [9, 10]}]}, tmp_path / "b" / "scenes.json")
+    sent = []
+    b.xair.send = lambda addr, *v: sent.append((addr, v))
+    assert not b.import_setup({"nope": 1})
+    assert b.import_setup(data)
+    assert b.main_mode and [s.name for s in b.sources] == ["Deck 1", "Input 2", "FX 1"]
+    assert b.sources[0].usb and b.sources[2].kind == "fx" and b.sources[0].x == -0.5
+    assert b.controls == {"dry": [6, 0x58]} and "intro" in b.scenes
+    assert ("/ch/09/mix/01/level", (0.0,)) in sent or any(a.startswith("/ch/09/") for a, _ in sent)

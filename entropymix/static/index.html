@@ -1524,6 +1524,10 @@ function buildSpeakerPanel(){
       <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim);display:inline-flex;gap:5px;align-items:center">${ic("download")}.scn</a></div>
       <div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>`:S.can_configure?`<div class="mstat"><button id="mconf" style="flex:1">Configure ${S.mixer}</button></div><div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>
       <div class="small">${S.mixer==="WING"?"Configure sets the speaker sends to post-fader and on, names and unmutes the buses. Route buses 1–"+S.max_buses+" to outputs on the WING.":"Configure sets the speaker aux sends to post-fader and unmuted, names and unmutes the auxes. Patch the auxes to outputs in the Ui's own settings."}</div>`:`<div class="small">Automatic routing setup is not available for ${S.mixer}. Set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
+    <div class="group"><div class="gh"><span class="t">Setup file</span><span class="r lbl">speakers · inputs · settings · scenes</span></div>
+      <div style="display:flex;gap:6px"><a href="/setup.json" download class="btnlink" style="flex:1"><button style="width:100%">${ic("download")}Export</button></a>
+        <button id="simport" style="flex:1">${ic("folder-open")}Import</button><input type="file" id="sfile" accept=".json,application/json" hidden></div>
+      <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
     <div class="group"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
       <div class="stepper"><button id="srcminus" ${nIn()<=1?"disabled":""}>${ic("minus")}</button><b>${nIn()}</b><span class="lbl">inputs</span><button id="srcplus" ${nIn()>=S.max_sources?"disabled":""}>${ic("plus")}</button>
         <span class="grow"></span><span class="chips"><button data-q="2">2</button><button data-q="4">4</button><button data-q="6">6</button></span></div>
@@ -1579,6 +1583,13 @@ function buildSpeakerPanel(){
   box.querySelectorAll("[data-mp]").forEach(b=>b.onclick=()=>{ if(b.dataset.mp===S.mixer_preset || confirm("Switch to “"+b.textContent+"”? This replaces the speaker layout"+(S.connected?" and sets up the XR18 routing.":"."))) send({type:"mixer_preset",name:b.dataset.mp}); });
   const mc=box.querySelector("#mconf"); if(mc) mc.onclick=()=>send({type:"mixer_configure"});
   { const rs=box.querySelector("#mresend"); if(rs) rs.onclick=()=>send({type:"mixer_resend"}); }
+  { const fi=box.querySelector("#sfile"), bi=box.querySelector("#simport");
+    if(bi) bi.onclick=()=>fi.click();
+    if(fi) fi.onchange=async()=>{ const f=fi.files[0]; if(!f) return;
+      try{ const data=JSON.parse(await f.text());
+        if(!data.entropymix_setup){ alert("Not an EntropyMix setup file."); return; }
+        if(confirm(`Load “${f.name}”? It replaces the speakers, inputs and settings${S.connected?" and configures the mixer":""}.`)) send({type:"setup_import",data});
+      }catch(e){ alert("Could not read the file: "+e.message); } fi.value=""; }; }
   { const sr=box.querySelector("#mixsearch"); if(sr) sr.onclick=()=>send({type:"mixer_search"}); }
   const kb=box.querySelector("#k-booth"); if(kb){ knobEls.booth={}; const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); knobEls.booth.booth=k; }
   box.querySelector("#srcplus").onclick=()=>send({type:"source_add",stereo:true});

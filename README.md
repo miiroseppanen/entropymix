@@ -250,6 +250,15 @@ decks (e.g. after a restart), tap the right ones in **Setup → Controller**. De
 bypass Mixxx's own channel faders and crossfader; its EQ and filters still work.
 Turn it off with `[ddj] enabled = false`.
 
+## Setup files
+**Setup → Setup file → Export** saves the whole rig as one JSON file: speakers and mixer
+preset, inputs (USB, FX returns), every source's settings, master, crossfader, tempo,
+learned controller buttons and scenes. **Import** loads one and, when the mixer is
+connected, configures it at once – no clicking through Setup at a new place. The mixer's
+network address is not in the file. `setups/desk-test.json` is a ready desk rig:
+monitors on the XR18 phones output (Main L/R), Mixxx decks 1–4 on USB 1–8 and a
+moving reverb on FX 1.
+
 ## Dry, tap tempo and drawn paths
 
 - **Dry** (next to the crossfader): one touch for a break or a drop. Motion holds where

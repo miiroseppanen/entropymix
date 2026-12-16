@@ -411,13 +411,74 @@ class Engine:
             self._layout_save_handle = loop.call_later(1.0, self._save_layout)
 
     def _save_layout(self):
-        write_json(self.layout_path,
-            {"speakers": self.speakers, "pan": self.pan, "sub": self.sub_bus or 0,
+        write_json(self.layout_path, self._layout_data())
+
+    def _layout_data(self) -> dict:
+        return ({"speakers": self.speakers, "pan": self.pan, "sub": self.sub_bus or 0,
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
              "listen": self.listen, "size_m": self.size_m, "stage": self.stage,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
+
+    # ------------------------------------------------------------- setup file
+    SETUP_VERSION = 1
+
+    def export_setup(self) -> dict:
+        """Everything that makes a rig: speakers, mixer preset, inputs (USB, FX returns),
+        source settings, master/crossfader/tempo, learned buttons and scenes. Not the
+        mixer's address, which belongs to the venue's network."""
+        lay = self._layout_data()
+        lay.pop("mixer_ip", None)
+        lay["mixer_configured"] = False
+        return {"entropymix_setup": self.SETUP_VERSION, "mixer": self.profile["name"],
+                "layout": lay,
+                "inputs": {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp,
+                                        **({"kind": "fx"} if s.kind == "fx" else {}),
+                                        **({"usb": True} if s.usb else {})} for s in self.sources]},
+                "live": self._live_data(), "scenes": self.scenes}
+
+    def import_setup(self, data: dict, configure: bool = True) -> bool:
+        """Load a setup file (export_setup). The old sources' sends are silenced first;
+        then, if the mixer is connected, it is configured for the new rig at once."""
+        if not isinstance(data, dict) or "entropymix_setup" not in data:
+            log.warning("Not an EntropyMix setup file")
+            return False
+        for s in self.sources:                       # nothing of the old rig keeps playing
+            self._silence_channels(s.channels, s.kind)
+        lay = dict(data.get("layout") or {})
+        lay.pop("mixer_ip", None)                    # keep talking to the mixer we have now
+        lay.setdefault("speakers", self.speakers)
+        write_json(self.layout_path, lay)
+        if data.get("inputs"):
+            write_json(self.setup_path, data["inputs"])
+        if data.get("live"):
+            write_json(self.live_path, data["live"])
+        if isinstance(data.get("scenes"), dict):
+            self.scenes.update(data["scenes"])
+            write_json(self.scenes_path, self.scenes)
+        self._load_layout()
+        outs = self.all_outputs()
+        if self.sub_bus and self.sub_bus not in outs:
+            self.sub_bus = None
+        if self.booth_bus and self.booth_bus not in outs:
+            self.booth_bus = None
+        self._load_inputs()
+        self._load_live()
+        self.mixer_configured = False
+        self._sent.clear()
+        for s in self.sources:
+            s.tick(0)
+        self._inputs_changed()
+        self._layout_changed()
+        if self.xair.connected:
+            if configure and (self.profile["name"] == "XR18" or hasattr(self.xair, "configure")):
+                self.configure_mixer()
+            else:
+                self.resend_all()
+        log.info("Setup imported: %d speakers, %d sources", len(self.speakers), len(self.sources))
+        self._notify(None, "scenes", list(self.scenes), "ui")
+        return True
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}

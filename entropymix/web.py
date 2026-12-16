@@ -32,6 +32,7 @@ class WebUI:
         self.app.router.add_get("/", self.index)
         self.app.router.add_get("/ws", self.ws)
         self.app.router.add_get("/preset.scn", self.scn)
+        self.app.router.add_get("/setup.json", self.setup_json)
         self.app.router.add_static("/fonts/", STATIC / "fonts")
         self.app.router.add_static("/icons/", STATIC / "icons")
         self.app.router.add_get("/manifest.webmanifest", self.manifest)
@@ -53,6 +54,14 @@ class WebUI:
         name = (self.engine.mixer_preset or "quad_sub")
         return web.Response(text=self.engine.preset_scn(), content_type="text/plain",
                             headers={"Content-Disposition": f'attachment; filename="entropymix-{name}.scn"'})
+
+    async def setup_json(self, request):
+        """The whole rig as one file (Setup → Export); Import sends it back over the socket."""
+        if not self._authorized(request):
+            return web.Response(status=403, text="PIN needed")
+        return web.Response(text=json.dumps(self.engine.export_setup(), indent=2, ensure_ascii=False),
+                            content_type="application/json",
+                            headers={"Content-Disposition": 'attachment; filename="entropymix-setup.json"'})
 
     def _authorized(self, request) -> bool:
         """No PIN set = open (as before). With [web] pin, the control connection needs it."""
@@ -142,6 +151,8 @@ class WebUI:
             e.set_listen(m["x"], m["y"])
         elif t == "scene_delete":
             e.delete_scene(m.get("name", ""))
+        elif t == "setup_import":
+            e.import_setup(m.get("data"), bool(m.get("configure", True)))
         elif t == "dry":
             e.set_dry(m.get("value"))
         elif t == "bpm":

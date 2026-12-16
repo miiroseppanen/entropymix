@@ -1,0 +1,283 @@
+{
+  "entropymix_setup": 1,
+  "mixer": "XR18",
+  "layout": {
+    "speakers": [
+      {
+        "name": "L",
+        "bus": 101,
+        "x": -0.7,
+        "y": 0.5
+      },
+      {
+        "name": "R",
+        "bus": 102,
+        "x": 0.7,
+        "y": 0.5
+      }
+    ],
+    "pan": {
+      "algo": "dbap",
+      "rolloff": 6.0,
+      "blur": 0.2,
+      "ev_stereo": "side"
+    },
+    "sub": 0,
+    "booth": 0,
+    "booth_db": -6.0,
+    "booth_hpf": 0.0,
+    "assign_lr": false,
+    "mixer_preset": "stereo_test",
+    "mixer_configured": false,
+    "sub_trim": 0.0,
+    "listen": {
+      "x": 0.0,
+      "y": -0.35
+    },
+    "size_m": 24.0,
+    "stage": null,
+    "controls": {}
+  },
+  "inputs": {
+    "sources": [
+      {
+        "name": "Deck 1",
+        "channels": [
+          1,
+          2
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Deck 2",
+        "channels": [
+          3,
+          4
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Deck 3",
+        "channels": [
+          5,
+          6
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Deck 4",
+        "channels": [
+          7,
+          8
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Reverb",
+        "channels": [
+          1
+        ],
+        "headamp": false,
+        "kind": "fx"
+      }
+    ]
+  },
+  "live": {
+    "master": 0.0,
+    "xfade": 0.5,
+    "xf_curve": "smooth",
+    "bpm": 120.0,
+    "sources": [
+      {
+        "name": "Deck 1",
+        "x": -0.6,
+        "y": 0.5,
+        "width": 0.5,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "a",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "channels": [
+          1,
+          2
+        ],
+        "owned": []
+      },
+      {
+        "name": "Deck 2",
+        "x": 0.6,
+        "y": 0.5,
+        "width": 0.5,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "b",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "channels": [
+          3,
+          4
+        ],
+        "owned": []
+      },
+      {
+        "name": "Deck 3",
+        "x": -0.4,
+        "y": -0.3,
+        "width": 0.5,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "a",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "channels": [
+          5,
+          6
+        ],
+        "owned": []
+      },
+      {
+        "name": "Deck 4",
+        "x": 0.4,
+        "y": -0.3,
+        "width": 0.5,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "b",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "channels": [
+          7,
+          8
+        ],
+        "owned": []
+      },
+      {
+        "name": "Reverb",
+        "x": 0.0,
+        "y": -0.5,
+        "width": 0.5,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": 0.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "orbit",
+        "motion_speed": 0.05,
+        "motion_size": 0.7,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "thru",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "channels": [
+          1
+        ],
+        "owned": []
+      }
+    ]
+  },
+  "scenes": {},
+  "about": "Desk test: monitors on the XR18 phones out (= Main L/R). Mixxx 4 decks on USB 1-8, DDJ-SB faders, FX 1 return as a moving reverb. Cue in Mixxx, not EntropyMix."
+}
