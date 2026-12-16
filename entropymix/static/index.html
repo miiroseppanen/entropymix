@@ -357,6 +357,9 @@ body.xp #xpand{background:var(--acc);color:#111}
 .usbb.on{background:var(--sel,var(--acc));color:var(--ink);box-shadow:var(--lit,none)}
 .ctlrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .ctlrow .lbl{min-width:64px}
+.ddjmap{margin:10px 0 4px}
+.ddjmap svg{width:100%;height:auto;display:block}
+.ddjmap .off{opacity:.45}
 .xfside{min-height:44px;padding:0 12px}
 /* tabs: pattern swatch, accent marker */
 .tabs button .sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--c);background:var(--pat) center/8px;box-sizing:border-box}
@@ -1629,6 +1632,7 @@ function buildSpeakerPanel(){
       <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
     <div class="group"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
       <div class="ctlrow"><span class="lbl">DDJ-SB</span><span class="chips" id="ddjL">${[1,3].map(n=>`<button data-side="0" data-deck="${n}">Deck ${n}</button>`).join("")}</span><span class="chips" id="ddjR">${[2,4].map(n=>`<button data-side="1" data-deck="${n}">Deck ${n}</button>`).join("")}</span></div>
+      <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive EntropyMix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks than these, tap the right ones here.</div>
       ${["dry","tap"].map(n=>`<div class="ctlrow"><span class="lbl">${n==="dry"?"Dry":"Tap tempo"}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
       <div class="small">Learn, then press any controller button. Mixxx reacts to it too, so pick one you don't need there.</div></div>
@@ -1786,6 +1790,45 @@ const busWord=()=>S&&(S.mixer==="WING"||S.mixer==="X32")?"BUS ":"AUX ";   // wha
 function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":busWord()+b; }
 function busShort(b){ return b===101?"L":b===102?"R":String(b); }
 // Kanavavalinta: stereoparit ja monokanavat, joita muut lähteet eivät käytä
+// DDJ-SB as a line drawing: what EntropyMix uses is drawn in colour and labelled
+// (a schematic of the layout, not to scale). Fader colours = the source each deck plays.
+function ddjSVG(dj){
+  const ink=theme.ink, dim=theme.dim, faint=theme.faint||theme.line, acc=theme.acc, decks=dj?dj.decks:[1,2];
+  const ins=S.sources.map((s,i)=>[s,i]).filter(([s])=>s.kind!=="fx"), srcOf=n=>ins[n-1];
+  const T=(x,y,s,o={})=>`<text x="${x}" y="${y}" fill="${o.c||ink}" font-size="${o.fs||10}" text-anchor="${o.a||"middle"}" font-family="Inter,system-ui,sans-serif" font-weight="${o.w||500}">${s}</text>`;
+  const R=(x,y,w,h,c,o={})=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.rx??3}" fill="${o.f||"none"}" stroke="${c}" stroke-width="${o.sw||1.4}"/>`;
+  const C=(x,y,r,c,o={})=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${o.f||"none"}" stroke="${c}" stroke-width="${o.sw||1.4}"/>`;
+  let g=R(4,4,592,292,dim,{rx:14});
+  [0,1].forEach(side=>{
+    const m=x=>side?600-x:x, d=decks[side], so=srcOf(d), sc=so?col(so[1]):acc, nm=so?so[0].name.replace(/</g,""):"no source";
+    // FX unit: knob + three buttons (top outer corner)
+    g+=C(m(34),42,13,acc,{sw:2})+T(m(34),70,"Rate",{c:acc,fs:9})+T(m(34),80,"⇧ FX send",{c:dim,fs:8});
+    const bx0=side?600-62-34-80:62;                         // FX 1-3 run left to right on both units
+    ["Orbit","Drift","Spin"].forEach((l,k)=>{ const x=bx0+k*40; g+=R(x,32,34,18,acc,{sw:1.8})+T(x+17,44,l,{c:acc,fs:8.5,w:600}); });
+    g+=T(bx0+57,62,"⇧ Path · Swing · Everywhere",{c:dim,fs:8});
+    // jog wheel, performance pads, play/cue: Mixxx's, drawn faint
+    g+=C(m(118),150,54,faint)+C(m(118),150,18,faint);
+    for(let k=0;k<4;k++) g+=R(m(70+k*25)-(side?20:0),222,20,14,faint);
+    g+=R(m(22)-(side?24:0),248,24,14,faint)+R(m(52)-(side?24:0),248,24,14,faint);
+    // SHIFT and KEY LOCK (deck switch), tempo slider
+    { const sx=side?600-22-32:22; g+=R(sx,270,32,16,acc,{sw:1.8})+T(sx+16,281,"SHIFT",{c:acc,fs:8,w:600}); }
+    g+=R(m(196)-(side?26:0),40,26,14,acc,{sw:1.8})+T(m(209)-(side?0:0),51,"KEY",{c:acc,fs:7.5,w:600});
+    g+=T(m(209),66,"⇧ deck",{c:dim,fs:8});
+    g+=`<line x1="${m(209)}" y1="${84}" x2="${m(209)}" y2="${210}" stroke="${faint}" stroke-width="3" stroke-linecap="round"/>`;
+    // deck badge
+    g+=T(m(118),148,"Deck "+d,{c:sc,fs:14,w:700})+(nm!=="Deck "+d?T(m(118),164,nm,{c:dim,fs:9}):"");
+    if(dj && !dj.picked[side]) g+=T(m(118),178,"fader picks up",{c:acc,fs:8});
+    // mixer: EQ knobs (Mixxx), channel fader (EntropyMix)
+    const fx=side?338:262;
+    [60,86,112,138].forEach(y=>g+=C(fx,y,8,faint));
+    g+=R(fx-9,154,18,12,faint);
+    g+=`<line x1="${fx}" y1="182" x2="${fx}" y2="250" stroke="${sc}" stroke-width="4" stroke-linecap="round"/>`+R(fx-9,204,18,9,sc,{f:sc,rx:2});
+    g+=T(fx,174,"Level",{c:sc,fs:8.5,w:600});
+  });
+  g+=C(300,40,10,faint)+T(300,128,"EQ · filter · cue: Mixxx",{c:dim,fs:8});
+  g+=`<line x1="272" y1="276" x2="328" y2="276" stroke="${acc}" stroke-width="4" stroke-linecap="round"/>`+R(294,270,12,12,acc,{f:acc,rx:2})+T(300,266,"Crossfader",{c:acc,fs:8.5,w:600});
+  return `<svg viewBox="0 0 600 300" role="img" aria-label="DDJ-SB controls used by EntropyMix"${dj&&dj.connected?"":' class="off"'}>${g}</svg>`;
+}
 function nIn(){ return S.sources.filter(s=>s.kind!=="fx").length; }
 function chanOptions(s,k){
   const used=new Set(); S.sources.forEach((o,j)=>{ if(j!==k && o.kind!=="fx") o.channels.forEach(c=>used.add(c)); });
@@ -1803,6 +1846,7 @@ function renderSpeakerPanel(){
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
     if(st) st.textContent=!dj?"off in config.toml":dj.missing?"needs python-rtmidi":dj.connected?"connected":"not connected";
+    { const mp=box.querySelector("#ddjmap"), html=ddjSVG(dj); if(mp && mp.dataset.h!==html){ mp.innerHTML=html; mp.dataset.h=html; } }
     box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
       b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
     box.querySelectorAll("[data-learn]").forEach(b=>{ const n=b.dataset.learn, c=(S.controls||{})[n];
