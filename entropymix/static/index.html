@@ -682,7 +682,7 @@ body.xp .strip.muted .state{font-weight:600}
 </header>
 <main>
   <section class="left">
-    <div class="fcap lbl"><span><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
+    <div class="fcap lbl"><span id="frontcap"><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
     <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field"></canvas><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
     <div id="mixwrap"><div class="strips" id="strips"></div>
       <div class="striphead">
@@ -828,13 +828,21 @@ function alignMaster(){ const m=document.querySelector("header .master");
 addEventListener("resize",()=>requestAnimationFrame(alignMaster)); { const ro=new ResizeObserver(()=>alignMaster()); ro.observe(document.querySelector(".fieldwrap .card")); ro.observe(document.getElementById("mixwrap")); }
 // zoom: z = magnification, tx/ty = pan as a fraction of the canvas width
 const zoom={z:1,tx:0,ty:0};
-function toPx(x,y){ const w=cv.width, m=w*PAD, s=(w-2*m)/2, c=w/2;
+// View from: "audience" has the front (stage) at the top; "dj" turns the field 180° for someone
+// standing at the front facing the room. Display only, per device: the mix itself does not change.
+let viewDJ=false; try{ viewDJ=localStorage.getItem("em-view")==="dj"; }catch(e){}
+const VF=()=>viewDJ?-1:1, VOFF=()=>viewDJ?Math.PI:0;
+function setView(dj){ viewDJ=!!dj; try{ localStorage.setItem("em-view",viewDJ?"dj":"audience"); }catch(e){} frontCap(); draw(); renderSpace(); }
+function frontCap(){ const el=document.getElementById("frontcap"); if(el) el.innerHTML=`<svg class="ic"><use href="#i-chevron-${viewDJ?"down":"up"}"/></svg> Front`; }
+frontCap();
+function toPx(x,y){ const w=cv.width, m=w*PAD, s=(w-2*m)/2, c=w/2; x*=VF(); y*=VF();
   return [c+(m+(x+1)*s-c)*zoom.z+zoom.tx*w, c+(m+(1-y)*s-c)*zoom.z+zoom.ty*w]; }
 function scale(){ const w=cv.width; return (w-2*w*PAD)/2*zoom.z; }
 function fromPx(px,py,disk){ const w=cv.width, m=w*PAD, s=(w-2*m)/2, c=w/2;
   px=(px-zoom.tx*w-c)/zoom.z+c; py=(py-zoom.ty*w-c)/zoom.z+c;
   let x=(px-m)/s-1, y=1-(py-m)/s;
   if(disk){ const r=Math.hypot(x,y); if(r>1){ x/=r; y/=r; } }
+  x*=VF(); y*=VF();
   return [Math.max(-1,Math.min(1,x)), Math.max(-1,Math.min(1,y))]; }
 
 const gcv=document.createElement("canvas"), gctx=gcv.getContext("2d");
@@ -902,7 +910,7 @@ function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
     ctx.strokeStyle=hexA(c,em?1:0.85); ctx.lineWidth=(em?2.2:1.6)*d; ctx.setLineDash([5*d,4*d]); ctx.stroke(); ctx.setLineDash([]);
     for(let k=1;k<=8;k++){ const t=k*0.5, a=(1-k/9)*(em?0.9:0.6);
       let x,y;
-      if(s.motion==="spin"){ const rr=Math.max(rad,14*d)+8*d, ang=(s.eff_rot??s.rotation)-360*rate*t, A=ang*Math.PI/180; x=cx+rr*Math.cos(A); y=cy+rr*Math.sin(A); }
+      if(s.motion==="spin"){ const rr=Math.max(rad,14*d)+8*d, ang=(s.eff_rot??s.rotation)-360*rate*t, A=ang*Math.PI/180+VOFF(); x=cx+rr*Math.cos(A); y=cy+rr*Math.sin(A); }
       else [x,y]=toPx(...motionAt(s,ph-rate*t));
       ctx.fillStyle=hexA(c,a); ctx.strokeStyle=hexA(theme.bg,a*0.8); ctx.lineWidth=1.5*d; ctx.beginPath(); ctx.arc(x,y,(4-k*0.3)*d,0,7); ctx.fill(); ctx.stroke(); }
   }
@@ -916,11 +924,11 @@ function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
     const top=P.reduce((a,p)=>p[1]<a[1]?p:a);
     ctx.fillStyle=hexA(c,0.45); ctx.font=`600 ${8*d}px "Inter Variable",Inter,system-ui,sans-serif`; ctx.textAlign="center"; ctx.fillText("−40 dB",top[0],top[1]-rr-4*d); }
   // knob emphasis
-  if((hot("rotation")||hot("width")) && s.channels.length===2){ const A=(s.eff_rot??s.rotation)*Math.PI/180, r=Math.max(rad,16*d);
+  if((hot("rotation")||hot("width")) && s.channels.length===2){ const A=(s.eff_rot??s.rotation)*Math.PI/180+VOFF(), o=VOFF(), r=Math.max(rad,16*d);
     ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d;
     ctx.beginPath(); ctx.moveTo(cx-r*Math.cos(A),cy-r*Math.sin(A)); ctx.lineTo(cx+r*Math.cos(A),cy+r*Math.sin(A)); ctx.stroke();
-    if(hot("rotation")){ ctx.strokeStyle=theme.dim; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r,cy); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d; ctx.beginPath(); ctx.arc(cx,cy,r*0.45,Math.min(0,A),Math.max(0,A)); ctx.stroke(); } }
+    if(hot("rotation")){ ctx.strokeStyle=theme.dim; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r*Math.cos(o),cy); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle=hexA(c,0.9); ctx.lineWidth=2*d; ctx.beginPath(); ctx.arc(cx,cy,r*0.45,Math.min(o,A),Math.max(o,A)); ctx.stroke(); } }
   if(hot("spread")||hot("bloom")){ ctx.strokeStyle=hexA(c,0.95); ctx.lineWidth=2.5*d; (ptsPx||[[cx,cy]]).forEach(([px,py])=>{ ctx.beginPath(); ctx.arc(px,py,Math.max(sR||0,4*d),0,7); ctx.stroke(); }); }
   if(hot("glide")){ const g=s.glide||0, r=Math.max(rad,16*d)+12*d;   // glide time as a clock arc: full circle = 2 min
     ctx.strokeStyle=theme.faint; ctx.lineWidth=3*d; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.stroke();
@@ -1001,7 +1009,7 @@ function drawNow(){
   const spk=S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp);
   const Lp=localListen||S.listen, arr=arrivals(spk,Lp), pm=R/mpu();
   spk.forEach((sp,k)=>{
-    const [px,py]=toPx(sp.x,sp.y), r=(editMode?13:11)*d, A=-spkAim(sp), beam=spkBeam(sp)*Math.PI/180, on=editMode&&k===spkSel;
+    const [px,py]=toPx(sp.x,sp.y), r=(editMode?13:11)*d, A=-spkAim(sp)+VOFF(), beam=spkBeam(sp)*Math.PI/180, on=editMode&&k===spkSel;
     // beam: faint edges (and fill for the selected speaker in Setup), about 6 m long
     if(beam>0){ const reach=Math.max(6*pm,46*d);
       if(on){ ctx.fillStyle=hexA(theme.ink,0.05); ctx.beginPath(); ctx.moveTo(px,py); ctx.arc(px,py,reach,A-beam/2,A+beam/2); ctx.closePath(); ctx.fill(); }
@@ -1218,7 +1226,7 @@ cv.addEventListener("pointerdown",e=>{
     const [lx,ly]=toPx(S.listen.x,S.listen.y);
     if(Math.hypot(lx-px,ly-py)<22*(cdpr())){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{listen:true}); return; }
     if(spkSel>=0 && S.speakers[spkSel] && spkBeam(S.speakers[spkSel])>0){     // aim handle of the selected speaker
-      const sp=S.speakers[spkSel], [sx,sy]=toPx(sp.x,sp.y), A=-spkAim(sp), r=13*cdpr();
+      const sp=S.speakers[spkSel], [sx,sy]=toPx(sp.x,sp.y), A=-spkAim(sp)+VOFF(), r=13*cdpr();
       const hx=sx+Math.cos(A)*(r+24*cdpr()), hy=sy+Math.sin(A)*(r+24*cdpr());
       if(Math.hypot(hx-px,hy-py)<20*cdpr()){ cv.setPointerCapture(e.pointerId);
         const now=Date.now(); if(now-(lastTap.aim||0)<300){ send({type:"speaker_edit",idx:spkSel,aim:"auto"}); lastTap.aim=0; return; } lastTap.aim=now;
@@ -1563,6 +1571,7 @@ function renderSourcePanel(){
 // Setup → Space: area size, stage, and the speaker tapped on the field (aim, beam, distance)
 function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S) return;
   box.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("on",+b.dataset.area===S.size_m));
+  box.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ));
   box.querySelectorAll("[data-stage]").forEach(b=>b.classList.toggle("on",(b.dataset.stage||null)===(S.stage?S.stage.kind:null)));
   const el=document.getElementById("spkdet"); if(!el) return;
   const sp=S.speakers[spkSel];
@@ -1645,6 +1654,7 @@ function buildSpeakerPanel(){
       <div class="small" id="evhint"></div></div>
     <div class="group"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
       <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${[12,16,24,32,48].map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
+      <div class="sprow"><span class="lbl">View from</span><span class="chips" id="viewch"><button data-view="audience">Audience</button><button data-view="dj">DJ</button></span></div>
       <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
       <div id="spkdet"></div></div>
     <div class="group"><div class="gh"><span class="t">Layouts</span></div>
@@ -1664,6 +1674,7 @@ function buildSpeakerPanel(){
   [["rolloff","Rolloff",1,18,6,v=>v.toFixed(1)+"dB",0.5],["blur","Blur",0.01,1,0.2,f2,0.01]].forEach(([p,label,min,max,def,fmt,step])=>{
     const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:v})}); host.appendChild(k); knobEls.pan[p]=k; });
   box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
+  box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setView(b.dataset.view==="dj"));
   box.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>send({type:"stage",kind:b.dataset.stage||null}));
   box.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{ if(confirm("Replace the current layout?")) send({type:"layout_preset",name:b.dataset.preset}); });
   box.querySelectorAll("#spklist .spk").forEach(row=>{

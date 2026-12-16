@@ -633,6 +633,27 @@ def test_dry_button(tmp_path):
     assert ("/ch/01/mix/08/level", (X_db(0.0),)) in sent
 
 
+def test_mixer_fx_send_shown_and_dried(tmp_path):
+    """An FX send set on the XR18 itself shows in EntropyMix and Dry silences it too."""
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    import time
+    e.xair.last_rx = time.monotonic()
+    e._verify_config()
+    assert ("/ch/03/mix/07/level", ()) in sent                              # asked from the mixer
+    s = e.sources[0]
+    e._on_osc("/ch/03/mix/07/level", [X_db(-6.0)])
+    assert abs(s.fx1 + 6.0) < 0.2 and "fx1" not in s.owned
+    sent.clear(); e.set_dry(True)
+    assert ("/ch/03/mix/07/level", (0.0,)) in sent
+    e._on_osc("/ch/03/mix/07/level", [0.0])                                 # our own silence echoed back
+    assert abs(s.fx1 + 6.0) < 0.2
+    sent.clear(); e.set_dry(False)
+    assert any(a == "/ch/03/mix/07/level" and v[0] > 0.5 for a, v in sent)  # the mixer's level comes back
+
+
 def X_hzf(hz):
     from entropymix import xair as X
     return X.hz_to_eqf(hz)

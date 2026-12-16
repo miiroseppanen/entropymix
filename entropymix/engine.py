@@ -59,6 +59,7 @@ RE_CH = re.compile(r"^/ch/(\d\d)/mix/(fader|on)$")
 RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
 RE_BUS = re.compile(r"^/bus/(\d{1,2})/mix/fader$")
 RE_TAP = re.compile(r"^/ch/(\d\d)/mix/(\d\d)/tap$")
+RE_FXSEND = re.compile(r"^/ch/(\d\d)/mix/(07|08|09|10)/level$")   # FX1-4 sends
 RE_LINK = re.compile(r"^/config/(chlink|buslink)/(\d+)-(\d+)$")
 
 # EQ-kaistat: 1 = basso (hylly), 2 = keski (PEQ), 3 = disku (hylly), 4 = DJ-suodin
@@ -876,6 +877,11 @@ class Engine:
             self.xair.send(f"/config/buslink/{a}-{a + 1}")
         for a in sorted({c if c % 2 else c - 1 for s in self.inputs() for c in s.channels}):
             self.xair.send(f"/config/chlink/{a}-{a + 1}")
+        if self.can_fx:                          # FX sends set on the mixer: show them, Dry silences them
+            for s in self.inputs():
+                if s.channels and s.kind == "in":
+                    for bus in (7, 8, 9, 10):
+                        self.xair.send(f"/ch/{s.channels[0]:02d}/mix/{bus:02d}/level")
         if not self.main_mode:
             for s in self.inputs():
                 for ch in s.channels:
@@ -1003,7 +1009,8 @@ class Engine:
         self.dry = on
         for s in self.inputs():
             for param in ("filter",) + FX_SENDS:
-                if param in s.owned:
+                # FX sends set on the mixer itself (read back in _on_osc) go silent too
+                if param in s.owned or (param in FX_SENDS and getattr(s, param) > -89):
                     self._send_strip(s, param, force=True)
         log.info("Dry %s", "on" if on else "off")
         self._notify(None, "dry", on, origin)
@@ -1228,6 +1235,17 @@ class Engine:
             else:
                 if s.set("mute", not int(args[0])):
                     self._notify(s.id, "mute", s.mute, "xr18")
+            return
+        m = RE_FXSEND.match(addr)
+        if m:
+            s = self._source_by_channel(int(m.group(1)))
+            param = FX_SENDS[int(m.group(2)) - 7]
+            # ours once owned; while Dry the mixer holds our silence, not the user's level
+            if s and s.kind == "in" and param not in s.owned and not self.dry:
+                db = X.fader_to_db(float(args[0]))
+                db = -90.0 if math.isinf(db) else round(db, 1)
+                if s.set(param, db):
+                    self._notify(s.id, param, getattr(s, param), "xr18")
             return
         m = RE_SOLO.match(addr)
         if m:
