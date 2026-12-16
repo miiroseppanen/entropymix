@@ -576,6 +576,9 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 .gh .ghbtn{min-height:30px;padding:0 10px;margin-left:12px;font-size:10px;gap:6px;display:inline-flex;align-items:center;background:var(--key)}
 .gh .ghbtn.on{background:var(--acc);color:#111}
 .gh .ghbtn .ic{width:13px;height:13px}
+.gh select.gsel{margin-left:8px;padding-right:26px;width:auto;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px;background-repeat:no-repeat}
+.knobs .kbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;align-self:stretch;min-height:64px;padding:6px 2px;font-size:10px;white-space:nowrap}
+.knobs .kbtn .ic{width:18px;height:18px}
 
 /* ================= unslop pass (2026-12) =================
    Sentence case and readable sizes instead of tiny tracked caps; orange only for
@@ -1591,10 +1594,9 @@ function buildSourcePanel(){
   box.innerHTML=`<div class="psticky">`+tabsHTML()+`
     <div class="phead"><span class="pchip" id="pnum"></span><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
       <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div></div>
-    <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
-      <div class="sprow" style="margin-top:8px"><span class="lbl" title="Beats per lap at the tapped tempo. Free = the Rate knob">Sync</span><span class="chips" id="psync">${SYNCS.map(([v,l])=>`<button data-sync="${v}">${l}</button>`).join("")}</span></div>
+    <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button><select id="psync" class="ghbtn gsel" aria-label="Sync: beats per lap at the tapped tempo" title="Beats per lap at the tapped tempo. Free = the Rate knob">${SYNCS.map(([v,l])=>`<option value="${v}">${v?`Sync ${l}`:"Sync free"}</option>`).join("")}</select></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
-    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div><div style="display:flex;margin-top:10px"><button class="led" id="pcenter" style="flex:1">${ic("orbit")}Everywhere</button></div></div>
+    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
     ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
       ${slots.length?`<div class="knobs" id="k-fx"></div>`:`<div class="small" style="margin:0">Add an FX return in Setup → Inputs. It becomes a source of its own: place the reverb or delay anywhere and let it move.</div>`}</div>`}
     <div class="group"><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
@@ -1620,9 +1622,11 @@ function buildSourcePanel(){
       const k=makeKnob({p,label,min,max,def:off?min:def,fmt,bipolar,step:step||undefined,curve,send:v=>queue(sel,p,off&&v<=min+0.5?-90:v)}); host.appendChild(k); knobEls[grp][p]=k;
     });
   }
+  { const ev=document.createElement("button"); ev.id="pcenter"; ev.className="led kbtn"; ev.title="Everywhere: the source plays from all speakers";
+    ev.innerHTML=`${ic("orbit")}<span>Everywhere</span>`; box.querySelector("#k-space").appendChild(ev); }
   box.querySelector("#pcue").onclick=()=>queue(sel,"cue",!S.sources[sel].cue);
   if(isFx) box.querySelector("#pcue").style.display="none";
-  box.querySelectorAll("#psync button").forEach(b=>b.onclick=()=>queue(sel,"sync",+b.dataset.sync));
+  box.querySelector("#psync").onchange=e=>queue(sel,"sync",+e.target.value);
   box.querySelector("#pdraw").onclick=()=>{ drawPath=!drawPath; pickEntry=false; render(); draw(); };
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
   { const hb=box.querySelector("#phandle"), src=S.sources[sel]; if(hb){ const st=src.channels.length===2; hb.style.display=st?"":"none";
@@ -1659,7 +1663,7 @@ function renderSourcePanel(){
   { const hb=box.querySelector("#phandle"); if(hb) hb.classList.toggle("on",s.spread_lr!==false); }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>b.classList.toggle("on",b.dataset.m===s.motion));
-  box.querySelectorAll("#psync button").forEach(b=>b.classList.toggle("on",+b.dataset.sync===(s.sync||0)));
+  { const sy=box.querySelector("#psync"); if(document.activeElement!==sy) sy.value=String(s.sync||0); }
   box.querySelector("#pdraw").classList.toggle("on",drawPath);
   { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.style.opacity=s.sync?0.35:""; }
   box.querySelector("#pentry").classList.toggle("on",s.entry);
