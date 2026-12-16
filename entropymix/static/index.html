@@ -1591,22 +1591,22 @@ function buildSourcePanel(){
   box.innerHTML=`<div class="psticky">`+tabsHTML()+`
     <div class="phead"><span class="pchip" id="pnum"></span><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
       <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div></div>
-    <div class="group" style="padding-top:4px"><div class="btns" style="display:flex;gap:6px">
-      <button class="led cue" id="pcue" style="flex:1">${ic("headphones")}Cue</button><button class="led" id="pcenter" style="flex:1">${ic("orbit")}Everywhere</button>
-      <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
-    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
     <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="sprow" style="margin-top:8px"><span class="lbl" title="Beats per lap at the tapped tempo. Free = the Rate knob">Sync</span><span class="chips" id="psync">${SYNCS.map(([v,l])=>`<button data-sync="${v}">${l}</button>`).join("")}</span></div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
+    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div><div style="display:flex;margin-top:10px"><button class="led" id="pcenter" style="flex:1">${ic("orbit")}Everywhere</button></div></div>
+    ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
+      ${slots.length?`<div class="knobs" id="k-fx"></div>`:`<div class="small" style="margin:0">Add an FX return in Setup → Inputs. It becomes a source of its own: place the reverb or delay anywhere and let it move.</div>`}</div>`}
     <div class="group"><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
       <div style="display:flex;gap:6px"><button class="led" id="pentry" style="flex:1">${ic("spline")}Autopan</button><button class="led" id="ppick" style="flex:1">${ic("locate-fixed")}Pick point</button></div>
       <div style="display:flex;gap:14px;align-items:center;margin-top:10px"><div class="knobs" id="k-entry" style="flex:0 0 80px"></div>
         <div class="small" style="margin:0">Fader down: the sound gathers into the entry point and vanishes. Fader up: it travels to its position and blooms wider – fullest at the very top. Dragging the source on the field turns Autopan off.</div></div></div>
-    ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
-      ${slots.length?`<div class="knobs" id="k-fx"></div>`:`<div class="small" style="margin:0">Add an FX return in Setup → Inputs. It becomes a source of its own: place the reverb or delay anywhere and let it move.</div>`}</div>`}
     <div class="group" id="gchan"${isFx?' style="display:none"':''}><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
       <div class="gbody"><div class="knobs" id="k-channel"></div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
+    <div class="group" id="gbtns"><div class="btns" style="display:flex;gap:6px">
+      <button class="led cue" id="pcue" style="flex:1">${ic("headphones")}Cue</button>
+      <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
     <div class="group small">Knobs: drag right/up for more, left/down for less · snaps at zero · double-tap = reset · Field: drag a source to move it – it glides there in its Glide time, a ghost shows where it is going (Glide OFF = follows the finger) · double-tap a source = everywhere on/off · drop it in the centre to send it everywhere</div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
