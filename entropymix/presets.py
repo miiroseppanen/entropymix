@@ -25,6 +25,15 @@ L, R = X.MAIN_L, X.MAIN_R
 MAIN_NOTE = " EntropyMix drives the channel faders and pans (Main L/R as speakers)."
 
 MIXER_PRESETS = {
+    "stereo_test": {
+        "label": "Stereo test (Main L/R)",
+        "about": "Two speakers on Main L/R – the XR18's phones output plays them too, so monitors "
+                 "on the phones out make a desk test rig. No sub. Cue in Mixxx (DDJ-SB headphones), "
+                 "not with EntropyMix's Cue: a solo takes over the phones output." + MAIN_NOTE,
+        "speakers": [{"name": "L", "bus": L, "x": -0.7, "y": 0.5},
+                     {"name": "R", "bus": R, "x": 0.7, "y": 0.5}],
+        "sub": 0, "assign_lr": False, "aux": AUX_ALL,
+    },
     "quad_sub": {
         "label": "4 speakers + sub",
         "about": "Speakers on AUX 1–4, sub on AUX 5, AUX 6 spare. Main L/R untouched.",

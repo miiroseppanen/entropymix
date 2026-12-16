@@ -698,3 +698,15 @@ def test_ddj_faders_decks_and_pickup(tmp_path):
     assert d.picked[0] and e.sources[2].fader == pos_to_db(0.45)
     d.handle(mido.Message("note_on", channel=0, note=0x60, velocity=127))     # back to deck 1
     assert d.decks == [1, 2]
+
+
+def test_stereo_test_preset(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    e.xair.send = lambda a, *v: None
+    e.apply_mixer_preset("stereo_test")
+    assert e.main_mode and e.sub_bus is None and len(e.speakers) == 2
+    e.set_param(0, "fader", 0.0); e.set_param(0, "spread_lr", False)
+    e.set_param(0, "x", -0.7); e.set_param(0, "y", 0.5)
+    gl, gr = e.source_gains(e.sources[0])[0]
+    assert gl > 0.9 and gr < 0.3
