@@ -276,12 +276,18 @@ moving reverb on FX 1.
   source follows it round and round (up to 24 points, a smooth closed loop).
 - Both Dry and Tap can be put on any controller button: **Setup → Controller → Learn**,
   then press the button.
+- **Master volume** can be put on any controller knob the same way (Learn, then turn
+  it). The knob picks up: it acts once it passes the current master level, so it never
+  jumps. The DDJ-SB's Master Level knob is likely analog only (Mixxx doesn't map it): if
+  Learn doesn't react to it, pick another knob, e.g. Headphones Mix.
 
 ## FX returns as sources (moving reverb and delay)
 **Setup → Inputs → Add FX return** puts one of the XR18's four effects on the field as
 a source of its own: place the reverb behind the audience, let a delay orbit, send it
 Everywhere. Choose the effect itself in X-Air Edit (FX 1–4). Inputs feed it with their
-**FX sends** (Source panel). The return's level and mute are in its speaker sends (its
+**FX sends** (Source panel). FX sends are always EntropyMix's: on connect every input's
+FX sends are set from EntropyMix (off until turned up), inserts are switched off and FX
+returns not on the field are muted, so nothing left on the mixer from earlier use leaks in. The return's level and mute are in its speaker sends (its
 fader on the mixer stays at 0 dB), it never goes to the sub, and it is not routed to
 Main L/R. A reverb that comes from somewhere else than the dry sound also makes the
 speakers play less of the same signal – useful outdoors (see *About phase*).

@@ -1643,8 +1643,8 @@ function buildSpeakerPanel(){
       <div class="ctlrow"><span class="lbl">DDJ-SB</span><span class="chips" id="ddjL">${[1,3].map(n=>`<button data-side="0" data-deck="${n}">Deck ${n}</button>`).join("")}</span><span class="chips" id="ddjR">${[2,4].map(n=>`<button data-side="1" data-deck="${n}">Deck ${n}</button>`).join("")}</span></div>
       <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive EntropyMix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks than these, tap the right ones here.</div>
-      ${["dry","tap"].map(n=>`<div class="ctlrow"><span class="lbl">${n==="dry"?"Dry":"Tap tempo"}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
-      <div class="small">Learn, then press any controller button. Mixxx reacts to it too, so pick one you don't need there.</div></div>
+      ${["dry","tap","master"].map(n=>`<div class="ctlrow"><span class="lbl">${{dry:"Dry",tap:"Tap tempo",master:"Master volume"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
+      <div class="small">Learn, then press a controller button (Master volume: turn a knob). Mixxx reacts to it too, so pick one you don't need there. The master knob picks up: it acts once it passes the current level.</div></div>
     <div class="group"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="knobs" id="k-pan" style="margin-top:10px"></div>
@@ -1861,7 +1861,7 @@ function renderSpeakerPanel(){
     box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
       b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
     box.querySelectorAll("[data-learn]").forEach(b=>{ const n=b.dataset.learn, c=(S.controls||{})[n];
-      b.textContent=S.learning===n?"Press a button…":c?`Ch ${c[0]+1} · note ${c[1]}`:"Learn"; b.classList.toggle("on",S.learning===n); });
+      const knob=n==="master"; b.textContent=S.learning===n?(knob?"Turn a knob…":"Press a button…"):c?`Ch ${c[0]+1} · ${knob?"CC":"note"} ${c[1]}`:"Learn"; b.classList.toggle("on",S.learning===n); });
     box.querySelectorAll("[data-forget]").forEach(b=>b.disabled=!(S.controls||{})[b.dataset.forget]); }
   box.querySelectorAll("[data-mp]").forEach(b=>b.classList.toggle("on",b.dataset.mp===S.mixer_preset));
   const mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), ab=box.querySelector("#mpabout");

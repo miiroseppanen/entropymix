@@ -106,6 +106,8 @@ class Engine:
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
         self.controls: dict = {}                 # learned controller buttons: {"dry": [ch, note], "tap": [...]}
+        self._knob_pos: dict = {}                # last position of each learned knob
+        self._knob_picked = False                # the master knob has caught the master level
         self._load_layout()
         outs = self.all_outputs()                    # pienemmät mikserit (Ui12: 2 auxia): ei olemattomia väyliä
         if self.sub_bus and self.sub_bus not in outs:
@@ -856,6 +858,11 @@ class Engine:
         self._sent.clear()
         for s in self.sources:
             self._setup_source(s)
+        if self.can_fx:                              # FX returns EntropyMix doesn't use stay muted
+            used = {s.channels[0] for s in self.sources if s.kind == "fx"}
+            for k in range(1, self.MAX_FX + 1):
+                if k not in used:
+                    self.xair.send(f"/rtn/{k}/mix/on", 0)
         self._send_master()
         # in normal mode the send levels rely on post-fader sends: check what the mixer has
         self.tap_pre, self.linked = set(), set()
@@ -914,9 +921,14 @@ class Engine:
                 # (in Main L/R mode the faders are the program's, restored from live.json)
                 self.xair.send(f"{p}/mix/fader")
                 self.xair.send(f"{p}/mix/on")
+        clean = s.kind == "in" and self.can_fx
         for param in ("trim", "eq_low", "eq_mid", "eq_high", "filter") + FX_SENDS:
-            if param in s.owned:
+            # FX sends are always EntropyMix's: an old send left on the mixer can't leak in
+            if param in s.owned or (clean and param in FX_SENDS):
                 self._send_strip(s, param, force=True)
+        if clean:
+            for ch in s.channels:                    # no insert effects left from earlier use
+                self.xair.send(f"/ch/{ch:02d}/insert/on", 0)
         self._send_strip(s, "cue", force=True)
 
     # ------------------------------------------------------------- muutokset
@@ -1036,7 +1048,8 @@ class Engine:
         self._notify(None, "tap", len(self._taps), origin)
 
     # ------------------------------------------------------------- controllers
-    LEARNABLE = ("dry", "tap")
+    LEARNABLE = ("dry", "tap", "master")
+    KNOBS = ("master",)                              # learned from a knob or fader, not a button
 
     def learn(self, name: str | None):
         """The next button pressed on a controller becomes this function (or None = stop)."""
@@ -1051,21 +1064,49 @@ class Engine:
         """A button press from a controller that its own module doesn't use. Learn mode
         assigns it; a learned button runs its function. True = it was used."""
         key = [int(ch), int(note)]
+        if self.learning in self.KNOBS:              # waiting for a knob: buttons don't count
+            return False
         if self.learning:
             name, self.learning = self.learning, None
-            self.controls = {k: v for k, v in self.controls.items() if v != key}
+            self.controls = {k: v for k, v in self.controls.items() if v != key or k in self.KNOBS}
             self.controls[name] = key
             log.info("Controller button %s learned: channel %d note %d", name, ch + 1, note)
             self._layout_changed()
             return True
         for name, k in self.controls.items():
-            if k == key:
+            if k == key and name not in self.KNOBS:
                 if name == "dry":
                     self.set_dry(None, origin)
                 elif name == "tap":
                     self.tap_tempo(origin)
                 return True
         return False
+
+    def controller_knob(self, ch: int, cc: int, value: float, origin: str = "ddj") -> bool:
+        """A knob or fader (0..1) from a controller that its own module doesn't use. Learn
+        mode assigns it to a KNOBS function. The master knob picks up: it acts only once it
+        has passed the current master level, so turning it never makes the level jump."""
+        key = [int(ch), int(cc)]
+        if self.learning in self.KNOBS:
+            name, self.learning = self.learning, None
+            self.controls = {k: v for k, v in self.controls.items() if v != key or k not in self.KNOBS}
+            self.controls[name] = key
+            self._knob_pos.pop(name, None)
+            log.info("Controller knob %s learned: channel %d CC %d", name, ch + 1, cc)
+            self._layout_changed()
+            return True
+        if self.controls.get("master") != key:
+            return False
+        from .ddj import db_to_pos, pos_to_db, PICKUP
+        old, target = self._knob_pos.get("master"), db_to_pos(self.master)
+        self._knob_pos["master"] = value
+        if not self._knob_picked:
+            if abs(value - target) <= PICKUP or (old is not None and (old - target) * (value - target) <= 0):
+                self._knob_picked = True
+            else:
+                return True
+        self.set_master(pos_to_db(value), origin="knob")
+        return True
 
     def set_ctl(self, name: str, value):
         """Controller modules report their state here (connected, which decks) for the UI."""
@@ -1078,6 +1119,8 @@ class Engine:
         if db == self.master:
             return
         self.master = db
+        if origin != "knob":                         # moved elsewhere: the knob must catch it again
+            self._knob_picked = False
         self._send_master()
         self._notify(None, "master", db, origin)
 

@@ -581,9 +581,9 @@ def test_fx_return_source_and_sends(tmp_path):
     e.set_param(fx.id, "mute", True)
     sent.clear(); e._sent.clear(); e._send_spatial(fx)
     assert all(v[0] == 0.0 for a, v in sent if "/level" in a)              # mute lives in the sends
-    # an input's FX send: bus 7 = FX1 on the XR18, sent only once touched
+    # an input's FX send: bus 7 = FX1 on the XR18, always EntropyMix's (off until turned up)
     sent.clear(); e._setup_source(e.sources[0])
-    assert not any("/mix/07/" in a for a, _ in sent)
+    assert ("/ch/01/mix/07/level", (0.0,)) in sent
     e.set_param(0, "fx1", -6)
     assert ("/ch/01/mix/07/level", (X_db(-6),)) in sent and ("/ch/02/mix/07/level", (X_db(-6),)) in sent
     assert fx.channels not in [s.channels for s in e.inputs()] and e.used_channels() == {1, 2}
@@ -652,6 +652,49 @@ def test_mixer_fx_send_shown_and_dried(tmp_path):
     assert abs(s.fx1 + 6.0) < 0.2
     sent.clear(); e.set_dry(False)
     assert any(a == "/ch/03/mix/07/level" and v[0] > 0.5 for a, v in sent)  # the mixer's level comes back
+
+
+def test_clean_mixer_on_connect(tmp_path):
+    """Nothing left from earlier use: FX sends off, inserts off, unused FX returns muted."""
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e.add_fx()
+    sent.clear(); e._setup_mixer()
+    for ch in ("03", "04"):
+        assert (f"/ch/{ch}/insert/on", (0,)) in sent
+        for bus in ("07", "08", "09", "10"):
+            assert (f"/ch/{ch}/mix/{bus}/level", (0.0,)) in sent
+    assert ("/rtn/2/mix/on", (0,)) in sent and ("/rtn/4/mix/on", (0,)) in sent
+    assert ("/rtn/1/mix/on", (0,)) not in sent                              # the one in use
+
+
+def test_learned_master_knob_picks_up(tmp_path):
+    import mido
+    from entropymix.engine import Engine
+    from entropymix.ddj import DDJ, db_to_pos
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    e.xair.send = lambda a, *v: None
+    d = DDJ(e)
+    e.set_master(-10.0)
+    e.learn("master")
+    assert not e.controller_button(0, 0x0B)                                 # a button doesn't take it
+    d.handle(mido.Message("control_change", channel=6, control=0x05, value=10))   # knob turned: learned
+    assert e.controls["master"] == [6, 0x05] and e.learning is None
+
+    def knob(pos):
+        v = int(pos * 16383)
+        d.handle(mido.Message("control_change", channel=6, control=0x05, value=v >> 7))
+        d.handle(mido.Message("control_change", channel=6, control=0x25, value=v & 127))
+    knob(0.95)                                                              # far above: no jump
+    assert e.master == -10.0
+    t = db_to_pos(-10.0)
+    knob(t - 0.1); knob(t + 0.1)                                            # passes the level: caught
+    assert e.master > -10.0
+    e.set_master(-20.0)                                                     # moved in the UI: catch again
+    knob(0.95)
+    assert e.master == -20.0
 
 
 def X_hzf(hz):

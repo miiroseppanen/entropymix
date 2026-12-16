@@ -45,6 +45,7 @@ CC_FXK_MSB, CC_FXK_LSB = 0x06, 0x26            # FX knob
 CC_FXS_MSB, CC_FXS_LSB = 0x00, 0x20            # SHIFT + FX knob
 N_FX = {0x47: "orbit", 0x48: "drift", 0x49: "spin"}
 N_FX_SHIFT = {0x63: "path", 0x64: "swing", 0x65: "everywhere"}
+JOG_CCS = {0x1F, 0x21, 0x22, 0x23, 0x26}         # jog wheel ticks (relative, not knobs)
 PICKUP = 0.03                                  # fader position counts as "at the level" within this
 TOP = 0.75                                     # fader at the top = 0 dB (X Air fader law: 0.75 = 0 dB)
 
@@ -160,7 +161,8 @@ class DDJ:
             elif msg.control in (CC_FADER_LSB, CC_XF_LSB):
                 msb = self.msb.get((msg.channel, msg.control - 0x20), 0)
                 value = ((msb << 7) | msg.value) / 16383.0
-            else:
+            else:                              # any other knob: learnable (e.g. master volume)
+                self._other_knob(msg.channel, msg.control, msg.value)
                 return
             if msg.channel == CH_XF and msg.control in (CC_XF_MSB, CC_XF_LSB):
                 e.set_xfade(value, origin="ddj")
@@ -187,6 +189,17 @@ class DDJ:
                 self._fx_button(CH_FX.index(msg.channel), N_FX.get(msg.note) or N_FX_SHIFT[msg.note])
                 return
             e.controller_button(msg.channel, msg.note)
+
+    def _other_knob(self, ch: int, cc: int, v: int):
+        """Knobs are 14-bit: MSB on CC 0x00-0x1F, LSB on CC+0x20. Jog wheels (relative,
+        around 64) are left out so they can't be learned as a knob by accident."""
+        if ch in (0, 1) and cc in JOG_CCS:
+            return
+        if cc < 0x20:
+            self.msb[(ch, cc)] = v
+            self.engine.controller_knob(ch, cc, v / 127.0)
+        elif cc < 0x40 and (ch, cc - 0x20) in self.msb:
+            self.engine.controller_knob(ch, cc - 0x20, ((self.msb[(ch, cc - 0x20)] << 7) | v) / 16383.0)
 
     # ------------------------------------------------------------- FX section
     def _fx_knob(self, side: int, value: float, shifted: bool):
