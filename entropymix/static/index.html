@@ -99,6 +99,9 @@ main>section{min-width:0}
 .tabs button .sw{width:8px;height:8px;border-radius:50%;background:var(--c)}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--c)}
 .phead{display:flex;align-items:center;gap:12px;padding:16px 16px 6px}
+/* which source the panel edits stays in view while the panel scrolls */
+.psticky{position:sticky;top:0;z-index:3;background:var(--panel);border-radius:10px 10px 0 0;box-shadow:0 1px 0 var(--line,rgba(255,255,255,.08))}
+.pchip{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--c);color:#000;font:600 14px/1 var(--mono);font-variant-numeric:tabular-nums}
 .phead .big{font:600 20px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 .phead .sub{font:10px/1 var(--mono);color:var(--dim);letter-spacing:.1em;margin-top:6px;text-transform:uppercase}
 .phead .lvl{margin-left:auto;text-align:right}
@@ -1488,9 +1491,9 @@ function fxSlots(){ return S.sources.filter(x=>x.kind==="fx").map(x=>[x.channels
 function buildSourcePanel(){
   const box=document.getElementById("panel"), s=S.sources[sel], stereo=s.channels.length===2, isFx=s.kind==="fx", slots=fxSlots();
   box.style.setProperty("--c",col(sel));
-  box.innerHTML=tabsHTML()+`
-    <div class="phead"><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
-      <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div>
+  box.innerHTML=`<div class="psticky">`+tabsHTML()+`
+    <div class="phead"><span class="pchip" id="pnum"></span><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
+      <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div></div>
     <div class="group" style="padding-top:4px"><div class="btns" style="display:flex;gap:6px">
       <button class="led cue" id="pcue" style="flex:1">${ic("headphones")}Cue</button><button class="led" id="pcenter" style="flex:1">${ic("orbit")}Everywhere</button>
       <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
@@ -1542,6 +1545,7 @@ function renderSourcePanel(){
   const box=document.getElementById("panel"), s=S.sources[sel];
   box.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   box.querySelector("#pname").textContent=s.name;
+  box.querySelector("#pnum").textContent=String(sel+1).padStart(2,"0");
   box.querySelector("#psub").textContent=s.kind==="fx"?`FX return ${s.channels[0]} · level and mute in the speaker sends`:`${s.usb?"USB":"CH"} ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
   box.querySelector("#plvl").textContent=fmtDb(s.fader);
   box.querySelector("#pcue").classList.toggle("on",s.cue);

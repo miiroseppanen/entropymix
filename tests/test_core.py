@@ -668,6 +668,7 @@ def test_clean_mixer_on_connect(tmp_path):
             assert (f"/ch/{ch}/mix/{bus}/level", (0.0,)) in sent
     assert ("/rtn/2/mix/on", (0,)) in sent and ("/rtn/4/mix/on", (0,)) in sent
     assert ("/rtn/1/mix/on", (0,)) not in sent                              # the one in use
+    assert ("/fxsend/1/mix/on", (1,)) in sent and ("/fxsend/1/mix/fader", (0.75,)) in sent
 
 
 def test_learned_master_knob_picks_up(tmp_path):

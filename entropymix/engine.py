@@ -907,6 +907,8 @@ class Engine:
                     self.xair.send(f"{p}/mix/fader", 0.75)
                 self.xair.send(f"{p}/mix/on", 1)
                 self.xair.send(f"{p}/mix/lr", int(self.main_mode))   # never into a sub fed from Main
+                self.xair.send(f"/fxsend/{ch}/mix/on", 1)            # the send bus into the effect:
+                self.xair.send(f"/fxsend/{ch}/mix/fader", 0.75)      # open at 0 dB
                 continue
             if eq_owned:                             # EQ bands are ours only once we have touched them
                 self.xair.send(f"{p}/eq/on", 1)
