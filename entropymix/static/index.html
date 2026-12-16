@@ -876,8 +876,8 @@ header .master #tap .tl{display:inline}
 <div id="xfpop" class="pop"></div>
 <div id="txbar" role="progressbar" aria-label="Sending to the mixer"></div>
 <nav id="tabbar">
-  <button data-v="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg>Mix</button>
   <button data-v="map"><svg class="ic"><use href="#i-locate-fixed"/></svg>Map</button>
+  <button data-v="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg>Mix</button>
   <button data-v="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button>
   <button data-v="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Live</button>
   <button data-v="speakers"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
@@ -2660,7 +2660,7 @@ let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e)
 if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 { const qp=new URLSearchParams(location.search).get("pin");
   if(qp){ try{ localStorage.setItem("em-pin",qp); }catch(e){} history.replaceState(null,"",location.pathname); } }
-setTheme(saved); setView("mix"); size(); connect(); if(!isCompact()) setDeskView("source");
+setTheme(saved); setView("map"); size(); connect(); if(!isCompact()) setDeskView("source");
 if(document.fonts) document.fonts.ready.then(()=>{ builtFor=null; render(); size(); });
 </script>
 </body>
