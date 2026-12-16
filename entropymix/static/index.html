@@ -1193,11 +1193,12 @@ function drawNow(){
     if(on){ ctx.strokeStyle=theme.ink; ctx.lineWidth=1.5*d; ctx.beginPath(); ctx.arc(kx,ky,cr+4*d,0,7); ctx.stroke(); }
     ctx.fillStyle=lum(c)>0.6?"#111":"#fff"; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText(String(i+1).padStart(2,"0"),kx,ky+3*d);
     ctx.globalAlpha=alpha*pa;
-    const ty=cy-Math.max(rad,10*d)-8*d;
-    if(pa>0.5){ ctx.fillStyle=silent?theme.dim:theme.ink; ctx.font=`500 ${10.5*d}px ${MONO}`; ctx.fillText(s.name,cx,ty); }
-    if(silent && pa>0.5){ ctx.font=`600 ${7.5*d}px ${MONO}`; const tw=ctx.measureText(why).width+8*d, by=cy+Math.max(rad,10*d)+6*d;
-      ctx.fillStyle=why==="MUTED"?theme.acc:theme.faint; ctx.beginPath(); ctx.roundRect(cx-tw/2,by,tw,12*d,2*d); ctx.fill();
-      ctx.fillStyle=why==="MUTED"?"#111":theme.ink; ctx.fillText(why,cx,by+8.8*d); }
+    // name right above the source's own dot: a wide stereo spread put it far off and read as another source's
+    const ty=ky-(stereo?cr:Math.max(sR,cr))-6*d;
+    if(pa>0.5){ ctx.fillStyle=silent?theme.dim:theme.ink; ctx.font=`500 ${10.5*d}px ${MONO}`; ctx.fillText(s.name,kx,ty); }
+    if(silent && pa>0.5){ ctx.font=`600 ${7.5*d}px ${MONO}`; const tw=ctx.measureText(why).width+8*d, by=ky+(stereo?cr:Math.max(sR,cr))+5*d;
+      ctx.fillStyle=why==="MUTED"?theme.acc:theme.faint; ctx.beginPath(); ctx.roundRect(kx-tw/2,by,tw,12*d,2*d); ctx.fill();
+      ctx.fillStyle=why==="MUTED"?"#111":theme.ink; ctx.fillText(why,kx,by+8.8*d); }
     ctx.globalAlpha=1;
   });
   if(guideArgs) drawGuides(...guideArgs);   // on top of every source's pattern
