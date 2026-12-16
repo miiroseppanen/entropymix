@@ -674,7 +674,8 @@ body.xp .strip.muted .state{font-weight:600}
    unchosen keys get an edge so they read as buttons on the light panel */
 body.light{--sel:#1c1c1a;--lit:inset 0 -2px 0 var(--acc)}
 body.light :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,#dtabs button.on,.usbb.on){color:#f8f7f4}
-body.light :is(.seg button.on,.chips button.on,button.led.on,#dtabs button.on) .ic{color:#f8f7f4}
+body.light.xp :is(#xpand,.chipbtn){color:#f8f7f4}
+body.light :is(.seg button.on,.chips button.on,button.led.on,#dtabs button.on,.gh .ghbtn.on,#xpand.on,.usbb.on) .ic,body.light.xp :is(#xpand,.chipbtn) .ic{color:#f8f7f4}
 body.light .tout button.on .lbl{color:#c9c4b9}
 body.light button:not(.on):not(:disabled){box-shadow:inset 0 0 0 1px var(--line)}
 body.light #dtabs button:not(.on){box-shadow:inset 0 0 0 1px var(--line)}
