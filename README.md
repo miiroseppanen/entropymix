@@ -1,4 +1,4 @@
-# EntropyMix
+# entropymix
 
 A spatial mixer for the **Behringer XR18** (also X32/M32, Behringer WING and the Soundcraft Ui series). Place your speakers
 anywhere, drag sound sources around the room, let them orbit, drift, fade in from a
@@ -148,16 +148,20 @@ links and post-fader sends are set by EntropyMix when it connects.
   Double-tap centres it. It works on the send levels, so the mixer's faders don't move.
 
 ### Source panel (Source tab)
-- **Cue · Everywhere · A / Thru / B** at the top.
-- **Space:** L–R (width), Rotate, Blur (spread), Glide.
+Top to bottom (the same order on a phone and a laptop):
 - **Motion:** Orbit, Spin, Drift, Swing. *Rate* is the time for one cycle (fine
-  control at the slow end, default 100 s, STOP at zero), *Size* the extent.
+  control at the slow end, default 100 s, STOP at zero), *Size* the extent. *Draw path*
+  and the *Sync* dropdown (beats per lap at the tapped tempo) sit in the Motion header.
+- **Space:** L–R (width), Rotate, Blur (spread), Glide, and the *Everywhere* button
+  after the knobs.
+- **FX sends** to the FX returns.
 - **Entry (autopan):** pick an entry point (drag it, or *Pick point* and tap). With
   *Autopan* on, the fader drives the space: fader down – the sound gathers into the
   entry point and vanishes; fader up – it travels to its position and blooms wider,
   fullest at the very top (*Bloom*). The crossfader drives it too. Dragging the source on the field turns Autopan off.
-- **Channel** (fold-out): Filter (one knob: left low-pass, right high-pass), High,
-  Mid, Low, Trim, Mute and *EQ flat*.
+- **Channel** (fold-out, open by default): Filter (one knob: left low-pass, right
+  high-pass), High, Mid, Low, Trim, Mute and *EQ flat*.
+- **Cue** and the crossfader side (**A / Thru / B**) at the bottom.
 
 Knobs: drag right or up for more, left or down for less (shift = fine), mouse wheel
 works too. They snap at zero, double-tap resets. While you turn one, its value shows
@@ -250,7 +254,12 @@ EntropyMix opens the DDJ-SB too (macOS lets both programs read it; needs
 
 After a deck switch the fader **picks up**: it does nothing until it passes the level
 the new deck already has, so nothing jumps. If Mixxx and EntropyMix disagree about the
-decks (e.g. after a restart), tap the right ones in **Live → Decks**. Deck outputs
+decks, tap the right ones in **Live → Decks**. The DDJ-SB doesn't know the deck itself:
+Mixxx and EntropyMix each count SHIFT + KEY LOCK presses, and either one goes back to
+decks 1/2 when it restarts (Mixxx also when its controller preferences are saved). The
+Mix strips show which deck each DDJ fader drives right now (**L3**, **R2** …; outlined
+while the fader waits to pick up). In Mixxx's mapping, holding SHIFT lights KEY LOCK on a
+side that is on deck 3/4. Deck outputs
 bypass Mixxx's own channel faders and crossfader; its EQ and filters still work.
 Leave Mixxx's effect units off the decks, or its effects play along with the FX section.
 Turn it off with `[ddj] enabled = false`.
@@ -286,7 +295,8 @@ moving reverb on FX 1.
 - **Live**: everything global you touch during a set – master and booth level, scenes,
   crossfader curve, DDJ decks, panning feel (Rolloff, Blur, Everywhere · stereo) and
   View from (field turned 180° for someone at the front, per device). Dry and Tap stay
-  on screen all the time (Dry by the crossfader, Tap next to the master).
+  on screen all the time (Dry by the crossfader, Tap next to the master; on a phone held upright Tap is on its
+  own row under Dry and EQ).
 - **Setup**: what you set once – mixer, inputs, layouts and outputs, space, panning
   algorithm, speaker test, controller learn, setup file, theme.
 
