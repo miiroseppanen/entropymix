@@ -295,6 +295,8 @@ moving reverb on FX 1.
   Learn doesn't react to it, pick another knob, e.g. Headphones Mix.
 
 ## Where things are
+- **Map** (phone tab bar): the field alone, filling the screen between the header and the
+  tab bar – for placing and moving sources on a small phone. Pinch to zoom.
 - **Source**: the selected source – position, motion, entry, FX sends, channel EQ.
 - **Live**: everything global you touch during a set – master and booth level, scenes,
   crossfader curve, DDJ decks, panning feel (Rolloff, Blur, Everywhere · stereo) and
