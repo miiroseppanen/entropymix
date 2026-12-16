@@ -1298,9 +1298,9 @@ function drawNow(){
         const ux=(bx-ax)/L, uy=(by-ay)/L, ex=bx-ux*14*d, ey=by-uy*14*d;
         ctx.strokeStyle=quiet?hexA(theme.ink,0.12*f):hexA(c,0.12+0.7*f*f); ctx.lineWidth=(0.8+3.2*f*f)*d;
         // sparse dashes that flow from the source to the speaker (still when muted or reduced motion)
-        // more signal = denser dashes: send level × what actually comes in (meters), in 5 steps
-        const dens=Math.round(5*f*inAmt)/5, dl=4*d, gap=(4+22*(1-dens))*d+ctx.lineWidth; ctx.setLineDash([dl,gap]);
-        ctx.lineDashOffset=quiet||RAY_STILL?0:-((tnow*28*d)%(dl+gap));
+        // more signal = denser, faster dashes: send level (strongly) × what actually comes in (meters), in 8 steps
+        const dens=Math.round(8*f*f*inAmt)/8, dl=(3+3*dens)*d, gap=(3+44*(1-dens)**1.5)*d+ctx.lineWidth; ctx.setLineDash([dl,gap]);
+        ctx.lineDashOffset=quiet||RAY_STILL?0:-((tnow*(8+12*dens)*d)%(dl+gap));
         ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(ex,ey); ctx.stroke(); }); });
     ctx.setLineDash([]); ctx.lineDashOffset=0;
     ctx.restore(); }
