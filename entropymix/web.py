@@ -169,6 +169,10 @@ class WebUI:
             e.set_fx_slot(int(m["idx"]), int(m["slot"]))
         elif t == "usb":
             e.set_usb(int(m["idx"]), bool(m.get("value")))
+        elif t == "inputs_preset":
+            e.inputs_preset(m.get("kind", ""), int(m.get("n", 2)))
+        elif t == "setup_done":
+            e.set_setup_done(bool(m.get("value", True)))
         elif t == "ddj_deck" and e.ddj:
             e.ddj.set_deck(int(m["side"]), int(m["deck"]))
 
@@ -177,6 +181,7 @@ class WebUI:
         await runner.setup()
         await web.TCPSite(runner, self.host, self.port).start()
         asyncio.create_task(self._broadcast())
+        self.engine.lan_url = f"http://{lan_ip()}:{self.port}"
         log.info("Web UI: http://localhost:%d (or http://%s:%d on a phone)", self.port, lan_ip(), self.port)
         if not self.pin and self.host not in ("127.0.0.1", "localhost"):
             log.warning("No [web] pin set: anyone on this network can control the mixer. "

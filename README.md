@@ -26,9 +26,13 @@ Phone / tablet ─────┼─> EntropyMix (laptop or Raspberry Pi) ──
 3. **Open** `http://localhost:8080` – or the address printed by `start.sh` on a phone or tablet.
    The mixer is found automatically. Until it is, the field's top-right corner says
    **MIXER OFFLINE** (or **NO CONNECTION** if the browser lost EntropyMix).
-4. **Set up the mixer:** a notice appears over the field – open **Setup**, pick a mixer preset and
-   press **Configure XR18**. This sets the AUX routing, post-fader sends, unlinks
-   the channels and names the buses. Nothing needs to be done in X-Air Edit.
+4. **Follow the setup guide.** On the first start a short guide opens: how it works,
+   find the mixer, pick the speaker rig (this configures the XR18's AUX routing,
+   post-fader sends and bus names – nothing to do in X-Air Edit), say where the music comes
+   from (Mixxx decks over USB or cables, with the Mixxx sound settings spelled out),
+   check the controller and play pink noise through each speaker. It ends with the
+   address to open on a phone. Open it again any time from **Setup → Setup guide**;
+   *Later* hides it until the next visit.
 5. **Plug in** your speakers to the AUX outputs shown in the preset and your
    sources to the input channels listed under **Setup → Inputs**. Done.
 

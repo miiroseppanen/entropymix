@@ -138,6 +138,8 @@ class Engine:
         self.beats = 0.0
         self._taps: list[float] = []
         self.live_path = scenes_path.parent / "live.json"
+        self.setup_done = False                  # the setup guide has been finished (or skipped)
+        self.lan_url = ""                        # set by the web server: address for phones
         self._live_saved = None
         self._load_live()
         self.scenes_path = scenes_path
@@ -347,6 +349,46 @@ class Engine:
         if self.xair.connected:
             self._setup_source(src)
         self._inputs_changed()
+
+    INPUT_KINDS = ("mixxx", "line")
+
+    def inputs_preset(self, kind: str, n: int):
+        """Setup guide: n stereo inputs on channels 1-2, 3-4 … in one go. "mixxx" = fed from
+        the USB returns with the same numbers (Mixxx Deck N → USB 2N-1/2N), named Deck N;
+        "line" = the analog inputs. An input already on those channels keeps its position
+        and settings. FX returns stay as they are, after the inputs."""
+        if kind not in self.INPUT_KINDS:
+            return
+        usb = kind == "mixxx" and self.can_fx
+        n = max(1, min(int(n), self.MAX_SOURCES, self.max_channels // 2))
+        old = {tuple(s.channels): s for s in self.inputs()}
+        keep = []
+        for k in range(n):
+            chans = [2 * k + 1, 2 * k + 2]
+            s = old.pop(tuple(chans), None) or Source(id=k, name="", channels=chans)
+            s.name = f"Deck {k + 1}" if kind == "mixxx" else (s.name or f"Input {k + 1}")
+            if usb != s.usb and self.xair.connected and not usb:
+                for ch in s.channels:
+                    self.xair.send(f"/ch/{ch:02d}/preamp/rtnsw", 0)
+            s.usb = usb
+            s.headamp = not usb and all(c <= self.profile["headamps"] for c in chans)
+            s.tick(0)
+            keep.append(s)
+        for s in old.values():                      # inputs no longer used go quiet
+            self._silence_channels(s.channels)
+            if s.usb and self.xair.connected:
+                for ch in s.channels:
+                    self.xair.send(f"/ch/{ch:02d}/preamp/rtnsw", 0)
+        self.sources = keep + [s for s in self.sources if s.kind == "fx"]
+        if self.xair.connected:
+            for s in keep:
+                self._setup_source(s)
+        self._inputs_changed()
+
+    def set_setup_done(self, done: bool = True):
+        self.setup_done = bool(done)
+        self._maybe_save_live()
+        self._notify(None, "setup_done", self.setup_done, "ui")
 
     def remove_source(self, idx: int):
         if 0 <= idx < len(self.sources) and (self.sources[idx].kind == "fx" or len(self.inputs()) > 1):
@@ -1428,6 +1470,7 @@ class Engine:
     # live.json a moment after they change, restored at start.
     def _live_data(self) -> dict:
         return {"master": self.master, "xfade": self.xfade, "xf_curve": self.xf_curve, "bpm": self.bpm,
+                "setup_done": self.setup_done,
                 "sources": [dict(s.to_scene(), channels=s.channels, owned=sorted(s.owned))
                             for s in self.sources]}
 
@@ -1441,6 +1484,7 @@ class Engine:
             if data.get("xf_curve") in self.XF_CURVES:
                 self.xf_curve = data["xf_curve"]
             self.bpm = min(200.0, max(40.0, float(data.get("bpm", self.bpm))))
+            self.setup_done = bool(data.get("setup_done", True))   # older installs: already set up
             for s, d in zip(self.sources, data.get("sources", [])):
                 if d.get("channels") != s.channels:   # inputs changed since: don't guess
                     continue
@@ -1521,6 +1565,7 @@ class Engine:
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim,
+                "setup_done": self.setup_done, "lan_url": self.lan_url,
                 "dry": self.dry, "bpm": self.bpm, "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]

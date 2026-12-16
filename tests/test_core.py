@@ -852,3 +852,35 @@ def test_ddj_fx_section_drives_motion(tmp_path):
     assert e.sources[0].motion == "off"
     d.handle(mido.Message("note_on", channel=4, note=0x65, velocity=127))
     assert e.sources[0].everywhere
+
+
+def test_setup_guide_inputs_preset(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "Keep", "channels": [3, 4]}, {"name": "Gone", "channels": [9, 10]}]},
+               tmp_path / "scenes.json")
+    e.set_param(0, "x", 0.4)
+    e.add_fx()
+    import time
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e.xair.last_rx = time.monotonic()
+    e.inputs_preset("mixxx", 4)
+    ins = e.inputs()
+    assert [s.channels for s in ins] == [[1, 2], [3, 4], [5, 6], [7, 8]]
+    assert [s.name for s in ins] == ["Deck 1", "Deck 2", "Deck 3", "Deck 4"] and all(s.usb for s in ins)
+    assert ins[1].x == 0.4                                                  # same channels: settings kept
+    assert e.sources[-1].kind == "fx" and [s.id for s in e.sources] == list(range(5))
+    assert ("/ch/01/preamp/rtnsw", (1,)) in sent and ("/ch/09/mix/01/level", (0.0,)) in sent
+    sent.clear(); e.inputs_preset("line", 2)
+    assert [s.channels for s in e.inputs()] == [[1, 2], [3, 4]] and not any(s.usb for s in e.inputs())
+    assert ("/ch/05/preamp/rtnsw", (0,)) in sent and ("/ch/01/preamp/rtnsw", (0,)) in sent
+
+
+def test_setup_done_saved_and_old_installs_count_as_done(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({}, tmp_path / "scenes.json")
+    assert e.setup_done is False and e.state()["setup_done"] is False
+    e.set_setup_done(True)
+    assert Engine({}, tmp_path / "scenes.json").setup_done is True
+    (tmp_path / "live.json").write_text('{"master": -3}')
+    assert Engine({}, tmp_path / "scenes.json").setup_done is True

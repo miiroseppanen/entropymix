@@ -83,6 +83,7 @@ class XTouch:
                         self.inp = mido.open_input(ins[0], callback=self._midi_cb)
                         log.info("X-Touch connected: %s", ins[0])
                         self.refresh_all()
+                        self.engine.set_ctl("xtouch", {"connected": True})
                 except Exception as e:
                     log.debug("X-Touch ei saatavilla: %s", e)
                     self._close()
@@ -91,6 +92,7 @@ class XTouch:
                     if not any(self.port_match.lower() in n.lower() for n in mido.get_output_names()):
                         log.info("X-Touch disconnected")
                         self._close()
+                        self.engine.set_ctl("xtouch", {"connected": False})
                 except Exception:
                     pass
             await asyncio.sleep(3)
