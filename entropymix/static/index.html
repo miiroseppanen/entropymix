@@ -101,6 +101,7 @@ main>section{min-width:0}
 .phead{display:flex;align-items:center;gap:12px;padding:16px 16px 6px}
 /* which source the panel edits stays in view while the panel scrolls */
 .psticky{position:sticky;top:0;z-index:3;background:var(--panel);border-radius:10px 10px 0 0;box-shadow:0 1px 0 var(--line,rgba(255,255,255,.08))}
+.psticky .phead{display:none}   /* the source tabs above already say which source this is */
 .pchip{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--c);color:#000;font:600 14px/1 var(--mono);font-variant-numeric:tabular-nums}
 .phead .big{font:600 20px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
 .phead .sub{font:10px/1 var(--mono);color:var(--dim);letter-spacing:.1em;margin-top:6px;text-transform:uppercase}
