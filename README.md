@@ -68,7 +68,7 @@ so they stay yours. Copy `local.example/` to `local/` to start. A preset there c
   each speaker's output when you press *Configure XR18*;
 - place each speaker exactly (name, model, bus incl. Main `"L"`/`"R"`, position);
 - add a **booth monitor**: an output with all sources summed, following the
-  crossfader, with its own level (Setup → Mixer → Booth) that the master doesn't move.
+  crossfader, with its own level (Live → Booth) that the master doesn't move.
 
 Local presets appear in Setup → Mixer marked with ★.
 
@@ -250,7 +250,7 @@ EntropyMix opens the DDJ-SB too (macOS lets both programs read it; needs
 
 After a deck switch the fader **picks up**: it does nothing until it passes the level
 the new deck already has, so nothing jumps. If Mixxx and EntropyMix disagree about the
-decks (e.g. after a restart), tap the right ones in **Setup → Controller**. Deck outputs
+decks (e.g. after a restart), tap the right ones in **Live → Decks**. Deck outputs
 bypass Mixxx's own channel faders and crossfader; its EQ and filters still work.
 Leave Mixxx's effect units off the decks, or its effects play along with the FX section.
 Turn it off with `[ddj] enabled = false`.
@@ -281,6 +281,15 @@ moving reverb on FX 1.
   jumps. The DDJ-SB's Master Level knob is likely analog only (Mixxx doesn't map it): if
   Learn doesn't react to it, pick another knob, e.g. Headphones Mix.
 
+## Where things are
+- **Source**: the selected source – position, motion, entry, FX sends, channel EQ.
+- **Live**: everything global you touch during a set – master and booth level, scenes,
+  crossfader curve, DDJ decks, panning feel (Rolloff, Blur, Everywhere · stereo) and
+  View from (field turned 180° for someone at the front, per device). Dry and Tap stay
+  on screen all the time (Dry by the crossfader, Tap next to the master).
+- **Setup**: what you set once – mixer, inputs, layouts and outputs, space, panning
+  algorithm, speaker test, controller learn, setup file, theme.
+
 ## FX returns as sources (moving reverb and delay)
 **Setup → Inputs → Add FX return** puts one of the XR18's four effects on the field as
 a source of its own: place the reverb behind the audience, let a delay orbit, send it
@@ -296,7 +305,7 @@ speakers play less of the same signal – useful outdoors (see *About phase*).
 
 Most of the time every source plays over the whole area, and now and then one is panned to a side or sent off into a corner. EntropyMix treats that as two states:
 
-- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources keep their image: left-side speakers play L and right-side speakers R (Setup → Panning → Everywhere · stereo). *Wide* alternates L/R around the ring for a diffuse, enveloping sound; *Mono* sends the same sum everywhere and has the most comb filtering.
+- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources keep their image: left-side speakers play L and right-side speakers R (Live → Panning → Everywhere · stereo). *Wide* alternates L/R around the ring for a diffuse, enveloping sound; *Mono* sends the same sum everywhere and has the most comb filtering.
 - **Placed**: the source plays where its area is, filled with its pattern.
 
 Gestures (touch first, no hover needed):
