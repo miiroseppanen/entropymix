@@ -30,7 +30,7 @@ Phone / tablet ─────┼─> EntropyMix (laptop or Raspberry Pi) ──
    find the mixer, pick the speaker rig (this configures the XR18's AUX routing,
    post-fader sends and bus names – nothing to do in X-Air Edit), say where the music comes
    from (Mixxx decks over USB or cables, with the Mixxx sound settings spelled out),
-   check the controller and play pink noise through each speaker. It ends with the
+   check the controller, and test each speaker by tapping it on a map (entropymix only routes the sound: play something on the source first – the guide offers a pink-noise file for a Mixxx deck and shows whether the source has signal). It ends with the
    address to open on a phone. Open it again any time from **Setup → Setup guide**;
    *Later* hides it until the next visit.
 5. **Plug in** your speakers to the AUX outputs shown in the preset and your

@@ -33,6 +33,7 @@ class WebUI:
         self.app.router.add_get("/ws", self.ws)
         self.app.router.add_get("/preset.scn", self.scn)
         self.app.router.add_get("/setup.json", self.setup_json)
+        self.app.router.add_get("/pinknoise.wav", self.pinknoise)
         self.app.router.add_static("/fonts/", STATIC / "fonts")
         self.app.router.add_static("/icons/", STATIC / "icons")
         self.app.router.add_get("/manifest.webmanifest", self.manifest)
@@ -62,6 +63,16 @@ class WebUI:
         return web.Response(text=json.dumps(self.engine.export_setup(), indent=2, ensure_ascii=False),
                             content_type="application/json",
                             headers={"Content-Disposition": 'attachment; filename="entropymix-setup.json"'})
+
+    _pink: bytes | None = None
+
+    async def pinknoise(self, request):
+        """30 s of pink noise for the speaker test: load it onto a Mixxx deck (or any player)
+        and play it through the source being tested."""
+        if WebUI._pink is None:
+            WebUI._pink = await asyncio.get_running_loop().run_in_executor(None, pink_wav)
+        return web.Response(body=WebUI._pink, content_type="audio/wav",
+                            headers={"Content-Disposition": 'attachment; filename="entropymix-pink-noise.wav"'})
 
     def _authorized(self, request) -> bool:
         """No PIN set = open (as before). With [web] pin, the control connection needs it."""
@@ -310,3 +321,39 @@ def lan_ip() -> str:
             return sk.getsockname()[0]
     except OSError:
         return "<this-computer-ip>"
+
+
+def pink_wav(seconds: float = 30.0, rate: int = 44100, rms_db: float = -18.0) -> bytes:
+    """Stereo 16-bit pink noise (Paul Kellet's filter), the same signal on both sides."""
+    import array
+    import io
+    import random
+    import wave
+    rnd = random.Random(1).gauss
+    b0 = b1 = b2 = b3 = b4 = b5 = b6 = 0.0
+    n = int(seconds * rate)
+    out = [0.0] * n
+    for i in range(n):
+        w = rnd(0.0, 1.0)
+        b0 = 0.99886 * b0 + w * 0.0555179
+        b1 = 0.99332 * b1 + w * 0.0750759
+        b2 = 0.96900 * b2 + w * 0.1538520
+        b3 = 0.86650 * b3 + w * 0.3104856
+        b4 = 0.55000 * b4 + w * 0.5329522
+        b5 = -0.7616 * b5 - w * 0.0168980
+        out[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362
+        b6 = w * 0.115926
+    rms = (sum(v * v for v in out) / n) ** 0.5 or 1.0
+    g = 32767 * 10 ** (rms_db / 20) / rms
+    fade = int(0.05 * rate)                         # no click at the ends of a looping deck
+    pcm = array.array("h")
+    for i, v in enumerate(out):
+        f = min(1.0, i / fade, (n - 1 - i) / fade)
+        x = max(-32767, min(32767, int(v * g * f)))
+        pcm.append(x); pcm.append(x)
+    if pcm.itemsize and array.array("h", [1]).tobytes()[0] == 0:   # big-endian host
+        pcm.byteswap()
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate); w.writeframes(pcm.tobytes())
+    return buf.getvalue()

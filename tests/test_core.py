@@ -884,3 +884,14 @@ def test_setup_done_saved_and_old_installs_count_as_done(tmp_path):
     assert Engine({}, tmp_path / "scenes.json").setup_done is True
     (tmp_path / "live.json").write_text('{"master": -3}')
     assert Engine({}, tmp_path / "scenes.json").setup_done is True
+
+
+def test_pink_noise_wav_and_preset_maps(tmp_path):
+    import io, wave
+    from entropymix.web import pink_wav
+    from entropymix.engine import Engine
+    w = wave.open(io.BytesIO(pink_wav(seconds=0.5)))
+    assert (w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()) == (2, 2, 44100, 22050)
+    st = Engine({}, tmp_path / "scenes.json").state()
+    quad = next(p for p in st["mixer_presets"] if p["id"] == "quad_sub")
+    assert len(quad["pts"]) == 4 and quad["sub"]

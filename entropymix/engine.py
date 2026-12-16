@@ -1558,7 +1558,9 @@ class Engine:
                 "can_configure": self.profile["name"] == "XR18" or hasattr(self.xair, "configure"),
                 "mixer_preset": self.mixer_preset, "mixer_configured": self.mixer_configured,
                 "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"],
-                                   "local": bool(v.get("local"))} for k, v in self.presets.items()],
+                                   "local": bool(v.get("local")), "sub": bool(v.get("sub") or v.get("assign_lr")),
+                                   "booth": bool(v.get("booth")), "pts": preset_points(v)}
+                                  for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
                 "size_m": self.size_m, "stage": self.stage,
@@ -1571,6 +1573,13 @@ class Engine:
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])
                             for s in self.sources]}
+
+
+def preset_points(p: dict) -> list[list[float]]:
+    """Speaker positions of a mixer preset, for the setup guide's little maps."""
+    if p.get("speakers"):
+        return [[round(float(sp["x"]), 2), round(float(sp["y"]), 2)] for sp in p["speakers"]]
+    return [[round(float(x), 2), round(float(y), 2)] for _, _, x, y in PRESETS.get(p.get("layout", ""), [])]
 
 
 def filter_to_eq(v: float) -> tuple[int, float]:
