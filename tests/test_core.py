@@ -731,3 +731,27 @@ def test_setup_export_import(tmp_path):
     assert b.sources[0].usb and b.sources[2].kind == "fx" and b.sources[0].x == -0.5
     assert b.controls == {"dry": [6, 0x58]} and "intro" in b.scenes
     assert ("/ch/09/mix/01/level", (0.0,)) in sent or any(a.startswith("/ch/09/") for a, _ in sent)
+
+
+def test_ddj_fx_section_drives_motion(tmp_path):
+    import mido
+    from entropymix.engine import Engine
+    from entropymix.ddj import DDJ
+    cfg = {"source": [{"name": f"Deck {k}", "channels": [2 * k - 1, 2 * k]} for k in range(1, 3)]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    e.xair.send = lambda a, *v: None
+    d = DDJ(e)
+    d.handle(mido.Message("note_on", channel=4, note=0x47, velocity=127))      # left FX 1 = Orbit
+    assert e.sources[0].motion == "orbit" and e.sources[1].motion == "off"
+    d.handle(mido.Message("note_on", channel=4, note=0x47, velocity=127))      # again = off
+    assert e.sources[0].motion == "off"
+    d.handle(mido.Message("note_on", channel=5, note=0x49, velocity=127))      # right FX 3 = Spin
+    assert e.sources[1].motion == "spin"
+    d.handle(mido.Message("control_change", channel=5, control=0x06, value=127))
+    assert abs(e.sources[1].motion_speed - 0.2) < 1e-6
+    d.handle(mido.Message("control_change", channel=4, control=0x00, value=127))   # SHIFT + knob
+    assert e.sources[0].fx1 == 0.0
+    d.handle(mido.Message("note_on", channel=4, note=0x63, velocity=127))      # no path drawn: nothing
+    assert e.sources[0].motion == "off"
+    d.handle(mido.Message("note_on", channel=4, note=0x65, velocity=127))
+    assert e.sources[0].everywhere

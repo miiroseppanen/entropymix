@@ -243,11 +243,16 @@ EntropyMix opens the DDJ-SB too (macOS lets both programs read it; needs
 | Channel faders | level of the source playing that deck – deck N = source N in Setup → Inputs |
 | Crossfader | EntropyMix crossfader (set each source to A / B / Thru) |
 | SHIFT + KEY LOCK | deck 1 ↔ 3 (left), 2 ↔ 4 (right), the same switch Mixxx uses |
+| FX knob (left / right unit) | motion rate of that side's deck (synced source: beats per lap) |
+| SHIFT + FX knob | FX 1 send of that deck (e.g. a reverb placed on the field) |
+| FX 1 / 2 / 3 | Orbit / Drift / Spin on or off |
+| SHIFT + FX 1 / 2 / 3 | Path / Swing on or off, Everywhere on or off |
 
 After a deck switch the fader **picks up**: it does nothing until it passes the level
 the new deck already has, so nothing jumps. If Mixxx and EntropyMix disagree about the
 decks (e.g. after a restart), tap the right ones in **Setup → Controller**. Deck outputs
 bypass Mixxx's own channel faders and crossfader; its EQ and filters still work.
+Leave Mixxx's effect units off the decks, or its effects play along with the FX section.
 Turn it off with `[ddj] enabled = false`.
 
 ## Setup files
