@@ -18,7 +18,7 @@
   --acc:#ff5a1f;--cue:var(--acc);--sh:0 1px 0 rgba(255,255,255,.05) inset;--tile:#262626;--tilehole:#000;
 }
 body.light{
-  --bg:#dcd9d2;--panel:#f8f7f4;--key:#e6e3dc;--key2:#d4d0c7;--line:#c4c0b6;--ink:#0d0d0d;--dim:#55524b;--faint:#b9b4aa;
+  --bg:#d6d3cb;--panel:#f8f7f4;--key:#e3dfd6;--key2:#cdc8bd;--line:#bdb8ad;--ink:#0d0d0d;--dim:#4a4740;--faint:#b0aa9f;
   --acc:#ff4f00;--cue:var(--acc);--sh:0 1px 0 #fff inset,0 1px 2px rgba(0,0,0,.12);--tile:#161616;--tilehole:#3a3a3a;
 }
 :root{--mono:"Inter Variable",Inter,system-ui,sans-serif;--display:"Work Sans Variable","Work Sans",system-ui,sans-serif}
@@ -666,6 +666,14 @@ body.xp .strip.muted .state{font-weight:600}
 }
 @media (max-width:899px) and (orientation:portrait){ header h1{font-size:15px;letter-spacing:-.005em} }
 @media (max-width:380px) and (orientation:portrait){ header h1{font-size:14px;letter-spacing:0} }
+/* light theme: a chosen option is a dark key with light text (a white key read as "off"),
+   unchosen keys get an edge so they read as buttons on the light panel */
+body.light{--sel:#1c1c1a;--lit:inset 0 -2px 0 var(--acc)}
+body.light :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,#dtabs button.on,.usbb.on){color:#f8f7f4}
+body.light :is(.seg button.on,.chips button.on,button.led.on,#dtabs button.on) .ic{color:#f8f7f4}
+body.light .tout button.on .lbl{color:#c9c4b9}
+body.light button:not(.on):not(:disabled){box-shadow:inset 0 0 0 1px var(--line)}
+body.light #dtabs button:not(.on){box-shadow:inset 0 0 0 1px var(--line)}
 /* light theme: the full orange stays for fills; small orange text gets a darker ink (contrast ≥ 4.5:1) */
 :root,body.dark{--acc-ink:var(--acc)}
 body.light{--acc-ink:#c41e00}
@@ -720,7 +728,7 @@ header .master #tap .tl{display:inline}
       <div id="taprow"></div></div>
     <div class="hint" id="hint"></div>
   </section>
-  <nav id="dtabs" class="seg"><button data-dv="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button><button data-dv="setup"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button><button data-dv="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Live</button></nav>
+  <nav id="dtabs" class="seg"><button data-dv="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button><button data-dv="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Live</button><button data-dv="setup"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button></nav>
   <section class="panel card" id="panel"></section>
   <section class="card" id="scenesView"></section>
 </main>
@@ -729,8 +737,8 @@ header .master #tap .tl{display:inline}
 <nav id="tabbar">
   <button data-v="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg>Mix</button>
   <button data-v="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button>
-  <button data-v="speakers"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <button data-v="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Live</button>
+  <button data-v="speakers"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
 </nav>
 <script>
 "use strict";
