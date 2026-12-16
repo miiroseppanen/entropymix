@@ -27,6 +27,14 @@ class WebUI:
         self.engine, self.port, self.https_port = engine, port, https_port
         self.pin, self.host = str(pin or ""), host or "0.0.0.0"
         self.cert_dir = cert_dir or Path("local")
+        self.pin_path = self.cert_dir / "pin.json"     # PIN set from the UI (wins over config.toml)
+        try:
+            saved = json.loads(self.pin_path.read_text(encoding="utf-8"))
+            if isinstance(saved, dict) and "pin" in saved:
+                self.pin = str(saved["pin"] or "")
+        except (OSError, ValueError):
+            pass
+        engine.pin_on = bool(self.pin)
         self.clients: set[web.WebSocketResponse] = set()
         self.app = web.Application()
         self.app.router.add_get("/", self.index)
@@ -104,9 +112,28 @@ class WebUI:
                 self.engine.set_test(None, None)
         return ws
 
+    def set_pin(self, pin: str):
+        """PIN for the control connection, set from Setup: 4–8 digits, or empty = no PIN.
+        Saved in local/pin.json (not in git). Clients already connected stay connected."""
+        pin = str(pin or "").strip()
+        if pin and not (pin.isdigit() and 4 <= len(pin) <= 8):
+            return
+        try:
+            self.pin_path.parent.mkdir(parents=True, exist_ok=True)
+            self.pin_path.write_text(json.dumps({"pin": pin}), encoding="utf-8")
+        except OSError as err:
+            log.warning("Could not save the PIN: %s", err)
+            return
+        self.pin = pin
+        self.engine.pin_on = bool(pin)
+        self.engine._notify(None, "pin_on", bool(pin), "ui")
+        log.info("PIN %s from the UI", "set" if pin else "removed")
+
     def handle(self, m: dict):
         e, t = self.engine, m.get("type")
-        if t == "set":
+        if t == "pin":
+            self.set_pin(m.get("value", ""))
+        elif t == "set":
             e.set_param(int(m["source"]), m["param"], m["value"], origin="ui", glide=bool(m.get("glide", False)))
         elif t == "master":
             e.set_master(m["value"])

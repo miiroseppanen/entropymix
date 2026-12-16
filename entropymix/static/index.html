@@ -702,6 +702,13 @@ header .master #tap .tl{display:inline}
 .vfader:focus-visible,.hfader:focus-visible,.knob:focus-visible,#field:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #field:focus-visible{outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){ *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important} }
+#gphone .phone,#wiz .phone{display:flex;gap:16px;align-items:flex-start}
+#gphone .qr svg,#wiz .qr svg{display:block;width:132px;height:132px;border-radius:8px}
+#wiz .qr svg{width:112px;height:112px}
+#gphone .pinfo{flex:1;min-width:0}
+#gphone .purl{font:500 14px/1.3 var(--mono);user-select:all;word-break:break-all;margin-bottom:6px}
+#gphone .pinrow{display:flex;gap:6px;align-items:center;margin-top:12px;flex-wrap:wrap}
+#gphone .pinrow input{width:120px}
 /* setup guide: quiet chrome, 4 px rhythm; the accent marks what to tap and what is chosen */
 #wiz{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px}
 #wiz[hidden]{display:none}
@@ -1844,6 +1851,11 @@ function buildSpeakerPanel(){
   box.innerHTML=`
     <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?busName(S.sub_bus):(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth "+busName(S.booth_bus):""}</div></div><div id="mixstat" aria-live="polite"></div></div>
     <div class="group"><button id="wizopen" class="wizopen">${ic("check")}Setup guide<span>mixer · speakers · music · controller · test</span></button></div>
+    <div class="group" id="gphone"><div class="gh"><span class="t">Phone</span><span class="r lbl">same network as this computer</span></div>
+      <div class="phone"><div class="qr" id="pqr"></div><div class="pinfo"><div class="purl" id="purl"></div>
+        <div class="small">Scan with the phone's camera to open entropymix. iPhone: Share → Add to Home Screen makes it an app.</div>
+        <div class="pinrow"><span class="lbl">PIN</span><input type="text" id="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="4–8 digits" aria-label="New PIN, 4 to 8 digits"><button id="pinset">Set PIN</button><button id="pinoff" hidden>Remove</button></div>
+        <div class="small" id="pinmsg" aria-live="polite"></div></div></div></div>
     <div class="group"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
       <div class="mixpick"><span class="lbl">Connected to</span><select id="mixsel" aria-label="Mixer to control"></select><button id="mixsearch" class="icon" title="Search the network for mixers" aria-label="Search for mixers">${ic("search")}</button></div>
       ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
@@ -1941,6 +1953,15 @@ function buildSpeakerPanel(){
   box.querySelectorAll("[data-forget]").forEach(b=>b.onclick=()=>send({type:"forget",name:b.dataset.forget}));
   bindTest(box);
   box.querySelector("#wizopen").onclick=()=>wizOpen(0);
+  { const pi=box.querySelector("#pinin"), pm=box.querySelector("#pinmsg");
+    const say=t=>{ pm.textContent=t; pm.dataset.hold="1"; setTimeout(()=>{ delete pm.dataset.hold; renderPhone(); },4000); };
+    box.querySelector("#pinset").onclick=()=>{ const v=pi.value.trim();
+      if(!/^\d{4,8}$/.test(v)){ say("A PIN is 4–8 digits."); pi.focus(); return; }
+      try{ localStorage.setItem("em-pin",v); }catch(e){}
+      send({type:"pin",value:v}); pi.value=""; say("PIN set. Other devices ask for it once."); };
+    pi.onkeydown=e=>{ if(e.key==="Enter") box.querySelector("#pinset").click(); };
+    box.querySelector("#pinoff").onclick=()=>{ if(!confirm("Remove the PIN? Anyone on this network can then control the mixer.")) return;
+      send({type:"pin",value:""}); say("PIN removed."); }; }
   { const th=box.querySelector("#theme3"); if(th) th.onclick=()=>document.getElementById("theme").click(); }
 }
 // ======================= speaker test & phone measuring =======================
@@ -2077,7 +2098,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
-  renderMixStat(); renderSpace();
+  renderMixStat(); renderSpace(); renderPhone();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
     if(st) st.textContent=!dj?"off in config.toml":dj.missing?"needs python-rtmidi":dj.connected?"connected":"not connected";
@@ -2323,6 +2344,76 @@ function render(){
   draw();
 }
 
+// QR code (byte mode, error correction M, versions 1–10) for the phone link – no library needed
+function qrMatrix(text){
+  const data=[...new TextEncoder().encode(text)];
+  // per version (M): [ecc codewords per block, blocks in group 1, data cw per block g1, blocks g2, data cw g2]
+  const T=[null,[10,1,16,0,0],[16,1,28,0,0],[26,1,44,0,0],[18,2,32,0,0],[24,2,43,0,0],[16,4,27,0,0],[18,4,31,0,0],[22,2,38,2,39],[22,3,36,2,37],[26,4,43,1,44]];
+  let ver=1; for(;ver<=10;ver++){ const t=T[ver], cap=t[1]*t[2]+t[3]*t[4]; if(4+(ver<10?8:16)+data.length*8<=cap*8) break; }
+  if(ver>10) return null;
+  const [ecn,b1,d1,b2,d2]=T[ver], cap=b1*d1+b2*d2;
+  const bits=[]; const put=(v,n)=>{ for(let i=n-1;i>=0;i--) bits.push((v>>>i)&1); };
+  put(4,4); put(data.length,ver<10?8:16); data.forEach(b=>put(b,8));
+  put(0,Math.min(4,cap*8-bits.length)); while(bits.length%8) bits.push(0);
+  const cw=[]; for(let i=0;i<bits.length;i+=8) cw.push(parseInt(bits.slice(i,i+8).join(""),2));
+  for(let p=0;cw.length<cap;p++) cw.push(p%2?0x11:0xEC);
+  // Reed–Solomon over GF(256), polynomial 0x11D
+  const EXP=new Array(512), LOG=new Array(256); for(let i=0,x=1;i<255;i++){ EXP[i]=x; LOG[x]=i; x<<=1; if(x&256) x^=0x11D; } for(let i=255;i<512;i++) EXP[i]=EXP[i-255];
+  const mul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
+  let gen=[1]; for(let i=0;i<ecn;i++){ const g=new Array(gen.length+1).fill(0); gen.forEach((c,j)=>{ g[j]^=c; g[j+1]^=mul(c,EXP[i]); }); gen=g; }
+  const rs=blk=>{ const r=new Array(ecn).fill(0); blk.forEach(b=>{ const f=b^r.shift(); r.push(0); for(let j=0;j<ecn;j++) r[j]^=mul(gen[j+1],f); }); return r; };
+  const blocks=[]; let k=0; for(let i=0;i<b1+b2;i++){ const n=i<b1?d1:d2; blocks.push(cw.slice(k,k+n)); k+=n; }
+  const eccs=blocks.map(rs), out=[];
+  for(let i=0;i<Math.max(d1,d2);i++) blocks.forEach(b=>{ if(i<b.length) out.push(b[i]); });
+  for(let i=0;i<ecn;i++) eccs.forEach(e=>out.push(e[i]));
+  // modules
+  const N=17+4*ver, M=[...Array(N)].map(()=>new Array(N).fill(0)), F=[...Array(N)].map(()=>new Array(N).fill(false));
+  const set=(x,y,v)=>{ M[y][x]=v?1:0; F[y][x]=true; };
+  const finder=(cx,cy)=>{ for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){ const x=cx+dx,y=cy+dy; if(x<0||y<0||x>=N||y>=N) continue; const d=Math.max(Math.abs(dx),Math.abs(dy)); set(x,y,d!==2&&d!==4); } };
+  finder(3,3); finder(N-4,3); finder(3,N-4);
+  for(let i=0;i<N;i++){ if(!F[6][i]) set(i,6,i%2===0); if(!F[i][6]) set(6,i,i%2===0); }
+  if(ver>1){ const na=Math.floor(ver/7)+2, step=Math.ceil((ver*4+4)/(na*2-2))*2, pos=[6]; for(let p=N-7;pos.length<na;p-=step) pos.splice(1,0,p);
+    const last=na-1; pos.forEach((ay,i)=>pos.forEach((ax,j)=>{ if(i===0&&j===0||i===0&&j===last||i===last&&j===0) return; for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) set(ax+dx,ay+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); })); }
+  const fmtBits=mask=>{ const d=(0<<3)|mask; let r=d<<10; for(let i=14;i>=10;i--) if((r>>>i)&1) r^=0x537<<(i-10); return ((d<<10)|r)^0x5412; };   // M = 00
+  const drawFmt=(mask)=>{ const f=fmtBits(mask), b=i=>(f>>>i)&1;
+    for(let i=0;i<=5;i++) set(8,i,b(i)); set(8,7,b(6)); set(8,8,b(7)); set(7,8,b(8)); for(let i=9;i<15;i++) set(14-i,8,b(i));
+    for(let i=0;i<8;i++) set(N-1-i,8,b(i)); for(let i=8;i<15;i++) set(8,N-15+i,b(i)); set(8,N-8,1); };
+  drawFmt(0);
+  if(ver>=7){ let r=ver; for(let i=0;i<12;i++) r=(r<<1)^((r>>>11)*0x1F25); const v=(ver<<12)|r;
+    for(let i=0;i<18;i++){ const bt=(v>>>i)&1, a=N-11+i%3, c=Math.floor(i/3); set(a,c,bt); set(c,a,bt); } }
+  // data in the zigzag
+  const allBits=[]; out.forEach(c=>{ for(let i=7;i>=0;i--) allBits.push((c>>>i)&1); });
+  let bi=0; for(let right=N-1;right>=1;right-=2){ if(right===6) right=5;
+    for(let vert=0;vert<N;vert++) for(let j=0;j<2;j++){ const x=right-j, up=((right+1)&2)===0, y=up?N-1-vert:vert;
+      if(!F[y][x]){ M[y][x]=bi<allBits.length?allBits[bi]:0; bi++; } } }
+  const MASKS=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,
+    (x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+  const apply=m=>{ for(let y=0;y<N;y++) for(let x=0;x<N;x++) if(!F[y][x]&&MASKS[m](x,y)) M[y][x]^=1; };
+  const penalty=()=>{ let p=0, dark=0;
+    const runs=line=>{ let s=0,run=1; for(let i=1;i<=line.length;i++){ if(i<line.length&&line[i]===line[i-1]) run++; else { if(run>=5) s+=run-2; run=1; } } return s; };
+    const pat=line=>{ let s=0; const a=[1,0,1,1,1,0,1]; for(let i=0;i+7<=line.length;i++){ if(a.every((v,j)=>line[i+j]===v)){
+        const before=line.slice(Math.max(0,i-4),i), after=line.slice(i+7,i+11);
+        if((before.length===4||i<4)&&before.every(v=>!v)||(after.length===4||i+7+4>line.length)&&after.every(v=>!v)) s+=40; } } return s; };
+    for(let i=0;i<N;i++){ const row=M[i], col=M.map(r=>r[i]); p+=runs(row)+runs(col)+pat(row)+pat(col); dark+=row.reduce((a,b)=>a+b,0); }
+    for(let y=0;y<N-1;y++) for(let x=0;x<N-1;x++){ const c=M[y][x]; if(c===M[y][x+1]&&c===M[y+1][x]&&c===M[y+1][x+1]) p+=3; }
+    return p+10*Math.floor(Math.abs(dark*20-N*N*10)/(N*N)); };
+  let best=0, bestP=Infinity; for(let m=0;m<8;m++){ apply(m); drawFmt(m); const p=penalty(); if(p<bestP){ bestP=p; best=m; } apply(m); }
+  apply(best); drawFmt(best);
+  return M;
+}
+function qrSVG(text,px=4){ const M=qrMatrix(text); if(!M) return ""; const N=M.length, q=4; let d="";
+  M.forEach((r,y)=>r.forEach((v,x)=>{ if(v) d+=`M${x+q} ${y+q}h1v1h-1z`; }));
+  return `<svg viewBox="0 0 ${N+2*q} ${N+2*q}" width="${(N+2*q)*px}" height="${(N+2*q)*px}" shape-rendering="crispEdges" role="img" aria-label="QR code: ${text}"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
+// the address a phone opens: this computer on the LAN, with this device's PIN when one is on
+function phoneURL(){ const base=(S&&S.lan_url)||location.origin, pin=S&&S.pin_on?savedPin():"";
+  return base+(pin?"/?pin="+encodeURIComponent(pin):""); }
+function renderPhone(){ const q=document.getElementById("pqr"); if(!q||!S) return;
+  const url=phoneURL(); if(q.dataset.u!==url){ q.dataset.u=url; q.innerHTML=qrSVG(url,4); }
+  const u=document.getElementById("purl"); if(u) u.textContent=(S.lan_url||location.origin);
+  const off=document.getElementById("pinoff"); if(off) off.hidden=!S.pin_on;
+  const pm=document.getElementById("pinmsg"); if(pm&&!pm.dataset.hold) pm.textContent=S.pin_on
+    ?(savedPin()?"PIN on. Phones need it once – the QR code carries it.":"PIN on. Phones need it once.")
+    :"No PIN: anyone on this network can control the mixer."; }
 // ======================= setup guide: first run, and Setup → Setup guide =======================
 // Each step: what it is (with a drawing), then one clear thing to do. Everything goes through the
 // same messages as Setup, so the guide and Setup can't disagree.
@@ -2482,8 +2573,8 @@ function wizBody(key){
         ${todo(2,"<b>Tap a speaker</b> on the map – only that one plays")}
         ${todo(3,"Nothing? Check the source's fader and the master")}
         <div style="margin-top:12px"><button data-act="stop" ${S.test?"":"disabled"}>${ic("x")}Stop test</button></div></div>
-      <div class="wsec"><span class="lbl">Control from a phone</span><div class="wurl">${wesc(url)}</div>
-        <div class="dim small2">Open it on a phone on the same network. iPhone: Share → Add to Home Screen.</div></div>`,
+      <div class="wsec"><span class="lbl">Control from a phone</span><div class="phone"><div class="qr">${qrSVG(phoneURL(),3)}</div>
+        <div><div class="wurl">${wesc(url)}</div><div class="dim small2">Scan with the phone's camera (same network). iPhone: Share → Add to Home Screen.</div></div></div></div>`,
     hint:"Wrong speaker? Swap its output in Setup → Outputs. Level them with Measure in Setup → Speaker test."};
 }
 // live signal on the test step: the source's input level and which speaker sounds
@@ -2548,6 +2639,8 @@ function kickAnim(){ if(!animOn && animWanted()){ animOn=true; requestAnimationF
 let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
 // installable app (needs https or localhost; on iPhone "Add to Home Screen" works over plain http too)
 if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+{ const qp=new URLSearchParams(location.search).get("pin");
+  if(qp){ try{ localStorage.setItem("em-pin",qp); }catch(e){} history.replaceState(null,"",location.pathname); } }
 setTheme(saved); setView("mix"); size(); connect(); if(!isCompact()) setDeskView("source");
 if(document.fonts) document.fonts.ready.then(()=>{ builtFor=null; render(); size(); });
 </script>

@@ -301,8 +301,9 @@ moving reverb on FX 1.
   View from (field turned 180° for someone at the front, per device). Dry and Tap stay
   on screen all the time (Dry by the crossfader, Tap next to the master; on a phone held upright Tap is on its
   own row under Dry and EQ).
-- **Setup**: what you set once – mixer, inputs, layouts and outputs, space, panning
-  algorithm, speaker test, controller learn, setup file, theme.
+- **Setup**: what you set once – setup guide, phone access (QR code and PIN), mixer,
+  inputs, layouts and outputs, space, panning algorithm, speaker test, controller learn,
+  setup file, theme.
 
 ## FX returns as sources (moving reverb and delay)
 **Setup → Inputs → Add FX return** puts one of the XR18's four effects on the field as
@@ -334,7 +335,7 @@ Gestures (touch first, no hover needed):
 
 Setup has a **Speaker test** section at the top, and the field shows a **LISTEN** point: the average audience spot. Drag it to where most of the audience will stand.
 
-1. Play pink noise on one source (e.g. from a phone or laptop into its channel) and pick that source in Speaker test.
+1. Play pink noise on one source (e.g. `http://<computer>:8080/pinknoise.wav` on a Mixxx deck, or a phone into its channel) and pick that source in Speaker test.
 2. Press **Test**. The noise now plays from one output at a time. Tap a speaker on the field (or a row) to move it. The level follows that source's fader. Leaving Setup stops the test.
 3. **Measure with this phone**: stand at the LISTEN point with the phone at ear height. EntropyMix measures the room first, then each output for about 4 s, and shows the levels. **Apply trims** turns the louder speakers down to match the quietest. Trims can also be typed in by hand.
 
@@ -413,7 +414,9 @@ X-Touch port name and default inputs. Settings changed in the browser are saved 
   atomically (temp file + rename). A file that can't be read is moved aside as
   `name.corrupt-<time>` and logged, so the next save can't overwrite it.
 - **Access:** by default anyone on the network can open the controls – fine on your own
-  network. On shared or festival Wi-Fi set a PIN in `config.toml`:
+  network. On shared or festival Wi-Fi set a PIN in **Setup → Phone** (4–8 digits, saved
+  in `local/pin.json`, which wins over `config.toml`). The QR code there then carries the
+  PIN, so a phone that scans it connects without typing. Or set it in `config.toml`:
   ```toml
   [web]
   pin = "2580"          # asked once per device

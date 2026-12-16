@@ -895,3 +895,22 @@ def test_pink_noise_wav_and_preset_maps(tmp_path):
     st = Engine({}, tmp_path / "scenes.json").state()
     quad = next(p for p in st["mixer_presets"] if p["id"] == "quad_sub")
     assert len(quad["pts"]) == 4 and quad["sub"]
+
+
+def test_pin_set_from_ui_is_saved_and_checked(tmp_path):
+    from entropymix.engine import Engine
+    from entropymix.web import WebUI
+    e = Engine({}, tmp_path / "scenes.json")
+    w = WebUI(e, cert_dir=tmp_path / "local", pin="1111")
+    assert e.pin_on and w.pin == "1111"
+    w.handle({"type": "pin", "value": "12ab"})                       # not digits: ignored
+    assert w.pin == "1111"
+    w.handle({"type": "pin", "value": "4321"})
+    assert WebUI(e, cert_dir=tmp_path / "local", pin="1111").pin == "4321"   # UI PIN wins over config
+    class R:
+        query = {"pin": "4321"}; cookies = {}
+    assert w._authorized(R())
+    R.query = {"pin": "1111"}
+    assert not w._authorized(R())
+    w.handle({"type": "pin", "value": ""})
+    assert not e.pin_on and w._authorized(R()) and e.state()["pin_on"] is False

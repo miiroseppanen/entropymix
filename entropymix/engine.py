@@ -140,6 +140,7 @@ class Engine:
         self.live_path = scenes_path.parent / "live.json"
         self.setup_done = False                  # the setup guide has been finished (or skipped)
         self.lan_url = ""                        # set by the web server: address for phones
+        self.pin_on = False                      # set by the web server: the control connection needs a PIN
         self._live_saved = None
         self._load_live()
         self.scenes_path = scenes_path
@@ -1567,7 +1568,7 @@ class Engine:
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim,
-                "setup_done": self.setup_done, "lan_url": self.lan_url,
+                "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
                 "dry": self.dry, "bpm": self.bpm, "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
