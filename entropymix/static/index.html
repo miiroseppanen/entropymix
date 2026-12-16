@@ -75,6 +75,9 @@ main>section{min-width:0}
 
 .strip .num{font:600 10px/1 var(--mono);color:var(--dim);letter-spacing:.1em;display:flex;gap:6px;align-items:center}
 .strip .sw{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.strip .ddjb{display:none;font:700 9px/1 var(--mono);letter-spacing:.04em;padding:2px 4px;border-radius:3px;background:var(--ink);color:var(--bg)}
+.strip .ddjb.on{display:inline-block}
+.strip .ddjb.wait{background:transparent;color:var(--acc-ink);box-shadow:inset 0 0 0 1px var(--acc-ink)}
 .strip .nm{font:600 11.5px/1.1 var(--display);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;max-width:100%}
 .strip .val{font:11px/1 var(--mono);color:var(--dim);white-space:nowrap}
 .strip .val .eqt{font:700 9px/1 var(--mono);color:var(--acc-ink);letter-spacing:.06em;margin-left:3px}
@@ -1513,6 +1516,9 @@ function knobOverlay(el,was,on){
 // ======================= strips =======================
 const EQB=[["eq_high","HI"],["eq_mid","MID"],["eq_low","LO"]];
 function eqActive(s){ return {h:Math.abs(s.eq_high)>0.05,m:Math.abs(s.eq_mid)>0.05,l:Math.abs(s.eq_low)>0.05,f:Math.abs(s.filter)>0.02}; }
+// which DDJ-SB side (0 left, 1 right) has its fader on source i, or -1: deck N = Nth input
+function ddjSide(i){ const dj=(S.ctl||{}).ddj; if(!dj||!dj.connected||!dj.decks) return -1;
+  const n=S.sources.filter(x=>x.kind==="in").indexOf(S.sources[i])+1; return n?dj.decks.indexOf(n):-1; }
 function renderStrips(){
   const box=document.getElementById("strips");
   const ssig=S.sources.map(s=>s.kind+s.channels.join(",")).join("|");
@@ -1521,7 +1527,7 @@ function renderStrips(){
     box.innerHTML="";
     S.sources.forEach((s,i)=>{
       const d=document.createElement("div"); d.className="strip card"; d.style.setProperty("--c",col(i));
-      d.innerHTML=`<div class="hd"><div class="num">${String(i+1).padStart(2,"0")}</div><div class="nm"></div></div>
+      d.innerHTML=`<div class="hd"><div class="num">${String(i+1).padStart(2,"0")}<span class="ddjb"></span></div><div class="nm"></div></div>
         <div class="eqsig" title="EQ / filter active"><i></i><i></i><i></i><span class="f">F</span></div>
         <button class="cue" title="Cue" aria-label="Cue">${ic("headphones")}</button>
         <button class="mute" title="Mute" aria-label="Mute">${ic("volume-x")}</button><div class="eqline"></div><div class="eqblock"></div>
@@ -1543,6 +1549,10 @@ function renderStrips(){
     d.classList.toggle("muted",s.mute); d.classList.toggle("fx",s.kind==="fx");
     d.querySelector(".vfader").style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2);
     d.querySelector(".nm").textContent=s.name;
+    { const b=d.querySelector(".ddjb"), sd=ddjSide(i), dj=(S.ctl||{}).ddj; b.classList.toggle("on",sd>=0);
+      if(sd>=0){ const wait=dj.picked&&dj.picked[sd]===false, deck=dj.decks[sd];
+        b.textContent=(sd?"R":"L")+deck; b.classList.toggle("wait",wait);
+        b.title=`DDJ-SB ${sd?"right":"left"} fader = deck ${deck}`+(wait?". Move the fader past this level to take over":""); } }
     setFader(d.querySelector(".vfader"),s.fader,true);
     const eqa=eqActive(s), eqOn=eqa.h||eqa.m||eqa.l, ftag=eqa.f?(s.filter<0?"LP":"HP"):"";
     const tags=[eqOn?"EQ":"",ftag].filter(Boolean);
