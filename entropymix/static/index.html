@@ -1727,7 +1727,7 @@ function buildSpeakerPanel(){
         <span class="grow"></span><span class="chips"><button data-q="2">2</button><button data-q="4">4</button><button data-q="6">6</button></span></div>
       <div id="srclist">${S.sources.map((s,k)=>`<div class="spk" data-k="${k}"><span class="n" style="color:${col(k)}">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="16" value="${s.name.replace(/"/g,"")}" aria-label="Input ${k+1} name">
-        ${s.kind==="fx"?`<span class="lbl" style="flex:1">FX return ${s.channels[0]}</span>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
+        ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${[1,2,3,4].map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
       ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
       <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
     <div class="group"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
@@ -1798,7 +1798,8 @@ function buildSpeakerPanel(){
     for(let k=n-1;k>=q;k--) send({type:"source_remove",idx:ids[k]}); });
   box.querySelectorAll("#srclist .spk").forEach(row=>{
     const k=+row.dataset.k, sv=S.sources[k], sl=row.querySelector("select");
-    if(sl){ sl.value=sv.channels.join(",");
+    if(sl && sl.classList.contains("fxslot")) sl.onchange=e=>send({type:"fx_slot",idx:k,slot:+e.target.value});
+    else if(sl){ sl.value=sv.channels.join(",");
       sl.onchange=e=>send({type:"source_edit",idx:k,channels:e.target.value.split(",").map(Number)}); }
     row.querySelector("input").onchange=e=>send({type:"source_edit",idx:k,name:e.target.value});
     const ub=row.querySelector(".usbb"); if(ub) ub.onclick=()=>send({type:"usb",idx:k,value:!S.sources[k].usb});

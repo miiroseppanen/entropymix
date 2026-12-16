@@ -277,6 +277,35 @@ class Engine:
             self._send_strip(src, "mute")
         self._inputs_changed()
 
+    def set_fx_slot(self, idx: int, slot: int):
+        """Point an FX return source at another of the XR18's FX slots (1-4), e.g. when the
+        delay sits in FX 2 and FX 1 holds an EQ. The inputs' send levels move with it, so
+        each input's send knob for this return keeps its value."""
+        s, slot = self.source(idx), int(slot)
+        if not s or s.kind != "fx" or not 1 <= slot <= self.MAX_FX or s.channels == [slot]:
+            return
+        if any(o.kind == "fx" and o.channels == [slot] for o in self.sources):
+            return                                   # that slot is already on the field
+        old = s.channels[0]
+        a, b = FX_SENDS[old - 1], FX_SENDS[slot - 1]
+        for i in self.inputs():
+            va, vb = getattr(i, a), getattr(i, b)
+            setattr(i, a, vb); setattr(i, b, va)
+            oa, ob = a in i.owned, b in i.owned
+            i.owned.discard(a); i.owned.discard(b)
+            if ob: i.owned.add(a)
+            if oa: i.owned.add(b)
+        s.channels = [slot]
+        if self.xair.connected:
+            self.xair.send(f"/rtn/{old}/mix/on", 0)  # the old return goes quiet
+            self._setup_source(s)
+            self._send_strip(s, "fader"); self._send_strip(s, "mute")
+            self._kick(s)
+            for i in self.inputs():
+                for param in (a, b):
+                    self._send_strip(i, param, force=True)
+        self._inputs_changed()
+
     def set_usb(self, idx: int, on: bool):
         """Feed an input from the XR18's USB returns (same numbers as its channels, e.g.
         Mixxx deck outputs on USB 1-8) instead of its analog input."""

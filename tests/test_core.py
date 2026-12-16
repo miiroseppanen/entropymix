@@ -712,6 +712,24 @@ def test_ddj_deck_switch_focuses_source(tmp_path):
     assert e.ctl["ddj"]["focus"] == 2 and e.ctl["ddj"]["focus_n"] == 2
 
 
+def test_fx_return_moves_to_another_slot(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e.add_fx()
+    fx = e.sources[1]
+    e.set_param(0, "fx1", 6.0)
+    import time
+    e.xair.last_rx = time.monotonic()
+    sent.clear(); e.set_fx_slot(fx.id, 2)
+    s = e.sources[0]
+    assert fx.channels == [2] and s.fx2 == 6.0 and s.fx1 == -90.0 and "fx2" in s.owned
+    assert ("/rtn/1/mix/on", (0,)) in sent and ("/rtn/2/mix/on", (1,)) in sent
+    assert ("/ch/03/mix/07/level", (0.0,)) in sent                          # FX 1 (the EQ) no longer fed
+    assert any(a == "/ch/03/mix/08/level" and v[0] > 0.7 for a, v in sent)
+
+
 def X_hzf(hz):
     from entropymix import xair as X
     return X.hz_to_eqf(hz)
