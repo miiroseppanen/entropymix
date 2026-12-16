@@ -1295,8 +1295,12 @@ function drawNow(){
         const db=20*Math.log10(g), f=Math.max(0,Math.min(1,(db+40)/40));         // −40..0 dB → 0..1
         const [bx,by]=toPx(sp.x,sp.y), L=Math.hypot(bx-ax,by-ay); if(L<16*d) return;
         const ux=(bx-ax)/L, uy=(by-ay)/L, ex=bx-ux*14*d, ey=by-uy*14*d;
-        ctx.strokeStyle=quiet?hexA(theme.ink,0.12*f):hexA(c,0.08+0.6*f*f); ctx.lineWidth=(0.6+3.4*f*f)*d;
+        ctx.strokeStyle=quiet?hexA(theme.ink,0.12*f):hexA(c,0.12+0.7*f*f); ctx.lineWidth=(0.8+3.2*f*f)*d;
+        // sparse dashes that flow from the source to the speaker (still when muted or reduced motion)
+        const dl=4*d, gap=12*d+ctx.lineWidth; ctx.setLineDash([dl,gap]);
+        ctx.lineDashOffset=quiet||RAY_STILL?0:-((tnow*28*d)%(dl+gap));
         ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(ex,ey); ctx.stroke(); }); });
+    ctx.setLineDash([]); ctx.lineDashOffset=0;
     ctx.restore(); }
   // sources: stereo = L and R points joined by a line, each with a Blur area; mono = one point with its Blur area
   let guideArgs=null; const ghosts=[];
@@ -2644,7 +2648,10 @@ function renderWiz(){
 let lastAnim=0;
 // entry animation / speaker test: a ~30 fps loop that runs only while it has something to show
 let animOn=false;
-const animWanted=()=>S && (S.test || (!editMode && S.sources.some(s=>s.entry)));
+const RAY_STILL=matchMedia("(prefers-reduced-motion: reduce)").matches;
+// rays flow while a source is selected and audible on the field
+const raysMove=()=>!RAY_STILL && !editMode && S.sources[sel] && !(S.sources[sel].ev>0.5) && !S.sources[sel].mute && S.sources[sel].fader>-80;
+const animWanted=()=>S && (S.test || (!editMode && S.sources.some(s=>s.entry)) || raysMove());
 function anim(t){ if(!animWanted()){ animOn=false; return; } if(t-lastAnim>33){ lastAnim=t; draw(); } requestAnimationFrame(anim); }
 function kickAnim(){ if(!animOn && animWanted()){ animOn=true; requestAnimationFrame(anim); } }
 
