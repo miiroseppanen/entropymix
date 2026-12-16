@@ -398,10 +398,9 @@ body.xp #xpand{background:var(--acc);color:#111}
   .left{display:contents}
   .fcap,.left>.hint{display:none}
   .fieldwrap{grid-column:2;grid-row:1;min-height:0;display:flex}
-  /* the field stays square: as tall as the window allows, at most 42vw wide, centred */
-  main{container-type:size}
-  .fieldwrap{align-items:center}
-  .fieldwrap .card{height:auto;width:min(42vw,100cqh);aspect-ratio:1}
+  /* the card fills the column's height; when 42vw caps its width the canvas is taller than
+     wide: the grid runs top to bottom and the field itself stays round in the middle */
+  .fieldwrap .card{height:100%;width:auto;max-width:42vw;aspect-ratio:1}
   .fieldwrap #field{height:100%;width:100%}
   #mixwrap{grid-column:1;grid-row:1;min-height:0;display:flex;flex-direction:column}
   #strips{flex:1;min-height:0;margin-top:0;align-items:stretch}
@@ -821,8 +820,8 @@ document.getElementById("theme").onclick=()=>setTheme(document.body.classList.co
 // ======================= field =======================
 const cv=document.getElementById("field"), ctx=cv.getContext("2d");
 let PAD=0.07;
-function size(){ PAD=isCompact()?0.04:0.07; const r=cv.getBoundingClientRect(), d=cdpr(); cv.width=r.width*d; cv.height=r.width*d; draw(); }
-addEventListener("resize",size);
+function size(){ PAD=isCompact()?0.04:0.07; const r=cv.getBoundingClientRect(), d=cdpr(); cv.width=r.width*d; cv.height=r.height*d; draw(); }
+addEventListener("resize",size); new ResizeObserver(()=>requestAnimationFrame(size)).observe(cv);
 document.getElementById("zreset").onclick=()=>setZoom(1,0,0);
 const threeColMQ=matchMedia("(min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10)");
 // desktop: logo + volume + master fader in the field column, the fader ending at the field's right edge (like mobile)
@@ -838,15 +837,17 @@ const zoom={z:1,tx:0,ty:0};
 // standing at the front facing the room. Display only, per device: the mix itself does not change.
 let viewDJ=false; try{ viewDJ=localStorage.getItem("em-view")==="dj"; }catch(e){}
 const VF=()=>viewDJ?-1:1, VOFF=()=>viewDJ?Math.PI:0;
-function setView(dj){ viewDJ=!!dj; try{ localStorage.setItem("em-view",viewDJ?"dj":"audience"); }catch(e){} frontCap(); draw(); renderSpace(); }
+function setFieldView(dj){ viewDJ=!!dj; try{ localStorage.setItem("em-view",viewDJ?"dj":"audience"); }catch(e){} frontCap(); draw(); renderSpace(); }
 function frontCap(){ const el=document.getElementById("frontcap"); if(el) el.innerHTML=`<svg class="ic"><use href="#i-chevron-${viewDJ?"down":"up"}"/></svg> Front`; }
 frontCap();
-function toPx(x,y){ const w=cv.width, m=w*PAD, s=(w-2*m)/2, c=w/2; x*=VF(); y*=VF();
-  return [c+(m+(x+1)*s-c)*zoom.z+zoom.tx*w, c+(m+(1-y)*s-c)*zoom.z+zoom.ty*w]; }
-function scale(){ const w=cv.width; return (w-2*w*PAD)/2*zoom.z; }
-function fromPx(px,py,disk){ const w=cv.width, m=w*PAD, s=(w-2*m)/2, c=w/2;
-  px=(px-zoom.tx*w-c)/zoom.z+c; py=(py-zoom.ty*w-c)/zoom.z+c;
-  let x=(px-m)/s-1, y=1-(py-m)/s;
+// The field is a square of the canvas's shorter side, centred; a canvas taller than wide
+// just shows more grid above and below. s = px per field unit at zoom 1.
+function fbox(){ const W=cv.width, H=cv.height||W, side=Math.min(W,H), m=side*PAD; return {W,H,s:(side-2*m)/2,cx:W/2,cy:H/2}; }
+function toPx(x,y){ const {W,s,cx,cy}=fbox(); x*=VF(); y*=VF();
+  return [cx+x*s*zoom.z+zoom.tx*W, cy-y*s*zoom.z+zoom.ty*W]; }
+function scale(){ return fbox().s*zoom.z; }
+function fromPx(px,py,disk){ const {W,s,cx,cy}=fbox();
+  let x=(px-zoom.tx*W-cx)/zoom.z/s, y=-(py-zoom.ty*W-cy)/zoom.z/s;
   if(disk){ const r=Math.hypot(x,y); if(r>1){ x/=r; y/=r; } }
   x*=VF(); y*=VF();
   return [Math.max(-1,Math.min(1,x)), Math.max(-1,Math.min(1,y))]; }
@@ -949,16 +950,16 @@ const spkDist=(sp,L)=>Math.hypot(sp.x-L.x,sp.y-L.y)*mpu();
 function arrivals(spk,L){ const ds=spk.map(sp=>spkDist(sp,L)), near=Math.min(...ds); return ds.map(d=>({m:d,ms:(d-near)/343*1000})); }
 const snapM=v=>{ const k=mpu(); return Math.round(v*k*2)/2/k; };   // 0.5 m
 function drawGrid(d,cx0,cy0,R){
-  const w=cv.width, pm=R/mpu();                               // px per metre
-  const m0x=Math.floor(-cx0/pm), m1x=Math.ceil((w-cx0)/pm), m0y=Math.floor(-(w-cy0)/pm), m1y=Math.ceil(cy0/pm);
+  const w=cv.width, h=cv.height||w, pm=R/mpu();                // px per metre
+  const m0x=Math.floor(-cx0/pm), m1x=Math.ceil((w-cx0)/pm), m0y=Math.floor(-(h-cy0)/pm), m1y=Math.ceil(cy0/pm);
   const fine=pm>=5*d;                                          // 1 m lines only when they are not a blur
   ctx.lineWidth=1;
   for(let m=m0x;m<=m1x;m++){ const ten=m%10===0; if(!ten&&!fine) continue; const x=Math.round(cx0+m*pm)+.5;
-    ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,w); ctx.stroke(); }
+    ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
   for(let m=m0y;m<=m1y;m++){ const ten=m%10===0; if(!ten&&!fine) continue; const y=Math.round(cy0-m*pm)+.5;
     ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
   // scale bar, bottom left
-  const bm=pm>=40*d?1:pm>=10*d?5:10, bx=12*d, by=w-14*d;
+  const bm=pm>=40*d?1:pm>=10*d?5:10, bx=12*d, by=h-14*d;
   ctx.strokeStyle=hexA(theme.ink,0.45); ctx.lineWidth=1*d; ctx.beginPath();
   ctx.moveTo(bx,by-3*d); ctx.lineTo(bx,by); ctx.lineTo(bx+bm*pm,by); ctx.lineTo(bx+bm*pm,by-3*d); ctx.stroke();
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px "Inter Variable",Inter,system-ui,sans-serif`; ctx.textAlign="left"; ctx.fillText(bm+" m",bx+bm*pm+5*d,by+1*d); ctx.textAlign="center";
@@ -981,7 +982,7 @@ function drawNow(){
   if(!S||!cv.width) return;
   const w=cv.width, d=cdpr(), MONO='"Inter Variable",Inter,system-ui,sans-serif', R=scale();
   const [cx0,cy0]=toPx(0,0);
-  ctx.clearRect(0,0,w,w); ctx.textAlign="center";
+  ctx.clearRect(0,0,w,cv.height); ctx.textAlign="center";
   drawGrid(d,cx0,cy0,R);
   // panning area: only a faint hairline, the real listening area can be any shape
   ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
@@ -1216,9 +1217,9 @@ function setZoom(z,tx,ty){ z=Math.max(1,Math.min(5,z)); const lim=(z-1)/2+0.05;
   zoom.z=z; zoom.tx=z<=1.001?0:Math.max(-lim,Math.min(lim,tx)); zoom.ty=z<=1.001?0:Math.max(-lim,Math.min(lim,ty));
   document.getElementById("zreset").classList.toggle("on",zoom.z>1.001); draw(); }
 // zoom around a canvas point (device px), keeping that point under the finger/cursor
-function zoomAt(px,py,nz,dx=0,dy=0){ const w=cv.width, c=w/2, z0=zoom.z; nz=Math.max(1,Math.min(5,nz));
-  const bx=(px-zoom.tx*w-c)/z0, by=(py-zoom.ty*w-c)/z0;
-  setZoom(nz,(px+dx-c-bx*nz)/w,(py+dy-c-by*nz)/w); }
+function zoomAt(px,py,nz,dx=0,dy=0){ const {W:w,cx,cy}=fbox(), z0=zoom.z; nz=Math.max(1,Math.min(5,nz));
+  const bx=(px-zoom.tx*w-cx)/z0, by=(py-zoom.ty*w-cy)/z0;
+  setZoom(nz,(px+dx-cx-bx*nz)/w,(py+dy-cy-by*nz)/w); }
 cv.addEventListener("wheel",e=>{ e.preventDefault(); const [px,py]=evPx(e); zoomAt(px,py,zoom.z*Math.exp(-e.deltaY*0.0015)); },{passive:false});
 const panPtrs=new Map();   // fingers on empty field: one = pan (when zoomed), two = pinch zoom
 let lastEmptyTap=0;
@@ -1681,7 +1682,7 @@ function buildSpeakerPanel(){
   [["rolloff","Rolloff",1,18,6,v=>v.toFixed(1)+"dB",0.5],["blur","Blur",0.01,1,0.2,f2,0.01]].forEach(([p,label,min,max,def,fmt,step])=>{
     const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:v})}); host.appendChild(k); knobEls.pan[p]=k; });
   box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
-  box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setView(b.dataset.view==="dj"));
+  box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
   box.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>send({type:"stage",kind:b.dataset.stage||null}));
   box.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{ if(confirm("Replace the current layout?")) send({type:"layout_preset",name:b.dataset.preset}); });
   box.querySelectorAll("#spklist .spk").forEach(row=>{
