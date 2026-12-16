@@ -398,7 +398,10 @@ body.xp #xpand{background:var(--acc);color:#111}
   .left{display:contents}
   .fcap,.left>.hint{display:none}
   .fieldwrap{grid-column:2;grid-row:1;min-height:0;display:flex}
-  .fieldwrap .card{height:100%;width:auto;max-width:42vw;aspect-ratio:1}
+  /* the field stays square: as tall as the window allows, at most 42vw wide, centred */
+  main{container-type:size}
+  .fieldwrap{align-items:center}
+  .fieldwrap .card{height:auto;width:min(42vw,100cqh);aspect-ratio:1}
   .fieldwrap #field{height:100%;width:100%}
   #mixwrap{grid-column:1;grid-row:1;min-height:0;display:flex;flex-direction:column}
   #strips{flex:1;min-height:0;margin-top:0;align-items:stretch}
