@@ -65,6 +65,7 @@ class DDJ:
         self.engine, self.port_match = engine, port_match
         self.decks = [1, 2]                    # left, right
         self.picked = [True, True]             # fader has caught the current deck's level
+        self.focus, self.focus_n = None, 0     # last deck switched on the controller (UI selects it)
         self.pos: list[float | None] = [None, None]
         self.msb = {}                          # (channel, cc) -> last MSB
         self.inp = None
@@ -112,7 +113,7 @@ class DDJ:
 
     def _report(self):
         self.engine.set_ctl("ddj", {"connected": self.inp is not None, "decks": list(self.decks),
-                                    "picked": list(self.picked)})
+                                    "picked": list(self.picked), "focus": self.focus, "focus_n": self.focus_n})
 
     def _midi_cb(self, msg):   # mido thread -> asyncio
         if self.loop:
@@ -182,6 +183,10 @@ class DDJ:
             if msg.channel in (0, 1) and msg.note == N_DECK_TOGGLE:
                 side = msg.channel
                 self.set_deck(side, self.decks[side] + (2 if self.decks[side] <= 2 else -2))
+                s = self.source_for(side)            # the UI shows the deck just switched to
+                if s:
+                    self.focus, self.focus_n = s.id, self.focus_n + 1
+                    self._report()
                 return
             if msg.note == N_SHIFT:
                 return

@@ -8,6 +8,6 @@ self.addEventListener("fetch", e => {
   e.respondWith(fetch(e.request).catch(() => new Response(
     '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<body style="background:#000;color:#ecebe6;font:15px system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center">' +
-    '<div><b style="letter-spacing:.14em">ENTROPYMIX</b><p style="color:#85827a">EntropyMix is not running or this device is on another network.<br>Start it and pull to reload.</p></div>',
+    '<div><b>entropymix</b><p style="color:#85827a">entropymix is not running or this device is on another network.<br>Start it and pull to reload.</p></div>',
     {headers: {"Content-Type": "text/html; charset=utf-8"}})));
 });

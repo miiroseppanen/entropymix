@@ -698,6 +698,20 @@ def test_learned_master_knob_picks_up(tmp_path):
     assert e.master == -20.0
 
 
+def test_ddj_deck_switch_focuses_source(tmp_path):
+    import mido
+    from entropymix.engine import Engine
+    from entropymix.ddj import DDJ, N_DECK_TOGGLE
+    cfg = {"source": [{"name": f"Deck {k}", "channels": [2 * k - 1, 2 * k]} for k in range(1, 5)]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    e.xair.send = lambda a, *v: None
+    d = DDJ(e)
+    d.handle(mido.Message("note_on", channel=1, note=N_DECK_TOGGLE, velocity=127))   # right side: 2 -> 4
+    assert e.ctl["ddj"]["focus"] == 3 and e.ctl["ddj"]["focus_n"] == 1
+    d.handle(mido.Message("note_on", channel=0, note=N_DECK_TOGGLE, velocity=127))   # left side: 1 -> 3
+    assert e.ctl["ddj"]["focus"] == 2 and e.ctl["ddj"]["focus_n"] == 2
+
+
 def X_hzf(hz):
     from entropymix import xair as X
     return X.hz_to_eqf(hz)

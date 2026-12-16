@@ -1,6 +1,6 @@
 {
-  "name": "EntropyMix",
-  "short_name": "EntropyMix",
+  "name": "entropymix",
+  "short_name": "entropymix",
   "description": "Spatial mixer for the Behringer XR18",
   "start_url": "/",
   "scope": "/",
