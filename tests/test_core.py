@@ -562,3 +562,139 @@ def test_send_pacing_keeps_order():
         await asyncio.sleep(0.5)
         assert len(out) == 200 and out == sorted(out)
     asyncio.run(run())
+
+
+def test_fx_return_source_and_sends(tmp_path):
+    from entropymix.engine import Engine
+    cfg = {"source": [{"name": "Deck", "channels": [1, 2]}]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e.add_fx()
+    fx = e.sources[1]
+    assert fx.kind == "fx" and fx.channels == [1] and fx.fader == 0.0
+    e.set_param(fx.id, "x", 0.7); e.set_param(fx.id, "y", 0.7)
+    sent.clear(); e._send_spatial(fx)
+    lv = {a: v[0] for a, v in sent if a.startswith("/rtn/1/mix/")}
+    assert lv and all(a.startswith("/rtn/1/mix/") for a in lv)
+    assert lv.get(f"/rtn/1/mix/{e.sub_bus:02d}/level", 0.0) == 0.0          # no reverb in the sub
+    e.set_param(fx.id, "mute", True)
+    sent.clear(); e._sent.clear(); e._send_spatial(fx)
+    assert all(v[0] == 0.0 for a, v in sent if "/level" in a)              # mute lives in the sends
+    # an input's FX send: bus 7 = FX1 on the XR18, sent only once touched
+    sent.clear(); e._setup_source(e.sources[0])
+    assert not any("/mix/07/" in a for a, _ in sent)
+    e.set_param(0, "fx1", -6)
+    assert ("/ch/01/mix/07/level", (X_db(-6),)) in sent and ("/ch/02/mix/07/level", (X_db(-6),)) in sent
+    assert fx.channels not in [s.channels for s in e.inputs()] and e.used_channels() == {1, 2}
+    e2 = Engine(cfg, tmp_path / "scenes.json")                              # saved in inputs.json
+    assert [s.kind for s in e2.sources] == ["in", "fx"]
+    e2.remove_source(1)
+    assert len(e2.sources) == 1
+
+
+def X_db(db):
+    from entropymix import xair as X
+    return X.db_to_fader(db)
+
+
+def test_usb_input(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "Deck 1", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e.set_usb(0, True)
+    s = e.sources[0]
+    assert s.usb and not s.headamp
+    assert ("/ch/01/config/rtnsrc", (0,)) in sent and ("/ch/02/config/rtnsrc", (1,)) in sent
+    assert ("/ch/01/preamp/rtnsw", (1,)) in sent
+    sent.clear(); e.set_usb(0, False)
+    assert ("/ch/02/preamp/rtnsw", (0,)) in sent and s.headamp
+    e.set_usb(0, True)
+    assert Engine({}, tmp_path / "scenes.json").sources[0].usb
+
+
+def test_dry_button(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    s = e.sources[0]
+    e.set_param(0, "motion", "orbit"); e.set_param(0, "motion_speed", 0.5)
+    e.set_param(0, "filter", 0.8); e.set_param(0, "fx2", 0.0)
+    sent.clear(); e.set_dry(True)
+    assert ("/ch/01/mix/08/level", (0.0,)) in sent                          # FX send silent
+    assert ("/ch/01/eq/4/f", (X_hzf(20000.0),)) in sent                   # filter open
+    ph = s.phase
+    s.tick(1.0, beats=0, frozen=e.dry)
+    assert s.phase == ph                                                    # motion holds
+    assert s.filter == 0.8 and s.fx2 == 0.0                                 # the source keeps its settings
+    sent.clear(); e.set_dry(False)
+    assert ("/ch/01/mix/08/level", (X_db(0.0),)) in sent
+
+
+def X_hzf(hz):
+    from entropymix import xair as X
+    return X.hz_to_eqf(hz)
+
+
+def test_path_motion_and_tempo_sync(tmp_path):
+    from entropymix.model import path_point
+    sq = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]
+    for k, p in enumerate(sq):                                              # passes through each point
+        x, y = path_point(sq, k / 4)
+        assert abs(x - p[0]) < 1e-9 and abs(y - p[1]) < 1e-9
+    s = Source(id=0, name="A", channels=[1, 2])
+    assert s.set("path", sq) and s.set("motion", "path")
+    assert not s.set("path", [[0, 0]])                                      # one point is not a path
+    s.tick(0.0); s.phase = 0.125; s.tick(0.0)
+    assert abs(s.eff_y - 0.5) < 0.15 and abs(s.eff_x) < 0.1                 # between the first two (a curve)
+    assert s.set("sync", 4) and not s.set("sync", 3)
+    s.tick(0.1, beats=6.0)
+    assert s.phase == 1.5                                                    # 4 beats per lap
+    from entropymix.engine import Engine
+    e = Engine({}, tmp_path / "scenes.json")
+    for k in range(4):
+        e.tap_tempo(now=10.0 + k * 0.5)
+    assert e.bpm == 120.0
+    e.tap_tempo(now=20.0)                                                   # long pause: starts again
+    assert e.bpm == 120.0 and len(e._taps) == 1
+
+
+def test_controller_learn(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({}, tmp_path / "scenes.json")
+    assert not e.controller_button(6, 0x58)
+    e.learn("dry")
+    assert e.controller_button(6, 0x58) and e.controls["dry"] == [6, 0x58] and not e.dry
+    assert e.controller_button(6, 0x58) and e.dry
+    e._save_layout()
+    assert Engine({}, tmp_path / "scenes.json").controls == {"dry": [6, 0x58]}
+
+
+def test_ddj_faders_decks_and_pickup(tmp_path):
+    import mido
+    from entropymix.engine import Engine
+    from entropymix.ddj import DDJ, pos_to_db
+    cfg = {"source": [{"name": f"Deck {k}", "channels": [2 * k - 1, 2 * k]} for k in range(1, 5)]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    e.xair.send = lambda a, *v: None
+    d = DDJ(e)
+    def fader(side, v):
+        v = int(v * 16383)
+        d.handle(mido.Message("control_change", channel=side, control=0x13, value=v >> 7))
+        d.handle(mido.Message("control_change", channel=side, control=0x33, value=v & 127))
+    fader(0, 1.0); fader(1, 0.5)
+    assert e.sources[0].fader == 0.0 and e.sources[1].fader == pos_to_db(0.5)
+    d.handle(mido.Message("control_change", channel=6, control=0x1F, value=0))
+    d.handle(mido.Message("control_change", channel=6, control=0x3F, value=0))
+    assert e.xfade == 0.0
+    e.set_param(2, "fader", pos_to_db(0.5))                                  # deck 3 sits at half
+    d.handle(mido.Message("note_on", channel=0, note=0x60, velocity=127))     # SHIFT+KEY LOCK: left → deck 3
+    assert d.decks == [3, 2] and not d.picked[0]
+    fader(0, 0.9)                                                            # above deck 3's level: no jump
+    assert e.sources[2].fader == pos_to_db(0.5) and e.sources[0].fader == 0.0
+    fader(0, 0.45)                                                           # passes it: picked up
+    assert d.picked[0] and e.sources[2].fader == pos_to_db(0.45)
+    d.handle(mido.Message("note_on", channel=0, note=0x60, velocity=127))     # back to deck 1
+    assert d.decks == [1, 2]

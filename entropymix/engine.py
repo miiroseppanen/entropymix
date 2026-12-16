@@ -43,7 +43,7 @@ def read_json(path: Path):
         logging.getLogger(__name__).error("%s could not be read (%s) – moved to %s", path.name, e, bad.name)
         return None
 from .drivers import make_driver
-from .model import Source
+from .model import Source, FX_SENDS
 from . import spatial
 from .spatial import PRESETS, ALGOS
 from .presets import all_presets, scn_text
@@ -51,8 +51,10 @@ from .presets import all_presets, scn_text
 log = logging.getLogger("engine")
 
 TICK_HZ = 30
-STRIP_PARAMS = {"fader", "mute", "cue", "trim", "eq_low", "eq_mid", "eq_high", "filter"}
-OWNABLE = {"trim", "eq_low", "eq_mid", "eq_high", "filter"}   # sent to the mixer only once owned
+STRIP_PARAMS = {"fader", "mute", "cue", "trim", "eq_low", "eq_mid", "eq_high", "filter",
+                "fx1", "fx2", "fx3", "fx4"}
+OWNABLE = {"trim", "eq_low", "eq_mid", "eq_high", "filter",
+           "fx1", "fx2", "fx3", "fx4"}   # sent to the mixer only once owned
 RE_CH = re.compile(r"^/ch/(\d\d)/mix/(fader|on)$")
 RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
 RE_BUS = re.compile(r"^/bus/(\d{1,2})/mix/fader$")
@@ -102,6 +104,7 @@ class Engine:
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
+        self.controls: dict = {}                 # learned controller buttons: {"dry": [ch, note], "tap": [...]}
         self._load_layout()
         outs = self.all_outputs()                    # pienemmät mikserit (Ui12: 2 auxia): ei olemattomia väyliä
         if self.sub_bus and self.sub_bus not in outs:
@@ -128,6 +131,9 @@ class Engine:
             self.sources.append(src)
         self.setup_path = scenes_path.parent / "inputs.json"
         self._load_inputs()
+        self.bpm: float = 120.0                    # tempo clock for synced motion (beats since start)
+        self.beats = 0.0
+        self._taps: list[float] = []
         self.live_path = scenes_path.parent / "live.json"
         self._live_saved = None
         self._load_live()
@@ -148,6 +154,13 @@ class Engine:
         self._repairs = 0
         self.meter_seq = 0
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
+        # Dry: one button takes motion, filters and FX sends out at once (and back)
+        self.dry = False
+        # tempo clock for synced motion: beats since start, BPM from tap tempo or the UI
+        # MIDI controllers (ddj.py): state for the UI, learnable buttons, learn mode
+        self.ctl: dict = {"ddj": None}
+        self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
+        self.learning: str | None = None
         # Matala viive: muutokset lähetetään heti (koottuna, enintään ~60 Hz)
         self._dirty: set[int] = set()
         self._flush_at = 0.0
@@ -163,12 +176,18 @@ class Engine:
             if data is None:
                 return
             new = []
-            for i, d in enumerate(data["sources"][: self.MAX_SOURCES]):
-                chs = [int(c) for c in d["channels"]][:2]
-                if not all(1 <= c <= self.max_channels for c in chs):
+            for d in data["sources"][: self.MAX_SOURCES + self.MAX_FX]:
+                kind = "fx" if d.get("kind") == "fx" else "in"
+                chs = [int(c) for c in d["channels"]][:1 if kind == "fx" else 2]
+                hi = self.MAX_FX if kind == "fx" else self.max_channels
+                if not chs or not all(1 <= c <= hi for c in chs):
                     continue
-                src = Source(id=i, name=str(d["name"])[:16], channels=chs,
-                             headamp=all(c <= self.profile["headamps"] for c in chs)
+                if kind == "fx" and not self.can_fx:
+                    continue
+                usb = kind == "in" and bool(d.get("usb", False))
+                src = Source(id=len(new), name=str(d["name"])[:16], channels=chs, kind=kind, usb=usb,
+                             headamp=kind == "in" and not usb
+                             and all(c <= self.profile["headamps"] for c in chs)
                              and bool(d.get("headamp", True)))
                 src.tick(0)
                 new.append(src)
@@ -180,20 +199,34 @@ class Engine:
 
     def _save_inputs(self):
         write_json(self.setup_path,
-                   {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp}
+                   {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp,
+                                 **({"kind": "fx"} if s.kind == "fx" else {}),
+                                 **({"usb": True} if s.usb else {})}
                                 for s in self.sources]})
 
     # Mikserin kanavien nimet ja värit EntropyMixin mukaan (EntropyMix on johtava).
     # X Air / X32 -värit: 1 punainen, 2 vihreä, 3 keltainen, 4 sininen, 5 magenta, 6 syaani, 7 valkoinen
     CH_COLORS = [1, 4, 2, 5, 3, 6, 7, 5]   # UI:n paletin järjestyksessä (Red Blue Lime Violet Sand Aqua Chalk Orchid)
 
+    @staticmethod
+    def addr(s: Source, ch: int) -> str:
+        """OSC prefix of one of the source's strips: an input channel or an FX return."""
+        return f"/rtn/{ch}" if s.kind == "fx" else f"/ch/{ch:02d}"
+
+    @property
+    def can_fx(self) -> bool:
+        return self.profile["name"] == "XR18"
+
+    def inputs(self) -> list[Source]:
+        return [s for s in self.sources if s.kind == "in"]
+
     def _send_identity(self, s: Source):
         col = self.CH_COLORS[s.id % len(self.CH_COLORS)]
         stereo = len(s.channels) == 2
         for k, ch in enumerate(s.channels):
             name = s.name if not stereo else f"{s.name[:10]} {'LR'[k]}"
-            self.xair.send(f"/ch/{ch:02d}/config/name", name[:12])
-            self.xair.send(f"/ch/{ch:02d}/config/color", col)
+            self.xair.send(f"{self.addr(s, ch)}/config/name", name[:12])
+            self.xair.send(f"{self.addr(s, ch)}/config/color", col)
 
     def _inputs_changed(self):
         for i, s in enumerate(self.sources):
@@ -205,19 +238,63 @@ class Engine:
         self._notify(None, "sources", None, "ui")
 
     def used_channels(self, skip: Source | None = None) -> set[int]:
-        return {c for s in self.sources if s is not skip for c in s.channels}
+        return {c for s in self.inputs() if s is not skip for c in s.channels}
 
-    def _silence_channels(self, chans):
+    def _silence_channels(self, chans, kind: str = "in"):
         """Poistettujen tai vaihdettujen kanavien lähetykset kaiuttimiin ja subiin nollaan."""
         buses = list(self.speaker_buses) + [b for b in (self.sub_bus, self.booth_bus) if b]
         for ch in chans:
             for bus in buses:
-                addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
+                if bus > self.max_buses:
+                    continue
+                addr = f"{self.addr(Source(0, '', [], kind=kind), ch)}/mix/{bus:02d}/level"
                 self.xair.send(addr, 0.0)
                 self._sent.pop(addr, None)
 
+    MAX_FX = 4
+
+    def add_fx(self):
+        """An FX return (XR18 /rtn/1-4) as a source of its own: it can be placed and moved
+        like any input – a reverb in the far corner, a delay that orbits. Inputs feed it with
+        their FX sends (fx1-fx4)."""
+        if not self.can_fx:
+            return
+        used = {s.channels[0] for s in self.sources if s.kind == "fx"}
+        free = [k for k in range(1, self.MAX_FX + 1) if k not in used]
+        if not free:
+            return
+        slot = free[0]
+        src = Source(id=len(self.sources), name=f"FX {slot}", channels=[slot], kind="fx",
+                     fader=0.0, x=0.0, y=-0.6)
+        src.tick(0)
+        self.sources.append(src)
+        if self.xair.connected:
+            self._setup_source(src)
+            self._send_strip(src, "fader")
+            self._send_strip(src, "mute")
+        self._inputs_changed()
+
+    def set_usb(self, idx: int, on: bool):
+        """Feed an input from the XR18's USB returns (same numbers as its channels, e.g.
+        Mixxx deck outputs on USB 1-8) instead of its analog input."""
+        s = self.source(idx)
+        if not s or s.kind != "in" or not self.can_fx or bool(on) == s.usb:
+            return
+        s.usb = bool(on)
+        s.headamp = not s.usb and all(c <= self.profile["headamps"] for c in s.channels)
+        self._send_usb(s, force=True)
+        self._inputs_changed()
+
+    def _send_usb(self, s: Source, force: bool = False):
+        if s.kind != "in" or not self.can_fx or not (s.usb or force):
+            return
+        for ch in s.channels:
+            if s.usb:
+                self.xair.send(f"/ch/{ch:02d}/config/rtnsrc", ch - 1)    # 0-17 = USB 1-18
+            self.xair.send(f"/ch/{ch:02d}/preamp/rtnsw", int(s.usb))
+
     def add_source(self, stereo: bool = True):
-        if len(self.sources) >= self.MAX_SOURCES:
+        if len(self.inputs()) >= self.MAX_SOURCES:
             return
         used = self.used_channels()
         chans = None
@@ -240,8 +317,9 @@ class Engine:
         self._inputs_changed()
 
     def remove_source(self, idx: int):
-        if 0 <= idx < len(self.sources) and len(self.sources) > 1:
-            self._silence_channels(self.sources.pop(idx).channels)
+        if 0 <= idx < len(self.sources) and (self.sources[idx].kind == "fx" or len(self.inputs()) > 1):
+            s = self.sources.pop(idx)
+            self._silence_channels(s.channels, s.kind)
             self._inputs_changed()
 
     def edit_source(self, idx: int, name: str | None = None, channels: list | None = None):
@@ -250,14 +328,17 @@ class Engine:
             return
         if name is not None and str(name).strip():
             s.name = str(name).strip()[:16]
-        if channels is not None:
+        if channels is not None and s.kind == "in":
             chs = [int(c) for c in channels][:2]
             ok = (1 <= len(chs) <= 2 and all(1 <= c <= self.max_channels for c in chs)
                   and len(set(chs)) == len(chs) and not (set(chs) & self.used_channels(skip=s)))
             if ok and chs != s.channels:
                 self._silence_channels(s.channels)
+                if s.usb and self.xair.connected:       # the old channels go back to their own inputs
+                    for ch in s.channels:
+                        self.xair.send(f"/ch/{ch:02d}/preamp/rtnsw", 0)
                 s.channels = chs
-                s.headamp = all(c <= self.profile["headamps"] for c in chs)
+                s.headamp = not s.usb and all(c <= self.profile["headamps"] for c in chs)
                 s.tick(0)
                 if self.xair.connected:
                     self._setup_source(s)
@@ -292,6 +373,8 @@ class Engine:
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             self.size_m = float(data.get("size_m", self.size_m))
+            self.controls = {k: [int(v[0]), int(v[1])] for k, v in data.get("controls", {}).items()
+                             if k in self.LEARNABLE}
             st = data.get("stage")
             self.stage = {"kind": str(st["kind"]), "x": float(st["x"]), "y": float(st["y"]),
                           "w": float(st["w"]), "h": float(st["h"])} if st else None
@@ -305,13 +388,15 @@ class Engine:
             self.mixer_configured = False            # tap-pisteet vaihtuvat: Configure uudelleen
             for s in self.sources:
                 for ch in s.channels:
-                    self._sent.pop(f"/ch/{ch:02d}/mix/fader", None)
-                    self._sent.pop(f"/ch/{ch:02d}/mix/pan", None)
+                    self._sent.pop(f"{self.addr(s, ch)}/mix/fader", None)
+                    self._sent.pop(f"{self.addr(s, ch)}/mix/pan", None)
                 if not mm:                           # takaisin normaaliksi: oikeat faderit ja pan keskelle
                     self._send_strip(s, "fader")
                     for ch in s.channels:
-                        self.xair.send(f"/ch/{ch:02d}/mix/pan", 0.5)
-                        self.xair.send(f"/ch/{ch:02d}/mix/lr", int(self.assign_lr))
+                        self.xair.send(f"{self.addr(s, ch)}/mix/pan", 0.5)
+                        self.xair.send(f"{self.addr(s, ch)}/mix/lr", int(self.assign_lr and s.kind == "in"))
+                        if s.kind == "fx":
+                            self.xair.send(f"{self.addr(s, ch)}/mix/fader", 0.75)
         self._main_mode_prev = mm
         self.version += 1
         self._notify(None, "layout", None, "ui")
@@ -331,7 +416,8 @@ class Engine:
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
-             "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
+             "listen": self.listen, "size_m": self.size_m, "stage": self.stage,
+             "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     def free_buses(self) -> list[int]:
         used = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
@@ -356,7 +442,7 @@ class Engine:
         """Kun kaiutin poistetaan tai vaihtaa väylää, vanhan väylän lähetykset nollaan."""
         for s in self.sources:
             for ch in s.channels:
-                addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
+                addr = f"{self.addr(s, ch)}/mix/{bus:02d}/level"
                 self.xair.send(addr, 0.0)
                 self._sent.pop(addr, None)
 
@@ -436,7 +522,7 @@ class Engine:
                 for bus in old:
                     if bus > self.max_buses:
                         continue
-                    addr = f"/ch/{ch:02d}/mix/{bus:02d}/level"
+                    addr = f"{self.addr(s, ch)}/mix/{bus:02d}/level"
                     self.xair.send(addr, 0.0)
                     self._sent.pop(addr, None)
         self.sub_bus = p.get("sub") or None
@@ -475,7 +561,7 @@ class Engine:
             if was is not now:
                 for s, lr in ((was, 1), (now, 0)):
                     for ch in (s.channels if s else []):
-                        self.xair.send(f"/ch/{ch:02d}/mix/lr", lr)
+                        self.xair.send(f"{self.addr(s, ch)}/mix/lr", lr)
         if self.test != old:
             log.info("Speaker test: %s", self.test or "off")
             self._kick(*self.sources)
@@ -531,7 +617,7 @@ class Engine:
             d = {bus: g * xg for bus, g in zip(self.speaker_buses, gains)}
             for agg in (self.sub_bus, self.booth_bus):   # subi ja booth: summa, seuraa crossfaderia
                 if agg:
-                    d[agg] = xg
+                    d[agg] = 0.0 if (s.kind == "fx" and agg == self.sub_bus) else xg   # no reverb in the sub
             out.append(d)
         return out
 
@@ -558,13 +644,14 @@ class Engine:
         send = self.xair.send
         for a in (1, 3, 5):
             send(f"/config/buslink/{a}-{a + 1}", 0)
-        pairs = {c if c % 2 else c - 1 for s in self.sources for c in s.channels}
+        pairs = {c if c % 2 else c - 1 for s in self.inputs() for c in s.channels}
         for a in sorted(pairs):
             send(f"/config/chlink/{a}-{a + 1}", 0)
         buses = [b for b in self.speaker_buses if b <= self.max_buses] + \
             [b for b in (self.sub_bus, self.booth_bus) if b]
         tap = X.XAIR_TAP_PRE if self.main_mode else X.XAIR_TAP_POST
-        for s in self.sources:
+        for s in self.inputs():
+            self._send_usb(s)
             for ch in s.channels:
                 for bus in buses:
                     send(f"/ch/{ch:02d}/mix/{bus:02d}/tap", tap)
@@ -664,7 +751,7 @@ class Engine:
         return self.sources[sid] if 0 <= sid < len(self.sources) else None
 
     def _source_by_channel(self, ch: int) -> Source | None:
-        for s in self.sources:
+        for s in self.inputs():
             if s.channels and s.channels[0] == ch:
                 return s
         return None
@@ -690,7 +777,8 @@ class Engine:
         return {"type": "meters", "spk": [at(sp["bus"]) for sp in self.speakers],
                 "sub": at(self.sub_bus),
                 # lähteen tulotaso (pre-fader), stereolähteestä kovempi puoli
-                "src": [round(max([ch(c) for c in s.channels] or [-90.0]), 1) for s in self.sources]}
+                "src": [round(max([ch(c) for c in s.channels] or [-90.0]), 1) if s.kind == "in" else -90.0
+                        for s in self.sources]}
 
     # --------------------------------------------------------------- käynnistys
     async def start(self):
@@ -725,10 +813,10 @@ class Engine:
             return
         for a in (1, 3, 5):
             self.xair.send(f"/config/buslink/{a}-{a + 1}")
-        for a in sorted({c if c % 2 else c - 1 for s in self.sources for c in s.channels}):
+        for a in sorted({c if c % 2 else c - 1 for s in self.inputs() for c in s.channels}):
             self.xair.send(f"/config/chlink/{a}-{a + 1}")
         if not self.main_mode:
-            for s in self.sources:
+            for s in self.inputs():
                 for ch in s.channels:
                     for bus in self.speaker_buses:
                         if 1 <= bus <= 6:
@@ -736,9 +824,16 @@ class Engine:
 
     def _setup_source(self, s: Source):
         self._send_identity(s)
-        eq_owned = bool(s.owned & {"eq_low", "eq_mid", "eq_high"})
+        self._send_usb(s)
+        eq_owned = bool(s.owned & {"eq_low", "eq_mid", "eq_high"}) and s.kind == "in"
         for ch in s.channels:
-            p = f"/ch/{ch:02d}"
+            p = self.addr(s, ch)
+            if s.kind == "fx":
+                if not self.main_mode:               # Main L/R mode: fader + pan are the L/R pair
+                    self.xair.send(f"{p}/mix/fader", 0.75)
+                self.xair.send(f"{p}/mix/on", 1)
+                self.xair.send(f"{p}/mix/lr", int(self.main_mode))   # never into a sub fed from Main
+                continue
             if eq_owned:                             # EQ bands are ours only once we have touched them
                 self.xair.send(f"{p}/eq/on", 1)
                 for band, typ, hz in ((1, X.EQ_LSHV, EQ_LOW_HZ), (2, X.EQ_PEQ, EQ_MID_HZ),
@@ -752,7 +847,7 @@ class Engine:
                 # (in Main L/R mode the faders are the program's, restored from live.json)
                 self.xair.send(f"{p}/mix/fader")
                 self.xair.send(f"{p}/mix/on")
-        for param in ("trim", "eq_low", "eq_mid", "eq_high", "filter"):
+        for param in ("trim", "eq_low", "eq_mid", "eq_high", "filter") + FX_SENDS:
             if param in s.owned:
                 self._send_strip(s, param, force=True)
         self._send_strip(s, "cue", force=True)
@@ -836,6 +931,80 @@ class Engine:
             self._kick(*[s for s in self.sources if s.xf != "thru"])
             self._notify(None, "xf_curve", c, "ui")
 
+    # ------------------------------------------------------------- Dry & tempo
+    def set_dry(self, on: bool | None = None, origin: str = "ui"):
+        """One touch: motion holds where it is, DJ filters open and FX sends go silent –
+        for a break or a drop. Again: everything comes back as it was. Nothing is changed
+        in the sources themselves, so scenes and the live state are untouched."""
+        on = (not self.dry) if on is None else bool(on)
+        if on == self.dry:
+            return
+        self.dry = on
+        for s in self.inputs():
+            for param in ("filter",) + FX_SENDS:
+                if param in s.owned:
+                    self._send_strip(s, param, force=True)
+        log.info("Dry %s", "on" if on else "off")
+        self._notify(None, "dry", on, origin)
+
+    def set_bpm(self, bpm: float, origin: str = "ui"):
+        bpm = round(min(200.0, max(40.0, float(bpm))), 2)
+        if bpm == self.bpm:
+            return
+        self.bpm = bpm
+        self._notify(None, "bpm", bpm, origin)
+
+    def tap_tempo(self, origin: str = "ui", now: float | None = None):
+        """Tap tempo: the average of the last taps (a pause of over 2 s starts again).
+        Each tap also puts the beat clock on the beat, so synced motion lines up with it."""
+        now = time.monotonic() if now is None else now
+        if self._taps and now - self._taps[-1] > 2.0:
+            self._taps = []
+        self._taps = (self._taps + [now])[-8:]
+        if len(self._taps) >= 2:
+            span = (self._taps[-1] - self._taps[0]) / (len(self._taps) - 1)
+            self.set_bpm(60.0 / span, origin)
+            self.beats = float(round(self.beats))
+        self._notify(None, "tap", len(self._taps), origin)
+
+    # ------------------------------------------------------------- controllers
+    LEARNABLE = ("dry", "tap")
+
+    def learn(self, name: str | None):
+        """The next button pressed on a controller becomes this function (or None = stop)."""
+        self.learning = name if name in self.LEARNABLE else None
+        self._notify(None, "learn", self.learning, "ui")
+
+    def forget(self, name: str):
+        if self.controls.pop(name, None) is not None:
+            self._layout_changed()
+
+    def controller_button(self, ch: int, note: int, origin: str = "ddj") -> bool:
+        """A button press from a controller that its own module doesn't use. Learn mode
+        assigns it; a learned button runs its function. True = it was used."""
+        key = [int(ch), int(note)]
+        if self.learning:
+            name, self.learning = self.learning, None
+            self.controls = {k: v for k, v in self.controls.items() if v != key}
+            self.controls[name] = key
+            log.info("Controller button %s learned: channel %d note %d", name, ch + 1, note)
+            self._layout_changed()
+            return True
+        for name, k in self.controls.items():
+            if k == key:
+                if name == "dry":
+                    self.set_dry(None, origin)
+                elif name == "tap":
+                    self.tap_tempo(origin)
+                return True
+        return False
+
+    def set_ctl(self, name: str, value):
+        """Controller modules report their state here (connected, which decks) for the UI."""
+        if self.ctl.get(name) != value:
+            self.ctl[name] = value
+            self._notify(None, "ctl", name, "ctl")
+
     def set_master(self, db: float, origin: str = "ui"):
         db = min(10.0, max(-90.0, float(db)))
         if db == self.master:
@@ -913,8 +1082,21 @@ class Engine:
             self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/on", live)
 
     def _send_strip(self, s: Source, param: str, force: bool = False):
+        if s.kind == "fx":
+            # FX returns: the return fader stays at 0 dB and EntropyMix's own level and mute
+            # are in the speaker sends, so they work whatever the return's send taps are
+            if param in ("fader", "mute"):
+                self._kick(s)
+            return
         for ch in s.channels:
-            p = f"/ch/{ch:02d}"
+            p = self.addr(s, ch)
+            if param in FX_SENDS:
+                if self.can_fx:                      # FX1-4 are mix buses 7-10 on the XR18
+                    k = FX_SENDS.index(param) + 7
+                    v = getattr(s, param)
+                    self.xair.send(f"{p}/mix/{k:02d}/level",
+                                   0.0 if self.dry or v <= -89 else X.db_to_fader(v))
+                continue
             if param == "fader":
                 if not self.main_mode:               # main-tilassa faderin hoitaa _send_spatial
                     self.xair.send(f"{p}/mix/fader", X.db_to_fader(s.fader))
@@ -922,14 +1104,14 @@ class Engine:
                 self.xair.send(f"{p}/mix/on", int(not s.mute))
             elif param == "cue":
                 self.xair.send(f"/-stat/solosw/{ch:02d}", int(s.cue))
-            elif param == "trim" and s.headamp:
+            elif param == "trim" and s.headamp and not s.usb:
                 self.xair.send(self.profile["headamp"].format(ch=ch, i=ch - 1),
                                X.headamp_db_to_float(s.trim))
             elif param in ("eq_low", "eq_mid", "eq_high"):
                 band = {"eq_low": 1, "eq_mid": 2, "eq_high": 3}[param]
                 self.xair.send(f"{p}/eq/{band}/g", X.eqgain_to_float(getattr(s, param)))
             elif param == "filter":
-                typ, hz = filter_to_eq(s.filter)
+                typ, hz = filter_to_eq(0.0 if self.dry else s.filter)
                 key = f"{p}/eq/4/type"
                 if force or self._sent.get(key) != typ:
                     self.xair.send(key, typ)
@@ -1009,6 +1191,8 @@ class Engine:
             await asyncio.sleep(1 / TICK_HZ)
             now = loop.time()
             dt, last = now - last, now
+            if not self.dry:
+                self.beats += dt * self.bpm / 60.0
             conn = self.xair.connected
             if conn and not self._was_connected:
                 self._setup_mixer()
@@ -1025,7 +1209,7 @@ class Engine:
                         s.tick(0)
                 if s.motion != "off" or s.entry or s.gliding():
                     before = s.eff_state()
-                    s.tick(dt)
+                    s.tick(dt, beats=self.beats, frozen=self.dry)
                     changed |= s.eff_state() != before
                 self._send_spatial(s)
             if changed:
@@ -1057,9 +1241,13 @@ class Engine:
     def _send_spatial(self, s: Source):
         if self.main_mode:
             return self._send_spatial_main(s)
+        k = 1.0
+        if s.kind == "fx":                           # an FX return's level lives in its sends
+            k = 0.0 if s.mute else 10 ** (s.fader / 20) if s.fader > -89 else 0.0
         for ch, tg in zip(s.channels, self._targets(s)):
             for bus, g in tg.items():
-                self._put(f"/ch/{ch:02d}/mix/{bus:02d}/level",
+                g *= k
+                self._put(f"{self.addr(s, ch)}/mix/{bus:02d}/level",
                           X.quantize_fader(X.db_to_fader(X.gain_to_db(g))))
 
     def _send_spatial_main(self, s: Source):
@@ -1076,17 +1264,17 @@ class Engine:
                 elif bus == X.MAIN_R:
                     gr = g * k * trim[bus]
                 else:
-                    self._put(f"/ch/{ch:02d}/mix/{bus:02d}/level",
+                    self._put(f"{self.addr(s, ch)}/mix/{bus:02d}/level",
                               X.quantize_fader(X.db_to_fader(X.gain_to_db(g * k))))
             f, pan = X.pan_split(gl, gr, self.main_pan_law)
-            self._put(f"/ch/{ch:02d}/mix/fader", X.quantize_fader(X.db_to_fader(X.gain_to_db(f))))
-            self._put(f"/ch/{ch:02d}/mix/pan", round(pan, 3))
+            self._put(f"{self.addr(s, ch)}/mix/fader", X.quantize_fader(X.db_to_fader(X.gain_to_db(f))))
+            self._put(f"{self.addr(s, ch)}/mix/pan", round(pan, 3))
 
     # ------------------------------------------------------------- live state
     # Positions, levels, EQ, trim, master and crossfader survive a restart: saved to
     # live.json a moment after they change, restored at start.
     def _live_data(self) -> dict:
-        return {"master": self.master, "xfade": self.xfade, "xf_curve": self.xf_curve,
+        return {"master": self.master, "xfade": self.xfade, "xf_curve": self.xf_curve, "bpm": self.bpm,
                 "sources": [dict(s.to_scene(), channels=s.channels, owned=sorted(s.owned))
                             for s in self.sources]}
 
@@ -1099,6 +1287,7 @@ class Engine:
             self.xfade = min(1.0, max(0.0, float(data.get("xfade", self.xfade))))
             if data.get("xf_curve") in self.XF_CURVES:
                 self.xf_curve = data["xf_curve"]
+            self.bpm = min(200.0, max(40.0, float(data.get("bpm", self.bpm))))
             for s, d in zip(self.sources, data.get("sources", [])):
                 if d.get("channels") != s.channels:   # inputs changed since: don't guess
                     continue
@@ -1179,6 +1368,8 @@ class Engine:
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim,
+                "dry": self.dry, "bpm": self.bpm, "learning": self.learning, "controls": self.controls,
+                "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])
                             for s in self.sources]}

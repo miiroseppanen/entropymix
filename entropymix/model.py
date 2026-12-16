@@ -8,7 +8,11 @@ from dataclasses import dataclass, field, asdict
 from .spatial import clamp, clamp_disk, stereo_points
 from .xair import db_to_fader
 
-MOTIONS = ("off", "orbit", "spin", "drift", "swing")
+MOTIONS = ("off", "orbit", "spin", "drift", "swing", "path")
+SYNCS = (0, 1, 2, 4, 8, 16, 32, 64)   # beats per motion cycle; 0 = free (Rate)
+KINDS = ("in", "fx")                  # input channel / FX return (XR18 /rtn/1-4)
+FX_SENDS = ("fx1", "fx2", "fx3", "fx4")
+MAX_PATH = 24
 XF_ASSIGN = ("thru", "a", "b")
 
 # Parametrit, joita käyttöliittymät saavat muuttaa, ja niiden rajat
@@ -21,6 +25,7 @@ PARAMS = {
     "motion_speed": (0.0, 1.0), "motion_size": (0, 1),
     "entry_x": (-1, 1), "entry_y": (-1, 1), "bloom": (0, 1),
     "glide": (0, 120),
+    "fx1": (-90, 10), "fx2": (-90, 10), "fx3": (-90, 10), "fx4": (-90, 10),
 }
 BOOL_PARAMS = ("mute", "cue", "entry", "everywhere", "spread_lr")
 GLIDED = ("x", "y", "width", "rotation", "spread")   # liukuvat Glide-ajassa (kohtaukset, Everywhere)
@@ -28,7 +33,7 @@ DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
             "fader": -90.0, "trim": 0.0, "eq_low": 0.0, "eq_mid": 0.0,
             "eq_high": 0.0, "filter": 0.0, "motion_speed": 0.01,
             "motion_size": 0.6, "entry_x": 0.0, "entry_y": 1.0, "bloom": 0.6,
-            "glide": 3.0}
+            "glide": 3.0, "fx1": -90.0, "fx2": -90.0, "fx3": -90.0, "fx4": -90.0}
 
 
 @dataclass
@@ -64,6 +69,14 @@ class Source:
     everywhere: bool = False
     spread_lr: bool = True       # stereo: L and R apart by Width in the Rotate direction; off = one point
     glide: float = 3.0           # siirtymäaika sekunteina (Everywhere, kohtaukset, tuplanapautus)
+    kind: str = "in"             # "in" = input channel(s), "fx" = FX return (channels = [slot 1-4])
+    usb: bool = False            # input fed from the mixer's USB returns (same numbers as the channels)
+    fx1: float = -90.0           # sends to the FX slots 1-4 (dB), input sources only
+    fx2: float = -90.0
+    fx3: float = -90.0
+    fx4: float = -90.0
+    path: list = field(default_factory=list)   # motion "path": closed loop through these [x, y] points
+    sync: int = 0                # beats per cycle (tempo sync), 0 = free running at motion_speed
     # Ajonaikaiset (ei tallenneta kohtauksiin)
     phase: float = field(default=0.0, repr=False)
     eff_x: float = field(default=0.0, repr=False)
@@ -100,6 +113,21 @@ class Source:
                 return False
         elif param == "name":
             value = str(value)[:16]
+        elif param == "sync":
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                return False
+            if value not in SYNCS:
+                return False
+        elif param == "path":
+            try:
+                value = [list(clamp_disk(clamp(float(p[0])), clamp(float(p[1])))) for p in value][:MAX_PATH]
+                value = [[round(a, 3), round(b, 3)] for a, b in value]
+            except (TypeError, ValueError, IndexError):
+                return False
+            if len(value) == 1:
+                return False
         else:
             return False
         if getattr(self, param) == value:
@@ -148,10 +176,17 @@ class Source:
                     self.cur[p] = v
 
     # --- liike -------------------------------------------------------------
-    def tick(self, dt: float):
-        """Päivittää efektiivisen sijainnin liikkeen perusteella."""
+    def tick(self, dt: float, beats: float | None = None, frozen: bool = False):
+        """Päivittää efektiivisen sijainnin liikkeen perusteella.
+        beats: the tempo clock (beats since start) – a synced source follows it.
+        frozen: motion holds where it is (the Dry button); glides still finish."""
         self._advance_glide(dt)
-        self.phase += dt * self.motion_speed
+        if frozen:
+            pass
+        elif self.sync and beats is not None:
+            self.phase = beats / self.sync
+        else:
+            self.phase += dt * self.motion_speed
         ph = 2 * math.pi * self.phase
         r = self.motion_size
         x, y, rot = self.g("x"), self.g("y"), self.g("rotation")
@@ -165,6 +200,8 @@ class Source:
             y = y + r * 0.6 * (math.sin(ph * 1.37 + 3 * s) + 0.6 * math.sin(ph * 1.93 + s))
         elif self.motion == "swing":      # heiluu vasen-oikea
             x = x + r * math.sin(ph)
+        elif self.motion == "path" and len(self.path) >= 2:   # oma piirretty rata (suljettu silmukka)
+            x, y = path_point(self.path, self.phase)
         x, y = clamp_disk(clamp(x), clamp(y))
         width, spread = (self.g("width") if self.spread_lr else 0.0), self.g("spread")
         if self.entry:
@@ -197,14 +234,14 @@ class Source:
     SAVED = ("name", "x", "y", "width", "rotation", "spread", "fader", "mute",
              "trim", "eq_low", "eq_mid", "eq_high", "filter", "motion",
              "motion_speed", "motion_size", "entry", "entry_x", "entry_y", "bloom", "xf",
-             "everywhere", "glide", "spread_lr")
+             "everywhere", "glide", "spread_lr", "fx1", "fx2", "fx3", "fx4", "path", "sync")
 
     def to_scene(self) -> dict:
         return {k: getattr(self, k) for k in self.SAVED}
 
     def to_ui(self) -> dict:
         d = self.to_scene()
-        d.update(id=self.id, channels=self.channels, cue=self.cue,
+        d.update(id=self.id, channels=self.channels, cue=self.cue, kind=self.kind, usb=self.usb,
                  points=[[round(a, 3), round(b, 3)] for a, b in self.points()],
                  eff=[round(self.eff_x, 3), round(self.eff_y, 3)], ev=round(self.ev, 3),
                  eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3),
@@ -218,3 +255,17 @@ class Source:
     def to_motion(self) -> dict:
         """Only what moves: sent many times a second while sources move or glide."""
         return {k: v for k, v in self.to_ui().items() if k in self.MOTION_KEYS}
+
+
+def path_point(pts: list, phase: float) -> tuple[float, float]:
+    """A point on a closed Catmull-Rom loop through pts; phase 0..1 = one lap (wraps).
+    Even spacing in time per segment, so a drawn path keeps the drawing's rhythm."""
+    n = len(pts)
+    u = (phase % 1.0) * n
+    i = int(u) % n
+    t = u - int(u)
+    p0, p1, p2, p3 = pts[(i - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]
+    t2, t3 = t * t, t * t * t
+    def cr(a, b, c, d):
+        return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+    return cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1])

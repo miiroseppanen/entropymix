@@ -142,6 +142,22 @@ class WebUI:
             e.set_listen(m["x"], m["y"])
         elif t == "scene_delete":
             e.delete_scene(m.get("name", ""))
+        elif t == "dry":
+            e.set_dry(m.get("value"))
+        elif t == "bpm":
+            e.set_bpm(m["value"])
+        elif t == "tap":
+            e.tap_tempo()
+        elif t == "learn":
+            e.learn(m.get("name"))
+        elif t == "forget":
+            e.forget(m.get("name", ""))
+        elif t == "fx_add":
+            e.add_fx()
+        elif t == "usb":
+            e.set_usb(int(m["idx"]), bool(m.get("value")))
+        elif t == "ddj_deck" and e.ddj:
+            e.ddj.set_deck(int(m["side"]), int(m["deck"]))
 
     async def start(self):
         runner = web.AppRunner(self.app)

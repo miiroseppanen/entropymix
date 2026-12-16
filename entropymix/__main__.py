@@ -11,6 +11,7 @@ from pathlib import Path
 from .engine import Engine
 from .web import WebUI
 from .xtouch import XTouch
+from .ddj import DDJ
 
 
 LOGO = {"E": ("█▀▀", "██▄"), "N": ("█▄ █", "█ ▀█"), "T": ("▀█▀", " █ "), "R": ("█▀█", "█▀▄"),
@@ -43,6 +44,9 @@ async def main(cfg_path: Path):
     xt = cfg.get("xtouch", {})
     if xt.get("enabled", True):
         await XTouch(engine, xt.get("port_match", "X-Touch")).start()
+    dj = cfg.get("ddj", {})
+    if dj.get("enabled", True):
+        await DDJ(engine, dj.get("port_match", "DDJ-SB")).start()
     logging.info("%s: %s", engine.profile["name"], f"{engine.xair.ip}:{engine.xair.port}" if engine.xair.ip else f"searching the network (port {engine.xair.port})…")
     await asyncio.Event().wait()
 

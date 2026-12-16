@@ -347,6 +347,16 @@ body.xp .strip.muted .eqline{background:#5a5953}
 #xpand{min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:7px}
 #xpand .ic{width:16px;height:16px}
 body.xp #xpand{background:var(--acc);color:#111}
+/* Dry (one touch: motion holds, filters open, FX sends off) and tap tempo */
+#dry,#tap{min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+#dry.on{background:var(--acc);color:#111;border-color:var(--acc)}
+#tap b{font-weight:600}
+#tap.beat{border-color:var(--acc)}
+.strip.fx .cue,.strip.fx .eqblock,.strip.fx .eqsig{visibility:hidden}
+.strip.fx .num::after{content:" FX";font-size:8px;letter-spacing:.12em}
+.usbb.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.ctlrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.ctlrow .lbl{min-width:64px}
 .xfside{min-height:44px;padding:0 12px}
 /* tabs: pattern swatch, accent marker */
 .tabs button .sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--c);background:var(--pat) center/8px;box-sizing:border-box}
@@ -361,6 +371,9 @@ body.xp #xpand{background:var(--acc);color:#111}
   button{min-height:44px}
   #xpand span{display:none}
   #xpand{padding:0 13px}
+  #dry,#tap{padding:0 9px}
+  #tap .tl{display:none}
+  .xfside{padding:0 8px}
   header .grow{display:none}
   #mixwrap{overflow:hidden}
   #mixwrap .striphead{flex:none;margin:8px 0 0}
@@ -582,6 +595,8 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
         <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
         <div class="hfader xf" id="xfader"><div class="fill"></div><div class="fillb"></div><div class="mid"></div><div class="cap"></div></div>
         <button class="xfside" id="xfB" data-side="b"><b>B</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
+        <button id="dry" title="Dry: motion holds, filters open, FX sends off – press again to bring it all back">Dry</button>
+        <button id="tap" title="Tap tempo for synced motion (tap 2+ times)"><span class="tl">Tap</span> <b id="bpmv">120</b></button>
         <button id="xpand" aria-label="EQ and mute" title="EQ and mute"><svg class="ic"><use href="#i-sliders-horizontal"/></svg><span>EQ · Mute</span></button></div></div>
     <div class="hint" id="hint"></div>
   </section>
@@ -605,11 +620,12 @@ const ic=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
 const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F2EC","#D398E0"];   // Red Blue Lime Violet Sand Aqua Chalk Orchid
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
-const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["spin","Spin","rotate-cw"],["drift","Drift","wind"],["swing","Swing","move-horizontal"]];
+const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["spin","Spin","rotate-cw"],["drift","Drift","wind"],["swing","Swing","move-horizontal"],["path","Path","spline"]];
+const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false;
 const busy=new Set(), drag=new Map(), local={}, localSpk={}, pending=new Map();
-let gesture=null, theme={}, pickEntry=false, view="mix";
+let gesture=null, theme={}, pickEntry=false, view="mix", drawPath=false, pathDraft=null;
 const compactMQ=matchMedia("(max-width: 899px), (max-height: 500px)");
 const isCompact=()=>compactMQ.matches;
 const localEntry={};
@@ -748,7 +764,19 @@ function motionAt(s,ph){ const a=2*Math.PI*ph, r=s.motion_size; let x=s.x, y=s.y
   if(s.motion==="orbit"){ x=r*Math.sin(a); y=r*Math.cos(a); }
   else if(s.motion==="drift"){ const k=s.seed||0; x+=r*0.6*(Math.sin(a+k)+0.6*Math.sin(a*2.31+2*k)); y+=r*0.6*(Math.sin(a*1.37+3*k)+0.6*Math.sin(a*1.93+k)); }
   else if(s.motion==="swing"){ x+=r*Math.sin(a); }
+  else if(s.motion==="path" && (s.path||[]).length>=2) [x,y]=pathPoint(s.path,ph);
   x=Math.max(-1,Math.min(1,x)); y=Math.max(-1,Math.min(1,y)); const m=Math.hypot(x,y); if(m>1){ x/=m; y/=m; } return [x,y]; }
+// same curve as model.path_point: closed Catmull-Rom loop, one lap = phase 0..1
+function pathPoint(P,ph){ const n=P.length, u=((ph%1)+1)%1*n, i=Math.floor(u)%n, t=u-Math.floor(u), t2=t*t, t3=t2*t;
+  const a=P[(i-1+n)%n], b=P[i], c=P[(i+1)%n], d=P[(i+2)%n];
+  const cr=(a,b,c,d)=>0.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);
+  return [cr(a[0],b[0],c[0],d[0]),cr(a[1],b[1],c[1],d[1])]; }
+// a drawn stroke → up to 24 points, evenly spaced along it
+function resamplePath(pts,n){ if(pts.length<2) return pts; const L=[0]; for(let k=1;k<pts.length;k++) L.push(L[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));
+  const tot=L[L.length-1]; if(tot<0.05) return []; const m=Math.max(3,Math.min(n,Math.round(tot/0.12))), out=[]; let j=0;
+  for(let k=0;k<m;k++){ const s=tot*k/m; while(j<L.length-2 && L[j+1]<s) j++; const f=(s-L[j])/Math.max(1e-9,L[j+1]-L[j]);
+    out.push([+(pts[j][0]+(pts[j+1][0]-pts[j][0])*f).toFixed(3),+(pts[j][1]+(pts[j+1][1]-pts[j][1])*f).toFixed(3)]); }
+  return out; }
 // glide ghost: where a source is heading – outline, its number and a line from where it is now
 function drawGhost(s,i,cx,cy,rad,d){
   if(local[i] || s.entry || s.motion!=="off" || (s.ev||0)>0.5) return;
@@ -774,7 +802,7 @@ function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
     const em=hot("motion_size")||hot("motion_speed");
     ctx.beginPath();
     if(s.motion==="spin"){ const rr=Math.max(rad,14*d)+8*d; ctx.arc(cx,cy,rr,0,7); }
-    else { const span=s.motion==="drift"?0.5:1;
+    else { const span=s.motion==="drift"?0.5:1;   // path: the whole loop
       for(let k=0;k<=160;k++){ const [x,y]=toPx(...motionAt(s,ph-span/2+span*k/160)); k?ctx.lineTo(x,y):ctx.moveTo(x,y); } }
     ctx.strokeStyle=hexA(theme.bg,0.7); ctx.lineWidth=(em?5:4)*d; ctx.stroke();          // dark halo so it reads over patterns
     ctx.strokeStyle=hexA(c,em?1:0.85); ctx.lineWidth=(em?2.2:1.6)*d; ctx.setLineDash([5*d,4*d]); ctx.stroke(); ctx.setLineDash([]);
@@ -953,6 +981,9 @@ function drawNow(){
     ctx.globalAlpha=1;
   });
   if(pickEntry && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("TAP TO SET ENTRY POINT",cx0,cy0+R+30*d); }
+  if(drawPath && !editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${10*d}px ${MONO}`; ctx.fillText("DRAW A PATH WITH ONE FINGER – IT LOOPS",cx0,cy0+R+30*d);
+    if(pathDraft && pathDraft.length>1){ ctx.save(); ctx.strokeStyle=col(sel); ctx.lineWidth=2.5*d; ctx.lineJoin=ctx.lineCap="round"; ctx.beginPath();
+      pathDraft.forEach(([x,y],k)=>{ const [px,py]=toPx(x,y); k?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke(); ctx.restore(); } }
   // rays from the selected source's points to the speakers: thickness and brightness = send level
   if(!editMode && selSrc && selSrc.gains && !(selSrc.ev>0.5)){
     let pts=selSrc.points;
@@ -1109,6 +1140,7 @@ cv.addEventListener("pointerdown",e=>{
     const first=[...drag.values()][0], s=S.sources[sel];
     gesture={id:e.pointerId,start:[px,py],other:first.pos,width:s.width,rot:s.rotation}; cv.setPointerCapture(e.pointerId); return;
   }
+  if(drawPath){ cv.setPointerCapture(e.pointerId); pathDraft=[fromPx(px,py,true)]; drag.set(e.pointerId,{draw:true}); draw(); return; }
   if(pickEntry){ const [x,y]=fromPx(px,py,true); queue(sel,"entry_x",x); queue(sel,"entry_y",y); if(!S.sources[sel].entry) queue(sel,"entry",true); pickEntry=false; render(); return; }
   const sh=sizeHandle(sel);
   if(sh){ const [hx,hy]=toPx(sh.hx,sh.hy); if(Math.hypot(hx-px,hy-py)<18*(cdpr())){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{size:sel}); return; } }
@@ -1145,6 +1177,7 @@ cv.addEventListener("pointermove",e=>{
     queue(sel,"rotation",((gesture.rot+(a1-a0)*180/Math.PI+540)%360)-180); return;
   }
   const g=drag.get(e.pointerId); if(!g) return;
+  if(g.draw){ const q=fromPx(px,py,true), l=pathDraft[pathDraft.length-1]; if(Math.hypot(q[0]-l[0],q[1]-l[1])>0.02){ pathDraft.push(q); draw(); } return; }
   if(g.size!==undefined){ const h=sizeHandle(g.size); if(!h) return; const [fx,fy]=fromPx(px,py,false);
     const dx=fx-h.cx, dy=fy-h.cy, dist=Math.hypot(dx,dy);
     if(h.stereo){ queue(g.size,"width",Math.min(1,dist)); if(dist>0.04) queue(g.size,"rotation",Math.atan2(-dy,dx)*180/Math.PI); }
@@ -1174,7 +1207,10 @@ function up(e){
   if(panPtrs.delete(e.pointerId)) return;
   if(gesture && e.pointerId===gesture.id){ gesture=null; return; }
   const g=drag.get(e.pointerId); if(!g) return;
-  if(g.listen){ setTimeout(()=>{ localListen=null; draw(); },200); }
+  if(g.draw){ const pts=resamplePath(pathDraft||[],24); pathDraft=null; drawPath=false;
+    if(pts.length>=3){ queue(sel,"path",pts); queue(sel,"motion","path"); if(S.sources[sel].entry) queue(sel,"entry",false); }
+    render(); draw(); }
+  else if(g.listen){ setTimeout(()=>{ localListen=null; draw(); },200); }
   else if(g.spk!==undefined && !g.moved){ if(S.test) testTo(S.speakers[g.spk].bus); }
   else if(g.spk!==undefined){ const k=g.spk; setTimeout(()=>{ delete localSpk[k]; draw(); },200); }
   else if(g.aim!==undefined){ const k=g.aim; setTimeout(()=>{ delete localSpk[k]; draw(); },300); }
@@ -1273,7 +1309,7 @@ const EQB=[["eq_high","HI"],["eq_mid","MID"],["eq_low","LO"]];
 function eqActive(s){ return {h:Math.abs(s.eq_high)>0.05,m:Math.abs(s.eq_mid)>0.05,l:Math.abs(s.eq_low)>0.05,f:Math.abs(s.filter)>0.02}; }
 function renderStrips(){
   const box=document.getElementById("strips");
-  const ssig=S.sources.map(s=>s.channels.join(",")).join("|");
+  const ssig=S.sources.map(s=>s.kind+s.channels.join(",")).join("|");
   box.dataset.n=S.sources.length;
   if(box.dataset.sig!==ssig){ box.dataset.sig=ssig;
     box.innerHTML="";
@@ -1298,7 +1334,7 @@ function renderStrips(){
   }
   S.sources.forEach((s,i)=>{
     const d=box.children[i]; d.style.setProperty("--c",col(i));
-    d.classList.toggle("muted",s.mute);
+    d.classList.toggle("muted",s.mute); d.classList.toggle("fx",s.kind==="fx");
     d.querySelector(".vfader").style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2);
     d.querySelector(".nm").textContent=s.name;
     setFader(d.querySelector(".vfader"),s.fader,true);
@@ -1327,6 +1363,8 @@ addEventListener("resize",()=>requestAnimationFrame(checkRoomy));
 new ResizeObserver(()=>checkRoomy()).observe(document.getElementById("strips"));
 let expanded=false; try{ expanded=localStorage.getItem("em-xp")==="1"; }catch(e){}
 document.body.classList.toggle("xp",expanded);
+document.getElementById("dry").onclick=()=>send({type:"dry"});
+document.getElementById("tap").onclick=()=>{ send({type:"tap"}); const b=document.getElementById("tap"); b.classList.add("beat"); setTimeout(()=>b.classList.remove("beat"),120); };
 document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body.classList.toggle("xp",expanded); try{ localStorage.setItem("em-xp",expanded?"1":"0"); }catch(e){} requestAnimationFrame(checkRoomy); };
 
 // ======================= right panel: source =======================
@@ -1335,6 +1373,7 @@ const KNOBS={
   space:[["width","L–R",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Blur",0,1,0,f2,false],["glide","Glide",0,120,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v<60?v.toFixed(0)+" s":Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0")+" min",false,0.1,3]],
   motion:[["motion_speed","Rate",0,0.2,0.01,v=>v<0.0005?"STOP":1/v>=90?(1/v/60).toFixed(1)+" min":(1/v).toFixed(0)+" s",false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
   entry:[["bloom","Bloom",0,1,0.6,f2,false]],
+  fx:[1,2,3,4].map(k=>["fx"+k,"FX "+k,-60,10,-90,v=>v<=-59.5?"OFF":fdb(v),false,0.5]),
   channel:[["filter","Filter",-1,1,0,v=>Math.abs(v)<0.02?"OFF":(v<0?"LP ":"HP ")+Math.abs(v).toFixed(2),true],
            ["eq_high","High",-15,15,0,fdb,true,0.5],["eq_mid","Mid",-15,15,0,fdb,true,0.5],["eq_low","Low",-15,15,0,fdb,true,0.5],
            ["trim","Trim",-12,30,0,fdb,true,0.5]],
@@ -1343,8 +1382,9 @@ let builtFor=null; const knobEls={};
 let chanOpen=false; try{ chanOpen=localStorage.getItem("em-chan")==="1"; }catch(e){}
 function tabsHTML(){ return `<div class="tabs">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)};--pat:url(${patURL(i)})"><span class="sw"></span>${String(i+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</button>`).join("")}</div>`; }
 
+function fxSlots(){ return S.sources.filter(x=>x.kind==="fx").map(x=>[x.channels[0],x.name]).sort((a,b)=>a[0]-b[0]); }
 function buildSourcePanel(){
-  const box=document.getElementById("panel"), s=S.sources[sel], stereo=s.channels.length===2;
+  const box=document.getElementById("panel"), s=S.sources[sel], stereo=s.channels.length===2, isFx=s.kind==="fx", slots=fxSlots();
   box.style.setProperty("--c",col(sel));
   box.innerHTML=tabsHTML()+`
     <div class="phead"><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
@@ -1353,13 +1393,16 @@ function buildSourcePanel(){
       <button class="led cue" id="pcue" style="flex:1">${ic("headphones")}Cue</button><button class="led" id="pcenter" style="flex:1">${ic("orbit")}Everywhere</button>
       <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
     <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
-    <div class="group"><div class="gh"><span class="t">Motion</span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
+    <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
+      <div class="sprow" style="margin-top:8px"><span class="lbl" title="Beats per lap at the tapped tempo. Free = the Rate knob">Sync</span><span class="chips" id="psync">${SYNCS.map(([v,l])=>`<button data-sync="${v}">${l}</button>`).join("")}</span></div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
     <div class="group"><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
       <div style="display:flex;gap:6px"><button class="led" id="pentry" style="flex:1">${ic("spline")}Autopan</button><button class="led" id="ppick" style="flex:1">${ic("locate-fixed")}Pick point</button></div>
       <div style="display:flex;gap:14px;align-items:center;margin-top:10px"><div class="knobs" id="k-entry" style="flex:0 0 80px"></div>
         <div class="small" style="margin:0">Fader down: the sound gathers into the entry point and vanishes. Fader up: it travels to its position and blooms wider – fullest at the very top. Dragging the source on the field turns Autopan off.</div></div></div>
-    <div class="group" id="gchan"><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
+    ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
+      ${slots.length?`<div class="knobs" id="k-fx"></div>`:`<div class="small" style="margin:0">Add an FX return in Setup → Inputs. It becomes a source of its own: place the reverb or delay anywhere and let it move.</div>`}</div>`}
+    <div class="group" id="gchan"${isFx?' style="display:none"':''}><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
       <div class="gbody"><div class="knobs" id="k-channel"></div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
     <div class="group small">Knobs: drag right/up for more, left/down for less · snaps at zero · double-tap = reset · Field: drag a source to move it – it glides there in its Glide time, a ghost shows where it is going (Glide OFF = follows the finger) · double-tap a source = everywhere on/off · drop it in the centre to send it everywhere</div>`;
@@ -1367,13 +1410,18 @@ function buildSourcePanel(){
   box.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   box.querySelector(".tabs button.on")?.scrollIntoView?.({inline:"nearest",block:"nearest"});
   for(const [grp,list] of Object.entries(KNOBS)){
-    const host=box.querySelector("#k-"+grp); knobEls[grp]={};
+    const host=box.querySelector("#k-"+grp); knobEls[grp]={}; if(!host) continue;
     list.forEach(([p,label,min,max,def,fmt,bipolar,step,curve])=>{
       if(!stereo && (p==="width"||p==="rotation")) return;
-      const k=makeKnob({p,label,min,max,def,fmt,bipolar,step:step||undefined,curve,send:v=>queue(sel,p,v)}); host.appendChild(k); knobEls[grp][p]=k;
+      if(grp==="fx"){ const sl=slots.find(([n])=>"fx"+n===p); if(!sl) return; label=sl[1].slice(0,8); }
+      const off=grp==="fx";                                    // FX send knob at the bottom = off (−∞)
+      const k=makeKnob({p,label,min,max,def:off?min:def,fmt,bipolar,step:step||undefined,curve,send:v=>queue(sel,p,off&&v<=min+0.5?-90:v)}); host.appendChild(k); knobEls[grp][p]=k;
     });
   }
   box.querySelector("#pcue").onclick=()=>queue(sel,"cue",!S.sources[sel].cue);
+  if(isFx) box.querySelector("#pcue").style.display="none";
+  box.querySelectorAll("#psync button").forEach(b=>b.onclick=()=>queue(sel,"sync",+b.dataset.sync));
+  box.querySelector("#pdraw").onclick=()=>{ drawPath=!drawPath; pickEntry=false; render(); draw(); };
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
   { const hb=box.querySelector("#phandle"), src=S.sources[sel]; if(hb){ const st=src.channels.length===2; hb.style.display=st?"":"none";
       hb.classList.toggle("on",src.spread_lr!==false); hb.onclick=()=>queue(sel,"spread_lr",!(S.sources[sel].spread_lr!==false)); } }
@@ -1385,14 +1433,14 @@ function buildSourcePanel(){
   box.querySelectorAll("#pmotion button").forEach(b=>b.onclick=()=>queue(sel,"motion",b.dataset.m));
   box.querySelector("#pentry").onclick=()=>queue(sel,"entry",!S.sources[sel].entry);
   box.querySelector("#ppick").onclick=()=>{ pickEntry=!pickEntry; render(); };
-  builtFor="src"+sel+":"+S.sources.map(x=>x.name+x.channels).join("|");
+  builtFor="src"+sel+":"+S.sources.map(x=>x.kind+x.name+x.channels).join("|");
 }
 function renderSourcePanel(){
-  if(builtFor!=="src"+sel+":"+S.sources.map(x=>x.name+x.channels).join("|")) buildSourcePanel();
+  if(builtFor!=="src"+sel+":"+S.sources.map(x=>x.kind+x.name+x.channels).join("|")) buildSourcePanel();
   const box=document.getElementById("panel"), s=S.sources[sel];
   box.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   box.querySelector("#pname").textContent=s.name;
-  box.querySelector("#psub").textContent=`CH ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
+  box.querySelector("#psub").textContent=s.kind==="fx"?`FX return ${s.channels[0]} · level and mute in the speaker sends`:`${s.usb?"USB":"CH"} ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
   box.querySelector("#plvl").textContent=fmtDb(s.fader);
   box.querySelector("#pcue").classList.toggle("on",s.cue);
   box.querySelector("#pcenter").classList.toggle("on",!!s.everywhere);
@@ -1408,6 +1456,9 @@ function renderSourcePanel(){
   { const hb=box.querySelector("#phandle"); if(hb) hb.classList.toggle("on",s.spread_lr!==false); }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>b.classList.toggle("on",b.dataset.m===s.motion));
+  box.querySelectorAll("#psync button").forEach(b=>b.classList.toggle("on",+b.dataset.sync===(s.sync||0)));
+  box.querySelector("#pdraw").classList.toggle("on",drawPath);
+  { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.style.opacity=s.sync?0.35:""; }
   box.querySelector("#pentry").classList.toggle("on",s.entry);
   box.querySelector("#ppick").classList.toggle("on",pickEntry);
   box.querySelector("#pentryamt").textContent=s.entry?`open ${(dbToPos(s.fader)*100).toFixed(0)}%`:"off";
@@ -1474,11 +1525,18 @@ function buildSpeakerPanel(){
       <div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>`:S.can_configure?`<div class="mstat"><button id="mconf" style="flex:1">Configure ${S.mixer}</button></div><div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>
       <div class="small">${S.mixer==="WING"?"Configure sets the speaker sends to post-fader and on, names and unmutes the buses. Route buses 1–"+S.max_buses+" to outputs on the WING.":"Configure sets the speaker aux sends to post-fader and unmuted, names and unmutes the auxes. Patch the auxes to outputs in the Ui's own settings."}</div>`:`<div class="small">Automatic routing setup is not available for ${S.mixer}. Set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
     <div class="group"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
-      <div class="stepper"><button id="srcminus" ${S.sources.length<=1?"disabled":""}>${ic("minus")}</button><b>${S.sources.length}</b><span class="lbl">sources</span><button id="srcplus" ${S.sources.length>=S.max_sources?"disabled":""}>${ic("plus")}</button>
+      <div class="stepper"><button id="srcminus" ${nIn()<=1?"disabled":""}>${ic("minus")}</button><b>${nIn()}</b><span class="lbl">inputs</span><button id="srcplus" ${nIn()>=S.max_sources?"disabled":""}>${ic("plus")}</button>
         <span class="grow"></span><span class="chips"><button data-q="2">2</button><button data-q="4">4</button><button data-q="6">6</button></span></div>
       <div id="srclist">${S.sources.map((s,k)=>`<div class="spk" data-k="${k}"><span class="n" style="color:${col(k)}">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="16" value="${s.name.replace(/"/g,"")}">
-        <select>${chanOptions(s,k)}</select><button title="Remove" ${S.sources.length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div></div>
+        ${s.kind==="fx"?`<span class="lbl" style="flex:1">FX return ${s.channels[0]}</span>`:`<select>${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
+      ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
+      <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
+    <div class="group"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
+      <div class="ctlrow"><span class="lbl">DDJ-SB</span><span class="chips" id="ddjL">${[1,3].map(n=>`<button data-side="0" data-deck="${n}">Deck ${n}</button>`).join("")}</span><span class="chips" id="ddjR">${[2,4].map(n=>`<button data-side="1" data-deck="${n}">Deck ${n}</button>`).join("")}</span></div>
+      <div class="small">Channel faders and crossfader drive EntropyMix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks than these, tap the right ones here.</div>
+      ${["dry","tap"].map(n=>`<div class="ctlrow"><span class="lbl">${n==="dry"?"Dry":"Tap tempo"}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
+      <div class="small">Learn, then press any controller button. Mixxx reacts to it too, so pick one you don't need there.</div></div>
     <div class="group"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="knobs" id="k-pan" style="margin-top:10px"></div>
@@ -1524,18 +1582,24 @@ function buildSpeakerPanel(){
   { const sr=box.querySelector("#mixsearch"); if(sr) sr.onclick=()=>send({type:"mixer_search"}); }
   const kb=box.querySelector("#k-booth"); if(kb){ knobEls.booth={}; const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); knobEls.booth.booth=k; }
   box.querySelector("#srcplus").onclick=()=>send({type:"source_add",stereo:true});
-  box.querySelector("#srcminus").onclick=()=>{ const s=S.sources[S.sources.length-1]; if(confirm(`Remove ${s.name}?`)) send({type:"source_remove",idx:S.sources.length-1}); };
-  box.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ const q=+b.dataset.q, n=S.sources.length;
-    if(q<n && !confirm(`Remove ${n-q} source(s) from the end?`)) return;
+  const inIdx=()=>S.sources.map((s,k)=>s.kind==="fx"?-1:k).filter(k=>k>=0);
+  box.querySelector("#srcminus").onclick=()=>{ const k=inIdx().pop(), s=S.sources[k]; if(confirm(`Remove ${s.name}?`)) send({type:"source_remove",idx:k}); };
+  box.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ const q=+b.dataset.q, ids=inIdx(), n=ids.length;
+    if(q<n && !confirm(`Remove ${n-q} input(s) from the end?`)) return;
     for(let k=n;k<q;k++) send({type:"source_add",stereo:true});
-    for(let k=n-1;k>=q;k--) send({type:"source_remove",idx:k}); });
+    for(let k=n-1;k>=q;k--) send({type:"source_remove",idx:ids[k]}); });
   box.querySelectorAll("#srclist .spk").forEach(row=>{
-    const k=+row.dataset.k, sv=S.sources[k];
-    row.querySelector("select").value=sv.channels.join(",");
-    row.querySelector("select").onchange=e=>send({type:"source_edit",idx:k,channels:e.target.value.split(",").map(Number)});
+    const k=+row.dataset.k, sv=S.sources[k], sl=row.querySelector("select");
+    if(sl){ sl.value=sv.channels.join(",");
+      sl.onchange=e=>send({type:"source_edit",idx:k,channels:e.target.value.split(",").map(Number)}); }
     row.querySelector("input").onchange=e=>send({type:"source_edit",idx:k,name:e.target.value.toUpperCase()});
-    row.querySelector("button").onclick=()=>{ if(confirm(`Remove ${sv.name}?`)) send({type:"source_remove",idx:k}); };
+    const ub=row.querySelector(".usbb"); if(ub) ub.onclick=()=>send({type:"usb",idx:k,value:!S.sources[k].usb});
+    row.querySelector(".rm").onclick=()=>{ if(confirm(`Remove ${sv.name}?`)) send({type:"source_remove",idx:k}); };
   });
+  { const af=box.querySelector("#addfx"); if(af) af.onclick=()=>send({type:"fx_add"}); }
+  box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
+  box.querySelectorAll("[data-learn]").forEach(b=>b.onclick=()=>send({type:"learn",name:S.learning===b.dataset.learn?null:b.dataset.learn}));
+  box.querySelectorAll("[data-forget]").forEach(b=>b.onclick=()=>send({type:"forget",name:b.dataset.forget}));
   bindTest(box);
 }
 // ======================= speaker test & phone measuring =======================
@@ -1620,8 +1684,9 @@ const busWord=()=>S&&(S.mixer==="WING"||S.mixer==="X32")?"BUS ":"AUX ";   // wha
 function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":busWord()+b; }
 function busShort(b){ return b===101?"L":b===102?"R":String(b); }
 // Kanavavalinta: stereoparit ja monokanavat, joita muut lähteet eivät käytä
+function nIn(){ return S.sources.filter(s=>s.kind!=="fx").length; }
 function chanOptions(s,k){
-  const used=new Set(); S.sources.forEach((o,j)=>{ if(j!==k) o.channels.forEach(c=>used.add(c)); });
+  const used=new Set(); S.sources.forEach((o,j)=>{ if(j!==k && o.kind!=="fx") o.channels.forEach(c=>used.add(c)); });
   const N=S.max_channels||16;
   let st="", mo="";
   for(let a=1;a<N;a+=2) if(!used.has(a)&&!used.has(a+1)) st+=`<option value="${a},${a+1}">${a}–${a+1} · stereo</option>`;
@@ -1630,10 +1695,17 @@ function chanOptions(s,k){
   return (curOk?"":`<option value="${cur}">${cur}</option>`)+`<optgroup label="Stereo">${st}</optgroup><optgroup label="Mono">${mo}</optgroup>`;
 }
 function renderSpeakerPanel(){
-  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
+  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
   renderMixStat(); renderSpace();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
+  { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
+    if(st) st.textContent=!dj?"off in config.toml":dj.missing?"needs python-rtmidi":dj.connected?"connected":"not connected";
+    box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
+      b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
+    box.querySelectorAll("[data-learn]").forEach(b=>{ const n=b.dataset.learn, c=(S.controls||{})[n];
+      b.textContent=S.learning===n?"Press a button…":c?`Ch ${c[0]+1} · note ${c[1]}`:"Learn"; b.classList.toggle("on",S.learning===n); });
+    box.querySelectorAll("[data-forget]").forEach(b=>b.disabled=!(S.controls||{})[b.dataset.forget]); }
   box.querySelectorAll("[data-mp]").forEach(b=>b.classList.toggle("on",b.dataset.mp===S.mixer_preset));
   const mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), ab=box.querySelector("#mpabout");
   if(ab) ab.textContent=mp?mp.about:"Custom layout. Pick a preset to set up speakers, sub and routing in one go.";
@@ -1806,6 +1878,8 @@ editbtn.onclick=()=>{ if(isCompact()) return; if(editMode){ testStop(); measurin
 function render(){
   if(S && !render.once){ render.once=1; requestAnimationFrame(checkFold); }
   if(!S) return;
+  document.getElementById("dry").classList.toggle("on",!!S.dry);
+  document.getElementById("bpmv").textContent=Math.round(S.bpm||120);
 
   document.getElementById("mixmodel").textContent=S.mixer||"";
   const preSends=S.connected && S.pre_fader_sends>0, links=S.connected?(S.linked||[]):[];

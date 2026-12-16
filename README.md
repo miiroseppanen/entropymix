@@ -228,6 +228,50 @@ EntropyMix finds it automatically, also when plugged in later.
 The scribble strips show the source name, the value being edited and the source
 colour (the X-Touch colours match the UI).
 
+### Pioneer DDJ-SB with Mixxx (decks over USB)
+Play the music in **Mixxx** with its own DDJ-SB mapping and send every deck to its own
+XR18 USB pair: *Preferences → Sound Hardware → Output*, Deck 1 → XR18 1–2, Deck 2 → 3–4,
+Deck 3 → 5–6, Deck 4 → 7–8 (Master can stay empty). In **Setup → Inputs** give the
+sources the same channels and switch on **USB**: the channel then plays the USB return
+instead of its analog input (no X-Air Edit needed).
+
+EntropyMix opens the DDJ-SB too (macOS lets both programs read it; needs
+`requirements-xtouch.txt`) and takes the mixer section:
+
+| Control | Function |
+|---|---|
+| Channel faders | level of the source playing that deck – deck N = source N in Setup → Inputs |
+| Crossfader | EntropyMix crossfader (set each source to A / B / Thru) |
+| SHIFT + KEY LOCK | deck 1 ↔ 3 (left), 2 ↔ 4 (right), the same switch Mixxx uses |
+
+After a deck switch the fader **picks up**: it does nothing until it passes the level
+the new deck already has, so nothing jumps. If Mixxx and EntropyMix disagree about the
+decks (e.g. after a restart), tap the right ones in **Setup → Controller**. Deck outputs
+bypass Mixxx's own channel faders and crossfader; its EQ and filters still work.
+Turn it off with `[ddj] enabled = false`.
+
+## Dry, tap tempo and drawn paths
+
+- **Dry** (next to the crossfader): one touch for a break or a drop. Motion holds where
+  it is, DJ filters open and FX sends go silent. Press again and everything comes back.
+  Nothing in the sources changes, so scenes and the live state are untouched.
+- **Tap** (shows the BPM): tap two or more times. A source's **Sync** (Source → Motion)
+  sets its motion to 1–64 beats per lap at that tempo; *Free* uses the Rate knob. Each
+  tap also puts the beat clock on the beat.
+- **Path**: *Draw path* in Source → Motion, then draw on the field with one finger. The
+  source follows it round and round (up to 24 points, a smooth closed loop).
+- Both Dry and Tap can be put on any controller button: **Setup → Controller → Learn**,
+  then press the button.
+
+## FX returns as sources (moving reverb and delay)
+**Setup → Inputs → Add FX return** puts one of the XR18's four effects on the field as
+a source of its own: place the reverb behind the audience, let a delay orbit, send it
+Everywhere. Choose the effect itself in X-Air Edit (FX 1–4). Inputs feed it with their
+**FX sends** (Source panel). The return's level and mute are in its speaker sends (its
+fader on the mixer stays at 0 dB), it never goes to the sub, and it is not routed to
+Main L/R. A reverb that comes from somewhere else than the dry sound also makes the
+speakers play less of the same signal – useful outdoors (see *About phase*).
+
 ## Everywhere, glide and gestures
 
 Most of the time every source plays over the whole area, and now and then one is panned to a side or sent off into a corner. EntropyMix treats that as two states:
@@ -402,6 +446,7 @@ entropymix/engine.py    state, send levels, mixer feedback, crossfader, scenes, 
 entropymix/web.py       HTTP + WebSocket
 entropymix/static/      browser UI (index.html, PWA manifest, service worker, icons)
 entropymix/xtouch.py    X-Touch (Mackie Control)
+entropymix/ddj.py       Pioneer DDJ-SB next to Mixxx (faders, crossfader, deck switch)
 presets/                XR18 routing as .scn files for X-Air Edit
 local.example/          example of own presets (copy to local/, which git ignores)
 tools/fake_xr18.py      mixer simulator (also fake_wing.py, fake_ui.py)

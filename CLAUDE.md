@@ -29,6 +29,7 @@ UI checks are done with Playwright screenshots against the fake mixer.
 - `entropymix/xair.py` – OSC client, mixer PROFILES, paced send (token bucket), meters, discovery
 - `entropymix/drivers.py` – WING and Soundcraft Ui translate the canonical X Air messages
 - `entropymix/web.py` – aiohttp server + websocket (state, light `motion` msgs, meters 10 Hz, tx 5 Hz), PIN
+- `entropymix/ddj.py` – Pioneer DDJ-SB (faders, crossfader, deck 1↔3 / 2↔4 with pickup) next to Mixxx
 - `entropymix/static/index.html` – the whole UI (one file, canvas field, no build step)
 - `tools/` – fake mixers, icon builder; `tests/test_core.py`; `presets/`; `local/` = own presets (gitignored)
 

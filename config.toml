@@ -65,6 +65,11 @@ https_port = 8443
 enabled = true
 port_match = "X-Touch" # part of the MIDI port name
 
+[ddj]
+# Pioneer DDJ-SB next to Mixxx: channel faders, crossfader and deck switch (see entropymix/ddj.py)
+enabled = true
+port_match = "DDJ-SB"   # part of the MIDI port name
+
 # Default inputs (Setup → Inputs replaces these). channels = mixer channels
 # (stereo: two, mono: one). headamp = true: Trim controls the mixer's preamp.
 [[source]]
