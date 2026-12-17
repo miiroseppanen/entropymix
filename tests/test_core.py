@@ -960,7 +960,10 @@ def test_demo_mixer_answers_and_meters_follow_sends():
                                                         ("/config/chlink/1-2", 0)]
     v = d.meters(1.0)
     assert len(v) == 40 and all(-90 <= x <= 0 for x in v)
-    assert max(v[:16]) > -40                                     # the decks play
+    assert max(v) == -90                                         # no channel set up yet: all silent
+    d.receive(msg("/ch/01/config/name", "Deck 1"))
+    v = d.meters(1.0)
+    assert v[0] > -40 and max(v[2:16]) == -90                    # only the used channel plays
     assert v[X.xair_meter_index(1)] == -90                       # nothing sent to bus 1 yet
     d.receive(msg("/ch/01/mix/fader", 0.75))
     d.receive(msg("/ch/01/mix/01/level", 0.75))

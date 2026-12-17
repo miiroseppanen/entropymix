@@ -103,6 +103,7 @@ class DemoMixer:
     def __init__(self, deliver: Callable[[bytes], None], seed: int = 7):
         self.deliver = deliver                    # hands a reply packet to the client
         self.state: dict[str, object] = {}
+        self.used: set[int] = set()               # channels EntropyMix has set up: only these play
         rng = random.Random(seed)
         kinds = ["beat", "beat", "beat", "beat", "pad", "voice", "pad", "beat"]
         self.voices = [_Voice(rng, k) for k in kinds]   # one per channel pair 1-2 … 15-16
@@ -127,6 +128,11 @@ class DemoMixer:
             self._reply(a, self.state.get(a, self._default(a)))
         else:
             self.state[a] = args[0]
+            if a.startswith("/ch/"):
+                try:
+                    self.used.add(int(a[4:6]))
+                except ValueError:
+                    pass
 
     @staticmethod
     def _default(a: str):
@@ -176,12 +182,15 @@ class DemoMixer:
     def channel_levels(self, t: float) -> list[float]:
         out = []
         for c in range(CHANNELS):
+            if c + 1 not in self.used:                # nothing plugged in: silent, like a real input
+                out.append(-math.inf)
+                continue
             v = self.voices[c // 2]
             noise = self.rng.uniform(-1.5, 0)
             lvl = v.level(t, noise)
             if lvl > SILENT and c % 2:
                 lvl += v.lr
-            out.append(max(SILENT, min(0.0, lvl)))
+            out.append(min(0.0, lvl) if lvl > SILENT else -math.inf)
         return out
 
     def meters(self, t: float) -> list[float]:
@@ -191,7 +200,7 @@ class DemoMixer:
         for c in range(CHANNELS):
             p = f"/ch/{c + 1:02d}/mix"
             on = int(self._get(f"{p}/on") or 0)
-            post.append(ch[c] + _fader_db(self._get(f"{p}/fader")) if on else SILENT)
+            post.append(ch[c] + _fader_db(self._get(f"{p}/fader")) if on else -math.inf)
 
         def send_sum(bus: int) -> float:
             dbs = []
