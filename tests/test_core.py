@@ -1327,3 +1327,20 @@ def test_room_eq_set_sent_and_cleared(tmp_path):
     assert "room_eq" not in e.speakers[0] and dict((a, v) for a, v in sent if v)["/lr/eq/2/g"] == (X.eqgain_to_float(0),)
     e.add_measurement({"x": 0, "y": 0}, {"101": {"ms": 0, "db": 0, "fr": [1.234, 99] + [0] * 30}})
     assert e.measured[-1]["spk"]["101"]["fr"][:2] == [1.2, 40.0] and len(e.measured[-1]["spk"]["101"]["fr"]) == 24
+
+
+def test_reroute_speakers_moves_outputs_not_places(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: None)
+    e.apply_mixer_preset("stereo_test")
+    e.speakers[0]["trim"] = -2.0
+    (l, r) = [dict(sp) for sp in e.speakers]
+    e.reroute_speakers([r["bus"], l["bus"]])
+    a, b = e.speakers
+    assert (a["name"], a["x"], a["bus"], a.get("trim")) == (l["name"], l["x"], r["bus"], r.get("trim"))
+    assert (b["name"], b["x"], b["bus"], b.get("trim")) == (r["name"], r["x"], l["bus"], -2.0)
+    e.reroute_speakers([1, 2])                     # not this rig's outputs: ignored
+    assert e.speakers[0]["bus"] == r["bus"]

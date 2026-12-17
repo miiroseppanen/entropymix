@@ -1935,7 +1935,7 @@ function measSummary(){
   const bad=side.filter(r=>r.wrong&&r.loud===r.first).length, good=side.filter(r=>!r.wrong).length, out=[];
   let swap=false;
   if(bad&&!good){ if(spk.length===2){ swap=true;
-      out.push({k:"bad",t:`In ${bad} of ${ms.length} points the speaker the map puts farther away was heard first and loudest: ${spk[0].name} and ${spk[1].name} look swapped. Swap the cables (Test plays ${spk[0].name} – it should come from the ${spk[0].x<spk[1].x?"left":"right"}), or apply the suggested layout below.`}); }
+      out.push({k:"bad",t:`In ${bad} of ${ms.length} points the speaker the map puts farther away was heard first and loudest: ${spk[0].name} and ${spk[1].name} look swapped. Swap the cables (Test plays ${spk[0].name} – it should come from the ${spk[0].x<spk[1].x?"left":"right"}), or fix it below (Is the map right?).`}); }
     else out.push({k:"bad",t:`In ${bad} of ${ms.length} points a speaker the map puts farther away was heard first. Check with Test which speaker plays, and move it on the map.`}); }
   else if(bad&&good) out.push({k:"bad",t:`The points disagree: ${good} match the map, ${bad} ${bad>1?"have":"has"} the sides the other way round. If you swapped cables or speakers on the map between runs, delete the older points and measure again.`});
   // a speaker late by the same amount everywhere = its own delay or DSP latency
@@ -1973,7 +1973,7 @@ function fitLayout(spk,pts,size,gap){            // gap: real metres between spk
   for(const p of permsOf(n)) if(p.some((v,i)=>v!==i)){ const c=total(p)+0.25; if(c<bc) { perm=p; bc=c; } }
   // a move needs two good points that each say so
   if(perm!==id && use.filter(i=>cost(perm,pts[i])+0.2<cost(id,pts[i])).length<2) perm=id;
-  use.forEach(i=>{ if(cost(perm,pts[i])>0.6) out.push(i); });
+  use.forEach(i=>{ if(cost(perm,pts[i])>1) out.push(i); });   // over 6 dB off and the wrong one first
   const good=use.filter(i=>!out.includes(i));
   const place=spk.map((_,a)=>({x:spk[perm[a]].x,y:spk[perm[a]].y}));
   let names=spk.map((_,a)=>spk[perm[a]].name);
@@ -1986,7 +1986,8 @@ function fitLayout(spk,pts,size,gap){            // gap: real metres between spk
     const fitK=k=>{ let c=0; const L=[];
       for(let j=1;j<n;j++){ const r=good.map(i=>{ const m=pts[i], v0=m.spk[spk[0].bus], vj=m.spk[spk[j].bus]; if(!v0||!vj) return null;
           return (vj.ms-v0.ms)-(dist(place[j],m,k)-dist(place[0],m,k))/SOUND*1000; }).filter(x=>x!==null).sort((a,b)=>a-b);
-        if(!r.length){ L.push(0); continue; } const med=r[r.length>>1]; L.push(med); r.forEach(x=>c+=Math.min(1,((x-med)/1)**2)); }
+        if(!r.length){ L.push(0); continue; } const med=r[r.length>>1], dev=r.map(x=>Math.abs(x-med)).sort((a,b)=>a-b)[r.length>>1];
+        L.push(dev<1?med:0); r.forEach(x=>c+=Math.min(1,((x-med)/1)**2)); }   // a delay only when the points agree on it
       return {c,L}; };
     let bk=1,bcost=Infinity,bl=null; const ks=[]; if(why==="gap") ks.push(newSize/size); else for(let k=0.25;k<=4;k*=1.04) ks.push(k);
     const cs=ks.map(k=>{ const f=fitK(k); if(f.c<bcost){ bcost=f.c; bk=k; bl=f.L; } return f.c; });
@@ -2052,7 +2053,7 @@ function fitHTML(f){
   const spk=S.speakers; if(spk.length<2||!(S.measured||[]).length) return "";
   const lines=[];
   if(f.moved) lines.push(`Places: ${spk.map((s,a)=>f.perm[a]!==a?`${busName(s.bus)} goes where ${spk[f.perm[a]].name} is`:"").filter(Boolean).join(", ")} – the levels say so in ${f.good.length} point${f.good.length>1?"s":""}.`);
-  if(f.renamed) lines.push(`Names follow the places: ${spk.map((s,a)=>f.names[a]!==s.name?`${busName(s.bus)} → ${f.names[a]}`:"").filter(Boolean).join(", ")}.${f.moved?" Or swap the cables and keep the map as it is.":""}`);
+  if(f.renamed&&!f.moved) lines.push(`Names follow the places: ${spk.map((s,a)=>f.names[a]!==s.name?`${busName(s.bus)} → ${f.names[a]}`:"").filter(Boolean).join(", ")}.`);
   if(f.size!==null) lines.push(`Room size ${S.size_m} → ${f.size} m${f.why==="gap"?` (${spk[0].name}–${spk[1].name} ${fitGap} m)`:" (from the arrival times)"}.`);
   if(f.out.length) lines.push(`Throw away point${f.out.length>1?"s":""} ${f.out.map(i=>i+1).join(", ")}: lost samples, or levels no layout explains.`);
   if(f.lat) f.lat.forEach((v,j)=>{ if(Math.abs(v)>1) lines.push(`${(v>0?spk[j+1]:spk[0]).name} (${busName((v>0?spk[j+1]:spk[0]).bus)}) plays about ${Math.abs(v).toFixed(1)} ms later than ${(v>0?spk[0]:spk[j+1]).name} everywhere: a delay setting or a wireless link in that speaker. Take it off there – it makes more comb than any layout.`); });
@@ -2068,7 +2069,9 @@ function fitHTML(f){
     ${noteHTML(status)}
     ${lines.map(t=>`<div class="mnote warn">${t.replace(/</g,"&lt;")}</div>`).join("")}
     <div class="sprow"><span class="lbl" style="white-space:nowrap">${spk[0].name}–${spk[1].name}</span><input type="number" id="tmgap" step="0.1" min="0.3" max="100" placeholder="${md.toFixed(1)}" value="${fitGap||""}" style="width:80px" aria-label="Real distance between ${spk[0].name} and ${spk[1].name} in metres"><span class="lbl">m in the room (tape) – sets the room size</span></div>
-    ${f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Fix the map</button>`:""}</div>
+    ${f.moved?`<div class="mnote warn">Three ways to fix it: <b>Fix the routing</b> keeps the map and the names and swaps the outputs in entropymix; <b>Fix the map</b> moves the speakers on the map to where the cables go; or swap the cables yourself – ${spk.map((s,a)=>f.perm[a]!==a?busName(s.bus):"").filter(Boolean).join(" ↔ ")} at the XR18 – and measure again.</div>
+      <div style="display:flex;gap:8px;margin-top:6px"><button id="tmroute" style="flex:1">${ic("check")}Fix the routing</button><button id="tmfit" style="flex:1">${ic("move")}Fix the map</button></div>`
+      :f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Fix the map</button>`:""}</div>
     <div class="mfit"><div class="gh" style="margin-top:14px"><span class="t">Suggestions</span><span class="r lbl">on a confirmed map</span></div>${fix?`<div class="mnote warn">Fix the map first – these follow it.</div>`:""}${guardHTML(f)}</div>`; }
 function guardHTML(f){ const a=guardAdvice(f); if(!a) return "";
   const pc=v=>Math.round((v||0)*100)+" %", name=g=>g[0].toUpperCase()+g.slice(1);
@@ -2087,6 +2090,10 @@ function guardAdvice(f){ const sc=(S.guard||{}).scores; if(!sc) return null;
   if(best<0.6&&(sc.solo||0)>best+0.2) pick="solo";
   const late=f&&f.lat&&f.lat.some(v=>Math.abs(v)>1);
   return {pick,now:S.guard.preset,score:sc[pick],cur:sc.now,late}; }
+function applyRoute(f){            // the places and names stay, the outputs move to where the cables really go
+  const nb=[]; S.speakers.forEach((s,a)=>nb[f.perm[a]]=s.bus); send({type:"speaker_reroute",buses:nb});
+  if(f.size!==null) send({type:"area",value:f.size});
+  [...f.out].sort((a,b)=>b-a).forEach(i=>send({type:"measured_delete",index:i})); fitGap=0; }
 function applyFit(f){
   const spk=S.speakers.map(s=>({...s}));
   spk.forEach((s,a)=>{ if(f.perm[a]!==a) send({type:"speaker_move",idx:a,x:f.place[a].x,y:f.place[a].y});
@@ -2853,6 +2860,7 @@ function drawListenMap(){
       return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("");
     list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
     const ap=list.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
+    const ar=list.querySelector("#tmroute"); if(ar) ar.onclick=()=>applyRoute(fit);
     const gb=list.querySelector("#tmguard"); if(gb) gb.onclick=()=>send({type:"guard_preset",name:gb.dataset.g});
     const qa=list.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"room_eq",eq:e}); };
     const qo=list.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); };

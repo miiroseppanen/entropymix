@@ -215,6 +215,8 @@ class WebUI:
             e.edit_source(int(m["idx"]), m.get("name"), m.get("channels"))
         elif t == "speaker_move":
             e.move_speaker(int(m["idx"]), m["x"], m["y"])
+        elif t == "speaker_reroute":
+            e.reroute_speakers(m.get("buses", []))
         elif t == "speaker_edit":
             e.edit_speaker(int(m["idx"]), m.get("name"), m.get("bus"), m.get("ev"), m.get("aim"), m.get("beam"))
         elif t == "area":

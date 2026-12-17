@@ -376,7 +376,11 @@ up are left out of the Comb layer.
 **Is the map right?** (under the notes) checks the current map first – everything else builds
 on it. It says *Confirmed* once every speaker has been the nearest in at least one usable point
 and nothing needs fixing (and whether the room size was checked), *Not confirmed yet* with the
-speakers still to measure next to, or what to fix, applied with one tap (*Fix the map*): which output really is where (decided by the levels, which no clock error touches –
+speakers still to measure next to, or what to fix. When outputs land on the wrong speakers
+there are three ways out: **Fix the routing** (the map and names stay, entropymix swaps the
+outputs – trim and EQ go with the output, they belong to the speaker on that cable), **Fix the
+map** (the speakers move on the map to where the cables go), or swap the cables at the XR18 and
+measure again. The check covers: which output really is where (decided by the levels, which no clock error touches –
 arrival times only vote, and a move needs two points that agree), names that follow the places
 (a stereo pair: L is the audience's left), the room size, and the points to throw away. Type
 the real distance between the first two speakers (a tape is enough) and the room size follows
