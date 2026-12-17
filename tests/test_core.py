@@ -995,15 +995,28 @@ def test_transition_reach_and_floor():
     assert abs(s.tr_gain - 10 ** (-12 / 20)) < 1e-6                             # background level, not silent
 
 
-def test_start_on_the_next_bar(tmp_path):
+def test_preset_eases_in_and_lands_on_the_bar(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    s = e.sources[0]
+    s.tick(0, beats=0)
+    x0, y0 = s.eff_x, s.eff_y
+    e.beats = 5.2
+    b1 = e.go(4, lambda: (s.set("motion", "orbit"), s.set("motion_size", 0.8), s.set("sync", 4)), {0})
+    assert b1 == 8                                                  # lands on the next bar line
+    s.tick(0, beats=5.2)
+    assert abs(s.eff_x - x0) < 1e-6 and abs(s.eff_y - y0) < 1e-6   # nothing jumps at Go
+    s.tick(0, beats=8.0)
+    assert s.ease is None and abs(math.hypot(s.eff_x, s.eff_y) - 0.8) < 1e-6   # full orbit from the bar on
+    e.beats = 11.5                                                  # too close to the next bar: one more
+    assert e.go(4, lambda: s.start_transition("out", "stage", beats=16), {0}) == 16
+    s.advance_transition(0.5)
+    assert 0 < 1 - s.tr["u"] < 0.5 / 16                             # slow at first
+
+
+def test_go_without_ease_is_immediate(tmp_path):
     from entropymix.engine import Engine
     e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
     hits = []
-    e.beats = 5.2
-    assert e.at(4, lambda: hits.append("bar")) == 8                 # next bar line, not 4 beats from now
-    e.at(0, lambda: hits.append("now"))
-    assert hits == ["now"]
-    e.beats = 7.9; e._run_due()
-    assert hits == ["now"]
-    e.beats = 8.0; e._run_due()
-    assert hits == ["now", "bar"] and not e._at
+    e.go(0, lambda: hits.append(1), {0})
+    assert hits == [1] and e.sources[0].ease is None

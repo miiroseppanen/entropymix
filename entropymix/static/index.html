@@ -3125,7 +3125,7 @@ const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit"
 const CMP_MOTION={still:"off",drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
 const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // level at the far end: off, far back, background, a bit down
-const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // start on the next … of the beat clock
+const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // ease in from Go, landing on the next … of the beat clock
 const CA={mode:"in",inS:"stage",outS:"stage",move:"drift",beats:128,size:0.75,floor:-90,start:0};
 try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
 const saveCA=()=>{ try{ localStorage.setItem("em-cmp-act",JSON.stringify(CA)); }catch(e){} };
@@ -3149,7 +3149,7 @@ function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
     for(const [k,v] of Object.entries(set)) msgs.push({type:"set",source:i,param:k,value:v});
     if(s.tr && s.tr.dir>0) msgs.push({type:"transition",source:i,dir:"stop"}); }
   else msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="in"?CA.inS:CA.outS,beats:CA.beats,reach:CA.size,floor:CA.floor});
-  if(CA.start>0) send({type:"at",quant:CA.start,msgs}); else msgs.forEach(send);
+  send({type:"go",ease:CA.start,msgs});   // starts now; eased in over the Start choice, landing on the bar
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
 let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode";
@@ -3160,8 +3160,10 @@ const CMP_SIZE=[0.25,0.5,0.75,1];
 const gl=body=>`<svg class="ic gl" viewBox="0 0 24 16" aria-hidden="true">${body}</svg>`;
 function glPace(n){ const cyc=Math.max(0.5,4/Math.log2(n/8)); let d="M1 8";   // 16 beats: many waves, 512: one slow swell
   for(let x=1;x<=23;x+=0.5) d+=` L${x.toFixed(1)} ${(8-5*Math.sin((x-1)/22*cyc*2*Math.PI)).toFixed(2)}`; return gl(`<path d="${d}"/>`); }
-const glStart=q=>q?gl(`<path d="M1 13H23"/>${Array.from({length:q>=32?8:4},(_,k,a)=>{ const n=q>=32?8:4, x=3+k*(18/(n-1)); return `<path d="M${x.toFixed(1)} 13V${q>=16?4:9}"/>`; }).join("")}`)
-  :gl(`<path d="M1 13H23"/><circle cx="4" cy="8" r="2.5"/>`);
+function glStart(q){ if(!q) return gl(`<path d="M2 13H7V3H22"/>`);   // a hard step, or an S-curve that gets longer
+  const w=q>=32?18:q>=16?12:6, x0=12-w/2; let d=`M2 13H${x0}`;
+  for(let k=1;k<=12;k++){ const u=k/12, v=u*u*(3-2*u); d+=` L${(x0+w*u).toFixed(1)} ${(13-10*v).toFixed(1)}`; }
+  return gl(`<path d="${d}H22"/>`); }
 const glSize=v=>gl(`<circle cx="12" cy="8" r="7" opacity=".25"/><circle cx="12" cy="8" r="${(7*v).toFixed(2)}"/>`);
 function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2 6h3l4-3v10l-4-3H2z"/>`;
   if(!n) return gl(cone+`<path d="M14 5l5 6M19 5l-5 6"/>`);
@@ -3251,7 +3253,7 @@ function renderPresets(box){
   box.querySelectorAll("#cPace button").forEach(b=>{ const t=secs(+b.dataset.k), e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   const span=CA.mode!=="move"?1:{drift:0.6,orbit:0.9,sway:0.7,fig8:0.65}[CA.move]||1;   // field units per 100 %
   box.querySelectorAll("#cSizeS button").forEach(b=>{ const m=+b.dataset.k*span*mpu(), t=`≈${m<10?m.toFixed(1):Math.round(m)} m`, e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
-  box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`≤${secs(q).slice(1)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`eases ≤${secs(q).slice(1)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   mark("#cStart",CA.start,"start");
   const hn=box.querySelector("#cStepN"), stn=cmpStepName(cmpStep); if(hn.textContent!==stn) hn.textContent=stn;
   mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");

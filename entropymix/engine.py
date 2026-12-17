@@ -136,7 +136,6 @@ class Engine:
         self._load_inputs()
         self.bpm: float = 120.0                    # tempo clock for synced motion (beats since start)
         self.beats = 0.0
-        self._at: list = []                        # (beat, fn): things to start on a later beat
         self._taps: list[float] = []
         self.live_path = scenes_path.parent / "live.json"
         self.setup_done = False                  # the setup guide has been finished (or skipped)
@@ -1060,25 +1059,25 @@ class Engine:
     # ------------------------------------------------------------- crossfader
     XF_CURVES = ("smooth", "dipless", "cut")
 
-    def at(self, quant: float, fn) -> float:
-        """Runs fn on the next multiple of quant beats on the tempo clock (0 = now). Returns that beat."""
-        if quant <= 0:
+    def go(self, ease_beats: float, fn, sids=()) -> float:
+        """Starts a preset now (fn) and eases it in: the touched sources blend from where they
+        were and a new In / Out speeds up gently, landing on the next multiple of ease_beats
+        on the tempo clock (at least a beat away). 0 = a hard start. Returns the landing beat."""
+        if ease_beats <= 0:
             fn()
             return self.beats
-        target = (math.floor(self.beats / quant + 1e-6) + 1) * quant
-        self._at.append((target, fn))
-        return target
-
-    def _run_due(self):
-        due = [x for x in self._at if self.beats >= x[0] - 1e-9]
-        if not due:
-            return
-        self._at = [x for x in self._at if x not in due]
-        for _, fn in due:
-            try:
-                fn()
-            except Exception:
-                log.exception("Scheduled start failed")
+        was = {i: (s.eff_x, s.eff_y, s.eff_rot) for i, s in enumerate(self.sources) if i in sids}
+        fn()
+        b1 = (math.floor(self.beats / ease_beats + 1e-6) + 1) * ease_beats
+        if b1 - self.beats < 1.0:
+            b1 += ease_beats
+        for i, (x, y, rot) in was.items():
+            s = self.sources[i]
+            s.ease = {"b0": self.beats, "b1": b1, "x": x, "y": y, "rot": rot}
+            if s.tr:
+                s.tr["ramp"] = [b1 - self.beats, b1 - self.beats]
+        self.motion_seq += 1
+        return b1
 
     def transition(self, sid: int, direction: str, style: str = "stage", beats: float = 64,
                    reach: float = 1.0, floor_db: float = -90.0, origin: str = "ui"):
@@ -1423,8 +1422,6 @@ class Engine:
             dt, last = now - last, now
             if not self.dry:
                 self.beats += dt * self.bpm / 60.0
-            if self._at:
-                self._run_due()
             conn = self.xair.connected
             if conn and not self._was_connected:
                 if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up
@@ -1444,7 +1441,7 @@ class Engine:
                         s.tick(0)
                 if s.tr and not self.dry and s.advance_transition(dt * self.bpm / 60.0):
                     changed = True
-                if s.motion != "off" or s.entry or s.tr or s.gliding():
+                if s.motion != "off" or s.entry or s.tr or s.ease or s.gliding():
                     before = s.eff_state() + (s.tr_gain,)
                     s.tick(dt, beats=self.beats, frozen=self.dry)
                     changed |= s.eff_state() + (s.tr_gain,) != before

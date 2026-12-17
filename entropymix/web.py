@@ -138,9 +138,10 @@ class WebUI:
         elif t == "transition":
             e.transition(int(m["source"]), str(m.get("dir", "")), str(m.get("style", "stage")),
                          float(m.get("beats", 64)), float(m.get("reach", 1.0)), float(m.get("floor", -90.0)))
-        elif t == "at":                                  # start these on the next bar / phrase of the beat clock
+        elif t == "go":                                  # a preset: start now, eased in over the chosen beats
             msgs = [x for x in m.get("msgs", []) if isinstance(x, dict) and x.get("type") in ("set", "transition")]
-            e.at(float(m.get("quant", 0)), lambda: [self.handle(x) for x in msgs])
+            sids = {int(x["source"]) for x in msgs if "source" in x}
+            e.go(float(m.get("ease", 0)), lambda: [self.handle(x) for x in msgs], sids)
         elif t == "master":
             e.set_master(m["value"])
         elif t == "mixer_search":

@@ -92,6 +92,7 @@ class Source:
     # dir +1 = coming in, -1 = going out; u moves 1/beats per beat. Out stays out until In.
     tr: dict | None = field(default=None, repr=False)
     tr_gain: float = field(default=1.0, repr=False)
+    ease: dict | None = field(default=None, repr=False)   # eased start: from where it was to the new motion, until beat b1
     # mixer settings EntropyMix has taken over (set by the user, a scene or the saved
     # live state). Trim/EQ/filter are only sent to the mixer once they are owned, so
     # connecting never resets a preamp or EQ the user set on the mixer itself.
@@ -209,6 +210,14 @@ class Source:
             x = x + r * math.sin(ph)
         elif self.motion == "path" and len(self.path) >= 2:   # oma piirretty rata (suljettu silmukka)
             x, y = path_point(self.path, self.phase)
+        if self.ease and beats is not None:          # a preset eases in: blend from where it was, landing on the bar
+            e = self.ease
+            u = min(1.0, max(0.0, (beats - e["b0"]) / max(1e-6, e["b1"] - e["b0"])))
+            w = u * u * (3 - 2 * u)
+            x, y = e["x"] + (x - e["x"]) * w, e["y"] + (y - e["y"]) * w
+            rot = e["rot"] + (((rot - e["rot"] + 180) % 360) - 180) * w
+            if u >= 1.0:
+                self.ease = None
         x, y = clamp_disk(clamp(x), clamp(y))
         width, spread = (self.g("width") if self.spread_lr else 0.0), self.g("spread")
         if self.entry:
@@ -252,6 +261,11 @@ class Source:
         tr = self.tr
         if not tr:
             return False
+        ramp = tr.get("ramp")                                   # eased start: speed grows from 0 to full
+        if ramp:
+            left = max(0.0, ramp[1] - dbeats)
+            dbeats *= 1 - (ramp[1] + left) / 2 / ramp[0]
+            tr["ramp"] = [ramp[0], left] if left > 0 else None
         u = min(1.0, max(0.0, tr["u"] + tr["dir"] * dbeats / tr["beats"]))
         moving = u != tr["u"]
         tr["u"] = u
