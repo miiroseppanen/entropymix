@@ -197,7 +197,7 @@ large at the top of the field with the previous value under it.
   - **VBAP** – direction from the centre, between the two nearest speakers.
   - **Everywhere · stereo:** *Stereo* (default – left speakers L, right speakers R),
     *Wide* (L/R alternate around the ring, diffuse) or *Mono*.
-- **Space:** the field's size in metres (12–48 m across) – the field gets a 1 m grid
+- **Space:** the field's size in metres (4–48 m across; a size worked out from a measurement shows as its own chip) – the field gets a 1 m grid
   (10 m lines stronger) and a scale bar – and a stage, DJ booth or artist marker you can
   drag on the field. Tap a speaker on the field to see its distance to LISTEN and how
   many ms later its sound arrives than the nearest speaker's, set its beam (60–120° or
@@ -390,6 +390,13 @@ setting or a wireless link in that speaker. Below it, under **Suggestions**, the
 preset that gets close to the cleanest field for this layout (Solo only when nothing else gets
 far), with a *Use* button – and says first when a speaker's own delay has to go, since no
 guard cancels that.
+
+**Second mic.** Another device can listen along – say the laptop next to the desk, at
+`http://localhost:8080` (the mic needs localhost or https). In Speaker test tap *This device
+listens too* on it and tap where it stands on the small map. Every arrival run started on the
+phone then records on that device as well, from the same sweeps, and saves a second point at
+its own place: two points per run, and a fixed one to compare with – if the laptop's times hold
+still while the phone's jump, the phone is the problem, not the speakers.
 
 **EQ from the sweeps** (also under Suggestions): each point keeps every speaker's response (2 ms
 before to 80 ms after the direct sound, 1/3-octave bands from 100 Hz), averaged over the points

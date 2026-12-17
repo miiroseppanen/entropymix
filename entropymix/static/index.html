@@ -1521,6 +1521,7 @@ function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
   ctx.restore();
 }
 // ---- field 2.0: metres, grid, speaker aim / beam, stage
+const AREAS=[4,6,8,12,16,24,32,48];   // field sizes offered (m); a measured size shows as its own chip
 const mpu=()=>((S&&S.size_m)||24)/2;                         // metres per field unit (field radius = 1)
 function spkAim(sp){ return sp.aim!=null?sp.aim*Math.PI/180:(Math.hypot(sp.x,sp.y)<1e-3?Math.PI/2:Math.atan2(-sp.y,-sp.x)); }
 function spkBeam(sp){ return sp.beam!=null?sp.beam:90; }
@@ -2705,7 +2706,7 @@ function buildSpeakerPanel(){
         <button class="rm" title="Remove">${ic("x")}</button></div>`).join("")}</div>
       <div style="margin-top:8px;display:flex;gap:6px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button><button id="spkmap" class="phone-only">${ic("locate-fixed")}Place on the map</button></div></div>
     <div class="group" data-pg="space"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
-      <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${[12,16,24,32,48].map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
+      <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${AREAS.concat(AREAS.includes(S.size_m)?[]:[S.size_m]).sort((a,b)=>a-b).map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
       </div>
     <div class="group" data-pg="speakers" id="gspkdet"><div id="spkdet"></div></div>
@@ -2720,7 +2721,8 @@ function buildSpeakerPanel(){
       <div class="small">Test sends the sound to one output at a time – tap a speaker on the field or a row below. The test source plays at 0 dB and unmuted during the test, whatever its own fader says.</div>
       <div class="gh" style="margin-top:10px"><span class="t">Where you stand</span><span class="r lbl" id="tlpos"></span></div>
       <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
-      <div class="small">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
+      <div class="small" id="tlhint">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
+      <div class="sprow"><span class="lbl">Second mic</span><span class="chips"><button id="thelp">This device listens too</button></span></div>
       <div class="small"><b>What the arrival points do:</b> they change nothing on the mixer. They show on the field (Measured layer), correct the Comb layer with the real delays and levels, and the notes below say what to fix by hand – cables, speaker places, room size, or the phase guard. Only <i>Apply trims</i> (after Measure with this phone) sets levels.</div>
       <div id="tmlist"></div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
@@ -2847,6 +2849,8 @@ function drawListenMap(){
   const arr=arrivals(S.speakers,L);
   S.speakers.forEach((sp,i)=>{ const [x,y]=f.to(sp.x,sp.y); g.fillStyle=theme.ink; g.beginPath(); g.arc(x,y,4*d,0,7); g.fill();
     g.fillStyle=theme.dim; g.fillText(`${sp.name} ${arr[i].m.toFixed(1)} m`,x,y+(y<H/2?-8:15)*d); });
+  const ha=helper&&helperAt(); if(ha){ const [hx,hy]=f.to(ha.x,ha.y); g.strokeStyle=theme.ink; g.lineWidth=1.6*d; g.strokeRect(hx-6*d,hy-4*d,12*d,8*d);
+    g.fillStyle=theme.dim; g.textAlign="left"; g.fillText("this device",hx+9*d,hy+3*d); g.textAlign="center"; }
   const [lx,ly]=f.to(L.x,L.y), c=theme["--vu-r"]||theme.ink;
   g.strokeStyle=c; g.lineWidth=1.6*d; g.beginPath(); g.arc(lx,ly,7*d,0,7); g.moveTo(lx-11*d,ly); g.lineTo(lx+11*d,ly); g.moveTo(lx,ly-11*d); g.lineTo(lx,ly+11*d); g.stroke();
   const pos=document.getElementById("tlpos"); if(pos) pos.textContent=`${(L.x*mpu()).toFixed(1)} m · ${(L.y*mpu()).toFixed(1)} m from the centre`;
@@ -2870,7 +2874,9 @@ function bindListenMap(box){
   const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
   const set=e=>{ drawListenMap(); const r=cv.getBoundingClientRect(), d=cdpr(), f=cv._fit;
     let [x,y]=f.from((e.clientX-r.left)*d,(e.clientY-r.top)*d); x=Math.max(-1.2,Math.min(1.2,x)); y=Math.max(-1.2,Math.min(1.2,y));
-    x=snapM(x); y=snapM(y); localListen={x,y}; pending.set("listen",{type:"listen",x,y}); drawListenMap(); draw(); };
+    x=snapM(x); y=snapM(y);
+    if(helper){ try{ localStorage.setItem("em-helper-at",JSON.stringify({x,y})); }catch(e){} drawListenMap(); return; }   // a listening device marks its own spot
+    localListen={x,y}; pending.set("listen",{type:"listen",x,y}); drawListenMap(); draw(); };
   cv.onpointerdown=e=>{ down=true; cv.setPointerCapture(e.pointerId); set(e); };
   cv.onpointermove=e=>{ if(down) set(e); };
   cv.onpointerup=cv.onpointercancel=()=>{ if(!down) return; down=false; setTimeout(()=>{ localListen=null; drawListenMap(); draw(); },400); }; }
@@ -2897,6 +2903,11 @@ function renderTest(box){
   box.querySelector("#tarr").innerHTML=measuring==="arrival"?ic("square")+"Stop measuring":ic("crosshair")+"Measure arrival";
   box.querySelector("#tmeas").disabled=measuring==="arrival"; box.querySelector("#tarr").disabled=measuring==="level";
   box.querySelector("#tmclr").disabled=measuring||!(S.measured||[]).length;
+  { const hb=box.querySelector("#thelp"), ht=box.querySelector("#tlhint");
+    hb.classList.toggle("on",helper); if(!hb.onclick) hb.onclick=()=>helperToggle(!helper);
+    const t=helper?(helperAt()?"This device records every arrival run started on another device (the phone) and saves its own point where its box is on the map – tap to move it. Keep this page open.":"<b>Tap where this device stands</b> on the small map. It then records every arrival run started on another device and saves its own point.")
+      :"Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.";
+    if(ht.innerHTML!==t) ht.innerHTML=t; }
   box.querySelector("#tapply").disabled=measuring||!testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
   const st=box.querySelector("#tmstat");
   if(!measuring && !st.dataset.msg) st.innerHTML=window.isSecureContext
@@ -3023,14 +3034,23 @@ async function measureArrival(){
   measuring="arrival"; render();
   // the sweep starts fresh, so the whole run fits in one play of the computer's sweep file
   testKind="sweep"; testStop(); await sleep(300);
-  const sr=mic.ac.sampleRate, P=SWEEP.P*sr, inv=sweepInv(sr), at={...(localListen||S.listen)}, res=[];
-  const wrap=v=>{ v%=P; if(v>P/2) v-=P; if(v<=-P/2) v+=P; return v; };
+  const sr=mic.ac.sampleRate, P=SWEEP.P*sr, inv=sweepInv(sr), at={...(localListen||S.listen)}, res=[], run=Date.now()%1e9;
+  runSay({phase:"start",id:run,n:outs.length+1});
   for(const o of [...outs,outs[0]]){ if(!measuring) break;
-    say(`${o.name}: sweep on…`); testTo(o.bus); await sleep(1200); if(!measuring) break;
+    say(`${o.name}: sweep on…`); testTo(o.bus); runSay({phase:"spk",id:run,bus:o.bus}); await sleep(1200); if(!measuring) break;
     say(`${o.name}: listening…`); const rec=await micRecord(SWEEP.P*2+1.2); if(!measuring||!rec) break;
     res.push({o,...sweepPeak(rec,inv,P)}); }
   testStop(); testKind="noise"; const done=measuring&&res.length===outs.length+1; measuring=false;
+  runSay({phase:"end",id:run,ok:done});
   if(!done){ say("Stopped."); render(); return; }
+  const {spk,html,weak}=arrivalSpk(res,sr,P,outs,at);
+  send({type:"measured",at,spk});
+  say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.<br>`:"")
+    +measNotes({at,spk}).map(noteHTML).join("")+"Saved as a point on the field.");
+  render(); }
+// one run's recordings → each speaker's arrival, level, polarity, timing check and response
+function arrivalSpk(res,sr,P,outs,at){
+  const wrap=v=>{ v%=P; if(v>P/2) v-=P; if(v<=-P/2) v+=P; return v; };
   // drift: the first speaker again at the end; spread the change in its phase over the run
   const first=res[0], last=res[res.length-1], drift=wrap(last.at-first.at)/Math.max(1,last.at-first.at);
   const rows=res.slice(0,-1).map(r=>({...r, ph:wrap(r.at-first.at-drift*(r.at-first.at))}));
@@ -3042,10 +3062,34 @@ async function measureArrival(){
   rows.forEach((r,i)=>{ const ms=(r.ph-early)/sr*1000, db=20*Math.log10(r.amp/top), inv_=r.pol!==pol;
     spk[r.o.bus]={ms:+ms.toFixed(2),db:+db.toFixed(1),pol:inv_?-1:1,jit:+r.jit.toFixed(2),fr:r.fr};
     html+=`<b>${r.o.name}</b> ${ms.toFixed(1)} ms (map ${geo[i].ms.toFixed(1)}) · ${db.toFixed(1)} dB${inv_?" · <b>polarity inverted</b>":""}<br>`; });
-  send({type:"measured",at,spk});
-  say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.<br>`:"")
-    +measNotes({at,spk}).map(noteHTML).join("")+"Saved as a point on the field.");
-  render(); }
+  return {spk,html,weak}; }
+// ---- a second listener: another device (say the laptop by the desk) records the same sweeps
+// during a run started elsewhere and saves its own point, where it stands. The run's steps
+// come through the server (meas_run); each device times the sweep from its own recording.
+let helper=false, helperRun=null;      // off after a reload: the mic needs a tap to open
+function helperAt(){ try{ return JSON.parse(localStorage.getItem("em-helper-at")||"null"); }catch(e){ return null; } }
+function runSay(m){ send({type:"meas_run",...m}); }
+async function helperToggle(on){
+  if(on){ try{ await micOpen(); micRecorder(); }catch(err){ const st=document.getElementById("tmstat"); if(st){ st.dataset.msg=1; st.textContent="No microphone access: "+(err.message||err); } on=false; } }
+  helper=on; render(); }
+async function helperStep(run){
+  if(!helper||!mic||!mic.sp||measuring==="arrival"||measuring==="level") return;
+  const st=document.getElementById("tmstat"), say=h=>{ if(st){ st.dataset.msg=1; st.innerHTML=h; } };
+  if(run.phase==="start"){ helperRun={id:run.id,n:run.n,res:[],outs:[]}; measuring="helper"; say("Listening along with the other device…"); render(); return; }
+  const h=helperRun; if(!h||h.id!==run.id) return;
+  if(run.phase==="spk"){ const o=testOuts().find(x=>x.bus===run.bus); if(!o) return;
+    await sleep(800); if(helperRun!==h) return;
+    const sr=mic.ac.sampleRate, rec=await micRecord(SWEEP.P*2+0.8); if(helperRun!==h||!rec) return;
+    h.res.push({o,...sweepPeak(rec,sweepInv(sr),SWEEP.P*sr)}); if(h.outs.length<h.n-1) h.outs.push(o); return; }
+  if(run.phase==="end"){ helperRun=null; measuring=false;
+    const at=helperAt();
+    if(!run.ok||h.res.length!==h.n){ say("The run stopped – nothing saved here."); render(); return; }
+    if(!at){ say("Heard the run, but this device has no place on the map: tap where it stands on the small map, then measure again."); render(); return; }
+    const sr=mic.ac.sampleRate, {spk,html}=arrivalSpk(h.res,sr,SWEEP.P*sr,h.outs,at);
+    send({type:"measured",at,spk}); say("This device: "+html+"Saved as a point on the field."); render(); } }
+let lastRunSeq=null;
+function helperWatch(){ const r=S&&S.meas_run, seq=r?r.seq:0; if(seq===lastRunSeq) return;
+  const first=lastRunSeq===null; lastRunSeq=seq; if(r&&!first) helperStep(r); }   // a step already there when the page opened is old
 function applyTrims(){
   const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined); if(!outs.length) return;
   const low=Math.min(...outs.map(o=>meas[o.bus]));
@@ -3360,6 +3404,7 @@ editbtn.onclick=()=>{ if(isCompact()) return; if(editMode){ testStop(); measurin
 function render(){
   if(S && !render.once){ render.once=1; requestAnimationFrame(checkFold); }
   if(!S) return;
+  helperWatch();
   document.getElementById("bpmv").textContent=Math.round(S.bpm||120);
 
   document.getElementById("mixmodel").textContent=S.mixer||"";
@@ -3573,7 +3618,7 @@ function wizBody(key){
         ${xr?`<div class="wcards">${S.mixer_presets.map(p=>card("mpreset",p.id,wesc(p.label),wesc(p.about.split(/(?<=[.:])\s/)[0].replace(/[.:]$/,"")),S.mixer_preset===p.id,illMap(p.pts,p.sub,p.booth,56))).join("")}</div>
           ${cur&&cur.about.split(/(?<=[.:])\s/).length>1?`<div class="wnote">${wesc(cur.about)}</div>`:""}`
           :`<div class="wcards">${PRESETS.filter(([k,t,n])=>n<=outCap()).map(([k,t,n])=>card("layout",k,t,n+" speakers",false)).join("")}</div>`}</div>
-        <div class="wsec">${todo(2,"Size of the area")}<div class="chips">${[12,16,24,32,48].map(m=>`<button data-act="area" data-v="${m}" class="${S.size_m===m?"on":""}">${m} m</button>`).join("")}</div></div>
+        <div class="wsec">${todo(2,"Size of the area")}<div class="chips">${AREAS.map(m=>`<button data-act="area" data-v="${m}" class="${S.size_m===m?"on":""}">${m} m</button>`).join("")}</div></div>
         <div class="wsec">${todo(3,"Where you play from <span class=dim>(optional)</span>")}<div class="chips">${[["","Not shown"],["dj","DJ booth"],["stage","Stage"],["performer","Artist"]].map(([k,t])=>`<button data-act="stage" data-v="${k}" class="${((S.stage&&S.stage.kind)||"")===k?"on":""}">${t}</button>`).join("")}</div></div>`,
       hint:"Later, drag each speaker on the map to where it really stands. Names and outputs are in Setup → Outputs."};
   }

@@ -831,6 +831,20 @@ class Engine:
         self.measured = []
         self._layout_changed()
 
+    def meas_run(self, msg: dict):
+        """A phone's arrival run, step by step, passed to every page: other devices that
+        listen along record the same sweeps and save their own point."""
+        try:
+            step = {"phase": str(msg["phase"])[:8], "id": int(msg.get("id", 0)),
+                    "bus": int(msg.get("bus", 0)), "n": int(msg.get("n", 0)), "ok": bool(msg.get("ok", False))}
+        except (KeyError, TypeError, ValueError):
+            return
+        if step["phase"] not in ("start", "spk", "end"):
+            return
+        self.run_seq = getattr(self, "run_seq", 0) + 1
+        self.run_step = dict(step, seq=self.run_seq)
+        self._notify(None, "meas_run", self.run_step, "ui")
+
     def set_listen(self, x: float, y: float):
         self.listen = {"x": round(spatial.clamp(float(x), -1.2, 1.2), 3),
                        "y": round(spatial.clamp(float(y), -1.2, 1.2), 3)}
@@ -1897,6 +1911,7 @@ class Engine:
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured,
+                "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
