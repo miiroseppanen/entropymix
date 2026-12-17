@@ -2886,9 +2886,11 @@ function renderScenesView(){
         <div class="small">Follows SHIFT + KEY LOCK. If Mixxx shows other decks than these, tap the right ones.</div></div>`:""}
       <div class="group"><div class="gh"><span class="t">Panning</span><span class="r lbl" id="lalgo"></span></div>
         <div class="knobs" id="k-pan"></div>
-        <div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl">Off = no limit</span></div>
-        <div class="knobs" id="k-guard"></div>
-        <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (10–15 dB is a good start). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div>
+        <div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl" id="gnow"></span></div>
+        <div class="seg" id="gpre">${["off","light","medium","strong","solo"].map(n=>`<button data-g="${n}">${n[0].toUpperCase()+n.slice(1)}<span class="lbl" style="display:block;font-size:10px"></span></button>`).join("")}</div>
+        <div class="small">% = share of the audience area that stays clean (comb notches under 6 dB) for a source anywhere on the field. Pick the lightest one that is clean enough: stronger keeps each source on fewer speakers. Solo plays each source from one speaker only – always clean, but a moving source jumps from speaker to speaker. Fine-tune below; the Setup field shows the same map.</div>
+        <div class="knobs" id="k-guard" style="margin-top:8px"></div>
+        <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (on its own it can move the problem next to the quieter speakers – watch the %). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div>
         <div class="gh" style="margin-top:12px"><span class="t">Everywhere · stereo</span></div>
         <div class="seg" id="evst"><button data-e="side">Stereo</button><button data-e="wide">Wide</button><button data-e="mono">Mono</button></div>
         <div class="small" id="evhint"></div></div>
@@ -2906,6 +2908,7 @@ function renderScenesView(){
      ["guard_max_send","Max send",-30,0,0,off(v=>v.toFixed(0)+"dB"),1],["guard_ev_rear","Ev rear",0,20,0,off(v=>"−"+v.toFixed(0)+"dB"),1]].forEach(([p,label,min,max,def,fmt,step])=>{
       const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:p==="guard_focus"?+v.toFixed(1):Math.round(v)})}); gh.appendChild(k); liveKnobs[p]=k; });
     box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
+    box.querySelectorAll("#gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
     box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
     box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
     box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
@@ -2923,6 +2926,9 @@ function renderScenesView(){
   box.querySelector("#lalgo").textContent=dbap?"DBAP":"VBAP · Rolloff and Blur are DBAP only";
   box.querySelector("#k-pan").style.display=dbap?"":"none";
   if(liveKnobs.rolloff){ setKnob(liveKnobs.rolloff,S.pan.rolloff); setKnob(liveKnobs.blur,S.pan.blur); }
+  if(S.guard){ const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
+    box.querySelectorAll("#gpre button").forEach(b=>{ b.classList.toggle("on",S.guard.preset===b.dataset.g); b.querySelector(".lbl").textContent=pc(sc[b.dataset.g])+" clean"; });
+    box.querySelector("#gnow").textContent=S.guard.preset?"":"custom · "+pc(sc.now)+" clean"; }
   ["guard_focus","guard_speakers","guard_gap","guard_max_send","guard_ev_rear"].forEach(p=>{ if(liveKnobs[p]) setKnob(liveKnobs[p],S.pan[p]??(p==="guard_focus"?1:0)); });
   const ev=S.pan.ev_stereo||"side";
   box.querySelectorAll("#evst button").forEach(b=>b.classList.toggle("on",b.dataset.e===ev));
