@@ -174,13 +174,16 @@ class WebUI:
             async for msg in ws:
                 if msg.type == WSMsgType.TEXT:
                     try:
-                        self.handle(json.loads(msg.data))
+                        self.handle(json.loads(msg.data), ws)
                     except Exception:
                         log.exception("Bad message: %s", msg.data[:200])
         finally:
             self.clients.discard(ws)
-            if not self.clients and self.engine.test:   # nobody is listening: test noise off
+            # the device that started the test is gone (or nobody is left): test noise off
+            if self.engine.test and (not self.clients or ws is getattr(self, "test_owner", None)):
                 self.engine.set_test(None, None)
+            if ws is getattr(self, "test_owner", None):
+                self.test_owner = None
         return ws
 
     def set_pin(self, pin: str):
@@ -200,7 +203,8 @@ class WebUI:
         self.engine._notify(None, "pin_on", bool(pin), "ui")
         log.info("PIN %s from the UI", "set" if pin else "removed")
 
-    def handle(self, m: dict):
+    def handle(self, m: dict, ws=None):
+        """One message from a page; ws is the connection it came on (who started a test)."""
         e, t = self.engine, m.get("type")
         if t == "pin":
             self.set_pin(m.get("value", ""))
@@ -265,6 +269,7 @@ class WebUI:
             e.set_guard_preset(str(m.get("name", "")))
         elif t == "test":
             e.set_test(m.get("source"), m.get("bus"), m.get("sound"))
+            self.test_owner = ws if e.test else None
         elif t == "output_trim":
             e.set_output_trim(m["bus"], m["db"])
         elif t == "measured":

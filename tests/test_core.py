@@ -1370,3 +1370,26 @@ def test_page_icons_inline():
     assert 'href="/icons/apple-touch-icon.png"' not in html
     m = _json.loads(manifest_json())
     assert m["icons"] and all(i["src"].startswith("data:image/png;base64,") for i in m["icons"])
+
+
+def test_speaker_test_stops_by_itself_and_with_its_device(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    from entropymix.web import WebUI
+
+    async def run():
+        e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+        e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: None)
+        e.apply_mixer_preset("stereo_test")
+        e.TEST_MAX_S = 0.05
+        e.set_test(0, e.speakers[0]["bus"])
+        assert e.test
+        await asyncio.sleep(0.1)
+        assert e.test is None                       # timed out
+        w = WebUI.__new__(WebUI); w.engine = e
+        phone, laptop = object(), object()
+        w.handle({"type": "test", "source": 0, "bus": e.speakers[0]["bus"]}, phone)
+        assert w.test_owner is phone
+        w.handle({"type": "test", "source": None, "bus": None}, laptop)
+        assert w.test_owner is None and e.test is None
+    asyncio.run(run())
