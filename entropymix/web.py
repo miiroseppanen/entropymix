@@ -44,6 +44,7 @@ class WebUI:
         self.app.router.add_get("/pinknoise.wav", self.pinknoise)
         self.app.router.add_static("/fonts/", STATIC / "fonts")
         self.app.router.add_static("/icons/", STATIC / "icons")
+        self.app.router.add_static("/images/", STATIC / "images")
         self.app.router.add_get("/manifest.webmanifest", self.manifest)
         self.app.router.add_get("/sw.js", self.sw)
 

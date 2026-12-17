@@ -216,7 +216,8 @@ per venue. The live state (positions, levels, EQ) is in `live.json`.
 The **Scenes** tab stores positions, motion, entry, Everywhere and EQ under a name.
 *Recall* never changes fader levels and moves the sources in their Glide time, so
 switching scenes during a show won't jump in volume or position. The tab also has the
-light / dark theme switch.
+theme switch: dark, light and graphic (a motion-blur photo behind the controls,
+`static/images/bg_motionblur.jpg`, with wide Archivo type and electric-blue / lime blocks).
 
 ### Behringer X-Touch
 Start the X-Touch in **MC mode** (hold CH1 SELECT while powering on, choose MC, USB).
@@ -577,4 +578,4 @@ ROADMAP.md              what's next (measurement, Live/Max engine, decorrelation
 ## Credits
 
 Icons: [Lucide](https://lucide.dev) (ISC licence), embedded in the page as an SVG sprite so the UI works offline. Add icons with `tools/build_icons.py`.
-Fonts: [Inter](https://rsms.me/inter/), [Work Sans](https://github.com/weiweihuanghuang/Work-Sans) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL Open Font License 1.1), bundled in `entropymix/static/fonts` via Fontsource.
+Fonts: [Inter](https://rsms.me/inter/), [Work Sans](https://github.com/weiweihuanghuang/Work-Sans) and [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1), bundled in `entropymix/static/fonts` via Fontsource.
