@@ -1,8 +1,10 @@
 """Test sounds played straight from the computer that runs entropymix, so the speaker
 test and the phone measurements need no deck or file.
 
-macOS only, with the system's own `afplay` (no extra packages): it plays to the Mac's
-current sound output, so that output must be the mixer's USB audio (XR18). The WAV has as
+macOS only, with the system's own `afplay` (no extra packages). afplay plays to the Mac's
+sound output, so while a test sound plays that output is switched to the mixer's USB audio
+(found by name, CoreAudio over ctypes) and put back afterwards; with no mixer connected
+nothing plays – never the Mac's own speakers. The WAV has as
 many channels as the highest channel of the test source and the sound only in that
 source's channels, so it arrives on the USB returns that feed the source (USB n → channel n,
 the usual Mixxx-over-USB routing)."""
@@ -14,6 +16,7 @@ import io
 import logging
 import math
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -90,21 +93,85 @@ def wav_bytes(sig: list[float], channels: list[int] | None = None, nch: int = 2,
     return buf.getvalue()
 
 
-def default_output() -> str | None:
-    """Name of the Mac's current sound output device (None if unknown)."""
-    try:
-        txt = subprocess.run(["system_profiler", "SPAudioDataType"], capture_output=True,
-                             text=True, timeout=8).stdout
-    except (OSError, subprocess.SubprocessError):
+MIXER_RE = re.compile(r"x\s?air|\bxr?\s?1[268]\b|x18|xr18|behringer|midas", re.I)
+
+
+class CoreAudio:
+    """The few CoreAudio calls needed to find the mixer's USB audio device and make it the
+    Mac's sound output while a test sound plays (ctypes, no extra packages). Any failure
+    leaves ok False and the default output alone."""
+
+    def __init__(self):
+        import ctypes
+        import ctypes.util
+        self.c = ctypes
+        self.ok = False
+        try:
+            self.ca = ctypes.CDLL(ctypes.util.find_library("CoreAudio"))
+            self.cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
+        except (OSError, TypeError):
+            return
+
+        class Addr(ctypes.Structure):
+            _fields_ = [("sel", ctypes.c_uint32), ("scope", ctypes.c_uint32), ("elem", ctypes.c_uint32)]
+        self.Addr = Addr
+        u32, vp = ctypes.c_uint32, ctypes.c_void_p
+        self.ca.AudioObjectGetPropertyDataSize.argtypes = [u32, ctypes.POINTER(Addr), u32, vp, ctypes.POINTER(u32)]
+        self.ca.AudioObjectGetPropertyData.argtypes = [u32, ctypes.POINTER(Addr), u32, vp, ctypes.POINTER(u32), vp]
+        self.ca.AudioObjectSetPropertyData.argtypes = [u32, ctypes.POINTER(Addr), u32, vp, u32, vp]
+        self.cf.CFStringGetCString.argtypes = [vp, ctypes.c_char_p, ctypes.c_long, u32]
+        self.cf.CFStringGetCString.restype = ctypes.c_bool
+        self.cf.CFRelease.argtypes = [vp]
+        self.ok = True
+
+    @staticmethod
+    def _cc(code: str) -> int:
+        return int.from_bytes(code.encode(), "big")
+
+    def _addr(self, sel: str, scope: str = "glob"):
+        return self.Addr(self._cc(sel), self._cc(scope), 0)
+
+    def _get(self, obj: int, sel: str, scope: str = "glob") -> bytes | None:
+        c = self.c
+        a, size = self._addr(sel, scope), c.c_uint32(0)
+        if self.ca.AudioObjectGetPropertyDataSize(obj, c.byref(a), 0, None, c.byref(size)) or not size.value:
+            return None
+        buf = c.create_string_buffer(size.value)
+        if self.ca.AudioObjectGetPropertyData(obj, c.byref(a), 0, None, c.byref(size), buf):
+            return None
+        return buf.raw[:size.value]
+
+    def devices(self) -> list[int]:
+        raw = self._get(1, "dev#") or b""
+        return [int.from_bytes(raw[i:i + 4], sys.byteorder) for i in range(0, len(raw), 4)]
+
+    def name(self, dev: int) -> str:
+        c = self.c
+        a, size, ref = self._addr("lnam"), c.c_uint32(c.sizeof(c.c_void_p)), c.c_void_p()
+        if self.ca.AudioObjectGetPropertyData(dev, c.byref(a), 0, None, c.byref(size), c.byref(ref)) or not ref.value:
+            return ""
+        out = c.create_string_buffer(512)
+        ok = self.cf.CFStringGetCString(ref, out, 512, 0x08000100)      # UTF-8
+        self.cf.CFRelease(ref)
+        return out.value.decode("utf-8", "replace") if ok else ""
+
+    def has_output(self, dev: int) -> bool:
+        return bool(self._get(dev, "stm#", "outp"))
+
+    def default_output(self) -> int | None:
+        raw = self._get(1, "dOut")
+        return int.from_bytes(raw[:4], sys.byteorder) if raw else None
+
+    def set_default_output(self, dev: int) -> bool:
+        c = self.c
+        a, v = self._addr("dOut"), c.c_uint32(dev)
+        return self.ca.AudioObjectSetPropertyData(1, c.byref(a), 0, None, 4, c.byref(v)) == 0
+
+    def mixer_output(self) -> int | None:
+        for d in self.devices():
+            if self.has_output(d) and MIXER_RE.search(self.name(d)):
+                return d
         return None
-    name = None
-    for line in txt.splitlines():
-        s = line.strip()
-        if line.startswith("        ") and not line.startswith("          ") and s.endswith(":"):
-            name = s[:-1]
-        elif s == "Default Output Device: Yes":
-            return name
-    return None
 
 
 class TestSound:
@@ -112,37 +179,76 @@ class TestSound:
         self.available = sys.platform == "darwin" and shutil.which("afplay") is not None
         self.kind: str | None = None
         self.channels: list[int] = []
+        self.error: str | None = None
         self._proc: subprocess.Popen | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._dir = Path(tempfile.mkdtemp(prefix="entropymix-test-"))
         self._sig: dict[str, list[float]] = {}
-        self._device: tuple[float, str | None] = (0.0, None)
+        self._restore: int | None = None           # the output to put back when the sound stops
+        self.ca = CoreAudio() if self.available else None
+        self.mixer: str | None = None                # the mixer's USB audio device, if connected
         atexit.register(self.stop)  # never leave afplay running after entropymix quits
-        if self.available:          # system_profiler takes a second: ask it in the background
-            threading.Thread(target=self._watch_device, daemon=True).start()
+        if self.available:
+            threading.Thread(target=self._watch, daemon=True).start()
 
-    def _watch_device(self):
+    def _watch(self):
         while True:
-            self._device = (time.time(), default_output())
-            time.sleep(10)
+            try:
+                d = self.ca.mixer_output() if self.ca and self.ca.ok else None
+                self.mixer = self.ca.name(d) if d is not None else None
+            except Exception:                         # noqa: BLE001 – never take the app down
+                self.mixer = None
+            time.sleep(5)
 
     def info(self) -> dict:
-        return {"available": self.available, "playing": self.kind,
-                "device": self._device[1] if self.available else None}
+        return {"available": self.available, "playing": self.kind, "device": self.mixer,
+                "error": self.error}
+
+    def _use_mixer(self) -> bool:
+        """Make the mixer the Mac's sound output for the test (put back by stop)."""
+        ca = self.ca
+        if not (ca and ca.ok):
+            self.error = "CoreAudio not reachable"
+            return False
+        d = ca.mixer_output()
+        if d is None:
+            self.error = "no mixer audio device: is the XR18 connected over USB?"
+            return False
+        cur = ca.default_output()
+        if cur != d:
+            if not ca.set_default_output(d):
+                self.error = "could not switch the sound output to the mixer"
+                return False
+            if self._restore is None:
+                self._restore = cur
+        self.mixer, self.error = ca.name(d), None
+        return True
+
+    def _put_back(self):
+        if self._restore is not None and self.ca and self.ca.ok:
+            try:
+                self.ca.set_default_output(self._restore)
+            except Exception:                         # noqa: BLE001
+                pass
+        self._restore = None
 
     def play(self, kind: str | None, channels: list[int]):
-        """Loop kind ("noise" / "sweep") on these 1-based channels; None stops."""
+        """Loop kind ("noise" / "sweep") on these 1-based channels of the mixer's USB audio;
+        None stops. Never plays to anything but the mixer (not the Mac's own speakers)."""
         if kind not in KINDS or not channels or not self.available:
             return self.stop()
         if kind == self.kind and channels == self.channels and self._thread and self._thread.is_alive():
             return
-        self.stop()
+        self.stop(put_back=False)
+        if not self._use_mixer():
+            log.warning("Test sound not played: %s", self.error)
+            return self._put_back()
         self.kind, self.channels = kind, list(channels)
         self._stop = threading.Event()            # a fresh one: the old thread keeps its own
         self._thread = threading.Thread(target=self._loop, args=(kind, list(channels), self._stop), daemon=True)
         self._thread.start()
-        log.info("Test sound: %s on channels %s (from this computer)", kind, channels)
+        log.info("Test sound: %s on USB %s of %s", kind, channels, self.mixer)
 
     def _file(self, kind: str, channels: list[int]) -> Path:
         path = self._dir / f"{kind}-{'-'.join(map(str, channels))}.wav"
@@ -172,7 +278,7 @@ class TestSound:
                     proc.terminate()
                     break
 
-    def stop(self):
+    def stop(self, put_back: bool = True):
         if self.kind:
             log.info("Test sound off")
         self.kind, self.channels = None, []
@@ -180,3 +286,5 @@ class TestSound:
         p, self._proc = self._proc, None
         if p and p.poll() is None:
             p.terminate()
+        if put_back:
+            self._put_back()

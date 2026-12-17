@@ -2508,7 +2508,7 @@ function buildSpeakerPanel(){
         <button id="tgo" style="flex:0 0 96px">Test</button></div>
       <div class="sprow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
       <div class="small" id="tsndhint"></div>
-      <div class="small">Test sends the sound to one output at a time – tap a speaker on the field or a row below. Level follows the source fader.</div>
+      <div class="small">Test sends the sound to one output at a time – tap a speaker on the field or a row below. The test source plays at 0 dB and unmuted during the test, whatever its own fader says.</div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button id="tarr" style="flex:1">${ic("crosshair")}Measure arrival</button><button id="tmclr" style="flex:0 0 130px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
@@ -2619,8 +2619,8 @@ function renderTest(box){
     const chs=src?src.channels.join("–"):"", dev=ts.device, xr=dev&&/x\s?air|xr\s?1[268]|x18|behringer/i.test(dev);
     const noise='<a href="/pinknoise.wav" download style="color:inherit;text-decoration:underline">the pink noise</a>';
     const h=!ts.available?`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input). Sound from this computer works when entropymix runs on a Mac.`
-      :fromComputer()?(dev&&!xr?`<b>The Mac's sound output is “${dev.replace(/</g,"")}”.</b> Set it to the XR18 (System Settings → Sound → Output), so the noise reaches the mixer on USB ${chs}. Mixxx keeps its own setting.`
-        :`The Mac plays the noise (or the sweep) into USB ${chs}${dev?" on "+dev.replace(/</g,""):""} – the channels of this source. Nothing to load.`)
+      :fromComputer()?(!dev?`<b>No XR18 sound device on the Mac.</b> Connect the mixer over USB – the computer plays the test sound into its USB channels.`
+        :`The Mac plays the noise (or the sweep) into USB ${chs} of ${dev.replace(/</g,"")} – this source's channels. The Mac's sound output switches to the mixer during the test and back after.${ts.error?" <b>"+ts.error.replace(/</g,"")+"</b>":""}`)
       :`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input), with its fader up.`;
     if(host.innerHTML!==h) host.innerHTML=h;
     const ah=fromComputer()?"Arrival: the computer plays a sweep instead of the noise.":`Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.`;
@@ -2668,7 +2668,7 @@ function testReady(say,file){
     :'<a href="/pinknoise.wav" download style="color:inherit;text-decoration:underline">the pink noise</a>';
   if(!window.isSecureContext||!navigator.mediaDevices){
     say(`<b>The microphone is off on this address (http).</b> Browsers only allow it over https: ${httpsLink()}, accept the certificate warning once (Safari: Show Details → visit this website) and measure there.`); return false; }
-  if(s && (s.mute || s.fader<-60)){ say(`<b>${name} is ${s.mute?"muted":"faded down"}.</b> The test level follows its fader: unmute it and raise it to about −10 dB, then measure again.`); return false; }
+  if(fromComputer() && !(S.test_sound||{}).device){ say(`<b>The XR18 is not connected to this Mac as a sound device.</b> Connect it over USB (the computer plays the test sound into its USB channels), or switch Sound from to A deck.`); return false; }
   const live=metersLive()&&!fromComputer(), v=live&&meters.src?meters.src[testSrc]:null;
   if(live && (v==null||v<=-60)){ say(`<b>Nothing is playing on ${name}.</b> Load ${link} on that deck in Mixxx (or a player on its input), play it on loop, then measure again.`); return false; }
   return true; }
@@ -2686,9 +2686,15 @@ async function measureAll(){
     say(`${o.name}: measuring…`); const v=await micLevel(2500); if(!measuring) break;
     meas[o.bus]=v; render(); }
   testStop(); const done=measuring; measuring=false;
+  // an output only a little above the room is no measurement (the noise never reached it):
+  // drop it, so Apply trims can't level the speakers to background noise
+  const weak=outs.filter(o=>meas[o.bus]!==undefined && meas[o.bus]-floor<10);
+  weak.forEach(o=>delete meas[o.bus]);
   const sp=outs.filter(o=>o.spk&&meas[o.bus]!==undefined).map(o=>meas[o.bus]);
   const low=sp.length?Math.min(...sp):0;
-  say(!done?"Stopped.":low-floor<10?`Warning: noise is only ${Math.max(0,low-floor).toFixed(0)} dB above the room – raise the test level and measure again.`
+  say(!done?"Stopped.":weak.length?`<b>No test sound reached the phone from ${weak.map(o=>o.name).join(", ")}</b> (under 10 dB above the room, ${floor.toFixed(0)} dB). `
+      +(fromComputer()&&!(S.test_sound||{}).device?"The XR18 is not connected to this Mac over USB. ":"")
+      +"Check that the test sound plays (Test, then tap that speaker), that the speaker is on and its output is routed, then measure again."
     :`Done. Spread ${(Math.max(...sp)-low).toFixed(1)} dB. Apply trims lowers the louder speakers to match the quietest. The phone is not reliable below ~100 Hz, so set the sub by ear.`);
   render();
 }
