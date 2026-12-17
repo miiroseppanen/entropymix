@@ -1158,6 +1158,18 @@ body.graphic .vu{background:rgba(255,246,240,.12)}
 @media (max-width:899px), (max-height:500px){
   body.graphic #tabbar{box-shadow:inset 0 1px 0 var(--ol)}
 }
+/* graphic, clean pass: pure white, and outlines only where they mean something –
+   a lone key gets a thin ring, a key in a group only when it is the chosen one; blocks have none */
+body.graphic{--ink:#ffffff;--ol:#ffffff;--ol2:#ffffff;--sel-ink:#ffffff;--dim:rgba(255,255,255,.72)}
+body.graphic :is(.card,.strips .strip.card,#dtabs,.seg,:is(#cmp) .csec,:is(#cmp,#presetsView) .crow,.prun,#wiz .wart,#wiz .wcard){box-shadow:none!important}
+body.graphic :is(.tabs button,.seg button,.chips button,.tout button,.mpreset button,.mixpick button,#layers button,#dtabs button,#tabbar button,
+  :is(#cmp,#presetsView) :is(.cgrid button,.cseg button,.cfx button,.cio button,.cdeck button,.clay button,.cfxp button)){box-shadow:none}
+body.graphic :is(button,select,input[type=text],input[type=number]){box-shadow:inset 0 0 0 1px #fff}
+body.graphic :is(.tabs,.seg,.chips,.tout,.mpreset,.mixpick,#layers,#dtabs,#tabbar,.csz,.cgrid,.cseg,.cfx,.cio,.cdeck,.clay,.cfxp,.gh) button:not(.on):not([aria-pressed=true]),
+body.graphic .strip .hd button, body.graphic header .icon, body.graphic #zreset{box-shadow:none}
+body.graphic #layers button[aria-pressed=false]{opacity:.5}
+body.graphic :is(#cmp,#presetsView) .crow.on, body.graphic #wiz .wcard.sel{box-shadow:inset 0 0 0 2px #fff!important}
+@media (max-width:899px), (max-height:500px){ body.graphic #tabbar{box-shadow:none} }
 /* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
 #presetsView .csz{display:none}
 .pgh:empty{display:none}
