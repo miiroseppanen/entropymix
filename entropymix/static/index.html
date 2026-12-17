@@ -1128,6 +1128,36 @@ body.graphic :is(#cmp,#presetsView) .crow{border-radius:16px}
 body.graphic :is(#cmp,#presetsView) .crow.on{background:var(--sel)}   /* the swatch already names the colour */
 body.graphic :is(#cmp,#presetsView) [data-sec=list].z1 .crow.on{background:linear-gradient(var(--c),var(--c)) center top 0 / calc(100% - 24px) 3px no-repeat,var(--sel)}
 body.graphic .prun{border-radius:16px}
+/* graphic, outline pass: no dark tinted backgrounds anywhere – the photo shows through,
+   every block and key is a white outline; chosen = a stronger full ring, live = lime fill */
+body.graphic{--key:transparent;--key2:rgba(255,246,240,.14);--panel:transparent;--glass:transparent;--glass2:transparent;
+  --ol:rgba(255,246,240,.38);--ol2:#fbf3ea;--dim:#f3dcd6;--faint:rgba(255,246,240,.3);--line:rgba(255,246,240,.3);--rule:rgba(255,246,240,.3)}
+body.graphic::before{background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/180px 180px,
+    url(/images/bg_motionblur.jpg) center/cover no-repeat}
+body.graphic :is(.card,.fieldwrap .card,#dtabs,#tabbar,#layers,#zreset,.psticky,:is(#cmp,#presetsView) .csec){background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.graphic :is(.card,#dtabs,:is(#cmp) .csec){box-shadow:inset 0 0 0 1px var(--ol)}
+body.graphic .strips .strip.card{box-shadow:inset 0 0 0 1px var(--ol)}
+body.graphic :is(button,select,input[type=text],input[type=number]){background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
+body.graphic .seg{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
+body.graphic :is(.seg,#dtabs,#tabbar,#layers) button{box-shadow:none}
+body.graphic :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
+.spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,.usbb.on,#wiz .chips button.on,#dtabs button.on,#tabbar button.on,.tabs button.on),
+body.graphic.xp :is(#xpand,.chipbtn),
+body.graphic :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.cdeck button.on,.cdeck button.go,.cfxp button.on,.crow.on){background:transparent!important;color:var(--ink)!important;box-shadow:inset 0 0 0 2px var(--ol2)!important}
+body.graphic #layers button[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ol2)}
+body.graphic #layers button[aria-pressed=false]{opacity:.55}
+body.graphic :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,.banner button,#wiz .wfoot .next:not(.skip)){background:var(--acc)!important;color:#14090b!important;box-shadow:none!important}
+body.graphic :is(#cmp,#presetsView) .crow{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
+body.graphic .prun{background:linear-gradient(to right,rgba(255,246,240,.18) var(--p,0%),transparent var(--p,0%));box-shadow:inset 0 0 0 1px var(--ol)}
+body.graphic :is(.pop,#wiz .wbox){background:rgba(150,20,40,.35)!important;-webkit-backdrop-filter:blur(30px)!important;backdrop-filter:blur(30px)!important;box-shadow:inset 0 0 0 1px var(--ol2)!important}
+body.graphic #wiz .wart, body.graphic #wiz .wcard{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
+body.graphic #wiz .wcard.sel{box-shadow:inset 0 0 0 2px var(--ol2)}
+body.graphic .master output, body.graphic #masterv{background:transparent}
+body.graphic .vu{background:rgba(255,246,240,.12)}
+@media (max-width:899px), (max-height:500px){
+  body.graphic #tabbar{box-shadow:inset 0 1px 0 var(--ol)}
+}
 /* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
 #presetsView .csz{display:none}
 .pgh:empty{display:none}
