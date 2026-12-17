@@ -157,6 +157,9 @@ main>section{min-width:0}
 #tabbar,#scenesView,#presetsView,#moreseg{display:none}
 .phone-only{display:none!important}
 .scrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin:6px 0}
+.mnote{font-size:12px;line-height:1.35;color:var(--dim);margin:2px 0 4px;padding-left:10px;border-left:2px solid currentColor}
+.mnote.ok{border-left-color:var(--vu-g)}.mnote.warn{border-left-color:var(--vu-y)}.mnote.bad{border-left-color:var(--vu-r);color:var(--ink)}
+.msum{margin:8px 0 10px}.mpt{margin-bottom:6px}
 .scrow .nm{padding:0 4px}
 .hfader.big{width:100%}
 
@@ -1894,9 +1897,59 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
 
 // ---- measured points. measLatency: each speaker's extra delay (ms) that the measurements show
 // beyond its distance (DSP latency, wrong position), averaged over the points, earliest = 0.
+// ---- reading the measurements: what one point says, in plain words ({k:"ok"|"warn"|"bad", t})
+const SOUND=343;   // m/s
+function measRead(m,spk=S.speakers){
+  spk=spk.filter(s=>m.spk[s.bus]); const v=spk.map(s=>m.spk[s.bus]), geo=arrivals(spk,m.at);
+  const idx=f=>v.reduce((b,x,i)=>f(x,v[b])?i:b,0);
+  const first=idx((x,y)=>x.ms<y.ms), loud=idx((x,y)=>x.db>y.db), near=geo.reduce((b,x,i)=>x.m<geo[b].m?i:b,0);
+  const jit=Math.max(0,...v.map(x=>x.jit||0));
+  let over=null;          // a gap no place on the field can give: more than the distance between the two
+  for(let a=0;a<spk.length;a++) for(let b=0;b<spk.length;b++){ if(a===b) continue;
+    const dt=v[a].ms-v[b].ms, lim=Math.hypot(spk[a].x-spk[b].x,spk[a].y-spk[b].y)*mpu()/SOUND*1000;
+    if(dt>lim+0.5&&(!over||dt-lim>over.dt-over.lim)) over={a,b,dt,lim}; }
+  const wrong=spk.length>1&&first!==near&&geo[first].ms>0.5;   // the map's far speaker was heard first
+  const tells=Math.max(...geo.map(g=>g.ms))>0.5;                 // near the middle a point says little about sides
+  return {spk,v,geo,first,loud,near,jit,over,wrong,tells,unsure:jit>0.3||!!over}; }
+function measNotes(m){
+  const r=measRead(m), {spk,v,geo,first,loud,near}=r, out=[];
+  if(spk.length<2) return [{k:"warn",t:"Only one speaker in this point."}];
+  if(r.jit>0.3) out.push({k:"bad",t:`Timing unsteady (${r.jit.toFixed(1)} ms) – the phone lost samples during the run. Keep the screen on and measure again.`});
+  if(r.over){ const {a,b,dt,lim}=r.over;
+    out.push({k:"bad",t:`${spk[a].name} comes ${dt.toFixed(1)} ms after ${spk[b].name}. On the map they are ${(lim*SOUND/1000).toFixed(1)} m apart, which allows at most ${lim.toFixed(1)} ms: a delay or DSP setting in ${spk[a].name}, the wrong room size, or a bad run.`}); }
+  if(r.wrong) out.push({k:loud===first?"bad":"warn",t:`The map puts ${spk[near].name} nearest, but ${spk[first].name} was heard first${loud===first?" and loudest":""}.`});
+  else if(!r.unsure) out.push({k:"ok",t:`${first===near?spk[first].name+" nearest":"About as far from each"}, as on the map (map ${geo.map((g,i)=>`${spk[i].name} ${g.ms.toFixed(1)}`).join(" · ")} ms).`});
+  if(loud!==first&&v[loud].db-v[first].db>3) out.push({k:"warn",t:`${spk[first].name} arrives first but ${spk[loud].name} is ${(v[loud].db-v[first].db).toFixed(0)} dB louder: a reflection, or something between you and ${spk[first].name}.`});
+  const inv=spk.filter((s,i)=>v[i].pol<0); if(inv.length) out.push({k:"warn",t:`${inv.map(s=>s.name).join(", ")} polarity inverted – check the cable or the speaker's polarity setting.`});
+  if(!r.unsure){ const o=v.map((x,i)=>i).sort((a,b)=>v[b].db-v[a].db), a=v[o[0]], b=v[o[1]], dt=Math.abs(a.ms-b.ms);
+    if(dt>=0.05){ const q=Math.min(0.999,Math.pow(10,(b.db-a.db)/20)), depth=20*Math.log10((1+q)/(1-q)), f1=500/dt;
+      out.push({k:depth>=10?"warn":"ok",t:`The same sound from ${spk[o[0]].name} and ${spk[o[1]].name}: notches ${depth.toFixed(0)} dB deep, the first at ${f1<1000?f1.toFixed(0)+" Hz":(f1/1000).toFixed(1)+" kHz"}, then every ${(1000/dt).toFixed(0)} Hz.${depth>=10?" Strong comb here: the guard or a single speaker per source helps.":""}`}); } }
+  return out; }
+const noteHTML=n=>`<div class="mnote ${n.k}">${n.k==="bad"?"<b>":""}${n.t.replace(/</g,"&lt;")}${n.k==="bad"?"</b>":""}</div>`;
+// across all points: swapped speakers, a speaker late everywhere
+function measSummary(){
+  const ms=S.measured||[], spk=S.speakers; if(!ms.length) return null;
+  const rd=ms.map(m=>measRead(m)), sure=rd.filter(r=>!r.unsure&&r.spk.length>1);
+  // which side is which: a too-big gap still says who came first, lost samples don't
+  const side=rd.filter(r=>r.jit<=0.3&&r.spk.length>1&&r.tells);
+  const bad=side.filter(r=>r.wrong&&r.loud===r.first).length, good=side.filter(r=>!r.wrong).length, out=[];
+  let swap=false;
+  if(bad&&!good){ if(spk.length===2){ swap=true;
+      out.push({k:"bad",t:`In ${bad} of ${ms.length} points the speaker the map puts farther away was heard first and loudest: ${spk[0].name} and ${spk[1].name} look swapped. Swap the cables (Test plays ${spk[0].name} – it should come from the ${spk[0].x<spk[1].x?"left":"right"}), or swap them on the map.`}); }
+    else out.push({k:"bad",t:`In ${bad} of ${ms.length} points a speaker the map puts farther away was heard first. Check with Test which speaker plays, and move it on the map.`}); }
+  // a speaker late by the same amount everywhere = its own delay or DSP latency
+  spk.forEach(sp=>{ const res=sure.map(r=>{ const i=r.spk.indexOf(sp); return i<0?null:r.v[i].ms-r.geo[i].ms; }).filter(x=>x!==null);
+    if(res.length<2) return; const mu=res.reduce((a,b)=>a+b,0)/res.length, sd=Math.sqrt(res.reduce((a,b)=>a+(b-mu)**2,0)/res.length);
+    if(mu>1&&sd<1) out.push({k:"warn",t:`${sp.name} is about ${mu.toFixed(1)} ms late in every point: a delay or DSP setting in that speaker. Set it to 0 there, or keep it – the Comb layer already counts it.`}); });
+  const un=rd.filter(r=>r.unsure).length;
+  if(un) out.push({k:"warn",t:`${un} of ${ms.length} points don't add up (marked below) – delete them and measure again. They are left out of the Comb layer.`});
+  if(!out.length&&sure.length) out.push({k:"ok",t:`${sure.length} point${sure.length>1?"s":""} match the map.`});
+  return {notes:out,swap}; }
+function swapTwoSpeakers(){ const [a,b]=S.speakers; if(!a||!b) return;
+  send({type:"speaker_move",idx:0,x:b.x,y:b.y}); send({type:"speaker_move",idx:1,x:a.x,y:a.y}); }
 function measLatency(spk){
   const sum=spk.map(()=>0), cnt=spk.map(()=>0);
-  for(const m of S.measured||[]){ const geo=arrivals(spk,m.at);
+  for(const m of S.measured||[]){ if(measRead(m).unsure) continue; const geo=arrivals(spk,m.at);
     spk.forEach((sp,q)=>{ const v=m.spk[sp.bus]; if(v){ sum[q]+=v.ms-geo[q].ms; cnt[q]++; } }); }
   const lat=sum.map((s,q)=>cnt[q]?s/cnt[q]:0), lo=Math.min(...lat.filter((v,q)=>cnt[q]),0);
   return lat.map((v,q)=>cnt[q]?v-lo:0); }
@@ -2455,7 +2508,8 @@ function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   syncAcc(); }
 function syncAcc(){ document.querySelectorAll("#sacc .acc").forEach(sec=>{ const on=accOpen.has(sec.dataset.acc);
   sec.classList.toggle("open",on); sec.querySelector(".acch").setAttribute("aria-expanded",on); }); }
-function setAcc(k,on){ on?accOpen.add(k):accOpen.delete(k); try{ localStorage.setItem("em-acc",JSON.stringify([...accOpen])); }catch(e){} syncAcc(); }
+function setAcc(k,on){ on?accOpen.add(k):accOpen.delete(k); try{ localStorage.setItem("em-acc",JSON.stringify([...accOpen])); }catch(e){} syncAcc();
+  if(on&&k==="test") requestAnimationFrame(drawListenMap); }   // the small map can only size itself once it shows
 function renderSetupList(){ document.querySelectorAll("#sacc .acc").forEach(sec=>{ const v=sec.querySelector(".v"), t=setupSum(sec.dataset.acc); if(v.textContent!==t) v.textContent=t; }); }
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
@@ -2642,12 +2696,14 @@ function drawListenMap(){
   const pos=document.getElementById("tlpos"); if(pos) pos.textContent=`${(L.x*mpu()).toFixed(1)} m · ${(L.y*mpu()).toFixed(1)} m from the centre`;
   // measured points, each with its own delete (a run that went wrong)
   const list=document.getElementById("tmlist"), ms=S.measured||[];
-  const sig=JSON.stringify(ms.map(m=>[m.at,m.t,Object.keys(m.spk)]));
-  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig;
-    list.innerHTML=ms.map((m,i)=>{ const t=m.t?new Date(m.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
-      const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms${m.spk[s.bus].pol<0?" inv":""}`).join(" · ");
-      return `<div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>`; }).join("");
-    list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md})); } }
+  const sig=JSON.stringify([ms,S.speakers.map(s=>[s.bus,s.x,s.y]),S.size_m]);
+  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig; const sum=measSummary();
+    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}${sum.swap?`<button id="tmswap" style="margin-top:6px">${ic("move-horizontal")}Swap ${S.speakers[0].name} and ${S.speakers[1].name} on the map</button>`:""}</div>`:"")
+      +ms.map((m,i)=>{ const t=m.t?new Date(m.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
+      const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms · ${m.spk[s.bus].db.toFixed(0)} dB${m.spk[s.bus].pol<0?" inv":""}`).join(" / ");
+      return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("");
+    list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
+    const sw=list.querySelector("#tmswap"); if(sw) sw.onclick=swapTwoSpeakers; } }
 function bindListenMap(box){
   const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
   const set=e=>{ drawListenMap(); const r=cv.getBoundingClientRect(), d=cdpr(), f=cv._fit;
@@ -2773,11 +2829,17 @@ function micRecorder(){ if(mic.sp) return;
   mic.src.connect(sp); sp.connect(z); z.connect(mic.ac.destination); mic.sp=sp; }
 async function micRecord(sec){ mic.rec={buf:new Float32Array(Math.round(sec*mic.ac.sampleRate)),len:0,start:0};
   while(mic.rec.len<mic.rec.buf.length && measuring) await sleep(50); const r=mic.rec; mic.rec=null; return r; }
-function sweepPeak(rec,inv){
+function sweepPeak(rec,inv,P){
   const y=convolve(rec.buf,inv), n=inv.length; let best=0,bi=n-1,pw=0,c=0;
   for(let i=n-1;i<rec.buf.length;i++){ const a=Math.abs(y[i]); pw+=y[i]*y[i]; c++; if(a>best){ best=a; bi=i; } }
   const a=y[bi-1]||0, b=y[bi], e=y[bi+1]||0, den=a-2*b+e, off=den?Math.max(-0.5,Math.min(0.5,0.5*(a-e)/den)):0;
-  return {at:rec.start+bi-(n-1)+off, amp:best, pol:b<0?-1:1, snr:20*Math.log10(best/Math.sqrt(pw/Math.max(1,c)+1e-24))}; }
+  // the sweep repeats every P samples: its other repeats in this recording must sit exactly P away.
+  // If they don't (or are gone), the phone dropped or slipped samples and this arrival can't be trusted.
+  const sr=P/SWEEP.P, w=Math.round(0.004*sr); let jit=0;
+  for(const k of [-1,1]){ const c0=Math.round(bi+k*P); if(c0-w<n-1||c0+w>=rec.buf.length) continue;
+    let bb=0,bj=c0; for(let i=c0-w;i<=c0+w;i++){ const v=Math.abs(y[i]); if(v>bb){ bb=v; bj=i; } }
+    jit=Math.max(jit,bb>0.3*best?Math.abs(bj-c0)/sr*1000:5); }
+  return {at:rec.start+bi-(n-1)+off, amp:best, pol:b<0?-1:1, jit, snr:20*Math.log10(best/Math.sqrt(pw/Math.max(1,c)+1e-24))}; }
 async function measureArrival(){
   const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
   if(!testReady(say,"sweep")) return;
@@ -2790,22 +2852,24 @@ async function measureArrival(){
   const wrap=v=>{ v%=P; if(v>P/2) v-=P; if(v<=-P/2) v+=P; return v; };
   for(const o of [...outs,outs[0]]){ if(!measuring) break;
     say(`${o.name}: sweep on…`); testTo(o.bus); await sleep(1200); if(!measuring) break;
-    say(`${o.name}: listening…`); const rec=await micRecord(SWEEP.P*2+0.2); if(!measuring||!rec) break;
-    res.push({o,...sweepPeak(rec,inv)}); }
+    say(`${o.name}: listening…`); const rec=await micRecord(SWEEP.P*2+1.2); if(!measuring||!rec) break;
+    res.push({o,...sweepPeak(rec,inv,P)}); }
   testStop(); testKind="noise"; const done=measuring&&res.length===outs.length+1; measuring=false;
   if(!done){ say("Stopped."); render(); return; }
   // drift: the first speaker again at the end; spread the change in its phase over the run
   const first=res[0], last=res[res.length-1], drift=wrap(last.at-first.at)/Math.max(1,last.at-first.at);
   const rows=res.slice(0,-1).map(r=>({...r, ph:wrap(r.at-first.at-drift*(r.at-first.at))}));
+  // the first speaker heard again at the end should be where it was: more than ~2 ms off is a timing slip
+  const slip=Math.abs(wrap(last.at-first.at))/sr*1000; if(slip>2) rows.forEach(r=>r.jit=Math.max(r.jit,slip));
   const early=Math.min(...rows.map(r=>r.ph)), top=Math.max(...rows.map(r=>r.amp)), pol=rows.filter(r=>r.pol>0).length>=rows.length/2?1:-1;
   const geo=arrivals(outs.map(o=>S.speakers.find(sp=>sp.bus===o.bus)),at);
   const spk={}; let html="", weak=rows.filter(r=>r.snr<15).map(r=>r.o.name);
   rows.forEach((r,i)=>{ const ms=(r.ph-early)/sr*1000, db=20*Math.log10(r.amp/top), inv_=r.pol!==pol;
-    spk[r.o.bus]={ms:+ms.toFixed(2),db:+db.toFixed(1),pol:inv_?-1:1};
+    spk[r.o.bus]={ms:+ms.toFixed(2),db:+db.toFixed(1),pol:inv_?-1:1,jit:+r.jit.toFixed(2)};
     html+=`<b>${r.o.name}</b> ${ms.toFixed(1)} ms (map ${geo[i].ms.toFixed(1)}) · ${db.toFixed(1)} dB${inv_?" · <b>polarity inverted</b>":""}<br>`; });
   send({type:"measured",at,spk});
-  say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.`
-    :"A big difference to the map time means latency in that speaker (DSP) or a wrong position. Saved as a point on the field."));
+  say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.<br>`:"")
+    +measNotes({at,spk}).map(noteHTML).join("")+"Saved as a point on the field.");
   render(); }
 function applyTrims(){
   const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined); if(!outs.length) return;

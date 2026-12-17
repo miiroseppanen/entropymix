@@ -775,7 +775,8 @@ class Engine:
 
     def add_measurement(self, at: dict, spk: dict):
         """One phone arrival measurement at a place on the field: per speaker bus the arrival
-        (ms after the earliest), level (dB against the loudest) and polarity (+1 / -1).
+        (ms after the earliest), level (dB against the loudest), polarity (+1 / -1) and,
+        when the phone sent it, "jit": how far the sweep's repeats disagreed (ms).
         A new one at (nearly) the same place replaces the old one."""
         try:
             x, y = spatial.clamp(float(at["x"]), -1.5, 1.5), spatial.clamp(float(at["y"]), -1.5, 1.5)
@@ -783,6 +784,9 @@ class Engine:
                                    "db": round(min(20.0, max(-80.0, float(v["db"]))), 1),
                                    "pol": -1 if float(v.get("pol", 1)) < 0 else 1}
                      for b, v in spk.items()}
+            for b, v in spk.items():          # timing unsteadiness within that speaker's recording, ms
+                if "jit" in v:
+                    clean[str(int(b))]["jit"] = round(min(50.0, max(0.0, float(v["jit"]))), 2)
         except (KeyError, TypeError, ValueError):
             return
         if not clean:
