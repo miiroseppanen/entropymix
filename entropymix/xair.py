@@ -1,8 +1,8 @@
-"""Behringer X Air (XR18) / X32 -yhteys OSC:llä sekä arvomuunnokset.
+"""Behringer X Air (XR18) / X32 connection over OSC, and value conversions.
 
-Yksi UDP-soketti sekä lähettää että vastaanottaa: XR18 vastaa siihen
-porttiin, josta viesti tuli. Tilaus /xremote uusitaan 8 s välein, jolloin
-XR18 kertoo muutoksista (faderit, mutet) myös muilta ohjaimilta.
+One UDP socket both sends and receives: the XR18 answers to the port the message
+came from. The /xremote subscription is renewed every 8 s, so the XR18 also reports
+changes (faders, mutes) made from other controllers.
 """
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ from pythonosc.osc_message_builder import OscMessageBuilder
 log = logging.getLogger("xair")
 
 # ---------------------------------------------------------------------------
-# Arvomuunnokset (Behringer X32/X-Air -lait)
+# Value conversions (Behringer X32/X Air laws)
 # ---------------------------------------------------------------------------
 
 def db_to_fader(db: float) -> float:
-    """dB -> X-Airin fader-/lähetysarvo 0..1 (0.75 = 0 dB, 1.0 = +10 dB)."""
+    """dB -> the X Air's fader/send value 0..1 (0.75 = 0 dB, 1.0 = +10 dB)."""
     if db is None or db <= -90 or math.isinf(db):
         return 0.0
     if db < -60:
@@ -56,12 +56,12 @@ def gain_to_db(g: float) -> float:
 
 
 def quantize_fader(f: float) -> float:
-    """XR18:n tasoissa on 1024 askelta; pyöristys estää turhat lähetykset."""
+    """The XR18's levels have 1024 steps; rounding avoids needless sends."""
     return round(f * 1023) / 1023
 
 
 def hz_to_eqf(hz: float) -> float:
-    """20 Hz..20 kHz logaritmisesti -> 0..1."""
+    """20 Hz..20 kHz, logarithmic -> 0..1."""
     hz = min(20000.0, max(20.0, hz))
     return math.log(hz / 20) / math.log(1000)
 
@@ -80,14 +80,14 @@ def headamp_db_to_float(db: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Mikseriprofiilit. X Air- ja X32-sarja puhuvat lähes samaa OSC-kieltä;
-# erot ovat väylien määrässä ja muutamassa osoitteessa.
+# Mixer profiles. The X Air and X32 series speak nearly the same OSC;
+# they differ in the number of buses and a few addresses.
 # ---------------------------------------------------------------------------
 PROFILES = {
-    # XR18 / X18 / XR16 / XR12: 6 aux-väylää, kanavat /ch/01–16
+    # XR18 / X18 / XR16 / XR12: 6 aux buses, channels /ch/01–16
     "xr18": {"name": "XR18", "port": 10024, "buses": 6, "channels": 16, "headamps": 16,
              "bus": "/bus/{n}", "headamp": "/headamp/{ch:02d}/gain", "main_pair": True},
-    # X32 / M32 (myös Compact, Producer, Rack): 16 mix-väylää, kanavat /ch/01–32
+    # X32 / M32 (also Compact, Producer, Rack): 16 mix buses, channels /ch/01–32
     "x32": {"name": "X32", "port": 10023, "buses": 16, "channels": 32, "headamps": 32,
             "bus": "/bus/{n:02d}", "headamp": "/headamp/{i:03d}/gain", "main_pair": False},
     # Behringer WING (also Compact, Rack): own OSC on UDP 2223, 16 buses, 40 channels
@@ -107,7 +107,7 @@ def profile(model: str) -> dict:
     return PROFILES.get(str(model).lower(), PROFILES["xr18"])
 
 
-# X Air -reitityksen lähteet (/routing/aux/NN/src), behringer.world X-Air OSC -wikin mukaan:
+# X Air routing sources (/routing/aux/NN/src), from the behringer.world X-Air OSC wiki:
 # Ch01-16, AuxL-R, Fx1L-Fx4R, Bus1-6, Send1-4, L, R, U1-18
 def xair_aux_src(kind: str, n: int = 1) -> int:
     if kind == "bus":
@@ -125,7 +125,7 @@ XAIR_POS_POST = 10            # /routing/aux/NN/pos: ... PRE+M, POST
 XAIR_TAP_POST = 4             # /ch/NN/mix/BB/tap: IN, PREEQ, POSTEQ, PRE, POST, GRP
 XAIR_TAP_PRE = 3
 
-# Main L/R kaiuttimina 7–8: sisäiset "väylänumerot"
+# Main L/R as speakers 7–8: internal "bus numbers"
 MAIN_L, MAIN_R = 101, 102
 
 
@@ -148,21 +148,21 @@ def pan_split(gl: float, gr: float, law: str = "power") -> tuple[float, float]:
         return f, (gr / (2 * f) if gl >= gr else 1 - gl / (2 * f))
     return math.hypot(gl, gr), math.atan2(gr, gl) / (math.pi / 2)
 
-# Nimet .scn-tiedostoja varten (X-Air Editin tekstimuoto)
+# Names for .scn files (X-Air Edit's text format)
 def xair_aux_src_name(kind: str, n: int = 1) -> str:
     return {"bus": f"Bus{n}", "send": f"Send{n}", "L": "L", "R": "R"}[kind]
 
 
-# EQ-kaistan tyypit X-Airissa
+# EQ band types on the X Air
 EQ_LCUT, EQ_LSHV, EQ_PEQ, EQ_VEQ, EQ_HSHV, EQ_HCUT = range(6)
 
 
 # ---------------------------------------------------------------------------
-# OSC-yhteys
+# OSC connection
 # ---------------------------------------------------------------------------
 
-# X Air /meters/1 (40 arvoa): 16 kanavaa pre, aux L/R + fx1-4 paluu L/R (10), väylät 1-6 pre,
-# fx-sendit 1-4, L/R post, monitori L/R. Arvot int16 little-endian, 1/256 dB.
+# X Air /meters/1 (40 values): 16 channels pre, aux L/R + fx1-4 return L/R (10), buses 1-6 pre,
+# fx sends 1-4, L/R post, monitor L/R. Values int16 little-endian, 1/256 dB.
 XAIR_METER_BUS0, XAIR_METER_LR0 = 26, 36
 
 
@@ -175,7 +175,7 @@ def parse_meter_blob(blob: bytes) -> list[float]:
 
 
 def xair_meter_index(bus: int) -> int | None:
-    """Väylän / Main L/R:n paikka /meters/1-listassa."""
+    """A bus's / Main L/R's place in the /meters/1 list."""
     if bus == MAIN_L:
         return XAIR_METER_LR0
     if bus == MAIN_R:
@@ -198,16 +198,16 @@ class _Proto(asyncio.DatagramProtocol):
 
 class XAir:
     def __init__(self, ip: str, port: int = 10024):
-        # ip = "auto": etsitään mikseri lähiverkosta /xinfo-broadcastilla
+        # ip = "auto": find the mixer on the local network with an /xinfo broadcast
         self.auto = str(ip).lower() in ("auto", "", "0.0.0.0")
         self.ip, self.port = (None if self.auto else ip), port
         self.transport: asyncio.DatagramTransport | None = None
         self.on_message: Callable[[str, list], None] | None = None
         self.last_rx = 0.0
         self.sent_count = 0
-        self.meters = False          # True: tilataan /meters/1 (vain X Air)
-        self.info: dict = {}         # /xinfo-vastaus: ip, nimi, malli, firmware
-        self.found: dict[str, dict] = {}   # kaikki verkosta vastanneet mikserit (ip -> tiedot)
+        self.meters = False          # True: subscribe to /meters/1 (X Air only)
+        self.info: dict = {}         # /xinfo answer: ip, name, model, firmware
+        self.found: dict[str, dict] = {}   # every mixer that answered on the network (ip -> info)
         self.demo = None             # DemoMixer when ip = "demo": no network, simulated XR18
         # pacing (see send): token bucket, and the queue of addresses waiting with their newest message
         self._tokens, self._tok_t = float(self.BURST), time.monotonic()
@@ -290,11 +290,11 @@ class XAir:
         try:
             self.transport.sendto(dgram, (self.ip, self.port))
             self.sent_count += 1
-        except OSError as e:  # verkko poissa: ei kaadeta ohjelmaa
+        except OSError as e:  # network gone: don't crash the program
             log.debug("OSC send failed: %s", e)
 
     def select(self, ip: str | None):
-        """Vaihtaa ohjattavan mikserin. None = automaattinen (ensimmäinen löytynyt)."""
+        """Switches the controlled mixer. None = automatic (the first one found)."""
         self.auto = not ip
         self.ip = ip or None
         self.last_rx, self.info = 0.0, {}
@@ -326,7 +326,7 @@ class XAir:
         self._broadcast_info()
 
     def mixers(self) -> list[dict]:
-        """Verkosta löytyneet mikserit (vastannut 30 s sisällä)."""
+        """Mixers found on the network (answered within 30 s)."""
         from .demo import DEMO_IP, DEMO_INFO
         now = time.monotonic()
         found = [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30 and k != DEMO_IP]
@@ -336,15 +336,15 @@ class XAir:
         try:
             self.transport.sendto(OscMessageBuilder("/xinfo").build().dgram, ("255.255.255.255", self.port))
         except OSError as e:
-            log.debug("Broadcast epäonnistui: %s", e)
+            log.debug("Broadcast failed: %s", e)
 
     async def _keepalive(self):
         while True:
-            if not self.ip:                      # haku: broadcast 2 s välein, kunnes mikseri vastaa
+            if not self.ip:                      # searching: broadcast every 2 s until a mixer answers
                 self._broadcast_info()
                 await asyncio.sleep(2)
                 continue
-            self._broadcast_info()               # pidetään listaa muistakin verkon miksereistä
+            self._broadcast_info()               # keep the list of other mixers on the network up to date
             self.send("/xremote")
             self.send("/xinfo")
             if self.meters:
@@ -352,7 +352,7 @@ class XAir:
             await asyncio.sleep(8)
 
     def _on_packet(self, data: bytes, addr=None):
-        if addr and data.startswith(b"/xinfo"):  # kuka tahansa vastaaja kirjataan valintalistaan
+        if addr and data.startswith(b"/xinfo"):  # anyone who answers goes on the pick list
             try:
                 a = [str(x) for x in OscMessage(data).params] + ["", "", "", ""]
                 self.found[addr[0]] = {"name": a[1], "model": a[2], "fw": a[3],
@@ -363,7 +363,7 @@ class XAir:
             self.ip = addr[0]
             log.info("Mixer found at %s", self.ip)
         elif addr and addr[0] != self.ip:
-            return                               # muiden laitteiden vastaukset ohitetaan
+            return                               # answers from other devices are ignored
         self.last_rx = time.monotonic()
         try:
             if data.startswith(b"#bundle"):
@@ -372,8 +372,8 @@ class XAir:
                         self._dispatch(item)
             else:
                 self._dispatch(OscMessage(data))
-        except Exception as e:  # rikkinäinen paketti
-            log.debug("OSC-jäsennysvirhe: %s", e)
+        except Exception as e:  # broken packet
+            log.debug("OSC parse error: %s", e)
 
     def _dispatch(self, msg: OscMessage):
         if msg.address == "/xinfo":

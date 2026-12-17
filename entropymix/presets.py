@@ -1,12 +1,12 @@
-"""Mikseripresetit XR18:lle (X Air -sarja).
+"""Mixer presets for the XR18 (X Air series).
 
-Preset määrää kaiuttimet (asettelu ja väylät), subin, boothin ja XR18:n
-aux-lähtöjen reitityksen. Engine.configure_mixer() tekee asetukset mikseriin
-OSC:llä, ja scn_text() tuottaa reitityksen X-Air Editin .scn-tekstimuodossa.
+A preset sets the speakers (layout and buses), the sub, the booth and the XR18's aux
+output routing. Engine.configure_mixer() sets them on the mixer over OSC, and
+scn_text() writes the routing in X-Air Edit's .scn text format.
 
-Neutraalit presetit ovat tässä tiedostossa. Omat, kalustokohtaiset presetit
-(EQ, tasot, booth) voi kirjoittaa tiedostoon local/presets.toml, joka ei mene
-versionhallintaan – ks. local.example/presets.toml.
+The neutral presets live in this file. Your own, rig-specific presets (EQ, levels,
+booth) go in local/presets.toml, which stays out of version control – see
+local.example/presets.toml.
 """
 from __future__ import annotations
 
@@ -82,9 +82,9 @@ def _bus(v) -> int:
 
 
 def load_local(path: Path) -> dict:
-    """Lukee omat presetit (local/presets.toml). Kaiutinmallit ([models.*])
-    yhdistetään presettien kaiuttimiin: trim, hpf (tai hpf_sub, kun subi on
-    käytössä) ja eq = [[tyyppi, Hz, dB, Q], ...]."""
+    """Reads your own presets (local/presets.toml). Speaker models ([models.*]) are merged
+    into the presets' speakers: trim, hpf (or hpf_sub when a sub is in use) and
+    eq = [[type, Hz, dB, Q], ...]."""
     if not path.exists():
         return {}
     try:
@@ -131,7 +131,7 @@ def all_presets(local_path: Path | None) -> dict:
 
 
 def scn_text(preset: dict) -> str:
-    """Reititys X-Air Editin .scn-muodossa (rivi = osoite + arvot)."""
+    """The routing in X-Air Edit's .scn format (a line = address + values)."""
     lines = [f"/routing/aux/{k:02d} {X.xair_aux_src_name(*src)} POST"
              for k, src in enumerate(preset["aux"], start=1)]
     lines += ["/routing/main/01 LR"]

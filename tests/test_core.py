@@ -31,7 +31,7 @@ def test_source_at_speaker_is_loudest_there():
     for algo in ALGOS:
         for i, (sx, sy) in enumerate(ODD):
             if math.hypot(sx, sy) < 0.4:
-                continue  # VBAP levittää keskellä tarkoituksella
+                continue  # VBAP spreads in the centre on purpose
             g = gains(sx, sy, ODD, algo)
             assert max(range(len(g)), key=g.__getitem__) == i, (algo, i, g)
 
@@ -42,12 +42,12 @@ def test_center_is_even_on_symmetric_square():
 
 
 def test_vbap_between_two_front_speakers():
-    g = gains(0, 1, SQUARE, "vbap")      # suoraan edessä: FL ja FR tasan
+    g = gains(0, 1, SQUARE, "vbap")      # straight ahead: FL and FR equal
     assert abs(g[0] - g[1]) < 1e-9 and g[2] < 1e-9 and g[3] < 1e-9
 
 
 def test_vbap_wide_gap_layout():
-    front = [(-1, 1), (0, 1), (1, 1)]    # kaikki edessä: takaa tuleva ääni ei saa kaatua
+    front = [(-1, 1), (0, 1), (1, 1)]    # all in front: a sound from behind must not crash
     for x, y in [(0, -1), (-1, -1), (0.5, -0.5)]:
         g = gains(x, y, front, "vbap")
         assert abs(sum(v * v for v in g) - 1) < 1e-9
@@ -70,7 +70,7 @@ def test_fader_law_roundtrip():
 def test_stereo_points():
     l, r = stereo_points(0, 0, 0.5, 0)
     assert l == (-0.5, 0.0) and r == (0.5, 0.0)
-    l, r = stereo_points(0, 0, 0.5, 90)   # käännetty: vasen eteen
+    l, r = stereo_points(0, 0, 0.5, 90)   # turned: left to the front
     assert abs(l[1] - 0.5) < 1e-9 and abs(r[1] + 0.5) < 1e-9
 
 
@@ -105,11 +105,11 @@ def test_entry_autopan():
     s.set("fader", -90); s.tick(0)
     assert (s.eff_x, s.eff_y) == (0.0, 1.0) and s.eff_width == 0 and s.eff_spread == 0
     l, r = s.points()
-    assert l == r                                    # piste: molemmat puoliskot samassa
-    s.set("fader", 10); s.tick(0)                    # aivan ylhäällä
+    assert l == r                                    # a point: both halves in the same place
+    s.set("fader", 10); s.tick(0)                    # at the very top
     assert abs(s.eff_x - 0.5) < 1e-9 and abs(s.eff_y + 0.5) < 1e-9
     assert abs(s.eff_width - 0.6) < 1e-9 and abs(s.eff_spread - 0.8) < 1e-9
-    s.set("fader", 0); s.tick(0)                     # 0 dB = 75 % matkasta
+    s.set("fader", 0); s.tick(0)                     # 0 dB = 75 % of the travel
     assert abs(s.eff_spread - 0.6) < 1e-9
 
 
@@ -118,17 +118,17 @@ def test_inputs_setup(tmp_path):
     cfg = {"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]},
                                                      {"name": "B", "channels": [3, 4]}]}
     e = Engine(cfg, tmp_path / "scenes.json")
-    e.add_source()                       # seuraava vapaa pari
+    e.add_source()                       # the next free pair
     assert e.sources[2].channels == [5, 6]
     e.edit_source(2, name="Mic", channels=[7])
     assert e.sources[2].channels == [7] and e.sources[2].name == "Mic"
-    e.edit_source(2, channels=[1])       # varattu: ei muutu
+    e.edit_source(2, channels=[1])       # taken: no change
     assert e.sources[2].channels == [7]
-    e.edit_source(2, channels=[17, 18])  # XR18:ssa ei kanavia 17–18: ei muutu
+    e.edit_source(2, channels=[17, 18])  # the XR18 has no channels 17–18: no change
     assert e.sources[2].channels == [7]
     e.remove_source(0)
     assert [s.name for s in e.sources] == ["B", "Mic"] and [s.id for s in e.sources] == [0, 1]
-    e2 = Engine(cfg, tmp_path / "scenes.json")   # tallentui inputs.json:iin
+    e2 = Engine(cfg, tmp_path / "scenes.json")   # saved in inputs.json
     assert [s.name for s in e2.sources] == ["B", "Mic"]
 
 
@@ -146,9 +146,9 @@ def test_crossfader(tmp_path):
         e.set_xfade(1.0)
         assert e.xf_gain(a) < 1e-9 and e.xf_gain(b) == 1
     e.set_xf_curve("smooth"); e.set_xfade(0.5)
-    assert abs(e.xf_gain(a) ** 2 + e.xf_gain(b) ** 2 - 1) < 1e-9     # tasainen teho
+    assert abs(e.xf_gain(a) ** 2 + e.xf_gain(b) ** 2 - 1) < 1e-9     # equal power
     e.set_xf_curve("dipless")
-    assert e.xf_gain(a) == 1 and e.xf_gain(b) == 1                    # ei notkahdusta keskellä
+    assert e.xf_gain(a) == 1 and e.xf_gain(b) == 1                    # no dip in the centre
 
 
 def test_mixer_profiles(tmp_path):
@@ -157,7 +157,7 @@ def test_mixer_profiles(tmp_path):
     (tmp_path / "xr").mkdir(); (tmp_path / "x32").mkdir()
     e = Engine({**base, "mixer": {"model": "xr18"}}, tmp_path / "xr" / "s.json")
     assert e.max_buses == 6 and e.xair.port == 10024 and e.bus_addr(3) == "/bus/3"
-    e.apply_preset("octagon")                       # subi AUX 5:ssä: 1–4, 6 ja Main L/R = 7
+    e.apply_preset("octagon")                       # sub on AUX 5: 1–4, 6 and Main L/R = 7
     assert len(e.speakers) == 7 and 5 not in e.speaker_buses and e.speaker_buses[-2:] == [101, 102]
     x = Engine({**base, "mixer": {"model": "x32"}, "buses": {"sub": 16}}, tmp_path / "x32" / "s.json")
     assert x.max_buses == 16 and x.xair.port == 10023 and x.bus_addr(3) == "/bus/03"
@@ -233,20 +233,20 @@ def test_main_pair_mode(tmp_path):
     assert e.speaker_buses == [1, 2, 3, 4, 5, 6, 101, 102]
     d = dict(sent)
     assert d["/ch/01/mix/01/tap"] == (X.XAIR_TAP_PRE,)               # aux pre-fader
-    # lähde Main L:n kohdalle, faderi 0 dB: kanavan faderi kantaa tason, pan vasemmalle
+    # source at Main L, fader 0 dB: the channel fader carries the level, pan left
     sp = e.speakers[6]
     s0 = e.sources[0]
     s0.set("width", 0); s0.set("x", sp["x"]); s0.set("y", sp["y"]); s0.set("fader", 0); s0.tick(0)
     sent.clear(); e._send_spatial(s0); d = dict(sent)
     assert d["/ch/01/mix/pan"][0] < 0.2
     assert X.fader_to_db(d["/ch/01/mix/fader"][0]) > -3
-    # mute nollaa kaiken (myös Main-parin faderin)
+    # mute zeroes everything (the Main pair's fader too)
     s0.set("mute", True); sent.clear(); e._send_spatial(s0); d = dict(sent)
     assert d["/ch/01/mix/fader"] == (0.0,)
-    # XR18:n faderikaiku ei ylikirjoita sisäistä faderia
+    # the XR18's fader echo doesn't overwrite the internal fader
     s0.set("mute", False); e._on_osc("/ch/01/mix/fader", [0.2])
     assert s0.fader == 0
-    # pan_split: tasateho
+    # pan_split: equal power
     f, pan = X.pan_split(0.6, 0.8)
     assert abs(f - 1) < 1e-9 and abs(f * math.cos(pan * math.pi / 2) - 0.6) < 1e-9
 
@@ -287,14 +287,14 @@ speakers = [
     e.apply_mixer_preset("rig")
     d = dict(sent)
     assert e.sub_bus == 5 and e.booth_bus == 6 and e.main_mode
-    assert e.speakers[0]["hpf"] == 80                               # subi käytössä -> hpf_sub
+    assert e.speakers[0]["hpf"] == 80                               # sub in use -> hpf_sub
     assert d["/bus/1/eq/1/type"] == (X.EQ_LCUT,)
-    assert abs(X.fader_to_db(d["/lr/mix/fader"][0])) < 0.2            # Main-parin trim on lähetyksissä
+    assert abs(X.fader_to_db(d["/lr/mix/fader"][0])) < 0.2            # the Main pair's trim is in the sends
     assert d["/lr/eq/2/type"] == (X.EQ_PEQ,) and "/bus/3/eq/1/type" not in d
-    assert abs(X.fader_to_db(d["/bus/6/mix/fader"][0]) - (-8.0)) < 0.2  # booth oma taso
+    assert abs(X.fader_to_db(d["/bus/6/mix/fader"][0]) - (-8.0)) < 0.2  # booth has its own level
     assert d["/bus/6/config/name"] == ("BOOTH",)
     sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
-    assert "/ch/01/mix/06/level" in d and "/ch/01/mix/05/level" in d  # booth ja subi saavat summan
+    assert "/ch/01/mix/06/level" in d and "/ch/01/mix/05/level" in d  # booth and sub get the sum
 
 
 def test_speaker_test_mode_and_trims(tmp_path):
@@ -308,26 +308,26 @@ def test_speaker_test_mode_and_trims(tmp_path):
     e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
     e.apply_mixer_preset("octo_main")
     lvl = lambda d, ch, b: X.fader_to_db(d[f"/ch/{ch:02d}/mix/{b:02d}/level"][0])
-    # testi aux 3:een: vain lähde A, vain väylä 3, täysi taso
+    # test to aux 3: only source A, only bus 3, full level
     e.set_test(0, 3)
     sent.clear(); [e._send_spatial(s) for s in e.sources]; d = dict(sent)
     assert abs(lvl(d, 1, 3)) < 0.2 and lvl(d, 1, 1) < -80 and lvl(d, 3, 3) < -80
-    assert d["/ch/01/mix/fader"] == (0.0,)                              # Main-pari hiljaa
-    # testi Main R:ään: pan oikealle, aux kiinni
+    assert d["/ch/01/mix/fader"] == (0.0,)                              # the Main pair silent
+    # test to Main R: pan right, aux closed
     e.set_test(0, X.MAIN_R)
     sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
     assert d["/ch/01/mix/pan"][0] > 0.95 and lvl(d, 1, 3) < -80
-    # Main L/R -trimmi vaikuttaa lähetykseen
+    # the Main L/R trim affects the send
     e.set_output_trim(X.MAIN_R, -6)
     sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
     assert abs(X.fader_to_db(d["/ch/01/mix/fader"][0]) + 6) < 0.3
-    # aux-trimmi väylän faderiin, kuuntelupiste tallentuu
+    # aux trim goes to the bus fader, the listening point is saved
     sent.clear(); e.set_output_trim(2, -2.5); d = dict(sent)
     assert abs(X.fader_to_db(d["/bus/2/mix/fader"][0]) + 2.5) < 0.2
     e.set_listen(0.1, -0.4); e._save_layout()
     e2 = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
     assert e2.listen == {"x": 0.1, "y": -0.4} and e2.speakers[1]["trim"] == -2.5
-    # lopetus palauttaa normaalin panoroinnin
+    # stopping brings back normal panning
     e.set_test(None, None)
     assert e.test is None
 
@@ -345,16 +345,16 @@ def test_everywhere_and_glide(tmp_path):
     a.tick(0.01)
     g = e.source_gains(a)
     n = len(e.speakers)
-    # L ja R eri kaiuttimiin, jokainen kaiutin saa jompaakumpaa, teho säilyy
+    # L and R to different speakers, every speaker gets one of them, power is kept
     assert all((gl > 0) != (gr > 0) for gl, gr in zip(*g))
     assert abs(sum(v * v for v in g[0]) - 1) < 1e-6
-    assert a.x == 0.6                    # paikka säilyy irrotusta varten
-    # oletus "side": L vasemman puolen kaiuttimiin, R oikean
+    assert a.x == 0.6                    # the place is kept for pulling it out
+    # default "side": L to the left-side speakers, R to the right
     assert all((gl > 0) == (sp["x"] < 0) for gl, sp in zip(g[0], e.speakers))
-    e.set_pan("ev_stereo", "wide")       # diagonaalit: kumpikin kanava saa yhden vasemman ja yhden oikean
+    e.set_pan("ev_stereo", "wide")       # diagonals: each channel gets one left and one right
     gw = e.source_gains(a)
     assert sorted(sp["x"] < 0 for gl, sp in zip(gw[0], e.speakers) if gl > 0) == [False, True]
-    e.edit_speaker(1, ev=False)          # esim. täyttökaiutin pois koko alueen soitosta
+    e.edit_speaker(1, ev=False)          # e.g. a fill speaker left out of playing everywhere
     g1 = e.source_gains(a)
     assert g1[0][1] == 0 and g1[1][1] == 0
     assert all(abs(sum(v * v for v in row) - 1) < 1e-6 for row in g1)
@@ -363,7 +363,7 @@ def test_everywhere_and_glide(tmp_path):
     assert all(abs(gl - gr) < 1e-9 for gl, gr in zip(*e.source_gains(a)))
     gm = spatial.everywhere_gains([(sp["x"], sp["y"]) for sp in e.speakers], 1)
     assert all(abs(v - 1 / math.sqrt(n)) < 1e-9 for v in gm[0])
-    # Glide: kohtaus liu'uttaa, ei hyppää
+    # Glide: a scene glides, it doesn't jump
     m.set("glide", 2.0)
     e.set_param(1, "x", -0.8, origin="scene")
     m.tick(0.1)
@@ -371,7 +371,7 @@ def test_everywhere_and_glide(tmp_path):
     for _ in range(40):
         m.tick(0.1)
     assert abs(m.eff_x + 0.8) < 0.01 and not m.gliding()
-    # Everywhere-sekoitus liukuu Glide-ajassa
+    # the Everywhere blend glides over the Glide time
     e.set_param(1, "everywhere", True)
     m.tick(1.0)
     assert 0.4 < m.ev < 0.6

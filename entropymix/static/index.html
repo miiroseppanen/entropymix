@@ -292,7 +292,7 @@ body.xp .strip .mute{display:block}
 .pxf button{padding:9px 4px}
 
 /* horizontal master fader */
-/* yhteinen vaakafaderi: master ja crossfader */
+/* shared horizontal fader: master and crossfader */
 .hfader{position:relative;width:150px;touch-action:none;cursor:ew-resize}
 .hfader::before{content:"";position:absolute;}
 .hfader .cap{position:absolute;}
@@ -1283,7 +1283,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 "use strict";
 const ic=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
 // ======================= state & connection =======================
-// Lähdevärit = X-Touchin näyttövärit (punainen, valkoinen, sininen, vihreä, keltainen, syaani, magenta)
+// Source colours = the X-Touch display colours (red, white, blue, green, yellow, cyan, magenta)
 const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F2EC","#D398E0"];   // Red Blue Lime Violet Sand Aqua Chalk Orchid
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
@@ -1656,17 +1656,17 @@ function drawNow(){
     const ep=localEntry[i]||{x:s.entry_x,y:s.entry_y}, tp=local[i]||{x:s.x,y:s.y};
     const [ex,ey]=toPx(...diskc(ep.x,ep.y)), [tx,ty]=toPx(...diskc(tp.x,tp.y));
     const len=Math.hypot(ex-tx,ey-ty);
-    // virtaava katkoviiva kohteesta kohti katoamispistettä
+    // a flowing dashed line from the target towards the vanishing point
     if(len>18*d && LY.motion){
       const ux=(ex-tx)/len, uy=(ey-ty)/len, sx=tx+ux*14*d, sy=ty+uy*14*d, fx=ex-ux*15*d, fy=ey-uy*15*d;
       ctx.globalAlpha=on?0.95:0.55; ctx.strokeStyle=c; ctx.lineWidth=(on?1.6:1.2)*d;
       ctx.setLineDash([5*d,6*d]); ctx.lineDashOffset=-(tnow*22*d)%(11*d);
       ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(fx,fy); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset=0;
-      // nuolenkärki katoamispisteen edessä
+      // arrowhead in front of the vanishing point
       const ah=6*d; ctx.fillStyle=c; ctx.beginPath(); ctx.moveTo(fx,fy);
       ctx.lineTo(fx-ux*ah-uy*ah*0.6, fy-uy*ah+ux*ah*0.6); ctx.lineTo(fx-ux*ah+uy*ah*0.6, fy-uy*ah-ux*ah*0.6); ctx.closePath(); ctx.fill();
     }
-    // katoamispiste: äänilähteen pienoisversio (haalea täyttö, katkokehä, pieni ydin)
+    // vanishing point: a small version of the source (faint fill, dashed ring, small core)
     ctx.globalAlpha=on?1:0.8;
     const er=(on?12:10)*d;
     ctx.fillStyle=hexA(c,0.14); ctx.beginPath(); ctx.arc(ex,ey,er,0,7); ctx.fill();
@@ -1703,7 +1703,7 @@ function drawNow(){
     const c=col(i), on=i===sel;
     let pts=s.points, eff=s.eff;
     if(local[i] && s.motion==="off" && !s.entry){ const dx=local[i].x-s.eff[0], dy=local[i].y-s.eff[1]; pts=pts.map(p=>[p[0]+dx,p[1]+dy]); eff=[local[i].x,local[i].y]; }
-    // soiva taso 0..1 (faderin asento × crossfader); hiljainen = mute, faderi alhaalla tai XF pois
+    // playing level 0..1 (fader position × crossfader); silent = mute, fader down or XF away
     const lvl=s.mute?0:dbToPos(s.fader)*(s.xf_gain??1);
     const why=s.mute?"MUTED":(s.fader<=-80?"OFF":((s.xf_gain??1)<0.02?"XF":((s.tr_gain??1)<0.02?"OUT":"")));
     const silent=why!=="";
@@ -1737,7 +1737,7 @@ function drawNow(){
     if(stereo && eW*R>2*d && pa>0.01){ ctx.font=`600 ${7*d}px ${MONO}`;
       [[pts[0],"L"],[pts[1],"R"]].forEach(([p,t])=>{ const [x,y]=toPx(...p); ctx.fillStyle=theme.panel; ctx.strokeStyle=silent?ghost:c; ctx.lineWidth=(silent?1:1.2)*d;
         ctx.beginPath(); ctx.arc(x,y,(silent?4.5:5.5)*d,0,7); ctx.fill(); ctx.stroke(); if(!silent){ ctx.fillStyle=c; ctx.fillText(t,x,y+2.5*d); } }); }
-    // core: aina kanavan värillä
+    // core: always in the channel colour
     const cr=(on?10:8.5)*d;
     let kx=cx, ky=cy;
     if(ev>0 && clusterIdx[i]!==undefined && !local[i]){ const a=-Math.PI/2+clusterIdx[i]*2*Math.PI/nCl, r0=nCl>1?22*d:0;
@@ -1758,11 +1758,11 @@ function drawNow(){
   });
   if(guideArgs && LY.motion) drawGuides(...guideArgs);   // on top of every source's pattern
   if(LY.motion) ghosts.forEach(a=>drawGhost(...a));
-  // katoamispisteiden päällyskerros: pyörivä ulkorengas ja numero näkyvät, vaikka lähde olisi vetäytynyt pisteeseen
+  // vanishing points on top: the turning outer ring and number show even when the source has drawn back into the point
   S.sources.forEach((s,i)=>{
     if(!s.entry || editMode || !LY.src) return;
     const c=col(i), on=i===sel, ep=localEntry[i]||{x:s.entry_x,y:s.entry_y}, [ex,ey]=toPx(...diskc(ep.x,ep.y));
-    // kehä ja numero päälle, jotta piste näkyy, vaikka lähde olisi vetäytynyt siihen
+    // ring and number on top, so the point shows even when the source has drawn back into it
     const er=(on?12:10)*d;
     ctx.globalAlpha=on?1:0.8; ctx.strokeStyle=c; ctx.lineWidth=(on?1.4:1.1)*d; ctx.setLineDash([2.5*d,2.5*d]);
     ctx.beginPath(); ctx.arc(ex,ey,er,0,7); ctx.stroke(); ctx.setLineDash([]);
@@ -2128,11 +2128,11 @@ function drawMeasured(g,d,spk,cx0,cy0,SC){
     if(c>=3){ g.fillStyle=c>=10?theme["--vu-r"]:c>=6?theme["--vu-y"]:theme.dim; g.font=`600 ${8*d}px ${MONO}`; g.textAlign="left"; g.fillText(`comb ${c.toFixed(0)} dB`,x+a*8,y+3*d); g.textAlign="center"; } }
   g.restore(); }
 
-const MONO_R=0.5;   // monolähteen pallo: säde = spread × 0.5 kenttäyksikköä
+const MONO_R=0.5;   // a mono source's ball: radius = spread × 0.5 field units
 function hexA(hex,a){ const h=hex.replace("#",""); if(h.length<6) return `rgba(200,200,200,${a})`; return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`; }
 function effSpread(s){ if(!s.entry) return s.spread; return Math.max(s.spread,s.bloom)*dbToPos(s.fader)*(s.xf_gain??1); }
-// Kokotarttuma: stereo = R-piste (leveys + kierto), mono = kehän piste (spread).
-// Entry-tilassa tarttuma on kohdepallossa (täysi koko), muuten näkyvässä pallossa.
+// Size handle: stereo = the R point (width + rotation), mono = a point on the rim (spread).
+// With Entry on, the handle is on the target ball (full size), otherwise on the visible ball.
 function sizeHandle(i){
   const s=S.sources[i]; if(!s || s.everywhere) return null;
   if(s.channels.length===2 && s.spread_lr===false) return null;   // stereo spread off: nothing to hold
@@ -2145,7 +2145,7 @@ function sizeHandle(i){
 function effRot(s){ if(s.points.length<2) return s.rotation; const [l,r]=s.points; return Math.atan2(-(r[1]-l[1]),r[0]-l[0])*180/Math.PI; }
 
 
-// tartuntapisteet: lähde (Entry-tilassa kohdesijainti) ja valitun lähteen tulopiste
+// grab points: the source (its target place with Entry on) and the selected source's entry point
 function pickHandle(px,py){
   let best=null,bd=1e9;
   const tryH=(h,x,y)=>{ const [hx,hy]=toPx(x,y), dd=Math.hypot(hx-px,hy-py); if(dd<bd){bd=dd;best=h;} };
@@ -3051,13 +3051,13 @@ function applyTrims(){
   outs.forEach(o=>{ const t=Math.max(-24,Math.min(6,Math.round((o.trim+low-meas[o.bus])*2)/2)); send({type:"output_trim",bus:o.bus,db:t}); });
   meas={}; const st=document.getElementById("tmstat"); st.dataset.msg=1; st.textContent="Trims applied. Measure again to check.";
 }
-// Kaiuttimien enimmäismäärä tällä mikserillä (subin väylä pois)
+// The most speakers this mixer can take (the sub's bus left out)
 function outCap(){ return S.max_buses-(S.sub_bus?1:0)-(S.booth_bus?1:0)+(S.main_pair?2:0); }
-// väylän nimi: 101/102 = Main L/R (XR18:n pääparin käyttö kaiuttimina)
+// bus name: 101/102 = Main L/R (the XR18's main pair used as speakers)
 const busWord=()=>S&&(S.mixer==="WING"||S.mixer==="X32")?"BUS ":"AUX ";   // what the mixer calls its send buses
 function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":busWord()+b; }
 function busShort(b){ return b===101?"L":b===102?"R":String(b); }
-// Kanavavalinta: stereoparit ja monokanavat, joita muut lähteet eivät käytä
+// Channel choice: stereo pairs and mono channels no other source uses
 // DDJ-SB as a line drawing: what EntropyMix uses is drawn in colour and labelled
 // (a schematic of the layout, not to scale). Fader colours = the source each deck plays.
 function ddjSVG(dj){
@@ -3153,7 +3153,7 @@ const xfader=document.getElementById("xfader");
     if(nx===undefined) return; e.preventDefault(); set(nx); });
   el.setPos=f=>{ if(!busy.has(el)) pos(f); };
 })();
-// A/B-valinta crossfaderin päistä: valikko, jossa lähteet ruksataan puolelle
+// A/B pick at the crossfader's ends: a menu where sources are ticked onto a side
 const xfpop=document.getElementById("xfpop"); let popSide=null;
 function openPop(side){
   if(popSide===side){ closePop(); return; }
@@ -3163,7 +3163,7 @@ function openPop(side){
   const w=Math.max(210,xfpop.offsetWidth);
   let left=side==="a"?r.left:r.right-w; left=Math.max(8,Math.min(innerWidth-w-8,left));
   xfpop.style.left=left+"px";
-  // avautuu ylös, jos alla ei ole tilaa
+  // opens upwards if there is no room below
   const below=innerHeight-r.bottom; renderPop();
   const h=xfpop.offsetHeight; xfpop.style.top=(below>h+12?r.bottom+6:Math.max(8,r.top-h-6))+"px";
 }

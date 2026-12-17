@@ -1,7 +1,7 @@
-"""Ohjauslogiikka: pitää tilan, laskee lähetystasot ja puhuu mikserille (XR18 / X32).
+"""Control logic: keeps the state, works out the send levels and talks to the mixer (XR18 / X32).
 
-XR18 tekee kaiken äänenkäsittelyn. Jos tämä ohjelma kaatuu, ääni jatkuu
-viimeisillä arvoilla.
+The XR18 does all the audio. If this program crashes, the sound carries on at the
+last values.
 """
 from __future__ import annotations
 
@@ -63,14 +63,14 @@ RE_TAP = re.compile(r"^/ch/(\d\d)/mix/(\d\d)/tap$")
 RE_FXSEND = re.compile(r"^/ch/(\d\d)/mix/(07|08|09|10)/level$")   # FX1-4 sends
 RE_LINK = re.compile(r"^/config/(chlink|buslink)/(\d+)-(\d+)$")
 
-# EQ-kaistat: 1 = basso (hylly), 2 = keski (PEQ), 3 = disku (hylly), 4 = DJ-suodin
+# EQ bands: 1 = low (shelf), 2 = mid (PEQ), 3 = high (shelf), 4 = DJ filter
 EQ_LOW_HZ, EQ_MID_HZ, EQ_HIGH_HZ = 100.0, 1000.0, 8000.0
 FILTER_LP_MIN_HZ, FILTER_HP_MAX_HZ = 150.0, 5000.0
 
 
 class Engine:
     def __init__(self, cfg: dict, scenes_path: Path):
-        # [mixer] (uusi) tai [xr18] (vanha nimi samalle taululle)
+        # [mixer] (new) or [xr18] (old name for the same table)
         xc = cfg.get("mixer", cfg.get("xr18", {}))
         self.profile = X.profile(xc.get("model", "xr18"))
         self.max_buses: int = self.profile["buses"]
@@ -80,7 +80,7 @@ class Engine:
         bc = cfg.get("buses", {})
         self.sub_bus: int | None = bc.get("sub", 5) or None
         self.assign_lr: bool = bool(bc.get("assign_lr", False))
-        # Kaiuttimet: [[speaker]]-taulukot tai vanha speakers = [1,2,3,4] (neliö)
+        # Speakers: [[speaker]] tables, or the old speakers = [1,2,3,4] (a square)
         if cfg.get("speaker"):
             self.speakers = [dict(name=str(sp.get("name", f"S{sp['bus']}")), bus=int(sp["bus"]),
                                   x=float(sp.get("x", 0)), y=float(sp.get("y", 0)))
@@ -109,19 +109,19 @@ class Engine:
         self._foreign_muted: set = set()             # strips _clear_foreign muted: a source taking one over unmutes it
         self.layout_path = scenes_path.parent / "layout.json"
         self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
-        self.listen = {"x": 0.0, "y": -0.35}   # yleisön keskimääräinen kuuntelupiste
+        self.listen = {"x": 0.0, "y": -0.35}   # the audience's average listening point
         # phone arrival measurements: [{"at": {x, y}, "t": unix time, "spk": {bus: {ms, db, pol}}}]
         self.measured: list[dict] = []
         fc = cfg.get("field", {})
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
-        self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
+        self.test: dict | None = None            # speaker test: {"source": id, "bus": n}
         self.test_sound = TestSound()             # test noise / sweep from this computer (macOS)
         self.controls: dict = {}                 # learned controller buttons: {"tap": [ch, note], "master": [...]}
         self._knob_pos: dict = {}                # last position of each learned knob
         self._knob_picked = False                # the master knob has caught the master level
         self._load_layout()
-        outs = self.all_outputs()                    # pienemmät mikserit (Ui12: 2 auxia): ei olemattomia väyliä
+        outs = self.all_outputs()                    # smaller mixers (Ui12: 2 auxes): no buses that don't exist
         if self.sub_bus and self.sub_bus not in outs:
             self.sub_bus = None
         if self.booth_bus and self.booth_bus not in outs:
@@ -173,13 +173,13 @@ class Engine:
         self.linked: set = set()        # e.g. "chlink 15-16" while the mixer has them linked
         self._repairs = 0
         self.meter_seq = 0
-        self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
+        self.version = 0  # grows with every global change (the UI gets the whole state again)
         # tempo clock for synced motion: beats since start, BPM from tap tempo or the UI
         # MIDI controllers (ddj.py): state for the UI, learnable buttons, learn mode
         self.ctl: dict = {"ddj": None}
         self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
         self.learning: str | None = None
-        # Matala viive: muutokset lähetetään heti (koottuna, enintään ~60 Hz)
+        # Low latency: changes go out right away (batched, at most ~60 Hz)
         self._dirty: set[int] = set()
         self._flush_at = 0.0
         self._flush_scheduled = False
@@ -188,7 +188,7 @@ class Engine:
     MAX_SOURCES = 8
 
     def _load_inputs(self):
-        """inputs.json (selaimen Setup-näkymässä muokattu) ohittaa config.toml:n lähteet."""
+        """inputs.json (edited in the browser's Setup) wins over the sources in config.toml."""
         try:
             data = read_json(self.setup_path)
             if data is None:
@@ -222,9 +222,9 @@ class Engine:
                                  **({"usb": True} if s.usb else {})}
                                 for s in self.sources]})
 
-    # Mikserin kanavien nimet ja värit EntropyMixin mukaan (EntropyMix on johtava).
-    # X Air / X32 -värit: 1 punainen, 2 vihreä, 3 keltainen, 4 sininen, 5 magenta, 6 syaani, 7 valkoinen
-    CH_COLORS = [1, 4, 2, 5, 3, 6, 7, 5]   # UI:n paletin järjestyksessä (Red Blue Lime Violet Sand Aqua Chalk Orchid)
+    # The mixer's channel names and colours follow EntropyMix (EntropyMix leads).
+    # X Air / X32 colours: 1 red, 2 green, 3 yellow, 4 blue, 5 magenta, 6 cyan, 7 white
+    CH_COLORS = [1, 4, 2, 5, 3, 6, 7, 5]   # in the UI palette's order (Red Blue Lime Violet Sand Aqua Chalk Orchid)
 
     @staticmethod
     def addr(s: Source, ch: int) -> str:
@@ -261,7 +261,7 @@ class Engine:
         return {c for s in self.inputs() if s is not skip for c in s.channels}
 
     def _silence_channels(self, chans, kind: str = "in"):
-        """Poistettujen tai vaihdettujen kanavien lähetykset kaiuttimiin ja subiin nollaan."""
+        """Sends of removed or changed channels to the speakers and the sub go to zero."""
         buses = list(self.speaker_buses) + [b for b in (self.sub_bus, self.booth_bus) if b]
         for ch in chans:
             for bus in buses:
@@ -439,7 +439,7 @@ class Engine:
 
     # ------------------------------------------------------------- kaiuttimet
     def _load_layout(self):
-        """layout.json (selaimessa muokattu asettelu) ohittaa config.toml:n."""
+        """layout.json (the layout edited in the browser) wins over config.toml."""
         try:
             data = read_json(self.layout_path)
             if data is None:
@@ -456,7 +456,7 @@ class Engine:
             self.booth_hpf = float(data.get("booth_hpf", 0))
             self.mixer_preset = data.get("mixer_preset")
             self.mixer_configured = bool(data.get("mixer_configured", False))
-            if "mixer_ip" in data:                      # mikserivalinta Setupista ohittaa config.toml:n
+            if "mixer_ip" in data:                      # the mixer picked in Setup wins over config.toml
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
             self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
@@ -475,12 +475,12 @@ class Engine:
     def _layout_changed(self, save: bool = True):
         mm = self.main_mode
         if mm != getattr(self, "_main_mode_prev", mm):
-            self.mixer_configured = False            # tap-pisteet vaihtuvat: Configure uudelleen
+            self.mixer_configured = False            # the tap points change: Configure again
             for s in self.sources:
                 for ch in s.channels:
                     self._sent.pop(f"{self.addr(s, ch)}/mix/fader", None)
                     self._sent.pop(f"{self.addr(s, ch)}/mix/pan", None)
-                if not mm:                           # takaisin normaaliksi: oikeat faderit ja pan keskelle
+                if not mm:                           # back to normal: real faders, pan to the centre
                     self._send_strip(s, "fader")
                     for ch in s.channels:
                         self.xair.send(f"{self.addr(s, ch)}/mix/pan", 0.5)
@@ -578,8 +578,8 @@ class Engine:
     def bus_addr(self, n: int) -> str:
         return self.profile["bus"].format(n=n)
 
-    # Main L/R kaiuttimina (XR18): kanavan faderi + pan ohjaavat L/R-paria,
-    # aux-lähetykset ovat pre-fader ja lähteen faderi on ohjelman sisäinen.
+    # Main L/R as speakers (XR18): the channel fader + pan drive the L/R pair,
+    # the aux sends are pre-fader and the source's fader lives inside this program.
     @property
     def main_mode(self) -> bool:
         return any(sp["bus"] in (X.MAIN_L, X.MAIN_R) for sp in self.speakers)
@@ -591,7 +591,7 @@ class Engine:
         return outs
 
     def _silence_bus(self, bus: int):
-        """Kun kaiutin poistetaan tai vaihtaa väylää, vanhan väylän lähetykset nollaan."""
+        """When a speaker is removed or moves to another bus, the old bus's sends go to zero."""
         for s in self.sources:
             for ch in s.channels:
                 addr = f"{self.addr(s, ch)}/mix/{bus:02d}/level"
@@ -664,8 +664,8 @@ class Engine:
             self._layout_changed()
 
     def apply_preset(self, name: str, buses: list[int] | None = None):
-        """Valmis asettelu. Väylät jaetaan järjestyksessä vapaista (subin ja boothin
-        väylät ohitetaan), tai annetusta listasta."""
+        """A ready-made layout. Buses are handed out in order from the free ones (the sub's and
+        booth's buses are skipped), or from the given list."""
         preset = PRESETS.get(name)
         if not preset:
             return
@@ -682,15 +682,15 @@ class Engine:
         self._send_master()
         self._layout_changed()
 
-    # ------------------------------------------------------------- mikseripresetit
+    # ------------------------------------------------------------- mixer presets
     def apply_mixer_preset(self, name: str):
-        """Vaihtaa kaiuttimet, subin, boothin ja reitityksen presetin mukaiseksi.
-        Jos mikseri on yhteydessä, asetukset tehdään siihen heti."""
+        """Sets the speakers, sub, booth and routing from the preset.
+        If the mixer is connected, it is set up right away."""
         p = self.presets.get(name)
         if not p:
             return
         old = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
-        for s in self.sources:                       # vanhat lähetykset nollaan
+        for s in self.sources:                       # old sends to zero
             for ch in s.channels:
                 for bus in old:
                     if bus > self.max_buses:
@@ -715,7 +715,7 @@ class Engine:
         if self.xair.connected:
             self.configure_mixer()
 
-    # ------------------------------------------------------------- kaiutintesti
+    # ------------------------------------------------------------- speaker test
     def test_buses(self) -> list[int]:
         return self.speaker_buses + [b for b in (self.sub_bus, self.booth_bus) if b]
 
@@ -732,15 +732,15 @@ class Engine:
         return False if self.testing(s) else s.mute
 
     def set_test(self, source: int | None, bus: int | None, sound: str | None = None):
-        """Kaiutintesti: valittu lähde soi vain yhdestä lähdöstä, kaikki muut hiljaa.
-        Taso seuraa lähteen faderia. None lopettaa testin.
+        """Speaker test: the chosen source plays from one output only, all others silent.
+        The level follows the source's fader. None ends the test.
         sound "noise" / "sweep": this computer plays it into the test source's channels."""
         old, old_sound = self.test, self.test_sound.kind
         if source is None or bus is None or not self.source(int(source)) or int(bus) not in self.test_buses():
             self.test = None
         else:
             self.test = {"source": int(source), "bus": int(bus)}
-        # normaalitilassa kanava menee myös Mainiin (assign_lr): testin ajaksi pois
+        # normally the channel also goes to Main (assign_lr): off for the test
         if not self.main_mode and self.assign_lr:
             was = self.source(old["source"]) if old else None
             now = self.source(self.test["source"]) if self.test else None
@@ -771,7 +771,7 @@ class Engine:
             for sp in self.speakers:
                 if sp["bus"] == bus:
                     sp["trim"] = db
-            self._kick(*self.sources)                # Main L/R -trimmi on lähetyksissä
+            self._kick(*self.sources)                # the Main L/R trim is in the sends
         self._send_master()
         self._layout_changed()
 
@@ -837,8 +837,8 @@ class Engine:
         self._layout_changed()
 
     def _targets(self, s: Source) -> list[dict[int, float]]:
-        """Kanavakohtaiset lineaariset vahvistukset jokaiselle lähdölle (kaiuttimet,
-        sub, booth), crossfader mukana. Kaiutintestissä vain testilähtö auki."""
+        """Linear gains per channel for every output (speakers, sub, booth), crossfader
+        included. In the speaker test only the tested output is open."""
         if self.test:
             on = s.id == self.test["source"]
             return [{b: float(on and b == self.test["bus"]) for b in self.test_buses()}
@@ -847,7 +847,7 @@ class Engine:
         out = []
         for gains in self.source_gains(s):
             d = {bus: g * xg for bus, g in zip(self.speaker_buses, gains)}
-            for agg in (self.sub_bus, self.booth_bus):   # subi ja booth: summa, seuraa crossfaderia
+            for agg in (self.sub_bus, self.booth_bus):   # sub and booth: the sum, follows the crossfader
                 if agg:
                     d[agg] = 0.0 if (s.kind == "fx" and agg == self.sub_bus) else xg   # no reverb in the sub
             out.append(d)
@@ -859,8 +859,8 @@ class Engine:
         self._layout_changed()
 
     def configure_mixer(self) -> bool:
-        """Tekee XR18:aan kaiken, mitä tilamikseri tarvitsee: aux-lähtöjen reititys,
-        lähetysten tap-piste POST, kanava- ja bussilinkitysten poisto ja väylien nimet."""
+        """Sets up everything the spatial mixer needs on the XR18: aux output routing, send
+        tap point POST, channel and bus links off, and bus names."""
         if not self.xair.connected:
             return False
         if hasattr(self.xair, "configure"):           # WING, Soundcraft Ui: the driver knows how
@@ -911,7 +911,7 @@ class Engine:
             send("/lr/mix/on", 1)
         self._configuring = True
         try:
-            self._setup_mixer()                      # EQ:t, LR-assign, tasot uudelleen + vieraat kanavat kiinni
+            self._setup_mixer()                      # EQs, LR assign, levels again + foreign channels closed
         finally:
             self._configuring = False
         self.mixer_configured = True
@@ -966,8 +966,8 @@ class Engine:
             self._layout_changed()
 
     def _send_output_eq(self, base: str, hpf: float, eq: list):
-        """Väylän 6-kaistainen EQ: kaista 1 = ylipäästö (LCut), kaistat 2–6 annetusta
-        listasta, loput tasaisiksi."""
+        """The bus's 6-band EQ: band 1 = high-pass (LCut), bands 2–6 from the given list,
+        the rest flat."""
         send = self.xair.send
         send(f"{base}/eq/on", 1)
         bands = ([[X.EQ_LCUT, hpf, 0.0, 0.7]] if hpf else [[X.EQ_PEQ, 30.0, 0.0, 0.7]]) + list(eq)
@@ -1147,11 +1147,11 @@ class Engine:
                 p1 = sum(v * v for v in row)
                 if p1 > 1e-12:
                     row[:] = [v * math.sqrt(p0 / p1) for v in row]
-        # tasatehoinen sekoitus paikallaan soivan ja koko alueen välillä
+        # equal-power blend between playing in place and playing everywhere
         return [[math.sqrt((1 - e) * a * a + e * b * b) for a, b in zip(gp, ge)]
                 for gp, ge in zip(placed, every)]
 
-    # ------------------------------------------------------------------ apu
+    # ------------------------------------------------------------------ helpers
     def source(self, sid: int) -> Source | None:
         return self.sources[sid] if 0 <= sid < len(self.sources) else None
 
@@ -1171,10 +1171,10 @@ class Engine:
             try:
                 fn(sid, param, value, origin)
             except Exception:
-                log.exception("Kuuntelijavirhe")
+                log.exception("Listener error")
 
     def meters_ui(self) -> dict | None:
-        """Kaiutinväylien todelliset tasot (dBFS) mikseriltä, kaiuttimien järjestyksessä."""
+        """The speaker buses' real levels (dBFS) from the mixer, in speaker order."""
         v = self.meter_vals
         if not v:
             return None
@@ -1185,11 +1185,11 @@ class Engine:
             return v[c - 1] if 1 <= c <= min(16, len(v)) else -90.0
         return {"type": "meters", "spk": [at(sp["bus"]) for sp in self.speakers],
                 "sub": at(self.sub_bus),
-                # lähteen tulotaso (pre-fader), stereolähteestä kovempi puoli
+                # the source's input level (pre-fader), the louder side of a stereo source
                 "src": [round(max([ch(c) for c in s.channels] or [-90.0]), 1) if s.kind == "in" else -90.0
                         for s in self.sources]}
 
-    # --------------------------------------------------------------- käynnistys
+    # --------------------------------------------------------------- start
     async def start(self):
         self.xair.on_message = self._on_osc
         self.xair.meters = self.profile.get("name") == "XR18"
@@ -1198,7 +1198,7 @@ class Engine:
         asyncio.create_task(self._live_saver())
 
     def _setup_mixer(self):
-        """Kanavien perusasetukset. Ajetaan aina, kun yhteys syntyy."""
+        """Basic channel settings. Run every time the connection comes up."""
         log.info("Mixer connected – sending EQ, routing and bus levels")
         self._sent.clear()
         for s in self.sources:
@@ -1316,13 +1316,13 @@ class Engine:
         self._send_strip(s, "cue", force=True)
 
     # ------------------------------------------------------------- muutokset
-    # ------------------------------------------------------------- matala viive
+    # ------------------------------------------------------------- low latency
     MIN_FLUSH = 1 / 60
 
     def _kick(self, *sources: Source):
-        """Merkitsee lähteet lähetettäviksi heti seuraavalla tapahtumasilmukan
-        kierroksella. Usea muutos samalla kierroksella kootaan yhdeksi lähetykseksi,
-        ja tahti rajataan noin 60 Hz:iin, ettei mikseri tukehdu viesteihin."""
+        """Marks the sources to be sent on the event loop's very next round. Several changes
+        in the same round go out as one, and the rate is capped at about 60 Hz so the
+        mixer doesn't choke on messages."""
         for s in sources:
             self._dirty.add(s.id)
         if self._flush_scheduled:
@@ -1330,7 +1330,7 @@ class Engine:
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
-            return                                   # ei silmukkaa (testit): 30 Hz silmukka hoitaa
+            return                                   # no loop (tests): the 30 Hz loop takes care of it
         self._flush_scheduled = True
         delay = max(0.0, self._flush_at + self.MIN_FLUSH - loop.time())
         loop.call_later(delay, self._flush)
@@ -1406,15 +1406,15 @@ class Engine:
         self.motion_seq += 1
 
     def xf_gain(self, s: Source) -> float:
-        """Crossfaderin vahvistus lähteelle (lineaarinen 0..1)."""
+        """The crossfader's gain for a source (linear 0..1)."""
         if s.xf == "thru":
             return 1.0
-        x = self.xfade if s.xf == "a" else 1.0 - self.xfade   # 0 = oma puoli täysillä
-        if self.xf_curve == "cut":                  # lähes kytkin, lyhyt häivytys reunassa
+        x = self.xfade if s.xf == "a" else 1.0 - self.xfade   # 0 = own side fully up
+        if self.xf_curve == "cut":                  # nearly a switch, a short fade at the edge
             return 1.0 if x < 0.92 else max(0.0, (1.0 - x) / 0.08)
-        if self.xf_curve == "dipless":              # täysillä keskelle asti, sitten tasatehopudotus
+        if self.xf_curve == "dipless":              # full up to the centre, then an equal-power drop
             return 1.0 if x <= 0.5 else math.cos((x - 0.5) * math.pi)
-        return math.cos(x * math.pi / 2)            # smooth: tasainen teho, keskellä −3 dB
+        return math.cos(x * math.pi / 2)            # smooth: equal power, −3 dB in the centre
 
     def set_xfade(self, v: float, origin: str = "ui"):
         v = min(1.0, max(0.0, float(v)))
@@ -1564,7 +1564,7 @@ class Engine:
         if ip == (None if self.xair.auto else self.xair.ip):
             return
         self.xair.select(ip)
-        self._was_connected = False                  # uusi mikseri saa perusasetukset, kun se vastaa
+        self._was_connected = False                  # a new mixer gets the basic settings once it answers
         self.mixer_configured = False
         self._save_layout()
         self.version += 1
@@ -1578,16 +1578,16 @@ class Engine:
         self._notify(None, "master_mute", on, origin)
 
     def _send_master(self):
-        live = 0 if self.master_mute else 1      # master mute: väylien mix/on, faderit pysyvät paikallaan
+        live = 0 if self.master_mute else 1      # master mute: the buses' mix/on, the faders stay where they are
         for sp in self.speakers:
             db = self.master + float(sp.get("trim", 0.0))
-            if sp["bus"] in (X.MAIN_L, X.MAIN_R):    # L/R-trimmit ovat lähetyksissä (_send_spatial_main)
+            if sp["bus"] in (X.MAIN_L, X.MAIN_R):    # the L/R trims are in the sends (_send_spatial_main)
                 self.xair.send("/lr/mix/fader", X.db_to_fader(self.master))
                 self.xair.send("/lr/mix/on", live)
                 continue
             self.xair.send(f"{self.bus_addr(sp['bus'])}/mix/fader", X.db_to_fader(db))
             self.xair.send(f"{self.bus_addr(sp['bus'])}/mix/on", live)
-        if self.booth_bus:                            # booth ei seuraa masteria
+        if self.booth_bus:                            # the booth doesn't follow the master
             self.xair.send(f"{self.bus_addr(self.booth_bus)}/mix/fader", X.db_to_fader(self.booth_db))
         if self.sub_bus:
             self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/fader",
@@ -1611,7 +1611,7 @@ class Engine:
                                    0.0 if v <= -89 else X.db_to_fader(v))
                 continue
             if param == "fader":
-                if not self.main_mode:               # main-tilassa faderin hoitaa _send_spatial
+                if not self.main_mode:               # in main mode _send_spatial looks after the fader
                     self.xair.send(f"{p}/mix/fader", X.db_to_fader(self.fader_db(s)))
             elif param == "mute":
                 self.xair.send(f"{p}/mix/on", int(not self.muted(s)))
@@ -1631,7 +1631,7 @@ class Engine:
                     self._sent[key] = typ
                 self.xair.send(f"{p}/eq/4/f", X.hz_to_eqf(hz))
 
-    # ------------------------------------------------------- XR18:n palaute
+    # ------------------------------------------------------- feedback from the XR18
     def _on_osc(self, addr: str, args: list):
         if not args:
             return
@@ -1668,7 +1668,7 @@ class Engine:
             if not s or self.testing(s):             # the test level is ours, not the user's fader
                 return
             if m.group(2) == "fader":
-                if self.main_mode:                   # faderit ovat ohjelman omia tässä tilassa
+                if self.main_mode:                   # the faders belong to this program in this mode
                     return
                 db = X.fader_to_db(float(args[0]))
                 db = -90.0 if math.isinf(db) else round(db, 1)
@@ -1707,7 +1707,7 @@ class Engine:
                 self.master = db
                 self._notify(None, "master", db, "xr18")
 
-    # --------------------------------------------------------- pääsilmukka
+    # --------------------------------------------------------- main loop
     async def _loop(self):
         loop = asyncio.get_running_loop()
         last = loop.time()
@@ -1741,7 +1741,7 @@ class Engine:
                     changed |= s.eff_state() + (s.tr_gain,) != before
                 self._send_spatial(s)
             if changed:
-                self.motion_seq += 1        # kevyt "motion"-viesti UI:lle, ei koko tilaa
+                self.motion_seq += 1        # a light "motion" message for the UI, not the whole state
 
     REFRESH_S = 2.0    # every cached send value is sent again within this time
 
@@ -1779,9 +1779,9 @@ class Engine:
                           X.quantize_fader(X.db_to_fader(X.gain_to_db(g))))
 
     def _send_spatial_main(self, s: Source):
-        """Main L/R -tila: aux-lähetykset pre-fader (sisältävät lähteen faderin, muten
-        ja crossfaderin), Main-pari kanavan faderilla ja panilla. L- ja R-kaiuttimen
-        trimmit lasketaan tähän, koska pareilla on vain yksi yhteinen faderi."""
+        """Main L/R mode: the aux sends are pre-fader (they carry the source's fader, mute and
+        crossfader), the Main pair goes on the channel fader and pan. The L and R speakers'
+        trims are worked in here, because the pair has only one shared fader."""
         fd = self.fader_db(s)
         k = 0.0 if self.muted(s) else 10 ** (fd / 20) if fd > -89 else 0.0
         trim = {sp["bus"]: 10 ** (float(sp.get("trim", 0.0)) / 20) for sp in self.speakers}
@@ -1846,21 +1846,21 @@ class Engine:
             await asyncio.sleep(2.0)
             self._maybe_save_live()
 
-    # ------------------------------------------------------------- kohtaukset
+    # ------------------------------------------------------------- scenes
     def _load_scenes(self) -> dict:
         data = read_json(self.scenes_path)
         return data if isinstance(data, dict) else {}
 
     def save_scene(self, name: str):
-        name = name.strip()[:32] or "kohtaus"
+        name = name.strip()[:32] or "scene"
         self.scenes[name] = {"master": self.master,
                              "sources": [s.to_scene() for s in self.sources]}
         write_json(self.scenes_path, self.scenes)
         self._notify(None, "scenes", list(self.scenes), "ui")
 
     def load_scene(self, name: str, include_levels: bool = False):
-        """Lataa sijainnit ja liikkeet. Tasot (faderi, mute) vain pyydettäessä,
-        ettei kohtauksen vaihto keikalla yllätä äänenvoimakkuudella."""
+        """Loads places and motion. Levels (fader, mute) only when asked, so changing
+        scenes at a gig never surprises anyone with a jump in volume."""
         sc = self.scenes.get(name)
         if not sc:
             return
@@ -1927,11 +1927,11 @@ def preset_points(p: dict) -> list[list[float]]:
 
 
 def filter_to_eq(v: float) -> tuple[int, float]:
-    """DJ-suodin yhdellä säätimellä EQ-kaistalle 4.
+    """A one-knob DJ filter on EQ band 4.
 
-    Keskellä High Cut 20 kHz:ssä (käytännössä ohi). Vasemmalle alipäästö
-    laskee 150 Hz:iin, oikealle ylipäästö nousee 5 kHz:iin. Tyyppi vaihtuu vain
-    keskikohdan ohi kuljettaessa, jolloin taajuus on ääripäässä eikä vaihto kuulu.
+    In the centre a High Cut at 20 kHz (in effect off). To the left the low-pass falls
+    to 150 Hz, to the right the high-pass rises to 5 kHz. The type only changes when the
+    knob passes the centre, where the frequency is at its far end, so the switch is inaudible.
     """
     a = abs(v)
     if v <= 0.0:

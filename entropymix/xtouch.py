@@ -1,22 +1,22 @@
-"""Behringer X-Touch Mackie Control (MC) -tilassa, USB:n kautta.
+"""Behringer X-Touch in Mackie Control (MC) mode, over USB.
 
-Kanavaliuska n (0–7) = lähde n (+ pankki):
-  moottorifaderi   -> lähteen faderi (palaute liikuttaa faderia)
-  V-Pot            -> valittu parametri (ks. ASSIGN)
-  V-Potin painallus -> parametri oletukseen
-  SELECT           -> valitse lähde (näkyy myös selaimessa)
+Channel strip n (0–7) = source n (+ bank):
+  motor fader      -> the source's fader (feedback moves the fader)
+  V-Pot            -> the chosen parameter (see ASSIGN)
+  V-Pot push       -> parameter to its default
+  SELECT           -> select the source (also shown in the browser)
   MUTE / SOLO      -> mute / cue
-  REC              -> liike päälle/pois (viimeisin liiketyyppi, oletus kierto)
-  Master-faderi    -> neliväylien master
-  ASSIGN-napit     -> mitä V-Potit säätävät:
-     TRACK=X  SEND=Y  PAN/SURROUND=leveys  PLUG-IN=kierto  EQ=suodin  INST=liikkeen nopeus
-  BANK < >         -> seuraavat 8 lähdettä
-  Jog-kiekko       -> crossfader (A ... B)
-Näytöille kirjoitetaan lähteen nimi ja säädettävän parametrin arvo, ja näytön
-taustaväri on sama kuin lähteen väri selainnäkymässä.
+  REC              -> motion on/off (the last motion type, default orbit)
+  Master fader     -> master of the speaker buses
+  ASSIGN buttons   -> what the V-Pots adjust:
+     TRACK=X  SEND=Y  PAN/SURROUND=width  PLUG-IN=rotation  EQ=filter  INST=motion speed
+  BANK < >         -> the next 8 sources
+  Jog wheel        -> crossfader (A ... B)
+The displays show the source's name and the adjusted parameter's value, and the
+display's background colour matches the source's colour in the browser.
 
-Huom. X-Touch käynnistetään MC-tilassa (pidä CH1 SELECT pohjassa
-käynnistettäessä ja valitse MC). Xctl-tilassa se puhuu suoraan XR18:lle eikä tälle ohjelmalle.
+Note: start the X-Touch in MC mode (hold CH1 SELECT while switching it on and pick
+MC). In Xctl mode it talks straight to the XR18, not to this program.
 """
 from __future__ import annotations
 
@@ -35,15 +35,13 @@ N_REC, N_SOLO, N_MUTE, N_SELECT, N_VPOT_PUSH = 0, 8, 16, 24, 32
 N_ASSIGN = {40: "x", 41: "y", 42: "width", 43: "rotation", 44: "filter", 45: "motion_speed"}
 N_BANK_L, N_BANK_R = 46, 47
 CC_VPOT, CC_RING = 16, 48
-CC_JOG = 60          # jog-kiekko -> crossfader
-# Näyttöjen värit (X-Touch MC-tila): 0 pois, 1 punainen, 2 vihreä, 3 keltainen,
-# 4 sininen, 5 magenta, 6 syaani, 7 valkoinen. Järjestys vastaa selainnäkymän
-# lähdevärejä (static/index.html: PALETTE), joten kanava näyttää samalta molemmissa.
+CC_JOG = 60          # jog wheel -> crossfader
+# Display colours (X-Touch MC mode): 0 off, 1 red, 2 green, 3 yellow,
+# 4 blue, 5 magenta, 6 cyan, 7 white. The order matches the browser's source colours
+# (static/index.html: PALETTE), so a channel looks the same on both.
 # Scribble strip colours matching the UI palette: Red, Blue, Lime, Violet, Sand, Aqua, Chalk, Orchid
 # (X-Touch: 1 red, 2 green, 3 yellow, 4 blue, 5 magenta, 6 cyan, 7 white)
 XT_COLORS = [1, 4, 2, 5, 3, 6, 7, 5]
-LABEL = {"x": "X", "y": "Y", "width": "Leveys", "rotation": "Kierto",
-         "filter": "Suodin", "motion_speed": "Nopeus"}
 STEP = {"x": 0.02, "y": 0.02, "width": 0.02, "rotation": 3.0, "filter": 0.02,
         "motion_speed": 0.003}
 
@@ -59,7 +57,7 @@ class XTouch:
         self.loop: asyncio.AbstractEventLoop | None = None
         self._lock = threading.Lock()
 
-    # ------------------------------------------------------------ yhteys
+    # ------------------------------------------------------------ connection
     async def start(self):
         try:
             import mido
@@ -72,7 +70,7 @@ class XTouch:
         asyncio.create_task(self._connect_loop(mido))
 
     async def _connect_loop(self, mido):
-        """Etsii X-Touchia 3 s välein, joten sen voi kytkeä myös kesken keikan."""
+        """Looks for the X-Touch every 3 s, so it can be plugged in mid-gig too."""
         while True:
             if self.out is None:
                 try:
@@ -114,8 +112,8 @@ class XTouch:
         except Exception:
             self._close()
 
-    # ------------------------------------------------------- MIDI sisään
-    def _midi_cb(self, msg):  # mido-säie -> asyncio
+    # ------------------------------------------------------- MIDI in
+    def _midi_cb(self, msg):  # mido thread -> asyncio
         if self.loop:
             self.loop.call_soon_threadsafe(self._handle, msg)
 
@@ -176,7 +174,7 @@ class XTouch:
             s = self._src(strip)
             if not s:
                 return
-            if group == 0:  # REC = liike
+            if group == 0:  # REC = motion
                 if s.motion == "off":
                     e.set_param(s.id, "motion", self.last_motion.get(s.id, "orbit"), "xtouch")
                 else:
@@ -192,7 +190,7 @@ class XTouch:
             elif group == 4:
                 e.set_param(s.id, self.assign, DEFAULTS[self.assign], "xtouch")
 
-    # ------------------------------------------------------ palaute ulos
+    # ------------------------------------------------------ feedback out
     def _on_change(self, sid, param, value, origin):
         if self.out is None:
             return
@@ -242,7 +240,7 @@ class XTouch:
         if self.assign == "motion_speed":
             frac = (getattr(s, self.assign) / 0.2) ** (1 / 3)
         pos = 1 + int(round(max(0, min(1, frac)) * 10))
-        mode = 1 if lo < 0 else 2   # kaksisuuntainen arvo keskeltä, muuten täyttyvä
+        mode = 1 if lo < 0 else 2   # two-way value from the centre, otherwise filling
         self._send(mido.Message("control_change", control=CC_RING + strip, value=(mode << 4) | pos))
 
     def _lcd(self, strip: int):
@@ -264,7 +262,7 @@ class XTouch:
         self._send(mido.Message("sysex", data=data))
 
     def _colors(self):
-        """Näyttöjen taustavärit lähteiden mukaan: F0 00 00 66 14 72 c1..c8 F7."""
+        """Display background colours from the sources: F0 00 00 66 14 72 c1..c8 F7."""
         import mido
         cols = []
         for strip in range(8):

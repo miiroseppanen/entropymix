@@ -1,21 +1,21 @@
-"""Panorointi vapaasti sijoitetuille kaiuttimille.
+"""Panning for freely placed speakers.
 
-Koordinaatit: x = vasen(-1)..oikea(+1), y = taka(-1)..etu(+1).
-Kaikki menetelmät ovat equal-power: tasojen neliöiden summa on aina 1, joten
-kokonaisvoimakkuus ei muutu, kun ääni liikkuu tai kaiuttimia siirretään.
+Coordinates: x = left(-1)..right(+1), y = back(-1)..front(+1).
+All methods are equal-power: the squared levels always sum to 1, so the overall
+loudness doesn't change when a sound moves or speakers are moved.
 
-DBAP (Distance-Based Amplitude Panning, Lossius ym. 2009)
-    Taso riippuu etäisyydestä jokaiseen kaiuttimeen: g_i ∝ 1 / d_i^a.
-    Ei kuuntelupistettä eikä "sweet spotia", toimii millä tahansa
-    sijoittelulla. Paras, kun yleisö on kaiuttimien keskellä ja liikkuu.
-    rolloff (dB): kuinka paljon taso laskee etäisyyden kaksinkertaistuessa.
-    blur: etäisyyksiin lisättävä vakio, joka pehmentää ääntä kaiuttimen
-    kohdalla (estää yhden kaiuttimen "pomppaamisen").
+DBAP (Distance-Based Amplitude Panning, Lossius et al. 2009)
+    The level depends on the distance to every speaker: g_i ∝ 1 / d_i^a.
+    No listening point and no "sweet spot"; works with any placement.
+    Best when the audience is among the speakers and moves around.
+    rolloff (dB): how much the level drops when the distance doubles.
+    blur: a constant added to the distances that softens the sound right at a
+    speaker (stops one speaker from "jumping out").
 
 VBAP (Vector-Based Amplitude Panning, Pulkki 1997), 2D
-    Ääni panoroidaan kuuntelupisteestä katsottuna kahden vierekkäisen
-    kaiuttimen väliin. Etäisyys keskipisteestä levittää ääntä: keskellä
-    kuuluu kaikista kaiuttimista.
+    The sound is panned between the two neighbouring speakers as seen from the
+    listening point. Distance from the centre spreads the sound: in the centre it
+    comes from all speakers.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def clamp(v: float, lo: float = -1.0, hi: float = 1.0) -> float:
 
 
 def clamp_disk(x: float, y: float, r: float = 1.0) -> tuple[float, float]:
-    """Pitää pisteen kehän (yksikköympyrän) sisällä."""
+    """Keeps a point inside the ring (the unit circle)."""
     d = math.hypot(x, y)
     return (x, y) if d <= r else (x * r / d, y * r / d)
 
@@ -41,7 +41,7 @@ def _normalize(g: list[float]) -> list[float]:
 
 
 def _apply_spread(g: list[float], spread: float) -> list[float]:
-    """Sekoittaa tehoja tasaisen jakauman kanssa (0 = ennallaan, 1 = tasainen)."""
+    """Blends the powers with an even spread (0 = as is, 1 = even)."""
     s = clamp(spread, 0.0, 1.0)
     if s <= 0:
         return g
@@ -67,7 +67,7 @@ def vbap(x: float, y: float, speakers: Sequence[tuple[float, float]],
         return [1.0]
     g = [0.0] * n
     if r > 1e-6:
-        # Kaiuttimien suunnat kuuntelupisteestä, kulman mukaan järjestettynä
+        # Speaker directions from the listening point, sorted by angle
         ang = [(math.atan2(sy - cy, sx - cx), i) for i, (sx, sy) in enumerate(speakers)]
         ang.sort()
         th = math.atan2(dy, dx)
@@ -79,12 +79,12 @@ def vbap(x: float, y: float, speakers: Sequence[tuple[float, float]],
             off = (th - a1) % (2 * math.pi)
             if off <= span + 1e-9:
                 if span >= math.pi - 1e-6:
-                    # Aukko vähintään 180°: ei kunnollista paria (esim. kaikki kaiuttimet
-                    # edessä). Panoroidaan kulman suhteessa reunakaiuttimien välillä.
+                    # A gap of 180° or more: no proper pair (e.g. all speakers
+                    # in front). Pan by angle between the outermost speakers.
                     t = off / span
                     g[i1], g[i2] = math.cos(t * math.pi / 2), math.sin(t * math.pi / 2)
                 else:
-                    # Ratkaistaan p = g1*l1 + g2*l2
+                    # Solve p = g1*l1 + g2*l2
                     l1 = (math.cos(a1), math.sin(a1))
                     l2 = (math.cos(a2), math.sin(a2))
                     det = l1[0] * l2[1] - l1[1] * l2[0]
@@ -99,14 +99,14 @@ def vbap(x: float, y: float, speakers: Sequence[tuple[float, float]],
         g = _normalize(g)
     else:
         g = [1 / math.sqrt(n)] * n
-    # Lähellä kuuntelupistettä ääni levittyy kaikkiin kaiuttimiin
+    # Near the listening point the sound spreads to all speakers
     return _apply_spread(g, 1 - min(1.0, r / max(1e-3, focus)))
 
 
 def gains(x: float, y: float, speakers: Sequence[tuple[float, float]],
           algo: str = "dbap", rolloff_db: float = 6.0, blur: float = 0.2,
           spread: float = 0.0, center: tuple[float, float] = (0.0, 0.0)) -> list[float]:
-    """Lineaariset tasot jokaiselle kaiuttimelle (samassa järjestyksessä)."""
+    """Linear levels for every speaker (in the same order)."""
     if not speakers:
         return []
     if algo == "vbap":
@@ -121,10 +121,10 @@ EV_MODES = ("side", "wide", "mono")
 
 def everywhere_gains(speakers: Sequence[tuple[float, float]], channels: int,
                      mode: str = "side") -> list[list[float]]:
-    """Koko alue, tasateho kaikkiin kaiuttimiin.
-    side: stereokuva säilyy, vasemman puolen kaiuttimet L, oikean R, keskilinjalla molemmat.
-    wide: L ja R vuorottelevat kulmajärjestyksessä (diffuusi, ympäröivä, ei vasen/oikea-kuvaa).
-    mono: sama summa kaikkiin (eniten kampasuodatusta)."""
+    """The whole area, equal power to every speaker.
+    side: the stereo image stays, left-side speakers get L, right R, both on the centre line.
+    wide: L and R alternate in angle order (diffuse, surrounding, no left/right image).
+    mono: the same sum to all (the most comb filtering)."""
     n = len(speakers)
     if n == 0:
         return [[] for _ in range(channels)]
@@ -154,13 +154,13 @@ def everywhere_gains(speakers: Sequence[tuple[float, float]], channels: int,
 
 
 def stereo_points(cx: float, cy: float, width: float, rotation_deg: float):
-    """Stereolähteen vasen ja oikea puolisko tilassa."""
+    """The left and right half of a stereo source in the space."""
     a = math.radians(rotation_deg)
     dx, dy = width * math.cos(a), -width * math.sin(a)
     return clamp_disk(cx - dx, cy - dy), clamp_disk(cx + dx, cy + dy)
 
 
-# Valmiit asettelut: (nimi, väylä, x, y)
+# Ready-made layouts: (name, bus, x, y)
 PRESETS = {
     "square": [("FL", 1, -0.707, 0.707), ("FR", 2, 0.707, 0.707), ("RL", 3, -0.707, -0.707), ("RR", 4, 0.707, -0.707)],
     "diamond": [("F", 1, 0, 1), ("R", 2, 1, 0), ("B", 3, 0, -1), ("L", 4, -1, 0)],

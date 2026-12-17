@@ -1,4 +1,4 @@
-"""Lähteet (DJ-kanavat), niiden tila ja automaattiset liikkeet."""
+"""Sources (DJ channels), their state and automatic motion."""
 from __future__ import annotations
 
 import math
@@ -18,7 +18,7 @@ FX_SENDS = ("fx1", "fx2", "fx3", "fx4")
 MAX_PATH = 24
 XF_ASSIGN = ("thru", "a", "b")
 
-# Parametrit, joita käyttöliittymät saavat muuttaa, ja niiden rajat
+# Parameters the user interfaces may change, and their limits
 PARAMS = {
     "x": (-1, 1), "y": (-1, 1), "width": (0, 1), "rotation": (-180, 180),
     "spread": (0, 1),
@@ -31,7 +31,7 @@ PARAMS = {
     "fx1": (-90, 10), "fx2": (-90, 10), "fx3": (-90, 10), "fx4": (-90, 10),
 }
 BOOL_PARAMS = ("mute", "cue", "entry", "everywhere", "spread_lr", "guard")
-GLIDED = ("x", "y", "width", "rotation", "spread")   # liukuvat Glide-ajassa (kohtaukset, Everywhere)
+GLIDED = ("x", "y", "width", "rotation", "spread")   # glide over the Glide time (scenes, Everywhere)
 DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
             "fader": -90.0, "trim": 0.0, "eq_low": 0.0, "eq_mid": 0.0,
             "eq_high": 0.0, "filter": 0.0, "motion_speed": 0.01,
@@ -43,8 +43,8 @@ DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
 class Source:
     id: int
     name: str
-    channels: list[int]          # [L, R] tai [mono]
-    headamp: bool = False        # säädetäänkö trimmiä XR18:n esivahvistimesta
+    channels: list[int]          # [L, R] or [mono]
+    headamp: bool = False        # whether Trim drives the XR18's preamp
     x: float = 0.0
     y: float = 0.0
     width: float = 0.5
@@ -57,22 +57,22 @@ class Source:
     eq_low: float = 0.0
     eq_mid: float = 0.0
     eq_high: float = 0.0
-    filter: float = 0.0          # -1 alipäästö .. 0 ohi .. +1 ylipäästö
+    filter: float = 0.0          # -1 low-pass .. 0 off .. +1 high-pass
     motion: str = "off"
-    motion_speed: float = 0.01   # kierrosta sekunnissa
+    motion_speed: float = 0.01   # turns per second
     motion_size: float = 0.6
-    # Entry-autopan: faderi alhaalla = ääni pisteenä tulopisteessä,
-    # faderi ylös = ääni liukuu kohteeseensa ja levittyy (bloom = levitys aivan ylhäällä)
+    # Entry autopan: fader down = the sound is a point at the entry point,
+    # fader up = the sound travels to its place and widens (bloom = width at the very top)
     entry: bool = False
     entry_x: float = 0.0
     entry_y: float = 1.0
     bloom: float = 0.6
     xf: str = "thru"             # crossfader-puoli: thru / a / b
-    # Everywhere: lähde soi koko alueella. Paikka säilyy, joten irrotus palaa siihen.
+    # Everywhere: the source plays over the whole area. Its place is kept, so pulling it out returns there.
     everywhere: bool = False
     spread_lr: bool = True       # stereo: L and R apart by Width in the Rotate direction; off = one point
     guard: bool = True           # phase guard (Setup → Panning) applies; off = free spread (FX etc.)
-    glide: float = 3.0           # siirtymäaika sekunteina (Everywhere, kohtaukset, tuplanapautus)
+    glide: float = 3.0           # transition time in seconds (Everywhere, scenes, double tap)
     kind: str = "in"             # "in" = input channel(s), "fx" = FX return (channels = [slot 1-4])
     usb: bool = False            # input fed from the mixer's USB returns (same numbers as the channels)
     fx1: float = -90.0           # sends to the FX slots 1-4 (dB), input sources only
@@ -81,14 +81,14 @@ class Source:
     fx4: float = -90.0
     path: list = field(default_factory=list)   # motion "path": closed loop through these [x, y] points
     sync: int = 0                # beats per cycle (tempo sync), 0 = free running at motion_speed
-    # Ajonaikaiset (ei tallenneta kohtauksiin)
+    # Runtime only (not saved in scenes)
     phase: float = field(default=0.0, repr=False)
     eff_x: float = field(default=0.0, repr=False)
     eff_y: float = field(default=0.0, repr=False)
     eff_rot: float = field(default=0.0, repr=False)
     eff_width: float = field(default=0.5, repr=False)
     eff_spread: float = field(default=0.0, repr=False)
-    xf_gain: float = field(default=1.0, repr=False)   # engine päivittää crossfaderista
+    xf_gain: float = field(default=1.0, repr=False)   # the engine updates it from the crossfader
     # timed In / Out (runtime only): u = 0 away (silent, at the far point) .. 1 home.
     # dir +1 = coming in, -1 = going out; u moves 1/beats per beat. Out stays out until In.
     tr: dict | None = field(default=None, repr=False)
@@ -100,8 +100,8 @@ class Source:
     # live state). Trim/EQ/filter are only sent to the mixer once they are owned, so
     # connecting never resets a preamp or EQ the user set on the mixer itself.
     owned: set = field(default_factory=set, repr=False)
-    ev: float = field(default=0.0, repr=False)        # Everywhere-sekoitus 0..1 (liukuu)
-    cur: dict = field(default_factory=dict, repr=False)  # liukuvat nykyarvot
+    ev: float = field(default=0.0, repr=False)        # Everywhere blend 0..1 (glides)
+    cur: dict = field(default_factory=dict, repr=False)  # gliding current values
     _seed: float = field(default_factory=lambda: random.uniform(0, 100), repr=False)
 
     @property
@@ -109,8 +109,8 @@ class Source:
         return len(self.channels) == 2
 
     def set(self, param: str, value, glide: bool = False) -> bool:
-        """Asettaa arvon rajattuna. Palauttaa True, jos arvo muuttui.
-        glide=True: sijainti/koko liukuu uuteen arvoon Glide-ajassa (muuten heti)."""
+        """Sets a value within its limits. Returns True if the value changed.
+        glide=True: place/size glide to the new value over the Glide time (otherwise at once)."""
         if param in PARAMS:
             lo, hi = PARAMS[param]
             value = min(hi, max(lo, float(value)))
@@ -147,14 +147,14 @@ class Source:
             self.phase = 0.0
         if param in GLIDED:
             if glide and self.glide > 0:
-                self.cur.setdefault(param, getattr(self, param))   # liu'u nykyisestä
+                self.cur.setdefault(param, getattr(self, param))   # glide from where it is now
             else:
-                self.cur.pop(param, None)                           # heti perille
+                self.cur.pop(param, None)                           # there at once
         setattr(self, param, value)
         return True
 
     def g(self, param: str) -> float:
-        """Liukuva nykyarvo (sama kuin kohde, kun mitään ei ole liukumassa)."""
+        """The gliding current value (the same as the target when nothing is gliding)."""
         return self.cur.get(param, getattr(self, param))
 
     def gliding(self) -> bool:
@@ -172,7 +172,7 @@ class Source:
             return
         step = dt / self.glide
         self.ev = tgt if abs(tgt - self.ev) <= step else self.ev + math.copysign(step, tgt - self.ev)
-        k = 1 - math.exp(-dt * 5 / self.glide)          # ~99 % perillä Glide-ajassa
+        k = 1 - math.exp(-dt * 5 / self.glide)          # ~99 % there within the Glide time
         for p in GLIDED:
             if p in self.cur:
                 t = getattr(self, p)
@@ -186,9 +186,9 @@ class Source:
                 else:
                     self.cur[p] = v
 
-    # --- liike -------------------------------------------------------------
+    # --- motion -------------------------------------------------------------
     def tick(self, dt: float, beats: float | None = None, frozen: bool = False):
-        """Päivittää efektiivisen sijainnin liikkeen perusteella.
+        """Updates the effective place from the motion.
         beats: the tempo clock (beats since start) – a synced source follows it.
         frozen: motion holds where it is; glides still finish."""
         self._advance_glide(dt)
@@ -201,17 +201,17 @@ class Source:
         ph = 2 * math.pi * self.phase
         r = self.motion_size
         x, y, rot = self.g("x"), self.g("y"), self.g("rotation")
-        if self.motion == "orbit":        # kiertää huoneen keskipisteen ympäri
+        if self.motion == "orbit":        # circles around the room's centre
             x, y = r * math.sin(ph), r * math.cos(ph)
-        elif self.motion == "spin":       # stereopari pyörii oman keskipisteensä ympäri
+        elif self.motion == "spin":       # the stereo pair turns around its own centre
             rot = self.rotation + 360 * self.phase
-        elif self.motion == "drift":      # hidas satunnaisen oloinen vaellus
+        elif self.motion == "drift":      # a slow, random-looking wander
             s = self._seed
             x = x + r * 0.6 * (math.sin(ph * 1.00 + s) + 0.6 * math.sin(ph * 2.31 + 2 * s))
             y = y + r * 0.6 * (math.sin(ph * 1.37 + 3 * s) + 0.6 * math.sin(ph * 1.93 + s))
-        elif self.motion == "swing":      # heiluu vasen-oikea
+        elif self.motion == "swing":      # swings left-right
             x = x + r * math.sin(ph)
-        elif self.motion == "path" and len(self.path) >= 2:   # oma piirretty rata (suljettu silmukka)
+        elif self.motion == "path" and len(self.path) >= 2:   # its own drawn path (a closed loop)
             x, y = path_point(self.path, self.phase)
         if beats is not None:
             self._beat = beats
@@ -329,9 +329,9 @@ class Source:
         return x, y, width * k, spread * k
 
     def entry_amount(self) -> float:
-        """0 = faderi alhaalla (piste), 1 = faderi aivan ylhäällä (täysi levitys).
-        Seuraa faderin fyysistä asentoa, joten liike tuntuu tasaiselta koko matkalla.
-        Crossfader kertoo mukaan: pois häivytettävä lähde vetäytyy tulopisteeseensä."""
+        """0 = fader down (a point), 1 = fader at the very top (full width).
+        Follows the fader's physical position, so the motion feels even over the whole travel.
+        The crossfader multiplies in: a source being faded out draws back to its entry point."""
         return db_to_fader(self.fader) * self.xf_gain
 
     def fader_amount(self) -> float:
@@ -344,7 +344,7 @@ class Source:
                 round(self.eff_width, 4), round(self.eff_spread, 4), round(self.ev, 4))
 
     def points(self):
-        """Efektiiviset sijainnit jokaiselle XR18-kanavalle."""
+        """The effective places for every XR18 channel."""
         if self.stereo:
             return list(stereo_points(self.eff_x, self.eff_y, self.eff_width, self.eff_rot))
         return [(self.eff_x, self.eff_y)]
