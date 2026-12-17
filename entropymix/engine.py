@@ -904,6 +904,19 @@ class Engine:
             return
         self._layout_changed()
 
+    def probe_gains(self) -> dict:
+        """Speaker levels for a mono point source (Spread 0, phase guard on) at a grid of
+        places over the field. Setup's phase map averages the comb depth over these, so it
+        shows how clean the speaker layout is for a source anywhere, not just the current mix."""
+        pts = [(x / 3, y / 3) for x in range(-3, 4) for y in range(-3, 4) if x * x + y * y <= 9]
+        probe = Source(id=-1, name="probe", channels=[0])
+        out = []
+        for x, y in pts:
+            probe.x, probe.y = x, y
+            probe.tick(0)
+            out.append([round(g, 3) for g in self.source_gains(probe)[0]])
+        return {"pts": [[round(x, 3), round(y, 3)] for x, y in pts], "gains": out}
+
     def source_gains(self, s: Source) -> list[list[float]]:
         pts = [(sp["x"], sp["y"]) for sp in self.speakers]
         # a point source (Spread 0) stays in its own corner: DBAP gets steeper the smaller the
@@ -1647,6 +1660,7 @@ class Engine:
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels, "test": self.test, "listen": self.listen, "measured": self.measured,
+                "probe": self.probe_gains(),
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
