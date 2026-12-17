@@ -36,6 +36,7 @@ class WebUI:
             pass
         engine.pin_on = bool(self.pin)
         self.clients: set[web.WebSocketResponse] = set()
+        self._pin_fails: dict[str, tuple[int, float]] = {}   # address -> (wrong PINs in a row, last time)
         self.app = web.Application()
         self.app.router.add_get("/", self.index)
         self.app.router.add_get("/ws", self.ws)
@@ -105,10 +106,40 @@ class WebUI:
         given = request.query.get("pin", "") or request.cookies.get("em_pin", "")
         return hmac.compare_digest(given.encode(), self.pin.encode())
 
+    PIN_FREE_TRIES, PIN_WAIT_S = 5, 10.0   # after 5 wrong PINs from one address: one try per 10 s
+
+    def _same_origin(self, request) -> bool:
+        """A browser always sends Origin with a websocket. Only our own page may open the control
+        connection: otherwise any web page open on a phone in the same network could drive the mixer.
+        Clients without Origin (scripts, tests) are let through, the PIN still applies."""
+        origin = request.headers.get("Origin")
+        if not origin:
+            return True
+        from urllib.parse import urlsplit
+        return urlsplit(origin).netloc.lower() == request.host.lower()
+
+    def _pin_locked(self, request) -> bool:
+        n, t = self._pin_fails.get(request.remote, (0, 0.0))
+        return n >= self.PIN_FREE_TRIES and time.monotonic() - t < self.PIN_WAIT_S
+
+    def _pin_result(self, request, ok: bool):
+        if ok:
+            self._pin_fails.pop(request.remote, None)
+        else:
+            n, _ = self._pin_fails.get(request.remote, (0, 0.0))
+            self._pin_fails[request.remote] = (n + 1, time.monotonic())
+
     async def ws(self, request):
+        if not self._same_origin(request):
+            log.warning("Refused a control connection from another site (%s)", request.headers.get("Origin"))
+            raise web.HTTPForbidden(text="entropymix: control only from its own page")
         ws = web.WebSocketResponse(heartbeat=10)
         await ws.prepare(request)
-        if not self._authorized(request):
+        locked = bool(self.pin) and self._pin_locked(request)
+        ok = not locked and self._authorized(request)
+        if self.pin and not locked:
+            self._pin_result(request, ok)
+        if not ok:
             await ws.send_str(json.dumps({"type": "auth", "need_pin": True}))
             await ws.close(code=4001, message=b"pin")
             log.warning("Refused a control connection without the right PIN from %s", request.remote)

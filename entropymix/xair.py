@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections import deque
 import logging
 import math
 import struct
@@ -208,6 +209,12 @@ class XAir:
         self.info: dict = {}         # /xinfo-vastaus: ip, nimi, malli, firmware
         self.found: dict[str, dict] = {}   # kaikki verkosta vastanneet mikserit (ip -> tiedot)
         self.demo = None             # DemoMixer when ip = "demo": no network, simulated XR18
+        # pacing (see send): token bucket, and the queue of addresses waiting with their newest message
+        self._tokens, self._tok_t = float(self.BURST), time.monotonic()
+        self._q: deque[str] = deque()
+        self._qd: dict[str, bytes] = {}
+        self._draining = False
+        self.burst_total = self.burst_done = 0
         self._use_demo()
 
     @property
@@ -239,28 +246,29 @@ class XAir:
                 b.add_arg(str(a), "s")
         dgram = b.build().dgram
         now = time.monotonic()
-        tokens = min(self.BURST, getattr(self, "_tokens", self.BURST) + (now - getattr(self, "_tok_t", now)) * self.RATE)
+        tokens = min(self.BURST, self._tokens + (now - self._tok_t) * self.RATE)
         self._tok_t = now
-        q = getattr(self, "_q", None)
-        if q is None:
-            from collections import deque
-            q = self._q = deque()
+        q = self._q
         if not q and tokens >= 1:
             self._tokens = tokens - 1
             self._sendto(dgram)
             return
         self._tokens = tokens
+        if address in self._qd:                  # still waiting: send only the newest value, in its old place
+            self._qd[address] = dgram
+            return
         if not q:                                # a new burst starts: count it for the progress bar
             self.burst_total, self.burst_done = 0, 0
-        q.append(dgram)
-        self.burst_total = getattr(self, "burst_total", 0) + 1
-        if not getattr(self, "_draining", False):
+        q.append(address)
+        self._qd[address] = dgram
+        self.burst_total += 1
+        if not self._draining:
             self._draining = True
             try:
                 asyncio.get_running_loop().create_task(self._drain())
             except RuntimeError:                 # no loop (tests): send right away
                 while q:
-                    self._sendto(q.popleft())
+                    self._sendto(self._qd.pop(q.popleft()))
                 self._draining = False
 
     async def _drain(self):
@@ -269,8 +277,8 @@ class XAir:
             while q:
                 await asyncio.sleep(1 / self.RATE)
                 for _ in range(min(len(q), max(1, int(self.RATE / 1000)))):
-                    self._sendto(q.popleft())
-                    self.burst_done = getattr(self, "burst_done", 0) + 1
+                    self._sendto(self._qd.pop(q.popleft()))
+                    self.burst_done += 1
         finally:
             self._draining = False
 
@@ -309,10 +317,9 @@ class XAir:
 
     def progress(self) -> tuple[int, int] | None:
         """(sent, total) of the burst still going out, None when nothing is waiting."""
-        q = getattr(self, "_q", None)
-        if not q:
+        if not self._q:
             return None
-        return getattr(self, "burst_done", 0), getattr(self, "burst_total", len(q))
+        return self.burst_done, self.burst_total
 
     def search(self):
         """Ask the network for mixers right now (also done every few seconds anyway)."""

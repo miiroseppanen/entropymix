@@ -1162,3 +1162,59 @@ def test_source_param_change_is_a_light_message(tmp_path):
     assert e.take_src_changes() is None                     # sent once
     e.set_master(-3.0)
     assert e.version > v                                    # global changes still send the whole state
+
+
+def test_send_queue_keeps_only_the_newest_value_per_address():
+    import asyncio
+    from entropymix.xair import XAir
+    from pythonosc.osc_message import OscMessage
+    async def run():
+        x = XAir("127.0.0.1")
+        out = []
+        class T:
+            def sendto(self, d, a): out.append(OscMessage(d))
+        x.transport = T()
+        for k in range(x.BURST + 10):                # fill the burst, then 10 wait in the queue
+            x.send(f"/t/{k:03d}", k)
+        for v in range(50):                          # a fader moves while the burst drains
+            x.send("/t/045", 1000 + v)
+        await asyncio.sleep(0.3)
+        sent = [(m.address, m.params[0]) for m in out]
+        assert len(sent) == x.BURST + 10 and ("/t/045", 1049) in sent and ("/t/045", 45) not in sent
+        assert [a for a, _ in sent] == sorted(a for a, _ in sent)     # order kept
+    asyncio.run(run())
+
+
+def test_ws_origin_and_pin_lockout(tmp_path):
+    from entropymix.engine import Engine
+    from entropymix.web import WebUI
+    w = WebUI(Engine({}, tmp_path / "scenes.json"), cert_dir=tmp_path / "local", pin="2468")
+    class R:
+        host = "192.168.1.5:8080"; remote = "192.168.1.9"; query = {}; cookies = {}
+        headers = {"Origin": "http://192.168.1.5:8080"}
+    assert w._same_origin(R())
+    R.headers = {"Origin": "http://evil.example"}
+    assert not w._same_origin(R())
+    R.headers = {}
+    assert w._same_origin(R())                                       # scripts: no Origin, PIN still applies
+    for _ in range(w.PIN_FREE_TRIES):
+        assert not w._pin_locked(R())
+        w._pin_result(R(), False)
+    assert w._pin_locked(R())                                        # 5 wrong: wait before the next try
+    R.remote = "192.168.1.10"
+    assert not w._pin_locked(R())                                    # per address
+
+
+def test_guard_scores_wait_while_the_layout_is_dragged(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    first = e.guard_scores()["scores"]
+    async def run():
+        e.move_speaker(0, -0.2, 0.9)
+        assert e.guard_scores()["scores"] is first                   # mid-drag: the old scores
+        v = e.version
+        await asyncio.sleep(e.SCORES_SETTLE + 0.1)
+        assert e.version > v                                         # asks the UI for a new state
+        assert e.guard_scores()["scores"] is not first               # rested: recomputed
+    asyncio.run(run())

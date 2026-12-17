@@ -948,7 +948,7 @@ class Engine:
         """Clean share for every preset and for the current settings ("now"). Cached until the
         speakers, panning or field size change."""
         key = self._layout_key()
-        if getattr(self, "_scores_key", None) != key:
+        if getattr(self, "_scores_key", None) != key and not self._scores_settling(key):
             saved = dict(self.pan)
             scores = {}
             try:
@@ -965,6 +965,32 @@ class Engine:
         """Everything the probe gains and guard scores depend on: speaker places, panning, field size."""
         return json.dumps([[(sp["x"], sp["y"]) for sp in self.speakers], self.pan, self.size_m,
                            self.point_focus_db], sort_keys=True)
+
+    SCORES_SETTLE = 0.35    # s: while a speaker or a panning knob is being dragged, keep the old scores
+
+    def _scores_settling(self, key: str) -> bool:
+        """True while the layout is still changing (a drag): the scores take ~35-50 ms on a Mac
+        (several times that on a Raspberry Pi), too long to redo 20 times a second in the event
+        loop. The old scores are shown meanwhile and recomputed once the layout rests."""
+        if getattr(self, "_scores_key", None) is None:
+            return False                             # the first scores are always computed
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return False                             # no loop (tests): compute right away
+        now = loop.time()
+        if key != getattr(self, "_settle_key", None):
+            self._settle_key, self._settle_t = key, now
+        wait = self._settle_t + self.SCORES_SETTLE - now
+        if wait <= 0:
+            return False
+        if not getattr(self, "_settle_timer", False):
+            self._settle_timer = True
+            def rest():
+                self._settle_timer = False
+                self.version += 1                    # the next state() recomputes (or waits again)
+            loop.call_later(wait + 0.01, rest)
+        return True
 
     def probe_gains(self) -> dict:
         """Speaker levels for a mono source (Blur 0 and 0.5, phase guard on) at a grid of
