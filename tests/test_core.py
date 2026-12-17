@@ -1393,3 +1393,39 @@ def test_speaker_test_stops_by_itself_and_with_its_device(tmp_path):
         w.handle({"type": "test", "source": None, "bus": None}, laptop)
         assert w.test_owner is None and e.test is None
     asyncio.run(run())
+
+
+def test_source_risk_map_and_adaptive_guard(tmp_path):
+    from entropymix.engine import Engine
+    from entropymix.model import Source
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1]}]}, tmp_path / "scenes.json")
+    r = e.source_risk()
+    n = r["n"]
+    assert len(r["raw"]) == len(r["now"]) == n * n and all(0 <= v <= 1 for v in r["raw"])
+    mid = n // 2
+    # halfway between the two front speakers both play at the same level: risky;
+    # right at a speaker it is clean
+    assert r["raw"][(n - 1) * n + mid] > 0.3
+    assert e.risk_at(0.707, 0.707) < 0.15
+    assert r["now"] == r["raw"]                       # guard off: the same
+    assert e.source_risk() is r                       # cached
+    # Adaptive: no change where the risk is 0, stronger focus where it is high
+    s = Source(id=-1, name="p", channels=[0])
+    s.spread = 0.0
+    s.x, s.y = 0.35, 0.25
+    s.tick(0)
+    manual = e.source_gains(s)[0]
+    e.set_pan("guard_mode", "adaptive")
+    e.set_pan("guard_protect", 1.0)
+    adaptive = e.source_gains(s)[0]
+    assert max(adaptive) > max(manual)                # tighter on its nearest speaker
+    assert abs(sum(v * v for v in adaptive) - sum(v * v for v in manual)) < 1e-6   # same power
+    r2 = e.source_risk()
+    assert sum(r2["now"]) < sum(r2["raw"])            # cleaner overall
+    e.set_pan("guard_protect", 0.0)
+    assert e.source_gains(s)[0] == manual             # Protection 0 = like Manual
+    e.set_pan("guard_mode", "bogus")
+    assert e.pan["guard_mode"] == "adaptive"
+    e.set_pan("guard_protect", 1.0)
+    sc = e.guard_scores()["scores"]
+    assert sc["now"] > sc["manual"]                   # Adaptive is cleaner than the same settings by hand

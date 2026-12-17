@@ -1491,6 +1491,13 @@ function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
   // motion: the path it will travel (dashed) and where it was over the last 4 s (fading dots = speed)
   if(s.motion!=="off"){
     const em=hot("motion_size")||hot("motion_speed");
+    // Risk layer on: the parts of the path that run through risky places, as a red band under the dashes
+    if(LY.risk && S.risk && s.motion!=="spin"){ const span=s.motion==="drift"?0.5:1, red=theme["--vu-r"];
+      let prev=null; ctx.lineCap="round";
+      for(let k=0;k<=160;k++){ const [fx,fy]=motionAt(s,ph-span/2+span*k/160), p=toPx(fx,fy), t=riskT(riskAt(fx,fy));
+        if(prev && t>0.05){ ctx.strokeStyle=hexA(red,0.2+0.6*t); ctx.lineWidth=(6+4*t)*d; ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...p); ctx.stroke(); }
+        prev=p; }
+      ctx.lineCap="butt"; }
     ctx.beginPath();
     if(s.motion==="spin"){ const rr=Math.max(rad,14*d)+8*d; ctx.arc(cx,cy,rr,0,7); }
     else { const span=s.motion==="drift"?0.5:1;   // path: the whole loop
@@ -1503,6 +1510,9 @@ function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
       else [x,y]=toPx(...motionAt(s,ph-rate*t));
       ctx.fillStyle=hexA(c,a); ctx.strokeStyle=hexA(theme.bg,a*0.8); ctx.lineWidth=1.5*d; ctx.beginPath(); ctx.arc(x,y,(4-k*0.3)*d,0,7); ctx.fill(); ctx.stroke(); }
   }
+  // Risk layer on: a red ring when the source itself sits in a risky place
+  if(LY.risk && S.risk){ const t=riskT(riskAt(s.eff_x??s.x,s.eff_y??s.y));
+    if(t>0.05){ ctx.strokeStyle=hexA(theme["--vu-r"],0.3+0.6*t); ctx.lineWidth=(1.5+1.5*t)*d; ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,14*d)+3*d,0,7); ctx.stroke(); } }
   // how far the source reaches at all: about −40 dB at a speaker on this ring (DBAP, point-like sources)
   if(S.pan.algo==="dbap" && (s.eff_spread??s.spread)<0.3 && !(s.ev>0.5)){
     const roll=S.pan.rolloff+(S.pan.point_focus??12)*(1-Math.min(1,s.eff_spread??s.spread)), a=roll/6.0206, b=S.pan.blur||0.2;
@@ -1574,6 +1584,7 @@ function drawNow(){
   // Setup always shows the phase (comb) map of the speaker layout instead of the level heatmap
   if(LY.heat && !editMode) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
   if(LY.comb || editMode) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w,8,editMode);
+  if(LY.risk && !editMode) drawRisk(ctx,cx0,cy0,R);
   if(LY.meas) drawMeasured(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
@@ -1792,9 +1803,10 @@ const LAYERS=[
   ["motion","Motion: paths, rings and entry arrows",'<circle cx="8" cy="8" r="6" stroke-dasharray="1.6 2.3"/><circle class="f" cx="14" cy="8" r="1.8"/>',"Motion"],
   ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"],
   ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Clear = clean, red = notches, strongest at 10 dB or deeper",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"],
+  ["risk","Source risk: where on the map a source would comb for a large part of the audience, with the phase guard as set now. Red = risky place for a source (and for a motion path through it), clear = safe",'<rect x="1.5" y="1.5" width="13" height="13" rx="2"/><circle class="f" cx="8" cy="8" r="2.6"/><circle cx="8" cy="8" r="5" stroke-dasharray="1.6 1.8"/>',"Risk"],
   ["meas","Measured: phone arrival measurements (Setup → Speaker test → Measure arrival) – each speaker's delay, level and polarity at that spot, and the selected source's comb depth there",'<rect x="5" y="5" width="6" height="6" rx="1"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/>',"Measured"]];
 // the heatmap is off by default on a phone: it covers the small field and hides the sources
-const LY={heat:!matchMedia("(max-width: 899px)").matches,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,meas:true};
+const LY={heat:!matchMedia("(max-width: 899px)").matches,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,risk:false,meas:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
 { const box=document.getElementById("layers");
   box.innerHTML=LAYERS.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
@@ -1900,6 +1912,26 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
   oct.putImageData(img,0,0); });
   g.save(); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
   g.drawImage(oc,cx0+i0*p,cy0-j1*p,nx*p,ny*p); g.restore(); }
+
+// ---- source risk: for a point source at each place, the share of the audience area that hears comb
+// notches of 6 dB or more (server grid, guard as set now). Red only, soft, inside the ring.
+function riskAt(x,y,grid){ const r=S.risk; if(!r) return 0; const g=grid||r.now, n=r.n, cl=v=>Math.max(-1,Math.min(1,v));
+  const fx=(cl(x)+1)/2*(n-1), fy=(cl(y)+1)/2*(n-1), i=Math.min(n-2,Math.floor(fx)), j=Math.min(n-2,Math.floor(fy)), u=fx-i, v=fy-j;
+  return (g[j*n+i]*(1-u)+g[j*n+i+1]*u)*(1-v)+(g[(j+1)*n+i]*(1-u)+g[(j+1)*n+i+1]*u)*v; }
+const riskT=v=>Math.max(0,Math.min(1,(v-0.1)/0.4));    // 10 % of the audience → starts to show, 50 % → full red
+function drawRisk(g,cx0,cy0,SC){
+  const r=S.risk; if(!r||S.speakers.length<2) return;
+  const n=r.n, f=VF(), key=JSON.stringify([r.now,f,theme["--vu-r"],isLight()]);
+  const oc=cachedLayer("risk",key,n,n,oct=>{
+    const img=oct.createImageData(n,n), px=img.data, x=(theme["--vu-r"]||"#888888").replace("#",""), Rd=[0,2,4].map(o=>parseInt(x.slice(o,o+2),16)), A=isLight()?0.34:0.4;
+    for(let row=0;row<n;row++) for(let c=0;c<n;c++){   // screen order: top row = front (Audience view)
+      const i=f>0?c:n-1-c, j=f>0?n-1-row:row, o=(row*n+c)*4;
+      for(let q=0;q<3;q++) px[o+q]=Rd[q];
+      px[o+3]=Math.round(255*A*riskT(r.now[j*n+i])); }
+    oct.putImageData(img,0,0); });
+  const h=1/(n-1), [xa,ya]=toPx(-(1+h)*f,(1+h)*f), [xb,yb]=toPx((1+h)*f,-(1+h)*f);
+  g.save(); g.beginPath(); g.arc(cx0,cy0,SC,0,7); g.clip(); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
+  g.drawImage(oc,Math.min(xa,xb),Math.min(ya,yb),Math.abs(xb-xa),Math.abs(yb-ya)); g.restore(); }
 
 // ---- measured points. measLatency: each speaker's extra delay (ms) that the measurements show
 // beyond its distance (DSP latency, wrong position), averaged over the points, earliest = 0.
@@ -3428,12 +3460,29 @@ let scenesSig=null;
 const liveKnobs={}; let liveSig=null;
 // the panning feel and the view settings live in Setup (Panning, This device); built once, moved into each rebuilt Setup panel
 const GPRE_HTML=`<div class="seg gpre">${["off","light","medium","strong","solo"].map(n=>`<button data-g="${n}">${n[0].toUpperCase()+n.slice(1)}<span class="lbl" style="display:block;font-size:10px"></span></button>`).join("")}</div>`;
+// Manual = the guard knobs apply the same everywhere; Adaptive = Focus also rises by itself where the source risk map is red
+const GMODE_HTML=`<div class="seg gmode" style="margin-top:8px"><button data-gm="manual">Manual</button><button data-gm="adaptive">Adaptive</button></div>
+        <div class="knobs gprot" style="margin-top:8px"></div><div class="small gmhint"></div>`;
+function bindGmode(box,id){
+  box.querySelectorAll(".gmode button").forEach(b=>b.onclick=()=>send({type:"pan",param:"guard_mode",value:b.dataset.gm}));
+  const host=box.querySelector(".gprot"); if(!host) return;
+  const k=makeKnob({p:id,label:"Protection",min:0,max:100,def:50,fmt:v=>Math.round(v)+" %",step:5,
+    send:v=>pending.set("panguard_protect",{type:"pan",param:"guard_protect",value:Math.round(v)/100})});
+  host.appendChild(k); liveKnobs[id]=k; }
+function renderGmode(){ const ad=S.pan.guard_mode==="adaptive", pr=S.pan.guard_protect??0.5;
+  document.querySelectorAll(".gmode button").forEach(b=>b.classList.toggle("on",b.dataset.gm===(ad?"adaptive":"manual")));
+  document.querySelectorAll(".gprot").forEach(e=>e.style.display=ad?"":"none");
+  Object.keys(liveKnobs).filter(k=>k.startsWith("guard_protect")).forEach(k=>{ if(liveKnobs[k].isConnected) setKnob(liveKnobs[k],pr*100); });
+  document.querySelectorAll(".gmhint").forEach(e=>e.textContent=ad
+    ?"Adaptive: on top of the settings above, Focus rises by itself where the Source risk layer is red, only as much as really helps there (up to +×3 at 100 %), so a source in a risky place leans on its nearest speaker and stays free elsewhere. It changes smoothly while a source moves. The preset % are by hand. Right between two speakers stays risky (two equal speakers stay equal): move the source off that line or use Solo there."
+    :"Manual: the settings above apply the same everywhere. Adaptive adds protection only where the Source risk layer is red."); }
 let feelEl=null, viewEl=null;
 function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createElement("div"); box.className="feel";
   box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">Feel</span><span class="r lbl" id="lalgo"></span></div>
         <div class="knobs" id="k-pan"></div>
         <div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl gnow"></span></div>
         ${GPRE_HTML}
+        ${GMODE_HTML}
         <div class="knobs" id="k-guard" style="margin-top:8px"></div>
         <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (on its own it can move the problem next to the quieter speakers – watch the %). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div>
         <div class="gh" style="margin-top:12px"><span class="t">Everywhere · stereo</span></div>
@@ -3448,7 +3497,7 @@ function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createE
    ["guard_max_send","Max send",-30,0,0,off(v=>v.toFixed(0)+"dB"),1],["guard_ev_rear","Ev rear",0,20,0,off(v=>"−"+v.toFixed(0)+"dB"),1]].forEach(([p,label,min,max,def,fmt,step])=>{
     const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:p==="guard_focus"?+v.toFixed(1):Math.round(v)})}); gh.appendChild(k); liveKnobs[p]=k; });
   box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
-  bindGpre(box); return box; }
+  bindGpre(box); bindGmode(box,"guard_protect"); return box; }
 function viewNode(){ if(viewEl) return viewEl; const box=viewEl=document.createElement("div");
   box.innerHTML=`<div class="sprow"><span class="lbl">On the map</span></div>
         <div class="chips mlay" id="mlay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}">${short}</button>`).join("")}</div>`;
@@ -3456,7 +3505,9 @@ function viewNode(){ if(viewEl) return viewEl; const box=viewEl=document.createE
 const bindGpre=box=>box.querySelectorAll(".gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
 function renderGuardPre(){ if(!S.guard) return; const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
   document.querySelectorAll(".gpre button").forEach(b=>{ b.classList.toggle("on",S.guard.preset===b.dataset.g); b.querySelector(".lbl").textContent=pc(sc[b.dataset.g])+" clean"; });
-  document.querySelectorAll(".gnow").forEach(e=>e.textContent=S.guard.preset?"":"custom · "+pc(sc.now)+" clean"); }
+  const ad=S.pan.guard_mode==="adaptive" && (S.pan.guard_protect??0)>0;
+  document.querySelectorAll(".gnow").forEach(e=>e.textContent=ad?"adaptive · "+pc(sc.now)+" clean"+(sc.manual!=null?" (manual "+pc(sc.manual)+")":""):S.guard.preset?"":"custom · "+pc(sc.now)+" clean");
+  renderGmode(); }
 function renderFeel(){ if(!feelEl||!feelEl.isConnected) return; const box=feelEl, dbap=S.pan.algo==="dbap";
   box.querySelector("#lalgo").textContent=dbap?"DBAP":"VBAP · Rolloff and Blur are DBAP only";
   box.querySelector("#k-pan").style.display=dbap?"":"none";
@@ -3488,13 +3539,14 @@ function renderScenesView(){
         <div class="small">Follows SHIFT + KEY LOCK. If Mixxx shows other decks than these, tap the right ones.</div></div>`:""}
       <div class="group"><div class="gh"><span class="t">Phase guard</span><span class="r lbl gnow"></span></div>
         ${GPRE_HTML}
+        ${GMODE_HTML}
         <div class="small">% = share of the audience area that stays clean (comb notches under 6 dB) for a source anywhere on the field. Pick the lightest one that is clean enough: stronger keeps each source on fewer speakers. Solo plays each source from one speaker only – always clean, but a moving source jumps from speaker to speaker. The Setup field shows the same map.</div>
         <div class="small">Fine-tune in Setup → Panning.</div></div>`;
     makeFader(box.querySelector("#master2"),false,db=>{ box.querySelector("#m2v").textContent=fmtDb(db); send({type:"master",value:db}); },"Master level");
     box.querySelector("#scstore").onclick=()=>{ const n=box.querySelector("#scname").value.trim(); if(n){ send({type:"scene_save",name:n}); box.querySelector("#scname").value=""; } };
     delete liveKnobs.booth;
     const kb=box.querySelector("#k-booth"); if(kb){ const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); liveKnobs.booth=k; }
-    bindGpre(box);
+    bindGpre(box); bindGmode(box,"guard_protect_c");
     box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
     box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
   }
