@@ -993,3 +993,17 @@ def test_transition_reach_and_floor():
     s.tick(0)
     assert abs(s.eff_x + 0.5) < 1e-6                                            # half way to the left edge
     assert abs(s.tr_gain - 10 ** (-12 / 20)) < 1e-6                             # background level, not silent
+
+
+def test_start_on_the_next_bar(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    hits = []
+    e.beats = 5.2
+    assert e.at(4, lambda: hits.append("bar")) == 8                 # next bar line, not 4 beats from now
+    e.at(0, lambda: hits.append("now"))
+    assert hits == ["now"]
+    e.beats = 7.9; e._run_due()
+    assert hits == ["now"]
+    e.beats = 8.0; e._run_due()
+    assert hits == ["now", "bar"] and not e._at

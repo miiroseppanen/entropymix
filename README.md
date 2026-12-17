@@ -343,7 +343,9 @@ column fits the screen; the sizes are kept per browser.
   or Bloom, growing where it is) or which motion (Still, Drift, Orbit, Sway, Spin,
   Figure 8) → pace (16–512 beats on the Tap tempo: the whole In / Out, or one lap) → size
   (25–100 %: how far it travels, or how wide it moves) → for In / Out the level at the far
-  end (Off, −24, −12, −6 dB: Out to −12 dB pushes a deck into the background) → the deck.
+  end (Off, −24, −12, −6 dB: Out to −12 dB pushes a deck into the background) → when it
+  starts (Now, or on the next bar, 4 bars or 8 bars of the Tap tempo clock) → the deck.
+  The Presets header names the step you are on.
   Each choice carries a rough real-world value: seconds at the tapped tempo, metres in this
   room (from `size_m`), and how loud the far end feels (−10 dB ≈ half as loud).
   The picked deck is chosen already (tap another to change it); **Go** at the right does

@@ -136,6 +136,7 @@ class Engine:
         self._load_inputs()
         self.bpm: float = 120.0                    # tempo clock for synced motion (beats since start)
         self.beats = 0.0
+        self._at: list = []                        # (beat, fn): things to start on a later beat
         self._taps: list[float] = []
         self.live_path = scenes_path.parent / "live.json"
         self.setup_done = False                  # the setup guide has been finished (or skipped)
@@ -1059,6 +1060,26 @@ class Engine:
     # ------------------------------------------------------------- crossfader
     XF_CURVES = ("smooth", "dipless", "cut")
 
+    def at(self, quant: float, fn) -> float:
+        """Runs fn on the next multiple of quant beats on the tempo clock (0 = now). Returns that beat."""
+        if quant <= 0:
+            fn()
+            return self.beats
+        target = (math.floor(self.beats / quant + 1e-6) + 1) * quant
+        self._at.append((target, fn))
+        return target
+
+    def _run_due(self):
+        due = [x for x in self._at if self.beats >= x[0] - 1e-9]
+        if not due:
+            return
+        self._at = [x for x in self._at if x not in due]
+        for _, fn in due:
+            try:
+                fn()
+            except Exception:
+                log.exception("Scheduled start failed")
+
     def transition(self, sid: int, direction: str, style: str = "stage", beats: float = 64,
                    reach: float = 1.0, floor_db: float = -90.0, origin: str = "ui"):
         """Timed In / Out (see Source.start_transition); direction "stop" = home at once."""
@@ -1402,6 +1423,8 @@ class Engine:
             dt, last = now - last, now
             if not self.dry:
                 self.beats += dt * self.bpm / 60.0
+            if self._at:
+                self._run_due()
             conn = self.xair.connected
             if conn and not self._was_connected:
                 if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up

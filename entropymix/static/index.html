@@ -851,6 +851,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .csec{border-radius:10px;background:var(--panel)}
 #cmp .csh{display:flex;align-items:center;gap:6px;padding:2px 2px 0 10px;min-height:26px}
 #cmp .csh b{font:600 12px/1 var(--display);flex:1}
+#cmp .csh .cstn{margin-left:8px;font-weight:500;color:var(--dim)}
 #cmp .csh .cst{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cmp .csh .csz{display:flex;gap:2px}
 #cmp .csh .csz button{width:24px;height:22px;padding:0;border-radius:5px;font-size:14px;line-height:1;background:none;box-shadow:none;color:var(--dim)}
@@ -3099,7 +3100,7 @@ function cmpZoom(k,dz){ cmpZ[k]=Math.max(0,Math.min(CMP_SECS[k][1],zOf(k)+dz));
   if(k==="map") requestAnimationFrame(cmpSize); }
 function cmpSecSize(sec,k){ const z=zOf(k); sec.className=`csec z${z}`;
   sec.querySelector("[data-d='-1']").disabled=z<=0; sec.querySelector("[data-d='1']").disabled=z>=CMP_SECS[k][1]; }
-const secHTML=(k,body,extra="")=>`<div class="csec" data-sec="${k}"><div class="csh"><b>${CMP_SECS[k][0]}</b>${extra}<span class="csz"><button data-d="-1" aria-label="${CMP_SECS[k][0]} smaller" title="Smaller">−</button><button data-d="1" aria-label="${CMP_SECS[k][0]} larger" title="Larger">+</button></span></div><div class="csb">${body}</div></div>`;
+const secHTML=(k,body,extra="")=>`<div class="csec" data-sec="${k}"><div class="csh"><b>${CMP_SECS[k][0]}${k==="presets"?`<span class="cstn" id="cStepN"></span>`:""}</b>${extra}<span class="csz"><button data-d="-1" aria-label="${CMP_SECS[k][0]} smaller" title="Smaller">−</button><button data-d="1" aria-label="${CMP_SECS[k][0]} larger" title="Larger">+</button></span></div><div class="csb">${body}</div></div>`;
 
 // Presets run as a short flow, separate from the decks' own settings:
 // 1 what (In, Out or Move, and how) → 2 pace (beats) → 3 size and level → 4 which deck does it.
@@ -3113,7 +3114,8 @@ const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit"
 const CMP_MOTION={still:"off",drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
 const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // level at the far end: off, far back, background, a bit down
-const CA={mode:"in",inS:"stage",outS:"stage",move:"drift",beats:128,size:0.75,floor:-90};
+const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // start on the next … of the beat clock
+const CA={mode:"in",inS:"stage",outS:"stage",move:"drift",beats:128,size:0.75,floor:-90,start:0};
 try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
 const saveCA=()=>{ try{ localStorage.setItem("em-cmp-act",JSON.stringify(CA)); }catch(e){} };
 const near=(a,b,e=0.02)=>Math.abs(a-b)<e;
@@ -3127,15 +3129,16 @@ function cmpStatus(s){
   const mv=cmpMove(s), m=mv==="path"?"Drawn path":mv==="still"?"":((CMP_MOVE.find(p=>p[0]===mv)||[])[1]||"");   // doing nothing: no text
   return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
 // step 4: do it on deck i
-function cmpGo(i){ const s=S.sources[i]; if(!s) return;
+function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
   if(CA.mode==="move"){ const m=CA.move, set={motion:CMP_MOTION[m]};
     if(m!=="still") set.sync=CA.beats;
     if(m==="drift"||m==="orbit"||m==="sway") set.motion_size=+(CA.size*(m==="drift"?0.6:m==="orbit"?0.9:0.7)).toFixed(3);
     if(m==="fig8") set.path=FIG8.map(([x,y])=>[+(x*0.65*CA.size).toFixed(3),+(y*0.65*CA.size).toFixed(3)]);
-    for(const [k,v] of Object.entries(set)) queue(i,k,v);
-    if(s.everywhere) queue(i,"everywhere",false);
-    if(s.tr && s.tr.dir>0) send({type:"transition",source:i,dir:"stop"}); }
-  else send({type:"transition",source:i,dir:CA.mode,style:CA.mode==="in"?CA.inS:CA.outS,beats:CA.beats,reach:CA.size,floor:CA.floor});
+    if(s.everywhere) set.everywhere=false;
+    for(const [k,v] of Object.entries(set)) msgs.push({type:"set",source:i,param:k,value:v});
+    if(s.tr && s.tr.dir>0) msgs.push({type:"transition",source:i,dir:"stop"}); }
+  else msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="in"?CA.inS:CA.outS,beats:CA.beats,reach:CA.size,floor:CA.floor});
+  if(CA.start>0) send({type:"at",quant:CA.start,msgs}); else msgs.forEach(send);
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
 let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode";
@@ -3146,16 +3149,19 @@ const CMP_SIZE=[0.25,0.5,0.75,1];
 const gl=body=>`<svg class="ic gl" viewBox="0 0 24 16" aria-hidden="true">${body}</svg>`;
 function glPace(n){ const cyc=Math.max(0.5,4/Math.log2(n/8)); let d="M1 8";   // 16 beats: many waves, 512: one slow swell
   for(let x=1;x<=23;x+=0.5) d+=` L${x.toFixed(1)} ${(8-5*Math.sin((x-1)/22*cyc*2*Math.PI)).toFixed(2)}`; return gl(`<path d="${d}"/>`); }
+const glStart=q=>q?gl(`<path d="M1 13H23"/>${Array.from({length:q>=32?8:4},(_,k,a)=>{ const n=q>=32?8:4, x=3+k*(18/(n-1)); return `<path d="M${x.toFixed(1)} 13V${q>=16?4:9}"/>`; }).join("")}`)
+  :gl(`<path d="M1 13H23"/><circle cx="4" cy="8" r="2.5"/>`);
 const glSize=v=>gl(`<circle cx="12" cy="8" r="7" opacity=".25"/><circle cx="12" cy="8" r="${(7*v).toFixed(2)}"/>`);
 function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2 6h3l4-3v10l-4-3H2z"/>`;
   if(!n) return gl(cone+`<path d="M14 5l5 6M19 5l-5 6"/>`);
   return gl(cone+[0,1,2].slice(0,n).map(k=>`<path d="M${12+k*3.5} ${5-k*1.5}q${2+k} ${3+k*1.5} 0 ${6+k*3}"/>`).join("")); }
-function cmpSteps(){ if(CA.mode!=="move") return ["mode","style","pace","size","level","deck"];
-  const m=CA.move; return ["mode","move"].concat(m==="still"?[]:["pace"],m==="still"||m==="spin"?[]:["size"],["deck"]); }
+function cmpSteps(){ if(CA.mode!=="move") return ["mode","style","pace","size","level","start","deck"];
+  const m=CA.move; return ["mode","move"].concat(m==="still"?[]:["pace"],m==="still"||m==="spin"?[]:["size"],["start","deck"]); }
+const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Motion",pace:"Pace",size:"Size",level:"Far end",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; renderCmp(); }
 function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Move"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
   move:(CMP_MOVE.find(p=>p[0]===CA.move)||[])[1], pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
-  level:CA.floor<=-89?"Off":CA.floor+" dB", deck:""}[k]||""; }
+  level:CA.floor<=-89?"Off":CA.floor+" dB", start:(CMP_START.find(p=>p[0]===CA.start)||[])[1], deck:""}[k]||""; }
 function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+"|"+fxSlots().join(",")+curTheme(); }
 const sliderHTML=(id,label,min,max,step,extra="")=>`<div class="csl"${extra}><label>${label}</label><input type="range" data-p="${id}" min="${min}" max="${max}" step="${step}" aria-label="${label}"><output></output></div>`;
 function buildCmp(){
@@ -3179,6 +3185,7 @@ function buildCmp(){
       <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
+      <div class="pst" data-st="start"><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`)}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
@@ -3206,6 +3213,7 @@ function buildCmp(){
   pick("#cPace",k=>{ CA.beats=+k; });
   pick("#cSizeS",k=>{ CA.size=+k; });
   pick("#cFloor",k=>{ CA.floor=+k; });
+  pick("#cStart",k=>{ CA.start=+k; });
   // last step: the picked deck is already chosen; tap another to change it, Go does it and starts over
   box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   // Go: the button runs off to the right, the other decks fade, a short line says what started, then back to the start
@@ -3247,6 +3255,9 @@ function renderCmp(){
   box.querySelectorAll("#cPace button").forEach(b=>{ const t=secs(+b.dataset.k), e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   const span=CA.mode!=="move"?1:{drift:0.6,orbit:0.9,sway:0.7,fig8:0.65}[CA.move]||1;   // field units per 100 %
   box.querySelectorAll("#cSizeS button").forEach(b=>{ const m=+b.dataset.k*span*mpu(), t=`≈${m<10?m.toFixed(1):Math.round(m)} m`, e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`≤${secs(q).slice(1)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  mark("#cStart",CA.start,"start");
+  const hn=box.querySelector("#cStepN"), stn=cmpStepName(cmpStep); if(hn.textContent!==stn) hn.textContent=stn;
   mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");
   // the path so far: one short segment per step, the choice written on it; tap = back to that step
   const st=cmpSteps(), cur=st.indexOf(cmpStep);
