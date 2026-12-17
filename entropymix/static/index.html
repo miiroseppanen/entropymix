@@ -3155,6 +3155,7 @@ function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"swa
   return ""; }
 function cmpStatus(s){
   if(s.tr&&s.tr.fader) return `Fader · ${(CMP_TR.find(p=>p[0]===s.tr.style)||[])[1]||""}`;
+  if(s.tr&&s.tr.held) return `Held ${Math.round(s.tr.u*100)}%`;   // stopped part way: stays there until an In / Out or ×
   if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
   const mv=cmpMove(s), m=mv==="path"?"Drawn path":mv==="still"?"":((CMP_MOVE.find(p=>p[0]===mv)||[])[1]||"");   // doing nothing: no text
   return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
@@ -3330,7 +3331,7 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
     b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>=0?x.tr.u:1-x.tr.u):0})`; });
   cmpRun(); }
 // a finished Out stays parked (tr at 0) but is no longer running; a finished In clears tr itself
-const trLive=x=>!!x.tr&&!(x.tr.dir<0&&x.tr.u<=0);
+const trLive=x=>!!x.tr&&!x.tr.held&&!(x.tr.dir<0&&x.tr.u<=0);
 const runP=x=>trLive(x)?(x.tr.dir>=0?x.tr.u:1-x.tr.u):(x.sync?((x.phase||0)%1):0);   // In / Out so far, or the current lap
 // Source tab: the preset running on the picked deck, with its progress; Stop ends it
 function srcRun(){ const el=document.getElementById("prun"), x=S&&S.sources[sel]; if(!el||!x) return;
@@ -3338,7 +3339,7 @@ function srcRun(){ const el=document.getElementById("prun"), x=S&&S.sources[sel]
   el.hidden=!(on||moving); if(el.hidden) return;
   const t=(on?"Preset · ":"Motion · ")+cmpStatus(on?x:{...x,tr:null}), sp=el.querySelector(".t"); if(sp.textContent!==t) sp.textContent=t;
   el.style.setProperty("--c",col(sel)); el.style.setProperty("--p",(runP(x)*100).toFixed(1)+"%");
-  el.querySelector("#prunx").onclick=()=>{ const y=S.sources[sel]; if(!y) return; if(trLive(y)) send({type:"transition",source:sel,dir:"stop"}); else queue(sel,"motion","off"); }; }
+  el.querySelector("#prunx").onclick=()=>{ const y=S.sources[sel]; if(!y) return; if(trLive(y)) send({type:"transition",source:sel,dir:"hold"}); else queue(sel,"motion","off"); }; }
 // under the presets: what is running now (In / Out and motion per deck); × stops it
 function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
   const live=trLive;
@@ -3347,7 +3348,7 @@ function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
   if(box.dataset.sig!==sig){ box.dataset.sig=sig;
     box.innerHTML=run.map(([x,i])=>`<div data-i="${i}" style="--c:${col(i)}"><i></i><b>${String(i+1).padStart(2,"0")}</b><span></span><button title="Stop" aria-label="Stop ${wesc(x.name)}">×</button></div>`).join("");
     box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const i=+b.parentElement.dataset.i, x=S.sources[i]; if(!x) return;
-      if(live(x)) send({type:"transition",source:i,dir:"stop"}); else queue(i,"motion","off"); }); }
+      if(live(x)) send({type:"transition",source:i,dir:"hold"}); else queue(i,"motion","off"); }); }
   box.querySelectorAll("div").forEach(d=>{ const x=S.sources[+d.dataset.i]; if(!x) return; const on=live(x), t=cmpStatus(on?x:{...x,tr:null}), sp=d.querySelector("span"); if(sp.textContent!==t) sp.textContent=t;
     // progress across the whole row: In / Out so far, or where it is in the current lap
     const p=runP(x); d.style.setProperty("--p",(p*100).toFixed(1)+"%"); }); }

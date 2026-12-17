@@ -93,6 +93,7 @@ class Source:
     tr: dict | None = field(default=None, repr=False)
     tr_gain: float = field(default=1.0, repr=False)
     ease: dict | None = field(default=None, repr=False)   # eased start: from where it was to the new motion, until beat b1
+    _mpos: tuple | None = field(default=None, repr=False)   # where motion put it last (x, y, rot), before entry / In / Out
     # mixer settings EntropyMix has taken over (set by the user, a scene or the saved
     # live state). Trim/EQ/filter are only sent to the mixer once they are owned, so
     # connecting never resets a preamp or EQ the user set on the mixer itself.
@@ -219,6 +220,7 @@ class Source:
             if u >= 1.0:
                 self.ease = None
         x, y = clamp_disk(clamp(x), clamp(y))
+        self._mpos = (x, y, rot)
         width, spread = (self.g("width") if self.spread_lr else 0.0), self.g("spread")
         if self.entry:
             t = self.entry_amount()
@@ -257,6 +259,27 @@ class Source:
         self.tick(0)
         return True
 
+    def freeze_motion(self):
+        """Before motion goes off: the place and angle the motion had become the source's own,
+        so stopping it leaves the sound where it is."""
+        if self.motion == "off" or not self._mpos:
+            return
+        self.x, self.y = round(self._mpos[0], 4), round(self._mpos[1], 4)
+        self.rotation = round(((self._mpos[2] + 180) % 360) - 180, 1)
+        for p in ("x", "y", "rotation"):
+            self.cur.pop(p, None)
+
+    def hold_transition(self):
+        """Stops a running In / Out (or a fader-held one) where it is now: place and level stay.
+        A later In or Out carries on from there; stop_transition goes home."""
+        if not self.tr:
+            return
+        if self.tr.pop("fader", None):
+            self.tr["dir"] = -1
+        self.tr.pop("ramp", None)
+        self.tr["held"] = True
+        self.tick(0)
+
     def stop_transition(self):
         """Back home at once, at full level."""
         self.tr = None
@@ -266,7 +289,7 @@ class Source:
     def advance_transition(self, dbeats: float) -> bool:
         """Moves u on by dbeats. Returns True while it still changes."""
         tr = self.tr
-        if not tr or tr.get("fader"):
+        if not tr or tr.get("fader") or tr.get("held"):
             return False
         ramp = tr.get("ramp")                                   # eased start: speed grows from 0 to full
         if ramp:

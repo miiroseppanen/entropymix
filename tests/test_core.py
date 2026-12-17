@@ -1033,3 +1033,22 @@ def test_transition_held_on_the_fader():
     assert not s.advance_transition(64)                          # no clock of its own
     s.stop_transition()
     assert s.tr is None
+
+
+def test_stopping_a_preset_leaves_the_sound_where_it_is():
+    s = Source(id=0, name="A", channels=[1], x=0.0, y=0.0)
+    s.tick(0)
+    s.start_transition("out", "left", beats=4)
+    s.advance_transition(2.0); s.tick(0)
+    x, g = s.eff_x, s.tr_gain
+    s.hold_transition(); s.tick(0)
+    assert abs(s.eff_x - x) < 1e-9 and abs(s.tr_gain - g) < 1e-9     # no jump in place or level
+    assert not s.advance_transition(4.0)                             # and it stays there
+    s.start_transition("in", "left", beats=4)
+    assert 0 < s.tr["u"] < 1                                         # an In carries on from there
+    m = Source(id=1, name="B", channels=[2], x=0.0, y=0.0)
+    m.set("motion", "orbit"); m.set("motion_size", 0.7); m.set("sync", 4)
+    m.tick(0, beats=1.0)
+    px, py = m.eff_x, m.eff_y
+    m.freeze_motion(); m.set("motion", "off"); m.tick(0)
+    assert abs(m.eff_x - px) < 1e-3 and abs(m.eff_y - py) < 1e-3     # motion off: stays where the orbit had it

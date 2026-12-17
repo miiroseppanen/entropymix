@@ -361,7 +361,10 @@ column fits the screen; the sizes are kept per browser.
   choices so far; tap one to go back to that step. Nothing shows as chosen until it is
   tapped in this round. Below them is what is running now:
   each deck's In / Out or motion and pace, a grey bar behind the row filling with the
-  In / Out or the current lap, and × to stop it. A finished In / Out drops off the list.
+  In / Out or the current lap, and × to stop it where it is: the sound keeps its place
+  and level (a stopped In / Out shows *Held* on the deck; its × there takes it home at full
+  level). Turning a motion off by hand also leaves the source where the motion had it. A
+  finished In / Out drops off the list.
 
   In starts at the far end and arrives at the sound's place; Out goes there and stays out
   (OUT on the field) until In. In / Out only scales the sound's speaker sends: the channel

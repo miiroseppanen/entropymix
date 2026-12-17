@@ -1042,6 +1042,8 @@ class Engine:
         s = self.source(sid)
         if glide is None:
             glide = origin == "scene"
+        if s and param == "motion" and value == "off" and origin != "scene":
+            s.freeze_motion()                      # stopped by hand: it stays where it is (a scene sets its own place)
         if not s or not s.set(param, value, glide=glide):
             return
         if param in OWNABLE and origin != "xr18":
@@ -1081,12 +1083,14 @@ class Engine:
 
     def transition(self, sid: int, direction: str, style: str = "stage", beats: float = 64,
                    reach: float = 1.0, floor_db: float = -90.0, origin: str = "ui"):
-        """Timed In / Out (see Source.start_transition); direction "stop" = home at once."""
+        """Timed In / Out (see Source.start_transition); "hold" = stop where it is, "stop" = home at once."""
         s = self.source(sid)
         if not s:
             return
         if direction == "stop":
             s.stop_transition()
+        elif direction == "hold":                  # stop it where it is: no jump in place or level
+            s.hold_transition()
         elif not s.start_transition(direction, style, beats, reach, floor_db):
             return
         self._kick(s)
