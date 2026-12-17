@@ -453,6 +453,26 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
   #layers button:not([data-l=src]):not([data-l=spk]):not([data-l=motion]){display:none}
 }
 .mlay{display:flex;flex-wrap:wrap;gap:4px}
+/* Setup: a list of rows in five groups; a row opens its page (the groups with that data-pg) */
+#panel .spback{display:none}
+#panel[data-page]:not([data-page=""]) .spback{display:flex;align-items:center;gap:12px;padding:4px 0 8px}
+#panel .spback button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;background:var(--key);box-shadow:none}
+#panel .spback b{font-weight:500}
+#panel[data-page=""] .group[data-pg],#panel[data-page]:not([data-page=""]) .slistg{display:none}
+#panel[data-page=mixer] .group[data-pg]:not([data-pg=mixer]),#panel[data-page=phone] .group[data-pg]:not([data-pg=phone]),
+#panel[data-page=speakers] .group[data-pg]:not([data-pg=speakers]),#panel[data-page=space] .group[data-pg]:not([data-pg=space]),
+#panel[data-page=inputs] .group[data-pg]:not([data-pg=inputs]),#panel[data-page=ctl] .group[data-pg]:not([data-pg=ctl]),
+#panel[data-page=pan] .group[data-pg]:not([data-pg=pan]),#panel[data-page=test] .group[data-pg]:not([data-pg=test]),
+#panel[data-page=file] .group[data-pg]:not([data-pg=file]),#panel[data-page=device] .group[data-pg]:not([data-pg=device]){display:none}
+#panel:not([data-page=""]) .phead{display:none}
+#slist .sgrp{display:flex;flex-direction:column;gap:2px;margin-top:16px}
+#slist .sgh{font-size:12px;color:var(--dim);padding:0 4px 4px}
+#slist .srow{display:grid;grid-template-columns:auto 1fr 16px;align-items:center;gap:12px;min-height:48px;padding:0 12px;text-align:left;background:var(--key);box-shadow:none;border-radius:8px}
+#slist .srow .t{font-weight:500;color:var(--ink)}
+#slist .srow .v{color:var(--dim);font-size:12px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#slist .srow .ic{width:16px;height:16px;color:var(--faint);margin:0}
+#slist .quiet .srow{background:none;min-height:40px}
+#slist .quiet .srow .t{color:var(--dim);font-weight:400}
 #gmore>.gh{margin-bottom:0}
 #gmore.closed>.gbody{display:none}
 #gmore>.gbody>.group{padding-left:0;padding-right:0}
@@ -1227,7 +1247,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 </head>
 <body class="dark">
 <!--icons:start Lucide icons, ISC licence, (c) Lucide Contributors. Built by tools/build_icons.py-->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol><symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" /></symbol><symbol id="i-maximize-2" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="m21 3-7 7" /> <path d="m3 21 7-7" /> <path d="M9 21H3v-6" /></symbol><symbol id="i-minimize-2" viewBox="0 0 24 24"><path d="m14 10 7-7" /> <path d="M20 10h-6V4" /> <path d="m3 21 7-7" /> <path d="M4 14h6v6" /></symbol><symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" /></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="m15 15 6 6" /> <path d="m15 9 6-6" /> <path d="M21 16v5h-5" /> <path d="M21 8V3h-5" /> <path d="M3 16v5h5" /> <path d="m3 21 6-6" /> <path d="M3 8V3h5" /> <path d="M9 9 3 3" /></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol><symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" /></symbol><symbol id="i-maximize-2" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="m21 3-7 7" /> <path d="m3 21 7-7" /> <path d="M9 21H3v-6" /></symbol><symbol id="i-minimize-2" viewBox="0 0 24 24"><path d="m14 10 7-7" /> <path d="M20 10h-6V4" /> <path d="m3 21 7-7" /> <path d="M4 14h6v6" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol><symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" /></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="m15 15 6 6" /> <path d="m15 9 6-6" /> <path d="M21 16v5h-5" /> <path d="M21 8V3h-5" /> <path d="M3 16v5h5" /> <path d="m3 21 6-6" /> <path d="M3 8V3h5" /> <path d="M9 9 3 3" /></symbol></svg>
 <!--icons:end-->
 <header>
   <h1>entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
@@ -1992,7 +2012,7 @@ cv.addEventListener("pointerdown",e=>{
       if(st){ const [sx,sy]=toPx(st.x,st.y), pmm=scale()/mpu();
         if(Math.abs(px-sx)<Math.max(st.w*pmm/2,16*cdpr()) && Math.abs(py-sy)<Math.max(st.h*pmm/2,16*cdpr())){ cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{stage:true,off:[sx-px,sy-py]}); return; } }
       if(spkSel>=0){ spkSel=-1; render(); draw(); } return; }
-    if(spkSel!==k){ spkSel=k; render(); }
+    if(spkSel!==k){ spkSel=k; if(!setupPage||!["speakers","test"].includes(setupPage)) setSetupPage("speakers"); render(); }
     cv.setPointerCapture(e.pointerId); drag.set(e.pointerId,{spk:k,start:[px,py],moved:false}); return; }
   if(drag.size===1 && !gesture && S.sources[sel].channels.length===2){
     const first=[...drag.values()][0], s=S.sources[sel];
@@ -2423,26 +2443,52 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
   sel.onchange=()=>{ const ip=sel.value;
     if(!confirm(ip==="demo"?"Use the demo mixer? No hardware: input and speaker levels are simulated, nothing is sent to a real mixer.":ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
     send({type:"mixer_select",ip}); }; }
+// Setup = a short list in five groups; each row shows how it stands now and opens its own page
+const SETUP_LIST=[["Connection",[["mixer","Mixer"],["phone","Phone"]]],["Room",[["speakers","Speakers"],["space","Space"]]],
+  ["Music",[["inputs","Inputs"],["ctl","Controller"]]],["Sound",[["pan","Panning"]]],["Tuning",[["test","Speaker test"]]]];
+const SETUP_QUIET=[["file","Setup file"],["device","This device"]];
+let setupPage=null;
+function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), dj=(S.ctl||{}).ddj, nfx=S.sources.filter(x=>x.kind==="fx").length;
+  return {mixer:[S.mixer,S.connected?"Online":"Offline",mp?mp.label:""].filter(Boolean).join(" · "),
+    phone:S.pin_on?"PIN on":"No PIN",
+    speakers:`${S.speakers.length} speakers`+(S.sub_bus?" + sub":S.assign_lr?" · sub on Main":""),
+    space:`${S.size_m} m`+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):""),
+    inputs:`${nIn()} inputs`+(nfx?` · ${nfx} FX`:""),
+    ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
+    pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
+    test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
+    file:"Export · import", device:THEME_NAMES[curTheme()]+" · "+(viewDJ?"DJ view":"audience view")}[k]||""; }
+function renderSetupList(){ const el=document.getElementById("slist"); if(!el) return;
+  const row=([k,t])=>`<button class="srow" data-go="${k}"><span class="t">${t}</span><span class="v">${wesc(setupSum(k))}</span>${ic("chevron-right")}</button>`;
+  const html=SETUP_LIST.map(([g,rows])=>`<div class="sgrp"><div class="sgh">${g}</div>${rows.map(row).join("")}</div>`).join("")
+    +`<div class="sgrp quiet">${S.setup_done?`<button class="srow" data-go="guide"><span class="t">Setup guide</span><span class="v">mixer · speakers · music · controller · test</span>${ic("chevron-right")}</button>`:""}${SETUP_QUIET.map(row).join("")}</div>`;
+  if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html; } }
+function setSetupPage(k,quiet){ if(k==="guide"){ wizOpen(0); return; }
+  setupPage=k; const box=document.getElementById("panel"); if(!box.querySelector("#slistg")) return;
+  box.dataset.page=k||""; const t=[...SETUP_LIST.flatMap(g=>g[1]),...SETUP_QUIET].find(r=>r[0]===k);
+  box.querySelector("#spttl").textContent=t?t[1]:"";
+  if(!quiet) box.scrollTop=0; renderSetupList(); }
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
   box.style.setProperty("--c",theme.acc);
   const opt=b=>`<option value="${b}">${busName(b)}</option>`;
   box.innerHTML=`
     <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?busName(S.sub_bus):(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth "+busName(S.booth_bus):""}</div></div><div id="mixstat" aria-live="polite"></div></div>
-    <div class="group"><button id="wizopen" class="wizopen">${ic("check")}Setup guide<span>mixer · speakers · music · controller · test</span></button></div>
-    <div class="group" id="gphone"><div class="gh"><span class="t">Phone</span><span class="r lbl">same network as this computer</span></div>
+    <div class="spback" id="spback"><button id="spbk">${ic("arrow-left")}Setup</button><b id="spttl"></b></div>
+    <div class="group slistg" id="slistg">${S.setup_done?"":`<button id="wizopen" class="wizopen">${ic("check")}Setup guide<span>mixer · speakers · music · controller · test</span></button>`}<div id="slist"></div></div>
+    <div class="group" data-pg="phone" id="gphone"><div class="gh"><span class="t">Phone</span><span class="r lbl">same network as this computer</span></div>
       <div class="phone"><div class="qr" id="pqr"></div><div class="pinfo"><div class="purl" id="purl"></div>
         <div class="small">Scan with the phone's camera to open entropymix. iPhone: Share → Add to Home Screen makes it an app.</div>
         <div class="pinrow"><span class="lbl">PIN</span><input type="text" id="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="4–8 digits" aria-label="New PIN, 4 to 8 digits"><button id="pinset">Set PIN</button><button id="pinoff" hidden>Remove</button></div>
         <div class="small" id="pinmsg" aria-live="polite"></div></div></div></div>
-    <div class="group"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
+    <div class="group" data-pg="mixer"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
       <div class="mixpick"><span class="lbl">Connected to</span><select id="mixsel" aria-label="Mixer to control"></select><button id="mixsearch" class="icon" title="Search the network for mixers" aria-label="Search for mixers">${ic("search")}</button></div>
       ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
       <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim);display:inline-flex;gap:5px;align-items:center">${ic("download")}.scn</a></div>
       <div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>`:S.can_configure?`<div class="mstat"><button id="mconf" style="flex:1">Configure ${S.mixer}</button></div><div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>
       <div class="small">${S.mixer==="WING"?"Configure sets the speaker sends to post-fader and on, names and unmutes the buses. Route buses 1–"+S.max_buses+" to outputs on the WING.":"Configure sets the speaker aux sends to post-fader and unmuted, names and unmutes the auxes. Patch the auxes to outputs in the Ui's own settings."}</div>`:`<div class="small">Automatic routing setup is not available for ${S.mixer}. Set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
-    <div class="group"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
+    <div class="group" data-pg="inputs"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
       <div class="stepper"><button id="srcminus" aria-label="Remove input" title="Remove input" ${nIn()<=1?"disabled":""}>${ic("minus")}</button><b>${nIn()}</b><span class="lbl">inputs</span><button id="srcplus" aria-label="Add input" title="Add input" ${nIn()>=S.max_sources?"disabled":""}>${ic("plus")}</button>
         <span class="grow"></span><span class="chips"><button data-q="2">2</button><button data-q="4">4</button><button data-q="6">6</button></span></div>
       <div id="srclist">${S.sources.map((s,k)=>`<div class="spk" data-k="${k}"><span class="n" style="color:${col(k)}">${String(k+1).padStart(2,"0")}</span>
@@ -2450,24 +2496,25 @@ function buildSpeakerPanel(){
         ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${[1,2,3,4].map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
       ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
       <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
-    <div class="group"><div class="gh"><span class="t">Layouts</span></div>
+    <div class="group" data-pg="speakers"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
-    <div class="group"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · everywhere · drag on the field</span></div>
+    <div class="group" data-pg="speakers"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · everywhere · drag on the field</span></div>
       <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?sp.model.toUpperCase():"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}" aria-label="Speaker ${k+1} name">
         <select aria-label="Speaker ${k+1} output">${[sp.bus,...S.free_buses].sort((a,b)=>a-b).map(opt).join("")}</select>
         <button class="evb${sp.ev===false?"":" on"}" title="Plays Everywhere sources">${ic("orbit")}</button>
         <button class="rm" title="Remove">${ic("x")}</button></div>`).join("")}</div>
       <div style="margin-top:8px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button></div></div>
-    <div class="group"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
+    <div class="group" data-pg="space"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
       <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${[12,16,24,32,48].map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
-      <div id="spkdet"></div></div>
-    <div class="group"><div class="gh"><span class="t">Panning</span><span class="r lbl">feel in Control</span></div>
+      </div>
+    <div class="group" data-pg="speakers" id="gspkdet"><div id="spkdet"></div></div>
+    <div class="group" data-pg="pan"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
-      <div class="small" id="algohint"></div></div>
-    <div class="group"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">tune · trim</span></div>
+      <div class="small" id="algohint"></div><div id="feelslot"></div></div>
+    <div class="group" data-pg="test"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">tune · trim</span></div>
       <div style="display:flex;gap:8px;align-items:center"><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select>
         <button id="tgo" style="flex:0 0 96px">Test</button></div>
       <div class="small">Play pink noise on this source. Test sends it to one output at a time – tap a speaker on the field or a row below. Level follows the source fader.</div>
@@ -2477,17 +2524,21 @@ function buildSpeakerPanel(){
       <div class="small">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it. Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div>
       <div class="meter"><i id="tmeter"></i></div>
       <div class="small" id="tmstat"></div></div>
-    <div class="group"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
+    <div class="group" data-pg="ctl"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
       <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Control → Decks.</div>
       ${["tap","master"].map(n=>`<div class="ctlrow"><span class="lbl">${{tap:"Tap tempo",master:"Master volume"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
       <div class="small">Learn, then press a controller button (Master volume: turn a knob). Mixxx reacts to it too, so pick one you don't need there. The master knob picks up: it acts once it passes the current level.</div></div>
-    <div class="group"><div class="gh"><span class="t">Setup file</span><span class="r lbl">speakers · inputs · settings · scenes</span></div>
+    <div class="group" data-pg="file"><div class="gh"><span class="t">Setup file</span><span class="r lbl">speakers · inputs · settings · scenes</span></div>
       <div style="display:flex;gap:6px"><a href="/setup.json" download class="btnlink" style="flex:1"><button style="width:100%">${ic("download")}Export</button></a>
         <button id="simport" style="flex:1">${ic("folder-open")}Import</button><input type="file" id="sfile" accept=".json,application/json" hidden></div>
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
-    <div class="group"><div class="gh"><span class="t">Display</span></div>
-      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div></div>`;
+    <div class="group" data-pg="device"><div class="gh"><span class="t">Display</span></div>
+      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div><div id="viewslot"></div></div>`;
+  box.querySelector("#spbk").onclick=()=>setSetupPage(null);
+  box.querySelector("#slist").onclick=e=>{ const r=e.target.closest("[data-go]"); if(r) setSetupPage(r.dataset.go); };
+  box.querySelector("#feelslot").appendChild(feelNode()); box.querySelector("#viewslot").appendChild(viewNode());
+  setSetupPage(setupPage,true);
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
   box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
@@ -2746,7 +2797,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
-  renderMixStat(); renderSpace(); renderPhone();
+  renderMixStat(); renderSpace(); renderPhone(); renderSetupList(); renderFeel();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
     if(st) st.textContent=!dj?"off in config.toml":dj.missing?"needs python-rtmidi":dj.connected?"connected":"not connected";
@@ -2878,6 +2929,52 @@ let scenesSig=null;
 // Control: everything global that is touched during a set, in one place (the phone's and the
 // desktop's Control tab). Setup keeps what is set once.
 const liveKnobs={}; let liveSig=null;
+// the panning feel and the view settings live in Setup (Panning, This device); built once, moved into each rebuilt Setup panel
+const GPRE_HTML=`<div class="seg gpre">${["off","light","medium","strong","solo"].map(n=>`<button data-g="${n}">${n[0].toUpperCase()+n.slice(1)}<span class="lbl" style="display:block;font-size:10px"></span></button>`).join("")}</div>`;
+let feelEl=null, viewEl=null;
+function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createElement("div"); box.className="feel";
+  box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">Feel</span><span class="r lbl" id="lalgo"></span></div>
+        <div class="knobs" id="k-pan"></div>
+        <div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl gnow"></span></div>
+        ${GPRE_HTML}
+        <div class="knobs" id="k-guard" style="margin-top:8px"></div>
+        <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (on its own it can move the problem next to the quieter speakers – watch the %). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div>
+        <div class="gh" style="margin-top:12px"><span class="t">Everywhere · stereo</span></div>
+        <div class="seg" id="evst"><button data-e="side">Stereo</button><button data-e="wide">Wide</button><button data-e="mono">Mono</button></div>
+        <div class="small" id="evhint"></div>
+`;
+  const host=box.querySelector("#k-pan");
+  [["rolloff","Rolloff",1,18,6,v=>v.toFixed(1)+"dB",0.5],["blur","Blur",0.01,1,0.2,f2,0.01]].forEach(([p,label,min,max,def,fmt,step])=>{
+    const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:v})}); host.appendChild(k); liveKnobs[p]=k; });
+  const gh=box.querySelector("#k-guard"), off=f=>v=>Math.round(v)===0?"Off":f(v);
+  [["guard_focus","Focus",1,4,1,v=>v<1.05?"Off":"×"+v.toFixed(1),0.1],["guard_speakers","Speakers",0,8,0,off(v=>v.toFixed(0)),1],["guard_gap","Gap",0,30,0,off(v=>v.toFixed(0)+"dB"),1],
+   ["guard_max_send","Max send",-30,0,0,off(v=>v.toFixed(0)+"dB"),1],["guard_ev_rear","Ev rear",0,20,0,off(v=>"−"+v.toFixed(0)+"dB"),1]].forEach(([p,label,min,max,def,fmt,step])=>{
+    const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:p==="guard_focus"?+v.toFixed(1):Math.round(v)})}); gh.appendChild(k); liveKnobs[p]=k; });
+  box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
+  bindGpre(box); return box; }
+function viewNode(){ if(viewEl) return viewEl; const box=viewEl=document.createElement("div");
+  box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">View</span></div>
+        <div class="sprow"><span class="lbl">View from</span><span class="chips"><button data-view="audience">Audience</button><button data-view="dj">DJ</button></span></div>
+        <div class="sprow"><span class="lbl">On the map</span></div>
+        <div class="chips mlay" id="mlay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}">${short}</button>`).join("")}</div>`;
+  box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
+  box.querySelectorAll("#mlay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l])); syncLayers(); return box; }
+const bindGpre=box=>box.querySelectorAll(".gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
+function renderGuardPre(){ if(!S.guard) return; const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
+  document.querySelectorAll(".gpre button").forEach(b=>{ b.classList.toggle("on",S.guard.preset===b.dataset.g); b.querySelector(".lbl").textContent=pc(sc[b.dataset.g])+" clean"; });
+  document.querySelectorAll(".gnow").forEach(e=>e.textContent=S.guard.preset?"":"custom · "+pc(sc.now)+" clean"); }
+function renderFeel(){ if(!feelEl||!feelEl.isConnected) return; const box=feelEl, dbap=S.pan.algo==="dbap";
+  box.querySelector("#lalgo").textContent=dbap?"DBAP":"VBAP · Rolloff and Blur are DBAP only";
+  box.querySelector("#k-pan").style.display=dbap?"":"none";
+  if(liveKnobs.rolloff){ setKnob(liveKnobs.rolloff,S.pan.rolloff); setKnob(liveKnobs.blur,S.pan.blur); }
+  renderGuardPre();
+  ["guard_focus","guard_speakers","guard_gap","guard_max_send","guard_ev_rear"].forEach(p=>{ if(liveKnobs[p]) setKnob(liveKnobs[p],S.pan[p]??(p==="guard_focus"?1:0)); });
+  const ev=S.pan.ev_stereo||"side";
+  box.querySelectorAll("#evst button").forEach(b=>b.classList.toggle("on",b.dataset.e===ev));
+  box.querySelector("#evhint").textContent={side:"Left-side speakers play L, right-side R. Keeps the stereo image; each channel comes from half the speakers.",
+    wide:"L and R alternate around the ring (diagonals). Enveloping and diffuse, no left/right image. Same amount of overlap as Stereo.",
+    mono:"Same mono sum from every speaker. Most comb filtering – use only for mono material."}[ev];
+  if(viewEl) viewEl.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ)); }
 function renderScenesView(){
   const box=document.getElementById("scenesView"), dj=(S.ctl||{}).ddj, hasDecks=!!(dj&&!dj.missing);
   const sig=JSON.stringify([!!S.booth_bus,hasDecks]);
@@ -2895,37 +2992,17 @@ function renderScenesView(){
       ${hasDecks?`<div class="group"><div class="gh"><span class="t">Decks</span><span class="r lbl">DDJ-SB</span></div>
         <div class="ctlrow"><span class="lbl">Left</span><span class="chips">${[1,3].map(n=>`<button data-side="0" data-deck="${n}">Deck ${n}</button>`).join("")}</span><span class="lbl">Right</span><span class="chips">${[2,4].map(n=>`<button data-side="1" data-deck="${n}">Deck ${n}</button>`).join("")}</span></div>
         <div class="small">Follows SHIFT + KEY LOCK. If Mixxx shows other decks than these, tap the right ones.</div></div>`:""}
-      <div class="group"><div class="gh"><span class="t">Panning</span><span class="r lbl" id="lalgo"></span></div>
-        <div class="knobs" id="k-pan"></div>
-        <div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl" id="gnow"></span></div>
-        <div class="seg" id="gpre">${["off","light","medium","strong","solo"].map(n=>`<button data-g="${n}">${n[0].toUpperCase()+n.slice(1)}<span class="lbl" style="display:block;font-size:10px"></span></button>`).join("")}</div>
-        <div class="small">% = share of the audience area that stays clean (comb notches under 6 dB) for a source anywhere on the field. Pick the lightest one that is clean enough: stronger keeps each source on fewer speakers. Solo plays each source from one speaker only – always clean, but a moving source jumps from speaker to speaker. Fine-tune below; the Setup field shows the same map.</div>
-        <div class="knobs" id="k-guard" style="margin-top:8px"></div>
-        <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (on its own it can move the problem next to the quieter speakers – watch the %). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div>
-        <div class="gh" style="margin-top:12px"><span class="t">Everywhere · stereo</span></div>
-        <div class="seg" id="evst"><button data-e="side">Stereo</button><button data-e="wide">Wide</button><button data-e="mono">Mono</button></div>
-        <div class="small" id="evhint"></div></div>
-      <div class="group"><div class="gh"><span class="t">View</span><span class="r lbl">this device</span></div>
-        <div class="sprow"><span class="lbl">View from</span><span class="chips"><button data-view="audience">Audience</button><button data-view="dj">DJ</button></span></div>
-        <div class="sprow"><span class="lbl">On the map</span></div>
-        <div class="chips mlay" id="mlay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}">${short}</button>`).join("")}</div></div>`;
+      <div class="group"><div class="gh"><span class="t">Phase guard</span><span class="r lbl gnow"></span></div>
+        ${GPRE_HTML}
+        <div class="small">% = share of the audience area that stays clean (comb notches under 6 dB) for a source anywhere on the field. Pick the lightest one that is clean enough: stronger keeps each source on fewer speakers. Solo plays each source from one speaker only – always clean, but a moving source jumps from speaker to speaker. The Setup field shows the same map.</div>
+        <div class="small">Fine-tune in Setup → Panning.</div></div>`;
     makeFader(box.querySelector("#master2"),false,db=>{ box.querySelector("#m2v").textContent=fmtDb(db); send({type:"master",value:db}); },"Master level");
     box.querySelector("#scstore").onclick=()=>{ const n=box.querySelector("#scname").value.trim(); if(n){ send({type:"scene_save",name:n}); box.querySelector("#scname").value=""; } };
-    for(const k in liveKnobs) delete liveKnobs[k];
+    delete liveKnobs.booth;
     const kb=box.querySelector("#k-booth"); if(kb){ const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); liveKnobs.booth=k; }
-    const host=box.querySelector("#k-pan");
-    [["rolloff","Rolloff",1,18,6,v=>v.toFixed(1)+"dB",0.5],["blur","Blur",0.01,1,0.2,f2,0.01]].forEach(([p,label,min,max,def,fmt,step])=>{
-      const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:v})}); host.appendChild(k); liveKnobs[p]=k; });
-    const gh=box.querySelector("#k-guard"), off=f=>v=>Math.round(v)===0?"Off":f(v);
-    [["guard_focus","Focus",1,4,1,v=>v<1.05?"Off":"×"+v.toFixed(1),0.1],["guard_speakers","Speakers",0,8,0,off(v=>v.toFixed(0)),1],["guard_gap","Gap",0,30,0,off(v=>v.toFixed(0)+"dB"),1],
-     ["guard_max_send","Max send",-30,0,0,off(v=>v.toFixed(0)+"dB"),1],["guard_ev_rear","Ev rear",0,20,0,off(v=>"−"+v.toFixed(0)+"dB"),1]].forEach(([p,label,min,max,def,fmt,step])=>{
-      const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:p==="guard_focus"?+v.toFixed(1):Math.round(v)})}); gh.appendChild(k); liveKnobs[p]=k; });
-    box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
-    box.querySelectorAll("#gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
+    bindGpre(box);
     box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
     box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
-    box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
-    box.querySelectorAll("#mlay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l])); syncLayers();
   }
   const ssig=S.scenes.join("|");
   if(ssig!==scenesSig){ scenesSig=ssig;
@@ -2936,23 +3013,10 @@ function renderScenesView(){
   }
   setFader(box.querySelector("#master2"),S.master,false); box.querySelector("#m2v").textContent=fmtDb(S.master);
   if(liveKnobs.booth) setKnob(liveKnobs.booth,S.booth_db);
-  const dbap=S.pan.algo==="dbap";
-  box.querySelector("#lalgo").textContent=dbap?"DBAP":"VBAP · Rolloff and Blur are DBAP only";
-  box.querySelector("#k-pan").style.display=dbap?"":"none";
-  if(liveKnobs.rolloff){ setKnob(liveKnobs.rolloff,S.pan.rolloff); setKnob(liveKnobs.blur,S.pan.blur); }
-  if(S.guard){ const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
-    box.querySelectorAll("#gpre button").forEach(b=>{ b.classList.toggle("on",S.guard.preset===b.dataset.g); b.querySelector(".lbl").textContent=pc(sc[b.dataset.g])+" clean"; });
-    box.querySelector("#gnow").textContent=S.guard.preset?"":"custom · "+pc(sc.now)+" clean"; }
-  ["guard_focus","guard_speakers","guard_gap","guard_max_send","guard_ev_rear"].forEach(p=>{ if(liveKnobs[p]) setKnob(liveKnobs[p],S.pan[p]??(p==="guard_focus"?1:0)); });
-  const ev=S.pan.ev_stereo||"side";
-  box.querySelectorAll("#evst button").forEach(b=>b.classList.toggle("on",b.dataset.e===ev));
-  box.querySelector("#evhint").textContent={side:"Left-side speakers play L, right-side R. Keeps the stereo image; each channel comes from half the speakers.",
-    wide:"L and R alternate around the ring (diagonals). Enveloping and diffuse, no left/right image. Same amount of overlap as Stereo.",
-    mono:"Same mono sum from every speaker. Most comb filtering – use only for mono material."}[ev];
+  renderGuardPre();
   box.querySelectorAll("[data-xc]").forEach(b=>b.classList.toggle("on",b.dataset.xc===S.xf_curve));
   box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
     b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
-  box.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ));
 }
 
 // ======================= header =======================
