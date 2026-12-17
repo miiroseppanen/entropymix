@@ -373,14 +373,28 @@ timing: the sweep repeats every 1.5 s, so its repeats in one recording must be e
 apart; if not, the phone lost samples and the point is marked unsteady. Points that don't add
 up are left out of the Comb layer.
 
-**Suggested layout** (under the notes) turns the points into a corrected map you apply with
-one tap: which output really is where (decided by the levels, which no clock error touches –
+**Is the map right?** (under the notes) checks the current map first – everything else builds
+on it. It says *Confirmed* once every speaker has been the nearest in at least one usable point
+and nothing needs fixing (and whether the room size was checked), *Not confirmed yet* with the
+speakers still to measure next to, or what to fix, applied with one tap (*Fix the map*): which output really is where (decided by the levels, which no clock error touches –
 arrival times only vote, and a move needs two points that agree), names that follow the places
 (a stereo pair: L is the audience's left), the room size, and the points to throw away. Type
 the real distance between the first two speakers (a tape is enough) and the room size follows
 from it; without it the room size comes from the arrival times only when three or more good
 points agree on it. A speaker that plays the same amount late everywhere is named too – a delay
-setting or a wireless link in that speaker.
+setting or a wireless link in that speaker. Below it, under **Suggestions**, the phase guard advice names the lightest guard
+preset that gets close to the cleanest field for this layout (Solo only when nothing else gets
+far), with a *Use* button – and says first when a speaker's own delay has to go, since no
+guard cancels that.
+
+**EQ from the sweeps** (also under Suggestions): each point keeps every speaker's response (2 ms
+before to 80 ms after the direct sound, 1/3-octave bands from 100 Hz), averaged over the points
+and compared with a gentle house curve (flat to 1 kHz, then −0.5 dB/oct). Up to four peaking
+bands, mostly cuts (boosts stop at +3 dB: a dip is often a comb or a room null), shown as a
+before/after curve. *Apply EQ* writes them into the output's EQ on the XR18 (after the
+speaker model's own bands, all 6 bands are set) and keeps them in the layout; *Remove EQ*
+sets it flat. Main L/R share one EQ on the XR18, so they get one correction from both. EQ
+evens out the tone; it can't remove comb notches, which move with every step.
 
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the

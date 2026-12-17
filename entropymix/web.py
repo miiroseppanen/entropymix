@@ -247,6 +247,8 @@ class WebUI:
             e.delete_measurement(m.get("index"))
         elif t == "measured_clear":
             e.clear_measurements()
+        elif t == "room_eq":
+            e.set_room_eq(m.get("eq", {}))
         elif t == "listen":
             e.set_listen(m["x"], m["y"])
         elif t == "scene_delete":
