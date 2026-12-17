@@ -2444,7 +2444,7 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
     pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
     test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
-    file:"Export · import", device:THEME_NAMES[curTheme()]+" · "+(viewDJ?"DJ view":"audience view")}[k]||""; }
+    file:"Export · import", device:THEME_NAMES[curTheme()]}[k]||""; }
 // move each section's groups into its accordion; a group heading that only repeats the section name is dropped
 function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   host.innerHTML=SETUP_LIST.map(([g,rows])=>`<div class="sgh">${g}</div>`+rows.map(([k,t])=>`<section class="acc" data-acc="${k}">
@@ -3026,11 +3026,8 @@ function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createE
   box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
   bindGpre(box); return box; }
 function viewNode(){ if(viewEl) return viewEl; const box=viewEl=document.createElement("div");
-  box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">View</span></div>
-        <div class="sprow"><span class="lbl">View from</span><span class="chips"><button data-view="audience">Audience</button><button data-view="dj">DJ</button></span></div>
-        <div class="sprow"><span class="lbl">On the map</span></div>
+  box.innerHTML=`<div class="sprow"><span class="lbl">On the map</span></div>
         <div class="chips mlay" id="mlay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}">${short}</button>`).join("")}</div>`;
-  box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
   box.querySelectorAll("#mlay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l])); syncLayers(); return box; }
 const bindGpre=box=>box.querySelectorAll(".gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
 function renderGuardPre(){ if(!S.guard) return; const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
@@ -3047,7 +3044,7 @@ function renderFeel(){ if(!feelEl||!feelEl.isConnected) return; const box=feelEl
   box.querySelector("#evhint").textContent={side:"Left-side speakers play L, right-side R. Keeps the stereo image; each channel comes from half the speakers.",
     wide:"L and R alternate around the ring (diagonals). Enveloping and diffuse, no left/right image. Same amount of overlap as Stereo.",
     mono:"Same mono sum from every speaker. Most comb filtering – use only for mono material."}[ev];
-  if(viewEl) viewEl.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ)); }
+ }
 function renderScenesView(){
   const box=document.getElementById("scenesView"), dj=(S.ctl||{}).ddj, hasDecks=!!(dj&&!dj.missing);
   const sig=JSON.stringify([!!S.booth_bus,hasDecks]);
@@ -3057,6 +3054,8 @@ function renderScenesView(){
         <div class="hfader big" id="master2"><div class="cap"></div></div></div>
       ${S.booth_bus?`<div class="group"><div class="gh"><span class="t">Booth</span><span class="r lbl">${busName(S.booth_bus)}</span></div>
         <div style="display:flex;gap:14px;align-items:center"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor: all sources summed, follows the crossfader, own level (not the master).</div></div></div>`:""}
+      <div class="group"><div class="gh"><span class="t">View from</span><span class="r lbl">this device</span></div>
+        <div class="seg" id="vfrom"><button data-view="audience">Audience</button><button data-view="dj">DJ / stage</button></div></div>
       <div class="group"><div class="gh"><span class="t">Scenes</span><span class="r lbl">recall keeps fader levels</span></div>
         <div id="sclist"></div>
         <div class="scrow" style="grid-template-columns:1fr auto"><input type="text" id="scname" placeholder="New scene" maxlength="32" aria-label="New scene name"><button id="scstore">Store</button></div></div>
@@ -3074,6 +3073,7 @@ function renderScenesView(){
     delete liveKnobs.booth;
     const kb=box.querySelector("#k-booth"); if(kb){ const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); liveKnobs.booth=k; }
     bindGpre(box);
+    box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
     box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
     box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
   }
@@ -3088,6 +3088,7 @@ function renderScenesView(){
   if(liveKnobs.booth) setKnob(liveKnobs.booth,S.booth_db);
   renderGuardPre();
   box.querySelectorAll("[data-xc]").forEach(b=>b.classList.toggle("on",b.dataset.xc===S.xf_curve));
+  box.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ));
   box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
     b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
 }
