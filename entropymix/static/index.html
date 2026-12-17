@@ -3119,6 +3119,7 @@ function cmpGo(i){ const s=S.sources[i]; if(!s) return;
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
 let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode";
+const CAP=new Set();   // steps tapped in this round: only those show as chosen
 const CMP_SIZE=[0.25,0.5,0.75,1];
 function cmpSteps(){ if(CA.mode!=="move") return ["mode","style","pace","size","level","deck"];
   const m=CA.move; return ["mode","move"].concat(m==="still"?[]:["pace"],m==="still"||m==="spin"?[]:["size"],["deck"]); }
@@ -3168,14 +3169,14 @@ function buildCmp(){
       if(el.dataset.p==="fx"){ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fx"+cmpFx,db); return db<=-89?"Off":fmtDb(db); }
       queue(i,s.channels.length===2?"width":"spread",v); return Math.round(v*100)+"%"; })); });
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
-  const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{ fn(b.dataset.k); saveCA(); cmpAdvance(); });
+  const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{ fn(b.dataset.k); CAP.add(cmpStep); saveCA(); cmpAdvance(); });
   pick("#cMode",k=>{ CA.mode=k; });
   pick("#cTrS",k=>{ CA[CA.mode==="out"?"outS":"inS"]=k; });
   pick("#cMvS",k=>{ CA.move=k; });
   pick("#cPace",k=>{ CA.beats=+k; });
   pick("#cSizeS",k=>{ CA.size=+k; });
   pick("#cFloor",k=>{ CA.floor=+k; });
-  box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ cmpGo(+b.dataset.i); setTimeout(()=>{ cmpStep="mode"; renderCmp(); },350); });
+  box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ cmpGo(+b.dataset.i); setTimeout(()=>{ cmpStep="mode"; CAP.clear(); renderCmp(); },350); });
   cmpBindField(box.querySelector("#cfield"));
   cmpBuilt=cmpSig(); cmpSize(); }
 function cmpSlider(el,fn){ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });
@@ -3201,9 +3202,9 @@ function renderCmp(){
     const w=r.querySelector('input[data-p="width"]'), v=x.channels.length===2?x.width:x.spread; cmpSetSlider(w,v,Math.round(v*100)+"%"); });
   // presets: what's chosen
   const mv=CA.mode==="move";
-  const mark=(sel,v)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",b.dataset.k===String(v)));
-  mark("#cMode",CA.mode); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS); mark("#cMvS",CA.move);
-  mark("#cPace",CA.beats); mark("#cSizeS",CA.size); mark("#cFloor",CA.floor);
+  const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",CAP.has(st)&&b.dataset.k===String(v)));
+  mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
+  mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");
   // the path so far: one short segment per step, the choice written on it; tap = back to that step
   const st=cmpSteps(), cur=st.indexOf(cmpStep);
   box.querySelectorAll(".pst").forEach(el=>el.hidden=el.dataset.st!==cmpStep);
