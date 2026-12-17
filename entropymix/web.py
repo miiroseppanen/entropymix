@@ -238,7 +238,7 @@ class WebUI:
         elif t == "guard_preset":
             e.set_guard_preset(str(m.get("name", "")))
         elif t == "test":
-            e.set_test(m.get("source"), m.get("bus"))
+            e.set_test(m.get("source"), m.get("bus"), m.get("sound"))
         elif t == "output_trim":
             e.set_output_trim(m["bus"], m["db"])
         elif t == "measured":
@@ -457,22 +457,7 @@ def pink_wav(seconds: float = 30.0, rate: int = 44100, rms_db: float = -18.0) ->
     return buf.getvalue()
 
 
-# Arrival sweep: a log sweep SWEEP_F0..SWEEP_F1 Hz, SWEEP_T s long, then silence, repeating
-# every SWEEP_P s. index.html builds the same sweep (sweepRef) – keep the numbers in step.
-SWEEP_F0, SWEEP_F1, SWEEP_T, SWEEP_P = 80.0, 12000.0, 1.0, 1.5
-
-
-def sweep_signal(rate: int) -> list[float]:
-    """One period: the sweep (short fades at its ends) and the silence after it."""
-    import math
-    n, k = int(SWEEP_T * rate), math.log(SWEEP_F1 / SWEEP_F0)
-    fade = int(0.005 * rate)
-    out = [0.0] * int(round(SWEEP_P * rate))
-    for i in range(n):
-        t = i / rate
-        f = min(1.0, i / fade, (n - 1 - i) / fade)
-        out[i] = f * math.sin(2 * math.pi * SWEEP_F0 * SWEEP_T / k * (math.exp(t / SWEEP_T * k) - 1))
-    return out
+from .testsound import SWEEP_P, sweep_signal  # noqa: E402  (one definition of the sweep)
 
 
 def sweep_wav(seconds: float = 90.0, rate: int = 44100, peak_db: float = -12.0) -> bytes:

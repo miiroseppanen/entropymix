@@ -1249,3 +1249,23 @@ def test_guard_scores_wait_while_the_layout_is_dragged(tmp_path):
         assert e.version > v                                         # asks the UI for a new state
         assert e.guard_scores()["scores"] is not first               # rested: recomputed
     asyncio.run(run())
+
+
+def test_testsound_wav_puts_signal_on_the_source_channels():
+    import io, wave, array
+    from entropymix.testsound import wav_bytes, sweep_loop, SWEEP_P
+    w = wave.open(io.BytesIO(wav_bytes([0.5, -0.5, 0.25], channels=[3, 4], nch=4, rate=8000)))
+    assert w.getnchannels() == 4 and w.getnframes() == 3
+    pcm = array.array("h", w.readframes(3))
+    assert list(pcm[:4]) == [0, 0, 16383, 16383] and pcm[4:8].tolist() == [0, 0, -16383, -16383]
+    assert len(sweep_loop(seconds=6, rate=1000)) == 4 * int(round(SWEEP_P * 1000))
+
+
+def test_set_test_with_sound_off_platform(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    e.test_sound.available = False                      # no afplay here: silently nothing
+    e.set_test(0, e.speakers[0]["bus"], "noise")
+    assert e.test and e.test_sound.kind is None
+    assert e.state()["test_sound"]["available"] is False
+    e.set_test(None, None)
