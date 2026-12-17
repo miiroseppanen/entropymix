@@ -590,6 +590,10 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 
 .gh .ghbtn{min-height:30px;padding:0 10px;margin-left:12px;font-size:10px;gap:6px;display:inline-flex;align-items:center;background:var(--key)}
 .gh .ghbtn.on{background:var(--acc);color:#111}
+.gh .ghsw{display:inline-flex;margin-left:12px}
+.gh .ghsw .ghbtn{margin-left:0}
+.gh .ghsw .ghbtn:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.gh .ghsw .ghbtn:last-child{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:1px}
 .gh .ghbtn .ic{width:13px;height:13px}
 .gh select.gsel{margin-left:8px;padding-right:26px;width:auto;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px;background-repeat:no-repeat}
 .knobs .kbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;align-self:stretch;min-height:64px;padding:6px 2px;font-size:10px;white-space:nowrap}
@@ -2181,7 +2185,7 @@ function buildSourcePanel(){
     <div class="phead"><span class="pchip" id="pnum"></span><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
       <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div>
     <div class="prun" id="prun" hidden><span class="t"></span><button class="ghbtn" id="prunx" title="Stop it" aria-label="Stop the running preset">${ic("x")}Stop</button></div></div>
-    <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button><select id="psync" class="ghbtn gsel" aria-label="Sync: beats per lap at the tapped tempo" title="Beats per lap at the tapped tempo. Free = the Rate knob">${SYNCS.map(([v,l])=>`<option value="${v}">${v?`Sync ${l}`:"Sync free"}</option>`).join("")}</select></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
+    <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
     <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
     ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
@@ -2215,7 +2219,11 @@ function buildSourcePanel(){
     ev.innerHTML=`${ic("orbit")}<span>Everywhere</span>`; box.querySelector("#k-space").appendChild(ev); }
   box.querySelector("#pcue").onclick=()=>queue(sel,"cue",!S.sources[sel].cue);
   if(isFx) box.querySelector("#pcue").style.display="none";
-  box.querySelector("#psync").onchange=e=>queue(sel,"sync",+e.target.value);
+  // Free ↔ Sync without a jump in speed: the nearest beats-per-lap for the current rate, and back
+  box.querySelectorAll("#psync button").forEach(b=>b.onclick=()=>{ const s=S.sources[sel]; if(!s) return; const bpm=S.bpm||120;
+    if(b.dataset.sync==="1"){ if(s.sync) return; const lap=s.motion_speed>0.0005?1/s.motion_speed:16*60/bpm, beats=lap*bpm/60;
+      const n=SYNC_STEPS.reduce((a,c)=>Math.abs(Math.log(c/beats))<Math.abs(Math.log(a/beats))?c:a); queue(sel,"sync",n); }
+    else if(s.sync){ queue(sel,"motion_speed",+Math.min(RATE_MAX,bpm/60/s.sync).toFixed(5)); queue(sel,"sync",0); } });
   box.querySelector("#pdraw").onclick=()=>{ drawPath=!drawPath; pickEntry=false; render(); draw(); };
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
   { const hb=box.querySelector("#phandle"), src=S.sources[sel]; if(hb){ const st=src.channels.length===2; hb.style.display=st?"":"none";
@@ -2253,9 +2261,9 @@ function renderSourcePanel(){
   { const hb=box.querySelector("#phandle"); if(hb) hb.classList.toggle("on",s.spread_lr!==false); }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>b.classList.toggle("on",b.dataset.m===s.motion));
-  { const sy=box.querySelector("#psync"); if(document.activeElement!==sy) sy.value=String(s.sync||0); }
+  box.querySelectorAll("#psync button").forEach(b=>b.classList.toggle("on",(b.dataset.sync==="1")===!!s.sync));
   box.querySelector("#pdraw").classList.toggle("on",drawPath);
-  { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.querySelector(".kl").textContent=s.sync?"Lap":"Rate"; }
+  { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.querySelector(".kl").textContent=s.sync?`Lap · ${s.sync} beats`:"Rate"; }
   box.querySelector("#pentry").classList.toggle("on",s.entry);
   box.querySelector("#ppick").classList.toggle("on",pickEntry);
   box.querySelector("#pentryamt").textContent=s.entry?`open ${(dbToPos(s.fader)*100).toFixed(0)}%`:"off";
