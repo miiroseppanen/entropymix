@@ -332,9 +332,9 @@ room reverb to hide it. Control → Panning → **Phase guard** limits how far o
   front, so the front leads (precedence).
 
 Total power is kept, except by Max send. A source can opt out with **Guard** in Source → Space
-(e.g. an FX return that should spread). The **Comb** map layer (off by default) colours the
-field for the selected source: green where its two strongest arrivals are far enough apart in
-level to stay clean (< 3 dB notches), shading to red where they cut 10 dB notches or deeper.
+(e.g. an FX return that should spread). The **Comb** map layer (off by default) shades the
+field red for the selected source where its two strongest arrivals are close enough in level
+to cut notches: clear where it stays clean (< 3 dB), full red at 10 dB notches or deeper.
 It uses the sends and the distances to the speakers, plus the measured speaker delays below. In
 Setup the field always shows a phase map of the speaker layout itself in place of the level
 heatmap: the comb depth averaged over a point source placed anywhere on the field (with the

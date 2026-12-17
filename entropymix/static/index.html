@@ -1774,7 +1774,7 @@ const LAYERS=[
   ["bg","Background: grid, stage and listen point",'<path d="M1 5.5h14M1 10.5h14M5.5 1v14M10.5 1v14"/>',"Background"],
   ["motion","Motion: paths, rings and entry arrows",'<circle cx="8" cy="8" r="6" stroke-dasharray="1.6 2.3"/><circle class="f" cx="14" cy="8" r="1.8"/>',"Motion"],
   ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"],
-  ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Green = clean, red = 10 dB notches or deeper",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"],
+  ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Clear = clean, red = notches, strongest at 10 dB or deeper",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"],
   ["meas","Measured: phone arrival measurements (Setup → Speaker test → Measure arrival) – each speaker's delay, level and polarity at that spot, and the selected source's comb depth there",'<rect x="5" y="5" width="6" height="6" rx="1"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/>',"Measured"]];
 const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,meas:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
@@ -1830,7 +1830,7 @@ function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
 // (all playing sources, worst one, when none is selected).
 // Per source (and per L/R point): the two strongest arrivals (send level, 1/r distance loss);
 // if they arrive more than 0.05 ms apart, depth = 20·log10((a1+a2)/(a1−a2)) peak to notch.
-// Same maths as spatial.comb_depth_db. Drawn as soft areas: green clean, red ≥ 10 dB notches.
+// Same maths as spatial.comb_depth_db. Drawn as soft red areas, strongest at ≥ 10 dB notches; clean places stay clear.
 // layout = Setup: no source, the speaker layout itself – the depth averaged over a point source
 // placed anywhere on the field (S.probe, from the engine, with the phase guard applied)
 function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
@@ -1844,7 +1844,7 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
   const oc=drawComb.c||(drawComb.c=document.createElement("canvas")); oc.width=nx; oc.height=ny;
   const oct=oc.getContext("2d"), img=oct.createImageData(nx,ny), px=img.data;
   const rgb=h=>{ const x=(h||"#888888").replace("#",""); return [0,2,4].map(o=>parseInt(x.slice(o,o+2),16)); };
-  const G=rgb(theme["--vu-g"]), Rd=rgb(theme["--vu-r"]), A=isLight()?0.30:0.34;
+  const Rd=rgb(theme["--vu-r"]), A=isLight()?0.36:0.42;
   for(let i=i0;i<i1;i++) for(let j=j0;j<j1;j++){
     // sampled a little off the cell centre, so a row of cells never sits exactly on a line of
     // equal distance (only there do the arrivals coincide; it reads as a stray green bar)
@@ -1858,10 +1858,10 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
       let dep=0; if(a2>0 && Math.abs(t1-t2)>=0.05){ const r=Math.min(0.999,a2/a1); dep=20*Math.log10((1+r)/(1-r)); }
       worst=Math.max(worst,dep); sum+=dep; cnt++; }
     if(layout) worst=sum/Math.max(1,cnt);
-    // green = clean (< 3 dB notches) … red = deep (≥ 10 dB); in between the two blend
+    // clean (< 3 dB notches) stays clear, red grows with the depth up to ≥ 10 dB
     const t=Math.max(0,Math.min(1,(worst-3)/7)), o=((ny-1-(j-j0))*nx+(i-i0))*4;
-    for(let c=0;c<3;c++) px[o+c]=Math.round(G[c]+(Rd[c]-G[c])*t);
-    px[o+3]=Math.round(255*A*(0.55+0.45*t)); }
+    for(let c=0;c<3;c++) px[o+c]=Rd[c];
+    px[o+3]=Math.round(255*A*t); }
   oct.putImageData(img,0,0);
   g.save(); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
   g.drawImage(oc,cx0+i0*p,cy0-j1*p,nx*p,ny*p); g.restore(); }
