@@ -792,6 +792,14 @@ class Engine:
         self.measured.append({"at": {"x": round(x, 3), "y": round(y, 3)}, "t": int(time.time()), "spk": clean})
         self._layout_changed()
 
+    def delete_measurement(self, index: int):
+        """Drops one measured point (a run that went wrong)."""
+        try:
+            del self.measured[int(index)]
+        except (IndexError, TypeError, ValueError):
+            return
+        self._layout_changed()
+
     def clear_measurements(self):
         self.measured = []
         self._layout_changed()

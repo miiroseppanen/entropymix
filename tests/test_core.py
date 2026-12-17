@@ -1290,3 +1290,13 @@ def test_speaker_test_overrides_fader_and_mute(tmp_path):
     assert e.fader_db(s) == -90 and e.muted(s)
     if not e.main_mode:
         assert any(a == "/ch/01/mix/on" and v == (0,) for a, v in sent)
+
+
+def test_delete_one_measurement(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    e.add_measurement({"x": 0.0, "y": 0.0}, {"1": {"ms": 0, "db": 0}})
+    e.add_measurement({"x": 0.5, "y": 0.0}, {"1": {"ms": 1, "db": 0}})
+    e.delete_measurement(0)
+    e.delete_measurement(5)                                   # out of range: ignored
+    assert [m["at"]["x"] for m in e.measured] == [0.5]
