@@ -3022,15 +3022,25 @@ function irResponse(y,bi,sr){
   const mid=out.filter((_,k)=>frHz(k)>=200&&frHz(k)<=5000), m=mid.reduce((a,b)=>a+b,0)/mid.length;
   return out.map(v=>+(v-m).toFixed(1)); }
 function sweepPeak(rec,inv,P){
-  const y=convolve(rec.buf,inv), n=inv.length; let best=0,bi=n-1,pw=0,c=0;
-  for(let i=n-1;i<rec.buf.length;i++){ const a=Math.abs(y[i]); pw+=y[i]*y[i]; c++; if(a>best){ best=a; bi=i; } }
-  const a=y[bi-1]||0, b=y[bi], e=y[bi+1]||0, den=a-2*b+e, off=den?Math.max(-0.5,Math.min(0.5,0.5*(a-e)/den)):0;
+  const y=convolve(rec.buf,inv), n=inv.length, sr=P/SWEEP.P;
+  // timing from the part above ~1 kHz: the full-band result rings at ±3.7 ms around every peak
+  // (about a third of its height), which would pass for an earlier arrival
+  const w=Math.round(0.0005*sr), hf=new Float64Array(y.length); let acc=0;
+  for(let i=0;i<y.length;i++){ acc+=y[i]-(i>=2*w+1?y[i-2*w-1]:0); const c=i-w; if(c>=0) hf[c]=y[c]-acc/(2*w+1); }
+  let best=0,bi=n-1,pw=0,c=0;
+  for(let i=n-1;i<rec.buf.length-w;i++){ const a=Math.abs(hf[i]); pw+=hf[i]*hf[i]; c++; if(a>best){ best=a; bi=i; } }
+  // the direct sound is the first strong peak, not always the strongest: off-axis or far away a
+  // wall's reflection can be louder. Look up to 30 ms back for a peak of its own (the biggest
+  // within ±0.5 ms) at least 20 % of the top.
+  const top=best, isPeak=i=>{ const v=Math.abs(hf[i]); for(let j=i-w;j<=i+w;j++) if(Math.abs(hf[j])>v) return false; return true; };
+  for(let i=Math.max(n+w,bi-Math.round(0.03*sr));i<bi-w;i++){ if(Math.abs(hf[i])>=0.2*top&&isPeak(i)){ bi=i; best=Math.abs(hf[i]); break; } }
+  const a=hf[bi-1]||0, b=hf[bi], e=hf[bi+1]||0, den=a-2*b+e, off=den?Math.max(-0.5,Math.min(0.5,0.5*(a-e)/den)):0;
   // the sweep repeats every P samples: its other repeats in this recording must sit exactly P away.
   // If they don't (or are gone), the phone dropped or slipped samples and this arrival can't be trusted.
-  const sr=P/SWEEP.P, w=Math.round(0.004*sr); let jit=0;
-  for(const k of [-1,1]){ const c0=Math.round(bi+k*P); if(c0-w<n-1||c0+w>=rec.buf.length) continue;
-    let bb=0,bj=c0; for(let i=c0-w;i<=c0+w;i++){ const v=Math.abs(y[i]); if(v>bb){ bb=v; bj=i; } }
-    jit=Math.max(jit,bb>0.3*best?Math.abs(bj-c0)/sr*1000:5); }
+  const ww=Math.round(0.004*sr); let jit=0;
+  for(const k of [-1,1]){ const c0=Math.round(bi+k*P); if(c0-ww<n-1||c0+ww>=rec.buf.length-w) continue;
+    let bj=-1; for(let i=c0-ww;i<=c0+ww;i++) if(Math.abs(hf[i])>=0.5*best&&isPeak(i)){ bj=i; break; }
+    jit=Math.max(jit,bj>=0?Math.abs(bj-c0)/sr*1000:5); }
   return {at:rec.start+bi-(n-1)+off, amp:best, pol:b<0?-1:1, jit, fr:irResponse(y,bi,sr), snr:20*Math.log10(best/Math.sqrt(pw/Math.max(1,c)+1e-24))}; }
 async function measureArrival(){
   const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
