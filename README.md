@@ -307,6 +307,27 @@ moving reverb on FX 1.
   inputs, layouts and outputs, space, panning algorithm, speaker test, controller learn,
   setup file, theme.
 
+### Compact view (a side column next to Mixxx)
+For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the
+narrow column at the side. A browser window up to 560 px wide on a laptop/desktop opens in
+the compact view by itself; the ▯ button in the header switches to it in any window, and
+the ⤢ button in the compact view goes back (the choice is remembered per browser).
+`http://localhost:8080/?compact` opens it directly.
+
+- **Field in miniature**: speakers light up with their output, each sound is a numbered dot
+  (stereo: an L–R line, blur as a halo). The selected sound shows its motion path and its
+  entry point (◇). Tap a sound to pick it, drag it to move it.
+- **Channels**: one row per source with its meter and what it is doing. Tap to pick.
+- **Bring in** (Entry autopan, rides the fader): From stage, From behind, From left,
+  From right, Grow in place (blooms out where it stands), Just fade (autopan off).
+- **Move** (slow, synced to Tap): Still, Drift (64 beats), Orbit (32), Sway (16),
+  Spin (16, stereo only), Figure 8 (32, a path). **Beats per lap** changes the pace.
+- **FX**: the send to an FX return (picker when there are several). **Width**: L–R width
+  for a stereo source, blur for a mono one.
+
+The presets only set the source's ordinary settings (Entry, Motion, Sync, Path), so the
+full view shows them and scenes store them.
+
 ## FX returns as sources (moving reverb and delay)
 **Setup → Inputs → Add FX return** puts one of the XR18's four effects on the field as
 a source of its own: place the reverb behind the audience, let a delay orbit, send it
