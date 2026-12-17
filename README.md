@@ -307,6 +307,17 @@ moving reverb on FX 1.
   inputs, layouts and outputs, space, panning algorithm, speaker test, controller learn,
   setup file, theme.
 
+### Heatmap and map layers
+The field shows how loud it is where, all sources summed, as a grid of glyphs like a VU meter
+in 2D: · quiet, ╱, + (yellow) and ● (red, loud). Each speaker's output (the mixer's meters;
+without them an estimate from faders and sends) falls off with distance (inverse square) and
+behind its beam. 0 dB is 2 m in front of a speaker playing −18 dBFS; the glyphs start at −24,
+−15, −9 and −3 dB. The sub is left out.
+
+The small symbols in the field's bottom-right corner show or hide the layers: heatmap,
+sources, background (grid, stage, listen point), motion (paths, rings, entry arrows) and
+routing (the selected source's sends). The choice is kept per device.
+
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the
 narrow column at the side. A browser window up to 560 px wide on a laptop/desktop opens in
