@@ -321,12 +321,21 @@ routing (the selected source's sends). The choice is kept per device.
 When one source plays from two speakers at similar levels, the copies reach a listener at
 different times and comb-filter (deep notches, a hollow or phasey sound). Outdoors there is no
 room reverb to hide it. Control → Panning → **Phase guard** limits how far one source spreads
-(all off by default):
+(all off by default).
+
+The quick way: tap **Off / Light / Medium / Strong / Solo**. Each shows the share of the
+audience area (inside the ring) that stays clean – comb notches under 6 dB – for a source anywhere on
+the field, Blur 0 and 0.5, with your speakers. Pick the lightest one that is clean enough.
+Light/Medium/Strong raise Focus (×2/×3/×4) with Speakers 2 and lower the Everywhere rear
+(3/6/9 dB); Solo plays each source from one speaker only (always clean, but moves jump from
+speaker to speaker). The knobs fine-tune it:
 
 - **Focus** ×1–4: level differences between speakers are multiplied (×2: a speaker 5 dB down
   goes 10 dB down). Smooth, so moves still glide. The main control; start at ×2.
 - **Speakers**: a source plays only from its N loudest speakers (1 = never two at once).
-- **Gap**: speakers after the main pair stay at least this many dB below the loudest.
+- **Gap**: speakers after the main pair stay at least this many dB below the loudest On its
+  own a moderate Gap can make things worse: it moves the equal-level zone next to the quieter
+  speakers. Watch the clean %.
 - **Max send**: caps one speaker's send from one source (lowers the level if it would go over).
 - **Ev rear**: Everywhere sources play the rear speakers (y < 0) this many dB lower than the
   front, so the front leads (precedence).

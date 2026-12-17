@@ -1125,7 +1125,22 @@ def test_probe_gains_for_setup_phase_map(tmp_path):
     from entropymix.engine import Engine
     e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
     pr = e.state()["probe"]
-    assert len(pr["pts"]) == len(pr["gains"]) == 29
+    assert len(pr["pts"]) == len(pr["gains"]) == 58
     assert all(len(g) == len(e.speakers) for g in pr["gains"])
     e.set_pan("guard_speakers", 1)
     assert all(sum(1 for v in g if v > 0) == 1 for g in e.probe_gains()["gains"])
+
+
+def test_guard_presets_and_scores(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    g = e.guard_scores()
+    assert g["preset"] == "off"
+    sc = g["scores"]
+    assert sc["off"] < sc["light"] < sc["medium"] < sc["strong"] < sc["solo"] == 1.0   # stronger = cleaner
+    assert sc["now"] == sc["off"]
+    e.set_guard_preset("medium")
+    assert e.guard_scores()["preset"] == "medium" and e.pan["guard_focus"] == 3.0
+    e.set_pan("guard_gap", 12)
+    g = e.guard_scores()
+    assert g["preset"] is None and 0 <= g["scores"]["now"] <= 1

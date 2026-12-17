@@ -200,6 +200,8 @@ class WebUI:
             e.configure_mixer()
         elif t == "pan":
             e.set_pan(m["param"], m["value"])
+        elif t == "guard_preset":
+            e.set_guard_preset(str(m.get("name", "")))
         elif t == "test":
             e.set_test(m.get("source"), m.get("bus"))
         elif t == "output_trim":

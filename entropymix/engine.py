@@ -904,18 +904,76 @@ class Engine:
             return
         self._layout_changed()
 
+    # one-tap phase guard settings, lightest first (Max send is left as it is)
+    GUARD_PRESETS = {
+        # worked out on the clean-share score: a moderate Gap alone can make things worse (it
+        # moves the equal-level zone next to the quieter speakers), Focus with Speakers 2 does
+        # not; Solo is always clean but a moving source jumps from speaker to speaker
+        "off": {"guard_focus": 1.0, "guard_speakers": 0, "guard_gap": 0.0, "guard_ev_rear": 0.0},
+        "light": {"guard_focus": 2.0, "guard_speakers": 2, "guard_gap": 0.0, "guard_ev_rear": 3.0},
+        "medium": {"guard_focus": 3.0, "guard_speakers": 2, "guard_gap": 0.0, "guard_ev_rear": 6.0},
+        "strong": {"guard_focus": 4.0, "guard_speakers": 2, "guard_gap": 0.0, "guard_ev_rear": 9.0},
+        "solo": {"guard_focus": 1.0, "guard_speakers": 1, "guard_gap": 0.0, "guard_ev_rear": 9.0},
+    }
+    CLEAN_DB = 6.0       # "clean" = notches shallower than this
+
+    def set_guard_preset(self, name: str):
+        p = self.GUARD_PRESETS.get(name)
+        if p:
+            self.pan.update(p)
+            self._layout_changed()
+
+    def guard_preset(self) -> str | None:
+        """The preset the current settings match, if any."""
+        for name, p in self.GUARD_PRESETS.items():
+            if all(abs(float(self.pan.get(k, 0)) - v) < 1e-6 for k, v in p.items()):
+                return name
+        return None
+
+    def _clean_share(self) -> float:
+        """Share (0..1) of listener places inside the ring × source places where a point source
+        stays clean (comb notches < CLEAN_DB) with the current settings."""
+        pts = [(sp["x"], sp["y"]) for sp in self.speakers]
+        if len(pts) < 2:
+            return 1.0
+        probe = self.probe_gains()["gains"]
+        ears = [(x / 5, y / 5) for x in range(-5, 6) for y in range(-5, 6) if x * x + y * y <= 25]
+        clean = sum(spatial.comb_depth_db(x, y, pts, g, self.size_m) < self.CLEAN_DB
+                    for x, y in ears for g in probe)
+        return clean / (len(ears) * len(probe))
+
+    def guard_scores(self) -> dict:
+        """Clean share for every preset and for the current settings ("now"). Cached until the
+        speakers, panning or field size change."""
+        key = json.dumps([[(sp["x"], sp["y"]) for sp in self.speakers], self.pan, self.size_m,
+                          self.point_focus_db], sort_keys=True)
+        if getattr(self, "_scores_key", None) != key:
+            saved = dict(self.pan)
+            scores = {}
+            try:
+                for name, p in self.GUARD_PRESETS.items():
+                    self.pan.update(p)
+                    scores[name] = round(self._clean_share(), 3)
+            finally:
+                self.pan.clear(); self.pan.update(saved)
+            scores["now"] = round(self._clean_share(), 3)
+            self._scores_key, self._scores = key, scores
+        return {"scores": self._scores, "preset": self.guard_preset()}
+
     def probe_gains(self) -> dict:
-        """Speaker levels for a mono point source (Spread 0, phase guard on) at a grid of
+        """Speaker levels for a mono source (Blur 0 and 0.5, phase guard on) at a grid of
         places over the field. Setup's phase map averages the comb depth over these, so it
         shows how clean the speaker layout is for a source anywhere, not just the current mix."""
         pts = [(x / 3, y / 3) for x in range(-3, 4) for y in range(-3, 4) if x * x + y * y <= 9]
         probe = Source(id=-1, name="probe", channels=[0])
         out = []
-        for x, y in pts:
-            probe.x, probe.y = x, y
-            probe.tick(0)
-            out.append([round(g, 3) for g in self.source_gains(probe)[0]])
-        return {"pts": [[round(x, 3), round(y, 3)] for x, y in pts], "gains": out}
+        for spread in (0.0, 0.5):                    # a point and a half-blurred source
+            probe.spread = spread
+            for x, y in pts:
+                probe.x, probe.y = x, y
+                probe.tick(0)
+                out.append([round(g, 3) for g in self.source_gains(probe)[0]])
+        return {"pts": [[round(x, 3), round(y, 3)] for x, y in pts] * 2, "gains": out}
 
     def source_gains(self, s: Source) -> list[list[float]]:
         pts = [(sp["x"], sp["y"]) for sp in self.speakers]
@@ -1660,7 +1718,7 @@ class Engine:
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
                 "max_channels": self.max_channels, "test": self.test, "listen": self.listen, "measured": self.measured,
-                "probe": self.probe_gains(),
+                "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
