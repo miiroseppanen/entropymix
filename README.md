@@ -391,6 +391,15 @@ preset that gets close to the cleanest field for this layout (Solo only when not
 far), with a *Use* button – and says first when a speaker's own delay has to go, since no
 guard cancels that.
 
+**Comb walk** measures how bad the comb is over the whole listening area instead of at a few
+points. The first speaker plays the noise alone for 8 s, then every speaker at once for 20 s,
+while you walk slowly around with the phone. Every second the phone takes a fine spectrum and
+measures its ripple (the dip-to-peak inside each half octave, 400 Hz–5 kHz); the comb is what
+all speakers together add on top of the single one (the room's own ripple). The result: the
+typical extra ripple, the worst, and the share of the walk with strong comb (over +4 dB, about
+a second speaker within 6 dB). It is the worst case – one sound from every speaker – so walk
+again after taking a speaker's delay off or changing the layout, and compare.
+
 **Second mic.** Another device can listen along – say the laptop next to the desk, at
 `http://localhost:8080` (the mic needs localhost or https). In Speaker test tap *This device
 listens too* on it and tap where it stands on the small map. Every arrival run started on the
