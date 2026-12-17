@@ -174,3 +174,67 @@ PRESETS = {
     "five": [(n, b, round(math.sin(math.radians(a)), 3), round(math.cos(math.radians(a)), 3))
               for n, b, a in (("L", 1, -40), ("C", 2, 0), ("R", 3, 40), ("RR", 4, 140), ("RL", 5, -140))],
 }
+
+
+# --- Phase guard --------------------------------------------------------------
+# The same signal from two speakers at similar levels arrives at different times and
+# comb-filters (notches). The guard keeps a source on few speakers and keeps the extra
+# speakers well below the main pair, so their copies are too weak to cut deep notches:
+# 6 dB below ≈ 9.5 dB combs, 10 dB ≈ 5.7 dB, 15 dB ≈ 3.1 dB, 20 dB ≈ 1.7 dB.
+
+def phase_guard(g: Sequence[float], max_speakers: int = 0, min_gap_db: float = 0.0,
+                max_send_db: float | None = None, focus: float = 1.0) -> list[float]:
+    """Limits how far one source spreads.
+    focus: multiplies the level differences between speakers (in dB): 2 = a speaker 5 dB
+           down goes 10 dB down. Smooth, so panning still glides; two equal speakers stay
+           equal (a phantom image right between them is kept, its zone just gets narrower).
+    max_speakers: keep only the N loudest speakers (0 = no limit).
+    min_gap_db: speakers after the two loudest stay at least this far below the loudest.
+                The top pair is left alone, so a phantom image between two speakers works.
+    Both keep the total power. max_send_db then caps each speaker's level (lowers the
+    total if a speaker would go over it)."""
+    out = [max(0.0, float(v)) for v in g]
+    n = len(out)
+    if n == 0:
+        return out
+    power = sum(v * v for v in out)
+    if focus > 1.0:
+        out = [v ** focus for v in out]
+    order = sorted(range(n), key=lambda k: -out[k])
+    if 0 < max_speakers < n:
+        for k in order[max_speakers:]:
+            out[k] = 0.0
+    if min_gap_db > 0 and n > 2:
+        lim = out[order[0]] * 10 ** (-min_gap_db / 20)
+        for k in order[2:]:
+            out[k] = min(out[k], lim)
+    now = sum(v * v for v in out)
+    if now > 1e-12 and power > 0:
+        f = math.sqrt(power / now)
+        out = [v * f for v in out]
+    if max_send_db is not None:
+        cap = 10 ** (max_send_db / 20)
+        out = [min(v, cap) for v in out]
+    return out
+
+
+def comb_depth_db(x: float, y: float, speakers: Sequence[tuple[float, float]],
+                  g: Sequence[float], size_m: float = 24.0, floor_ms: float = 0.05) -> float:
+    """Worst comb-filter depth (dB, peak to notch) a listener at (x, y) hears for one
+    source with speaker levels g: the two strongest arrivals, with 1/r distance loss.
+    Arrivals closer than floor_ms are counted as one (no audible comb). 0 = clean."""
+    m_per_unit = size_m / 2
+    arr = []
+    for (sx, sy), v in zip(speakers, g):
+        if v <= 0:
+            continue
+        d = max(0.5, math.hypot(x - sx, y - sy) * m_per_unit)
+        arr.append((v / d, d / 343.0 * 1000))
+    if len(arr) < 2:
+        return 0.0
+    arr.sort(key=lambda a: -a[0])
+    (a1, t1), (a2, t2) = arr[0], arr[1]
+    if abs(t1 - t2) < floor_ms:
+        return 0.0
+    r = min(0.999, a2 / a1)
+    return 20 * math.log10((1 + r) / (1 - r))

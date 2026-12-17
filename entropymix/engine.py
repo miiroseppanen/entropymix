@@ -91,7 +91,13 @@ class Engine:
         pc = cfg.get("panning", {})
         self.pan = {"algo": pc.get("algo", "dbap"), "rolloff": float(pc.get("rolloff_db", 6.0)),
                     "blur": float(pc.get("blur", 0.2)),
-                    "ev_stereo": pc.get("ev_stereo", "side")}
+                    "ev_stereo": pc.get("ev_stereo", "side"),
+                    # phase guard (0 = off): how far one source may spread, see spatial.phase_guard
+                    "guard_focus": float(pc.get("guard_focus", 1.0)),
+                    "guard_speakers": int(pc.get("guard_speakers", 0)),
+                    "guard_gap": float(pc.get("guard_gap_db", 0.0)),
+                    "guard_max_send": float(pc.get("guard_max_send_db", 0.0)),
+                    "guard_ev_rear": float(pc.get("guard_ev_rear_db", 0.0))}
         self.booth_bus: int | None = None
         self.booth_db: float = -6.0
         self.booth_hpf: float = 0.0
@@ -101,6 +107,8 @@ class Engine:
         self.layout_path = scenes_path.parent / "layout.json"
         self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
         self.listen = {"x": 0.0, "y": -0.35}   # yleisön keskimääräinen kuuntelupiste
+        # phone arrival measurements: [{"at": {x, y}, "t": unix time, "spk": {bus: {ms, db, pol}}}]
+        self.measured: list[dict] = []
         fc = cfg.get("field", {})
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
@@ -443,6 +451,7 @@ class Engine:
             if "mixer_ip" in data:                      # mikserivalinta Setupista ohittaa config.toml:n
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
+            self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             self.size_m = float(data.get("size_m", self.size_m))
@@ -492,6 +501,7 @@ class Engine:
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
              "listen": self.listen, "size_m": self.size_m, "stage": self.stage,
+             "measured": self.measured,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     # ------------------------------------------------------------- setup file
@@ -733,6 +743,31 @@ class Engine:
                           "y": round(spatial.clamp(float(old["y"] if y is None else y), -1.2, 1.2), 3)}
         self._layout_changed()
 
+    MAX_MEASURED = 12
+
+    def add_measurement(self, at: dict, spk: dict):
+        """One phone arrival measurement at a place on the field: per speaker bus the arrival
+        (ms after the earliest), level (dB against the loudest) and polarity (+1 / -1).
+        A new one at (nearly) the same place replaces the old one."""
+        try:
+            x, y = spatial.clamp(float(at["x"]), -1.5, 1.5), spatial.clamp(float(at["y"]), -1.5, 1.5)
+            clean = {str(int(b)): {"ms": round(min(200.0, max(-200.0, float(v["ms"]))), 2),
+                                   "db": round(min(20.0, max(-80.0, float(v["db"]))), 1),
+                                   "pol": -1 if float(v.get("pol", 1)) < 0 else 1}
+                     for b, v in spk.items()}
+        except (KeyError, TypeError, ValueError):
+            return
+        if not clean:
+            return
+        self.measured = [m for m in self.measured
+                         if math.hypot(m["at"]["x"] - x, m["at"]["y"] - y) > 0.05][-(self.MAX_MEASURED - 1):]
+        self.measured.append({"at": {"x": round(x, 3), "y": round(y, 3)}, "t": int(time.time()), "spk": clean})
+        self._layout_changed()
+
+    def clear_measurements(self):
+        self.measured = []
+        self._layout_changed()
+
     def set_listen(self, x: float, y: float):
         self.listen = {"x": round(spatial.clamp(float(x), -1.2, 1.2), 3),
                        "y": round(spatial.clamp(float(y), -1.2, 1.2), 3)}
@@ -855,6 +890,16 @@ class Engine:
             self.pan["blur"] = min(1.0, max(0.01, float(value)))
         elif param == "ev_stereo" and value in spatial.EV_MODES:
             self.pan["ev_stereo"] = value
+        elif param == "guard_focus":          # 1 = off .. 4 = level differences ×4
+            self.pan["guard_focus"] = min(4.0, max(1.0, float(value)))
+        elif param == "guard_speakers":
+            self.pan["guard_speakers"] = int(min(16, max(0, int(value))))
+        elif param == "guard_gap":
+            self.pan["guard_gap"] = min(30.0, max(0.0, float(value)))
+        elif param == "guard_max_send":       # 0 = no cap, otherwise -30..0 dB
+            self.pan["guard_max_send"] = min(0.0, max(-30.0, float(value)))
+        elif param == "guard_ev_rear":        # Everywhere: rear speakers this many dB down
+            self.pan["guard_ev_rear"] = min(20.0, max(0.0, float(value)))
         else:
             return
         self._layout_changed()
@@ -866,6 +911,12 @@ class Engine:
         roll = self.pan["rolloff"] + self.point_focus_db * (1.0 - min(1.0, max(0.0, s.eff_spread)))
         placed = [spatial.gains(x, y, pts, self.pan["algo"], roll,
                                 self.pan["blur"], s.eff_spread) for x, y in s.points()]
+        if s.guard:
+            ms = self.pan.get("guard_max_send", 0.0)
+            placed = [spatial.phase_guard(g, self.pan.get("guard_speakers", 0),
+                                          self.pan.get("guard_gap", 0.0), ms if ms < 0 else None,
+                                          self.pan.get("guard_focus", 1.0))
+                      for g in placed]
         e = s.ev
         if e <= 0 or not pts:
             return placed
@@ -876,6 +927,17 @@ class Engine:
         for row, srow in zip(every, sub):
             for k, g in zip(use, srow):
                 row[k] = g
+        rear = self.pan.get("guard_ev_rear", 0.0) if s.guard else 0.0
+        if rear > 0:
+            # precedence: the front leads, the rear only fills in, so the two never
+            # arrive at the same level (less combing between front and rear)
+            k = 10 ** (-rear / 20)
+            for row in every:
+                p0 = sum(v * v for v in row)
+                row[:] = [v * (k if pts[i][1] < 0 else 1.0) for i, v in enumerate(row)]
+                p1 = sum(v * v for v in row)
+                if p1 > 1e-12:
+                    row[:] = [v * math.sqrt(p0 / p1) for v in row]
         # tasatehoinen sekoitus paikallaan soivan ja koko alueen välillä
         return [[math.sqrt((1 - e) * a * a + e * b * b) for a, b in zip(gp, ge)]
                 for gp, ge in zip(placed, every)]
@@ -1049,7 +1111,7 @@ class Engine:
         if param in STRIP_PARAMS:
             self._send_strip(s, param)
         if param in ("x", "y", "width", "rotation", "spread", "fader", "mute", "xf",
-                     "entry", "entry_x", "entry_y", "bloom", "everywhere", "spread_lr"):
+                     "entry", "entry_x", "entry_y", "bloom", "everywhere", "spread_lr", "guard"):
             self._kick(s)
         if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size", "spread_lr",
                      "fader", "entry", "entry_x", "entry_y", "bloom"):
@@ -1584,7 +1646,7 @@ class Engine:
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
-                "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
+                "max_channels": self.max_channels, "test": self.test, "listen": self.listen, "measured": self.measured,
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,

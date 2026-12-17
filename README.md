@@ -317,6 +317,38 @@ The small symbols in the field's bottom-right corner show or hide the layers: he
 sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows) and
 routing (the selected source's sends). The choice is kept per device.
 
+### Phase guard and the Comb risk layer
+When one source plays from two speakers at similar levels, the copies reach a listener at
+different times and comb-filter (deep notches, a hollow or phasey sound). Outdoors there is no
+room reverb to hide it. Control → Panning → **Phase guard** limits how far one source spreads
+(all off by default):
+
+- **Focus** ×1–4: level differences between speakers are multiplied (×2: a speaker 5 dB down
+  goes 10 dB down). Smooth, so moves still glide. The main control; start at ×2.
+- **Speakers**: a source plays only from its N loudest speakers (1 = never two at once).
+- **Gap**: speakers after the main pair stay at least this many dB below the loudest.
+- **Max send**: caps one speaker's send from one source (lowers the level if it would go over).
+- **Ev rear**: Everywhere sources play the rear speakers (y < 0) this many dB lower than the
+  front, so the front leads (precedence).
+
+Total power is kept, except by Max send. A source can opt out with **Guard** in Source → Space
+(e.g. an FX return that should spread). The **Comb** map layer (off by default) colours the
+field for the selected source: green where its two strongest arrivals are far enough apart in
+level to stay clean (< 3 dB notches), shading to red where they cut 10 dB notches or deeper.
+It uses the sends and the distances to the speakers, plus the measured speaker delays below.
+Rule of thumb: 10 dB apart ≈ 6 dB notches, 15 dB ≈ 3 dB, 20 dB ≈ 2 dB.
+
+**Measure arrival** (Setup → Speaker test) measures it for real. Load the sweep
+(`/sweep.wav`, a log sweep repeating every 1.5 s) on the test source's deck instead of the pink
+noise and loop it, stand where you want to know, drag Listen there and tap Measure arrival. The
+phone plays each speaker in turn and finds the sweep in the recording, so it gets every speaker's
+arrival time (ms after the earliest), level and polarity at that spot; the first speaker is
+measured again at the end to cancel clock drift. Each run is kept as a point on the field
+(**Measured** layer, up to 12): ticks towards the speakers with their delay (red = inverted
+polarity) and the selected source's comb depth there. A delay well above the map's distance
+time means latency in that speaker (DSP) or a wrong position; the Comb layer takes it into
+account.
+
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the
 narrow column at the side. A browser window up to 560 px wide on a laptop/desktop opens in
