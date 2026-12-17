@@ -757,10 +757,29 @@ class Engine:
         for s in {id(x): x for x in (was_src, src) if x}.values():
             if (was_src is not src) or (old is None) != (self.test is None):
                 self._send_strip(s, "fader"); self._send_strip(s, "mute")
+        self._test_timer()
         if self.test != old or self.test_sound.kind != old_sound:
             log.info("Speaker test: %s", self.test or "off")
             self._kick(*self.sources)
             self._notify(None, "test", self.test, "ui")
+
+    TEST_MAX_S = 300.0    # a test left on stops by itself (every new test step restarts the clock)
+
+    def _test_timer(self):
+        h = getattr(self, "_test_stop", None)
+        if h:
+            h.cancel()
+        self._test_stop = None
+        if self.test:
+            try:
+                self._test_stop = asyncio.get_running_loop().call_later(self.TEST_MAX_S, self._test_timeout)
+            except RuntimeError:
+                pass
+
+    def _test_timeout(self):
+        if self.test:
+            log.warning("Speaker test left on for %.0f s: stopped", self.TEST_MAX_S)
+            self.set_test(None, None)
 
     def set_output_trim(self, bus: int, db: float):
         db = round(min(6.0, max(-24.0, float(db))), 1)
