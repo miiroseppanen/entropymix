@@ -914,3 +914,27 @@ def test_pin_set_from_ui_is_saved_and_checked(tmp_path):
     assert not w._authorized(R())
     w.handle({"type": "pin", "value": ""})
     assert not e.pin_on and w._authorized(R()) and e.state()["pin_on"] is False
+
+
+def test_transition_in_and_out():
+    s = Source(id=0, name="A", channels=[1, 2], x=0.5, y=0.0, width=0.6)
+    s.tick(0)
+    assert s.start_transition("in", "behind", beats=16)
+    assert s.tr_gain == 0.0 and abs(s.eff_y + 1.0) < 1e-6 and s.eff_width == 0.0   # silent, at the back
+    for _ in range(8):
+        s.advance_transition(1.0)
+    s.tick(0)
+    assert 0.0 < s.tr_gain < 1.0 and s.tr is not None                            # halfway
+    for _ in range(8):
+        s.advance_transition(1.0)
+    s.tick(0)
+    assert s.tr is None and s.tr_gain == 1.0 and abs(s.eff_x - 0.5) < 1e-6      # home, plain again
+    assert s.start_transition("out", "spiral", beats=4)
+    for _ in range(4):
+        s.advance_transition(1.0)
+    s.tick(0)
+    assert s.tr is not None and s.tr_gain == 0.0                                # stays out
+    assert abs(math.hypot(s.eff_x, s.eff_y) - 1.0) < 1e-6                       # at the edge
+    s.stop_transition()
+    assert s.tr is None and s.tr_gain == 1.0
+    assert not s.start_transition("sideways")

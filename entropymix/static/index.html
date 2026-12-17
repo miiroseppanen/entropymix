@@ -837,23 +837,46 @@ header .master #tap .tl{display:inline}
 }
 @media (prefers-reduced-motion:no-preference){ #wiz .wbox{animation:wizin .2s cubic-bezier(.2,.8,.2,1)} @keyframes wizin{from{opacity:0;transform:translateY(8px)}} }
 /* ---------- compact view: a narrow side column next to Mixxx (about 1/5 of the screen) ----------
-   Field in miniature, per-channel animation presets, FX and width. body.cmp hides the full UI. */
+   Map, layers, decks and presets each have a size (− / +; smallest = hidden), kept per browser. */
 #cmp{display:none}
 body.cmp>header,body.cmp>main,body.cmp>#tabbar,body.cmp>#xfpop{display:none!important}
-body.cmp #cmp{display:flex;flex-direction:column;gap:8px;padding:8px 8px 12px;min-height:100vh;min-height:100dvh}
-#cmp .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 0}
+body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;min-height:100vh;min-height:100dvh}
+#cmp .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
 #cmp .ch h1{font:600 14px/1 var(--display);margin:0;letter-spacing:-.005em;flex:1;display:flex;align-items:center;gap:7px;min-width:0}
 #cmp .ch h1 .dot{flex:0 0 7px;width:7px;height:7px}
 #cmp .ch h1 .dot.on{background:var(--vu-g)}
 #cmp .ch button{min-height:32px;padding:0 10px}
 #cmp .ch #cTap b{font-weight:600}
 #cmp .ch #cDry.on{background:var(--acc);color:#111;box-shadow:none}
-#cmp .cfield{position:relative;border-radius:12px;background:var(--panel);aspect-ratio:1;width:100%;max-height:38vh;margin:0 auto;touch-action:none}
+#cmp .csec{border-radius:10px;background:var(--panel)}
+#cmp .csh{display:flex;align-items:center;gap:6px;padding:2px 2px 0 10px;min-height:26px}
+#cmp .csh b{font:600 12px/1 var(--display);flex:1}
+#cmp .csh .cst{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmp .csh .csz{display:flex;gap:2px}
+#cmp .csh .csz button{width:24px;height:22px;padding:0;border-radius:5px;font-size:14px;line-height:1;background:none;box-shadow:none;color:var(--dim)}
+#cmp .csh .csz button:hover{color:var(--ink);background:var(--key)}
+#cmp .csh .csz button:disabled{opacity:.25}
+#cmp .csec.z0 .csb{display:none}
+#cmp .csb{padding:0 6px 8px}
+/* map */
+#cmp .cfield{position:relative;width:100%;aspect-ratio:1;touch-action:none}
+#cmp [data-sec=map].z1 .cfield{aspect-ratio:5/3}
+#cmp [data-sec=map].z3 .cfield{aspect-ratio:4/5}
 #cmp .cfield canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
-#cmp .cfield .lbl{position:absolute;top:8px;left:10px;pointer-events:none}
+/* layers */
+#cmp .clay{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+#cmp [data-sec=layers].z2 .clay{grid-template-columns:repeat(2,1fr)}
+#cmp .clay button{display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 8px;background:none;box-shadow:none;color:var(--faint);gap:8px;font-size:11px}
+#cmp .clay button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;flex:none}
+#cmp .clay button svg .f{fill:currentColor;stroke:none}
+#cmp .clay button span{display:none}
+#cmp [data-sec=layers].z2 .clay button{justify-content:flex-start}
+#cmp [data-sec=layers].z2 .clay button span{display:inline}
+#cmp .clay button[aria-pressed=true]{color:var(--ink);background:var(--key)}
+/* decks */
 #cmp .clist{display:flex;flex-direction:column;gap:2px}
-#cmp .crow{display:grid;grid-template-columns:10px 1fr auto;grid-template-rows:auto 3px;column-gap:8px;row-gap:5px;align-items:center;
-  width:100%;padding:7px 10px 6px;border-radius:8px;background:var(--panel);box-shadow:none;text-align:left;font:500 12px/1.1 var(--mono)}
+#cmp .crow{position:relative;display:grid;grid-template-columns:10px 1fr auto;grid-template-rows:auto 3px;column-gap:8px;row-gap:5px;align-items:center;
+  width:100%;padding:7px 8px 6px;border-radius:7px;background:var(--key);box-shadow:none;text-align:left;font:500 12px/1.1 var(--mono);overflow:hidden}
 #cmp .crow .sw{grid-row:1/3;width:10px;height:10px;border-radius:3px;background:var(--c);align-self:start;margin-top:1px}
 #cmp .crow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cmp .crow .nm i{font-style:normal;color:var(--dim);margin-right:6px}
@@ -862,34 +885,56 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:8px;padding:8px 8px 12px;mi
 #cmp .crow .m i{display:block;height:100%;width:100%;background:var(--c);transform-origin:left;transform:scaleX(0)}
 #cmp .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
 #cmp .crow.off .nm,#cmp .crow.off .sw{opacity:.45}
-#cmp .cpanel{display:flex;flex-direction:column;gap:12px;padding:12px 10px 12px;border-radius:12px;background:var(--panel)}
-#cmp .cgh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
-#cmp .cgh b{font:600 13px/1 var(--display)}
+#cmp [data-sec=list].z2 .crow{grid-template-rows:auto;padding:6px 8px 7px}
+#cmp [data-sec=list].z2 .crow .sw{grid-row:auto;margin:0;align-self:center}
+#cmp [data-sec=list].z2 .crow .m{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:0}
+#cmp [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
+#cmp [data-sec=list].z1 .crow{grid-template-columns:1fr;grid-template-rows:auto;padding:7px 4px 8px;text-align:center;justify-items:center}
+#cmp [data-sec=list].z1 .crow :is(.sw,.st){display:none}
+#cmp [data-sec=list].z1 .crow .nm{font-size:11px;max-width:100%}
+#cmp [data-sec=list].z1 .crow .nm b{display:none}
+#cmp [data-sec=list].z1 .crow .m{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}
+#cmp [data-sec=list].z1 .crow.on{box-shadow:inset 0 2px 0 var(--c)}
+/* presets */
+#cmp .cgh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 2px 6px}
+#cmp .cgh b{font:600 12px/1 var(--display)}
 #cmp .cgh span{font-size:11px;color:var(--dim);text-align:right}
-#cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-#cmp .cgrid button{flex-direction:column;gap:5px;min-height:52px;padding:8px 2px;font-size:11px;line-height:1.1}
+#cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+#cmp .cgrid button{flex-direction:column;gap:5px;min-height:48px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
 #cmp .cgrid button .ic{width:16px;height:16px}
-#cmp .cgrid button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
-#cmp .cpace{display:flex;gap:2px;margin-top:4px;border-radius:6px;overflow:hidden}
-#cmp .cpace button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:30px;font-size:11px}
-#cmp .cpace button.on{background:var(--sel);box-shadow:var(--lit)}
-#cmp .cpace span{align-self:center;font-size:11px;color:var(--dim);padding:0 8px 0 2px;white-space:nowrap}
-#cmp .csl{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:8px}
-#cmp .csl label{font:600 13px/1 var(--display)}
+#cmp [data-sec=presets].z3 .cgrid button{min-height:64px;font-size:12px}
+#cmp [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
+#cmp [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
+#cmp [data-sec=presets].z1 .cgrid button span{display:none}
+#cmp .cgrid button.on,#cmp .cseg button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
+#cmp .cio{display:grid;grid-template-columns:1fr 1fr 40px;gap:3px;margin-top:3px}
+#cmp .cio button{position:relative;min-height:38px;overflow:hidden;font-weight:600}
+#cmp .cio button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--acc);transform-origin:left;transform:scaleX(0)}
+#cmp .cio button.on{background:var(--sel);color:var(--ink)}
+#cmp .cseg{display:flex;gap:2px;margin-top:3px;border-radius:6px;overflow:hidden}
+#cmp .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:28px;font-size:11px}
+#cmp .cseg span{align-self:center;font-size:11px;color:var(--dim);padding:0 6px 0 2px;white-space:nowrap;min-width:72px}
+#cmp .cgap{height:8px}
+/* sliders */
+#cmp .cctl{padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+#cmp .csl{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px}
+#cmp .csl label{font:600 12px/1 var(--display)}
 #cmp .csl output{font-size:12px;text-align:right;color:var(--dim)}
-#cmp .csl input{width:100%;margin:0;height:32px;accent-color:var(--c);cursor:pointer;background:none;-webkit-appearance:none;appearance:none}
+#cmp .csl input{width:100%;margin:0;height:30px;accent-color:var(--c);cursor:pointer;background:none;-webkit-appearance:none;appearance:none}
 #cmp .csl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) 0 var(--v,0%),var(--key2) var(--v,0%))}
 #cmp .csl input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;margin-top:-11px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
 #cmp .csl input::-moz-range-track{height:4px;border-radius:2px;background:var(--key2)}
 #cmp .csl input::-moz-range-progress{height:4px;border-radius:2px;background:var(--c)}
 #cmp .csl input::-moz-range-thumb{width:16px;height:24px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
-#cmp .cfx{display:flex;gap:4px;margin:-2px 0 0 60px}
-#cmp .cfx button{min-height:26px;padding:0 8px;font-size:11px}
+#cmp .cfx{display:flex;gap:4px;margin:0 0 2px 56px}
+#cmp .cfx button{min-height:24px;padding:0 8px;font-size:11px}
 #cmp .cfx button.on{background:var(--sel);box-shadow:var(--lit)}
 #cmp .chint{font-size:11px;line-height:1.45;color:var(--dim);margin:0}
-body.light #cmp :is(.cgrid button.on,.cpace button.on,.cfx button.on,.crow.on){color:#f8f7f4}
+body.light #cmp :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.crow.on){color:#f8f7f4}
 body.light #cmp .crow.on :is(.nm i,.st){color:#b3aea3}
 body.light #cmp .crow.on .m{background:#4a4740}
+body.light #cmp .clay button{color:#9a958a}
+body.light #cmp .clay button[aria-pressed=true]{color:#0d0d0d}
 @media (pointer:coarse){#cmpbtn{display:none}}   /* compact view is for a mouse-driven side column */
 /* map layers: small symbol toggles in the field's corner */
 #layers{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;gap:2px;padding:2px;border-radius:8px;background:color-mix(in srgb,var(--panel) 82%,transparent)}
@@ -958,7 +1003,7 @@ const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
 const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["spin","Spin","rotate-cw"],["drift","Drift","wind"],["swing","Swing","move-horizontal"],["path","Path","spline"]];
-const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"]];   // beats per lap
+const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false, cmpOn=false;
 const busy=new Set(), drag=new Map(), local={}, localSpk={}, pending=new Map();
@@ -1034,7 +1079,7 @@ let renderQueued=false;
 function scheduleRender(){ if(renderQueued) return; renderQueued=true; requestAnimationFrame(()=>{ renderQueued=false; render(); }); }
 function onMotion(m){
   m.sources.forEach((d,i)=>{ const s=S.sources[i]; if(!s) return; const xg=s.xf_gain; Object.assign(s,d);
-    if(xg!==s.xf_gain){ const st=document.querySelectorAll("#strips .strip")[i]; const v=st&&st.querySelector(".vfader"); if(v) v.style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2); } });
+    if(xg!==s.xf_gain||d.tr_gain!==undefined){ const st=document.querySelectorAll("#strips .strip")[i]; const v=st&&st.querySelector(".vfader"); if(v) v.style.opacity=s.mute?"":(0.35+0.65*s.xf_gain*(s.tr_gain??1)).toFixed(2); } });
   draw(); }
 // PIN ([web] pin in config.toml): asked once per device, kept in this browser
 let pinAsked=false, pinRefused=false;
@@ -1243,7 +1288,7 @@ function drawNow(){
     ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
     ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
     drawStage(d); }
-  if(LY.heat) drawHeat(d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp));
+  if(LY.heat) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
   ctx.textAlign="right";
@@ -1271,7 +1316,7 @@ function drawNow(){
   const selSrc=S.sources[sel];
   const spk=S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp);
   const Lp=localListen||S.listen, arr=arrivals(spk,Lp), pm=R/mpu();
-  spk.forEach((sp,k)=>{
+  if(LY.spk||editMode) spk.forEach((sp,k)=>{
     const [px,py]=toPx(sp.x,sp.y), r=(editMode?13:11)*d, A=-spkAim(sp)+VOFF(), beam=spkBeam(sp)*Math.PI/180, on=editMode&&k===spkSel;
     // beam: faint edges (and fill for the selected speaker in Setup), about 6 m long
     if(beam>0){ const reach=Math.max(6*pm,46*d);
@@ -1356,7 +1401,7 @@ function drawNow(){
   if(LY.rays && !editMode && selSrc && selSrc.gains && !(selSrc.ev>0.5)){
     let pts=selSrc.points;
     if(local[sel] && selSrc.motion==="off" && !selSrc.entry){ const dx=local[sel].x-selSrc.eff[0], dy=local[sel].y-selSrc.eff[1]; pts=pts.map(p=>[p[0]+dx,p[1]+dy]); }
-    const c=col(sel), quiet=selSrc.mute||selSrc.fader<=-80;
+    const c=col(sel), quiet=selSrc.mute||selSrc.fader<=-80||(selSrc.tr_gain??1)<0.02;
     const mv=metersLive()&&meters.src?meters.src[sel]:null, inAmt=mv==null?1:Math.max(0.15,Math.min(1,(mv+48)/40));
     ctx.save(); ctx.lineCap="round";
     pts.forEach((p,j)=>{ const gl=selSrc.gains[j]||[], [ax,ay]=toPx(...p);
@@ -1380,7 +1425,7 @@ function drawNow(){
     if(local[i] && s.motion==="off" && !s.entry){ const dx=local[i].x-s.eff[0], dy=local[i].y-s.eff[1]; pts=pts.map(p=>[p[0]+dx,p[1]+dy]); eff=[local[i].x,local[i].y]; }
     // soiva taso 0..1 (faderin asento × crossfader); hiljainen = mute, faderi alhaalla tai XF pois
     const lvl=s.mute?0:dbToPos(s.fader)*(s.xf_gain??1);
-    const why=s.mute?"MUTED":(s.fader<=-80?"OFF":((s.xf_gain??1)<0.02?"XF":""));
+    const why=s.mute?"MUTED":(s.fader<=-80?"OFF":((s.xf_gain??1)<0.02?"XF":((s.tr_gain??1)<0.02?"OUT":"")));
     const silent=why!=="";
     const alpha=editMode?0.2:(silent?0.85:1);
     ctx.globalAlpha=alpha;
@@ -1454,20 +1499,21 @@ function drawNow(){
 
 // ---- map layers (per device): heatmap, sources, background, motion guides, routing rays
 const LAYERS=[
-  ["heat","Heatmap: how loud it is where, all sources summed",'<circle class="f" cx="3.5" cy="3.5" r="1"/><path d="M9.5 6.5l4-4"/><path d="M3.5 10v5M1 12.5h5"/><circle class="f" cx="12" cy="12.5" r="2.6"/>'],
-  ["src","Sources",'<path d="M1.5 8h13"/><circle class="f" cx="8" cy="8" r="3.4"/>'],
-  ["bg","Background: grid and stage",'<path d="M1 5.5h14M1 10.5h14M5.5 1v14M10.5 1v14"/>'],
-  ["motion","Motion: paths, rings and entry arrows",'<circle cx="8" cy="8" r="6" stroke-dasharray="1.6 2.3"/><circle class="f" cx="14" cy="8" r="1.8"/>'],
-  ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>']];
-const LY={heat:true,src:true,bg:true,motion:true,rays:true};
+  ["heat","Heatmap: how loud it is where, all sources summed",'<circle class="f" cx="3.5" cy="3.5" r="1"/><path d="M9.5 6.5l4-4"/><path d="M3.5 10v5M1 12.5h5"/><circle class="f" cx="12" cy="12.5" r="2.6"/>',"Heatmap"],
+  ["src","Sources",'<path d="M1.5 8h13"/><circle class="f" cx="8" cy="8" r="3.4"/>',"Sources"],
+  ["spk","Speakers",'<circle cx="8" cy="8" r="5.5"/><circle class="f" cx="8" cy="8" r="1.6"/><path class="f" d="M8 .8l2.2 3.4H5.8z"/>',"Speakers"],
+  ["bg","Background: grid, stage and listen point",'<path d="M1 5.5h14M1 10.5h14M5.5 1v14M10.5 1v14"/>',"Background"],
+  ["motion","Motion: paths, rings and entry arrows",'<circle cx="8" cy="8" r="6" stroke-dasharray="1.6 2.3"/><circle class="f" cx="14" cy="8" r="1.8"/>',"Motion"],
+  ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"]];
+const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
 { const box=document.getElementById("layers");
   box.innerHTML=LAYERS.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
-  const sync=()=>box.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l]));
-  box.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); LY[b.dataset.l]=!LY[b.dataset.l]; sync();
-    try{ localStorage.setItem("em-layers",JSON.stringify(LY)); }catch(e){} draw(); });
+  box.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); setLayer(b.dataset.l,!LY[b.dataset.l]); });
   ["pointerdown","pointerup","dblclick"].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
-  sync(); }
+  syncLayers(); }
+function syncLayers(){ document.querySelectorAll("#layers button,#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l])); }
+function setLayer(k,on){ LY[k]=on; syncLayers(); try{ localStorage.setItem("em-layers",JSON.stringify(LY)); }catch(e){} draw(); }
 
 // ---- heatmap: summed level by place, drawn as glyphs like a VU meter in 2D.
 // Each speaker's output (mixer meters; without them, an estimate from faders and sends) spreads
@@ -1480,13 +1526,14 @@ function heatSpeakers(spk){
   return spk.map((sp,k)=>{ if(!spkBeam(sp)) return null;
     let pw;
     if(live && meters.spk[k]!=null) pw=Math.pow(10,meters.spk[k]/10);
-    else { pw=0; S.sources.forEach(s=>{ if(s.mute||!s.gains||s.fader<=-80) return; const a=Math.pow(10,(Math.min(s.fader,10)-12)/20)*(s.xf_gain??1)*speakerLevel(s,k); pw+=a*a; }); }
+    else { pw=0; S.sources.forEach(s=>{ if(s.mute||!s.gains||s.fader<=-80) return; const a=Math.pow(10,(Math.min(s.fader,10)-12)/20)*(s.xf_gain??1)*(s.tr_gain??1)*speakerLevel(s,k); pw+=a*a; }); }
     pw*=Math.pow(10,(S.master_mute?-90:Math.min(S.master||0,10))/10);
     return pw>1e-9?{x:sp.x,y:sp.y,pw,aim:spkAim(sp),half:spkBeam(sp)*Math.PI/360}:null; }).filter(Boolean); }
-function drawHeat(d,spk){
-  const hs=heatSpeakers(spk); if(!hs.length) return;
-  const w=cv.width, hgt=cv.height||w, [cx0,cy0]=toPx(0,0), SC=scale(), pm=SC/mpu();
-  const k=Math.max(1,Math.round(pm/(11*d))), p=pm/k, M=mpu(), r02=HEAT_R0*HEAT_R0;   // cells sit inside the 1 m grid
+// g = canvas context, (cx0, cy0) = field centre in px, SC = px per field unit, pitch = glyph spacing in css px
+function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
+  const ctx=g, hs=heatSpeakers(spk); if(!hs.length) return;
+  const pm=SC/mpu();
+  const k=Math.max(1,Math.round(pm/(pitch*d))), p=pm/k, M=mpu(), r02=HEAT_R0*HEAT_R0;   // cells sit inside the 1 m grid
   const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
   const cols=[hexA(theme.ink,0.32),hexA(theme.ink,0.42),theme["--vu-y"],theme["--vu-r"]];
   const buckets=[[],[],[],[]];
@@ -1823,7 +1870,7 @@ function renderStrips(){
   S.sources.forEach((s,i)=>{
     const d=box.children[i]; d.style.setProperty("--c",col(i));
     d.classList.toggle("muted",s.mute); d.classList.toggle("fx",s.kind==="fx");
-    d.querySelector(".vfader").style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2);
+    d.querySelector(".vfader").style.opacity=s.mute?"":(0.35+0.65*s.xf_gain*(s.tr_gain??1)).toFixed(2);
     d.querySelector(".nm").textContent=s.name;
     { const b=d.querySelector(".ddjb"), sd=ddjSide(i), dj=(S.ctl||{}).ddj; b.classList.toggle("on",sd>=0);
       if(sd>=0){ const wait=dj.picked&&dj.picked[sd]===false, deck=dj.decks[sd];
@@ -2795,8 +2842,9 @@ function kickAnim(){ if(!animOn && animWanted()){ animOn=true; requestAnimationF
 
 // ======================= compact view =======================
 // A narrow column (about 1/5 of the screen) beside Mixxx: where each sound is, one-touch
-// animation presets per channel, FX send and width. Presets are just source settings
-// (Entry autopan, motion, sync, path), so the full view shows and edits the same thing.
+// animation presets per channel, FX send and width. Map, layers, decks and presets each have a
+// size (− / +, smallest = hidden). Presets are ordinary source settings (motion, sync, path) or
+// a timed In / Out run by the server, so the full view shows the same thing.
 const cmpAutoMQ=matchMedia("(pointer:fine) and (max-width:560px)");
 let cmpPref=null; try{ cmpPref=localStorage.getItem("em-layout"); }catch(e){}
 if(new URLSearchParams(location.search).has("compact")) cmpPref="compact";
@@ -2810,85 +2858,105 @@ function applyCmp(){ const on=cmpWanted(); if(on===cmpOn && document.body.classL
   if(on) cmpSize(); else { builtFor=null; size(); } render(); }
 cmpAutoMQ.addEventListener("change",applyCmp);
 
-// Bring in: Entry autopan. Fader down = a point at the entry point, fader up = it travels to its place and blooms.
-const CMP_IN=[
-  {k:"stage",t:"From stage",i:"arrow-down",set:s=>({entry_x:0,entry_y:1,bloom:0.6})},
-  {k:"behind",t:"From behind",i:"arrow-up",set:s=>({entry_x:0,entry_y:-1,bloom:0.6})},
-  {k:"grow",t:"Grow in place",i:"expand",set:s=>({entry_x:s.x,entry_y:s.y,bloom:1})},
-  {k:"left",t:"From left",i:"arrow-right",set:s=>({entry_x:-1,entry_y:0,bloom:0.6})},
-  {k:"right",t:"From right",i:"arrow-left",set:s=>({entry_x:1,entry_y:0,bloom:0.6})},
-  {k:"none",t:"Just fade",i:"circle-off",set:null}];
+// section sizes: 0 = hidden … max
+const CMP_SECS={map:["Map",3,2],layers:["Show",2,1],list:["Decks",3,2],presets:["Presets",3,2]};
+const cmpZ={}; try{ Object.assign(cmpZ,JSON.parse(localStorage.getItem("em-cmp-z")||"{}")); }catch(e){}
+const zOf=k=>cmpZ[k]??CMP_SECS[k][2];
+function cmpZoom(k,dz){ cmpZ[k]=Math.max(0,Math.min(CMP_SECS[k][1],zOf(k)+dz));
+  try{ localStorage.setItem("em-cmp-z",JSON.stringify(cmpZ)); }catch(e){}
+  const sec=document.querySelector(`#cmp [data-sec=${k}]`); if(sec) cmpSecSize(sec,k);
+  if(k==="map") requestAnimationFrame(cmpSize); }
+function cmpSecSize(sec,k){ const z=zOf(k); sec.className=`csec z${z}`;
+  sec.querySelector("[data-d='-1']").disabled=z<=0; sec.querySelector("[data-d='1']").disabled=z>=CMP_SECS[k][1]; }
+const secHTML=(k,body,extra="")=>`<div class="csec" data-sec="${k}"><div class="csh"><b>${CMP_SECS[k][0]}</b>${extra}<span class="csz"><button data-d="-1" aria-label="${CMP_SECS[k][0]} smaller" title="Smaller">−</button><button data-d="1" aria-label="${CMP_SECS[k][0]} larger" title="Larger">+</button></span></div><div class="csb">${body}</div></div>`;
+
+// In / Out: timed, on the beat clock. In comes from the far point (silent) to the sound's place,
+// Out goes there and fades away – and stays out until In.
+const CMP_TR=[["stage","Stage","arrow-down"],["behind","Behind","arrow-up"],["left","Left","arrow-right"],
+              ["right","Right","arrow-left"],["spiral","Spiral","orbit"],["bloom","Bloom","expand"]];
+const CMP_LEN=[32,64,128,256];
+let cmpTrStyle="stage", cmpTrLen=128;
+try{ cmpTrStyle=localStorage.getItem("em-cmp-trs")||"stage"; cmpTrLen=+(localStorage.getItem("em-cmp-trl")||128); }catch(e){}
 // Move: slow motion synced to the tapped tempo (beats per lap)
 const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(0.62*Math.sin(a)).toFixed(3),+(0.42*Math.sin(2*a)).toFixed(3)]; });
 const CMP_MOVE=[
   {k:"still",t:"Still",i:"circle-dot",set:{motion:"off"}},
-  {k:"drift",t:"Drift",i:"wind",set:{motion:"drift",motion_size:0.45,sync:64}},
-  {k:"orbit",t:"Orbit",i:"orbit",set:{motion:"orbit",motion_size:0.7,sync:32}},
-  {k:"sway",t:"Sway",i:"move-horizontal",set:{motion:"swing",motion_size:0.5,sync:16}},
-  {k:"spin",t:"Spin",i:"rotate-cw",set:{motion:"spin",sync:16},stereo:true},
-  {k:"fig8",t:"Figure 8",i:"infinity",set:{motion:"path",path:FIG8,sync:32}}];
-const CMP_PACE=[8,16,32,64];
+  {k:"drift",t:"Drift",i:"wind",set:{motion:"drift",motion_size:0.45,sync:256}},
+  {k:"orbit",t:"Orbit",i:"orbit",set:{motion:"orbit",motion_size:0.7,sync:128}},
+  {k:"sway",t:"Sway",i:"move-horizontal",set:{motion:"swing",motion_size:0.5,sync:64}},
+  {k:"spin",t:"Spin",i:"rotate-cw",set:{motion:"spin",sync:128},stereo:true},
+  {k:"fig8",t:"Figure 8",i:"infinity",set:{motion:"path",path:FIG8,sync:256}}];
+const CMP_PACE=[32,64,128,256];
 const near=(a,b,e=0.02)=>Math.abs(a-b)<e;
-function cmpIn(s){ if(!s.entry) return "none";
-  if(near(s.entry_x,s.x,0.03)&&near(s.entry_y,s.y,0.03)&&s.bloom>0.95) return "grow";
-  const [ex,ey]=diskc(s.entry_x,s.entry_y);
-  for(const p of CMP_IN) if(p.set&&p.k!=="grow"){ const v=p.set(s); if(near(ex,v.entry_x,0.05)&&near(ey,v.entry_y,0.05)) return p.k; }
-  return "custom"; }
 function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"sway",spin:"spin"}[s.motion];
   if(m) return m;
   if(s.motion==="path") return (s.path||[]).length===FIG8.length && s.path.every((p,k)=>near(p[0],FIG8[k][0])&&near(p[1],FIG8[k][1]))?"fig8":"path";
   return ""; }
-function cmpStatus(s){ const mv=cmpMove(s), inn=cmpIn(s);
-  const m=mv==="path"?"Drawn path":(CMP_MOVE.find(p=>p.k===mv)||{}).t||"";
-  const tag=s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:"");
-  return (inn!=="none"?"In · ":"")+tag; }
-function cmpApplyIn(i,k){ const s=S.sources[i], p=CMP_IN.find(x=>x.k===k);
-  if(!p.set){ queue(i,"entry",false); return; }
-  const v=p.set(s); for(const [kk,vv] of Object.entries(v)) queue(i,kk,vv); queue(i,"entry",true); }
+function cmpStatus(s){
+  if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
+  const mv=cmpMove(s), m=mv==="path"?"Drawn path":(CMP_MOVE.find(p=>p.k===mv)||{}).t||"";
+  return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
 function cmpApplyMove(i,k){ const p=CMP_MOVE.find(x=>x.k===k); for(const [kk,vv] of Object.entries(p.set)) queue(i,kk,vv);
   if(S.sources[i].everywhere) queue(i,"everywhere",false); }
+function cmpTr(i,dir){ send({type:"transition",source:i,dir,style:cmpTrStyle,beats:cmpTrLen}); }
 
 let cmpBuilt=null, cmpPanelFor=null, cmpSlide=null, cmpFx=null;
 function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+(isLight()?"L":""); }
 function buildCmp(){
   const box=document.getElementById("cmp");
   box.innerHTML=`<div class="ch"><h1><span class="dot" id="cLink"></span>entropymix</h1>
-      <button id="cTap" title="Tap tempo: synced motion follows it">Tap <b id="cBpm"></b></button>
+      <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
       <button id="cDry" title="Dry: motion holds, filters open, FX sends off – press again to bring it all back">Dry</button>
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
-    <div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas><span class="lbl" id="cFront">Front</span></div>
-    <div class="clist" id="clist">${S.sources.map((s,i)=>`<button class="crow" data-i="${i}" style="--c:${col(i)}"><span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i>${wesc(s.name)}</span><span class="st"></span><span class="m"><i></i></span></button>`).join("")}</div>
-    <div class="cpanel" id="cpanel"></div>`;
+    ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
+    ${secHTML("layers",`<div class="clay" id="clay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div>`)}
+    ${secHTML("list",`<div class="clist" id="clist">${S.sources.map((s,i)=>`<button class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}"><span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"></span><span class="m"><i></i></span></button>`).join("")}</div>`)}
+    ${secHTML("presets",`<div id="cpre"></div>`,`<span class="cst" id="cSel"></span>`)}
+    <div class="csec cctl" id="cctl"></div>`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
   box.querySelector("#cDry").onclick=()=>send({type:"dry"});
   box.querySelector("#cFull").onclick=()=>setCmp(false);
+  box.querySelectorAll(".csec[data-sec]").forEach(sec=>{ const k=sec.dataset.sec; cmpSecSize(sec,k);
+    sec.querySelectorAll(".csz button").forEach(b=>b.onclick=()=>cmpZoom(k,+b.dataset.d)); });
+  box.querySelectorAll("#clay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l]));
   box.querySelectorAll(".crow").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   cmpBindField(box.querySelector("#cfield"));
   cmpPanelFor=null; cmpBuilt=cmpSig(); cmpSize(); }
 function buildCmpPanel(){
-  const box=document.getElementById("cpanel"), s=S.sources[sel]; if(!s){ box.innerHTML=""; return; }
+  const pre=document.getElementById("cpre"), ctl=document.getElementById("cctl"), s=S.sources[sel];
+  if(!s){ pre.innerHTML=ctl.innerHTML=""; return; }
   const stereo=s.channels.length===2, slots=fxSlots(), isFx=s.kind==="fx";
   if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots.find(([n])=>s["fx"+n]>-89)||slots[0]||[null])[0];
-  box.style.setProperty("--c",col(sel)); cmpPanelFor=sel+"|"+cmpBuilt;
-  box.innerHTML=`<div><div class="cgh"><b>Bring in</b><span>rides the fader</span></div>
-      <div class="cgrid" id="cIn">${CMP_IN.map(p=>`<button data-k="${p.k}">${ic(p.i)}${p.t}</button>`).join("")}</div></div>
-    <div><div class="cgh"><b>Move</b><span>slow, on the beat</span></div>
-      <div class="cgrid" id="cMove">${CMP_MOVE.map(p=>`<button data-k="${p.k}"${p.stereo&&!stereo?" disabled":""}>${ic(p.i)}${p.t}</button>`).join("")}</div>
-      <div class="cpace" id="cPace"><span>Beats per lap</span>${CMP_PACE.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div></div>
-    ${isFx?"":slots.length?`<div class="csl"><label for="cFxS">FX</label><input type="range" id="cFxS" min="0" max="1" step="0.005" aria-label="FX send"><output id="cFxV"></output></div>
+  document.getElementById("cmp").style.setProperty("--c",col(sel)); cmpPanelFor=sel+"|"+cmpBuilt;
+  const btn=(k,t,i,extra="")=>`<button data-k="${k}" title="${t}"${extra}>${ic(i)}<span>${t}</span></button>`;
+  pre.innerHTML=`<div class="cgh"><b>In / Out</b><span>slow, on the beat</span></div>
+      <div class="cgrid" id="cTrS">${CMP_TR.map(([k,t,i])=>btn(k,t,i)).join("")}</div>
+      <div class="cio"><button id="cIn">In<i></i></button><button id="cOut">Out<i></i></button><button id="cHome" class="icon" title="Back home now, full level" aria-label="Back home now">${ic("x")}</button></div>
+      <div class="cseg" id="cLen"><span>Length</span>${CMP_LEN.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>
+    <div class="cgap"></div>
+    <div class="cgh"><b>Move</b><span>beats per lap</span></div>
+      <div class="cgrid" id="cMove">${CMP_MOVE.map(p=>btn(p.k,p.t,p.i,p.stereo&&!stereo?" disabled":"")).join("")}</div>
+      <div class="cseg" id="cPace"><span>Pace</span>${CMP_PACE.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>`;
+  ctl.innerHTML=`${isFx?"":slots.length?`<div class="csl"><label for="cFxS">FX</label><input type="range" id="cFxS" min="0" max="1" step="0.005" aria-label="FX send"><output id="cFxV"></output></div>
       ${slots.length>1?`<div class="cfx" id="cFxPick">${slots.map(([n,nm])=>`<button data-n="${n}">${wesc(nm.slice(0,10))}</button>`).join("")}</div>`:""}`
       :`<p class="chint">FX: add an FX return in the full view (Setup → Inputs).</p>`}
     <div class="csl"><label for="cWS">Width</label><input type="range" id="cWS" min="0" max="1" step="0.01" aria-label="Width"><output id="cWV"></output></div>`;
-  box.querySelectorAll("#cIn button").forEach(b=>b.onclick=()=>cmpApplyIn(sel,b.dataset.k));
-  box.querySelectorAll("#cMove button").forEach(b=>b.onclick=()=>cmpApplyMove(sel,b.dataset.k));
-  box.querySelectorAll("#cPace button").forEach(b=>b.onclick=()=>queue(sel,"sync",+b.dataset.n));
-  box.querySelectorAll("#cFxPick button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
+  pre.querySelectorAll("#cTrS button").forEach(b=>b.onclick=()=>{ cmpTrStyle=b.dataset.k; try{ localStorage.setItem("em-cmp-trs",cmpTrStyle); }catch(e){}
+    const x=S.sources[sel]; if(x.tr) cmpTr(sel,x.tr.dir>0?"in":"out"); renderCmp(); });   // a running one follows the new style
+  pre.querySelectorAll("#cLen button").forEach(b=>b.onclick=()=>{ cmpTrLen=+b.dataset.n; try{ localStorage.setItem("em-cmp-trl",cmpTrLen); }catch(e){}
+    const x=S.sources[sel]; if(x.tr) cmpTr(sel,x.tr.dir>0?"in":"out"); renderCmp(); });
+  pre.querySelector("#cIn").onclick=()=>cmpTr(sel,"in");
+  pre.querySelector("#cOut").onclick=()=>cmpTr(sel,"out");
+  pre.querySelector("#cHome").onclick=()=>cmpTr(sel,"stop");
+  pre.querySelectorAll("#cMove button").forEach(b=>b.onclick=()=>cmpApplyMove(sel,b.dataset.k));
+  pre.querySelectorAll("#cPace button").forEach(b=>b.onclick=()=>queue(sel,"sync",+b.dataset.n));
+  ctl.querySelectorAll("#cFxPick button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
   const slide=(el,fn)=>{ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });
     const end=()=>{ if(cmpSlide===el) cmpSlide=null; }; el.addEventListener("pointerup",end); el.addEventListener("change",end); el.addEventListener("blur",end);
     el.addEventListener("input",()=>{ el.style.setProperty("--v",el.value*100+"%"); fn(+el.value); }); };
-  slide(box.querySelector("#cFxS"),v=>{ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2;
-    queue(sel,"fx"+cmpFx,db); box.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); });
-  slide(box.querySelector("#cWS"),v=>{ queue(sel,stereo?"width":"spread",v); box.querySelector("#cWV").textContent=Math.round(v*100)+"%"; });
+  slide(ctl.querySelector("#cFxS"),v=>{ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2;
+    queue(sel,"fx"+cmpFx,db); ctl.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); });
+  slide(ctl.querySelector("#cWS"),v=>{ queue(sel,stereo?"width":"spread",v); ctl.querySelector("#cWV").textContent=Math.round(v*100)+"%"; });
 }
 function renderCmp(){
   if(cmpBuilt!==cmpSig()) buildCmp();
@@ -2899,48 +2967,66 @@ function renderCmp(){
   box.querySelector("#cBpm").textContent=Math.round(S.bpm||120);
   box.querySelector("#cDry").classList.toggle("on",!!S.dry);
   box.querySelector("#cFront").textContent=viewDJ?"Front ↓":"Front ↑";
-  box.querySelectorAll(".crow").forEach(r=>{ const i=+r.dataset.i, x=S.sources[i]; if(!x) return;
-    r.classList.toggle("on",i===sel); r.classList.toggle("off",x.mute||x.fader<=-89);
-    r.querySelector(".st").textContent=x.mute?"Muted":cmpStatus(x); });
+  box.querySelectorAll("#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l]));
+  cmpRows();
   if(!s) return;
-  const p=document.getElementById("cpanel"), mv=cmpMove(s), inn=cmpIn(s);
-  p.querySelectorAll("#cIn button").forEach(b=>b.classList.toggle("on",b.dataset.k===inn));
-  p.querySelectorAll("#cMove button").forEach(b=>b.classList.toggle("on",b.dataset.k===mv));
-  p.querySelectorAll("#cPace button").forEach(b=>{ b.classList.toggle("on",s.motion!=="off"&&s.sync===+b.dataset.n); b.disabled=s.motion==="off"; });
-  p.querySelectorAll("#cFxPick button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
-  const fx=p.querySelector("#cFxS");
+  box.querySelector("#cSel").textContent=String(sel+1).padStart(2,"0")+" "+s.name;
+  const mv=cmpMove(s), tr=s.tr;
+  box.querySelectorAll("#cTrS button").forEach(b=>b.classList.toggle("on",b.dataset.k===(tr?tr.style:cmpTrStyle)));
+  box.querySelectorAll("#cLen button").forEach(b=>b.classList.toggle("on",+b.dataset.n===(tr?tr.beats:cmpTrLen)));
+  cmpTrBar(s);
+  box.querySelectorAll("#cMove button").forEach(b=>b.classList.toggle("on",b.dataset.k===mv));
+  box.querySelectorAll("#cPace button").forEach(b=>{ b.classList.toggle("on",s.motion!=="off"&&s.sync===+b.dataset.n); b.disabled=s.motion==="off"; });
+  box.querySelectorAll("#cFxPick button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
+  const fx=box.querySelector("#cFxS");
   if(fx && cmpSlide!==fx && cmpFx!=null){ const db=s["fx"+cmpFx], v=db<=-89?0:dbToPos(db); fx.value=v; fx.style.setProperty("--v",v*100+"%");
-    p.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); }
-  const w=p.querySelector("#cWS"), stereo=s.channels.length===2;
-  if(w && cmpSlide!==w){ const v=stereo?s.width:s.spread; w.value=v; w.style.setProperty("--v",v*100+"%"); p.querySelector("#cWV").textContent=Math.round(v*100)+"%"; }
+    box.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); }
+  const w=box.querySelector("#cWS"), stereo=s.channels.length===2;
+  if(w && cmpSlide!==w){ const v=stereo?s.width:s.spread; w.value=v; w.style.setProperty("--v",v*100+"%"); box.querySelector("#cWV").textContent=Math.round(v*100)+"%"; }
   cmpMeters(); draw(); }
+// light updates while sources move (motion messages): row texts and the In / Out progress
+function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, x=S.sources[i]; if(!x) return;
+    r.classList.toggle("on",i===sel); r.classList.toggle("off",x.mute||x.fader<=-89||(x.tr_gain??1)<0.02);
+    const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st"); if(st.textContent!==t) st.textContent=t; }); }
+function cmpTrBar(s){ const tr=s&&s.tr, i=document.getElementById("cIn"), o=document.getElementById("cOut"); if(!i) return;
+  i.classList.toggle("on",!!tr&&tr.dir>0); o.classList.toggle("on",!!tr&&tr.dir<0);
+  i.querySelector("i").style.transform=`scaleX(${tr&&tr.dir>0?tr.u:0})`; o.querySelector("i").style.transform=`scaleX(${tr&&tr.dir<0?1-tr.u:0})`; }
 function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
   document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;
     r.querySelector(".m i").style.transform=`scaleX(${v==null?0:vuFrac(v).toFixed(3)})`; }); }
 
-// the field in miniature: speakers lit by their output, each sound as a dot (stereo: L–R line)
-const cfR=()=>{ const c=document.getElementById("cfield"); return c?{c,W:c.width,H:c.height,R:Math.min(c.width,c.height)*0.42}:null; };
+// the field in miniature, same layers as the big one
+const cfR=()=>{ const c=document.getElementById("cfield"); if(!c) return null; const W=c.width, H=c.height;
+  return {c,W,H,R:zOf("map")>=3?W*0.5:Math.min(W,H)*0.42}; };
 const cfPx=(f,x,y)=>[f.W/2+x*VF()*f.R, f.H/2-y*VF()*f.R];
 function cmpSize(){ const f=cfR(); if(!f) return; const r=f.c.getBoundingClientRect(), d=cdpr();
   f.c.width=Math.round(r.width*d); f.c.height=Math.round(r.height*d); draw(); }
 addEventListener("resize",()=>{ if(cmpOn) requestAnimationFrame(cmpSize); });
 function cmpDraw(){
-  const f=cfR(); if(!S||!f||!f.W) return; const g=f.c.getContext("2d"), d=cdpr(), {W,H,R}=f, [cx,cy]=[W/2,H/2];
+  if(cmpOn && S){ cmpRows(); const s=S.sources[sel]; if(s) cmpTrBar(s); }
+  const f=cfR(); if(!S||!f||!f.W||zOf("map")===0) return; const g=f.c.getContext("2d"), d=cdpr(), {W,H,R}=f, [cx,cy]=[W/2,H/2];
   g.clearRect(0,0,W,H);
-  g.lineWidth=1*d; g.strokeStyle=hexA(theme.ink,0.12); g.beginPath(); g.arc(cx,cy,R,0,7); g.stroke();
-  g.strokeStyle=hexA(theme.ink,0.06); g.beginPath(); g.arc(cx,cy,R/2,0,7); g.moveTo(cx-R,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy+R); g.stroke();
+  if(LY.bg){ g.lineWidth=1*d; g.strokeStyle=hexA(theme.ink,0.12); g.beginPath(); g.arc(cx,cy,R,0,7); g.stroke();
+    g.strokeStyle=hexA(theme.ink,0.06); g.beginPath(); g.arc(cx,cy,R/2,0,7); g.moveTo(cx-R,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy+R); g.stroke(); }
+  if(LY.heat) drawHeat(g,d,S.speakers,cx,cy,R,W,H,8);
   const live=metersLive();
-  S.speakers.forEach((sp,k)=>{ const [x,y]=cfPx(f,sp.x,sp.y), lv=live&&meters.spk?vuFrac(meters.spk[k]):0, a=5*d;
-    g.fillStyle=hexA(theme.ink,0.18+0.7*lv); g.fillRect(x-a,y-a,2*a,2*a); });
+  if(LY.spk) S.speakers.forEach((sp,k)=>{ const [x,y]=cfPx(f,sp.x,sp.y), lv=live&&meters.spk?vuFrac(meters.spk[k]):0, a=5*d;
+    g.fillStyle=theme.tile; g.fillRect(x-a,y-a,2*a,2*a); g.fillStyle=hexA(theme.ink,0.25+0.7*lv); g.fillRect(x-a+1.5*d,y-a+1.5*d,2*a-3*d,2*a-3*d); });
   const s0=S.sources[sel];
-  if(s0 && !s0.everywhere){   // selected: where its motion goes, and its entry point
+  if(s0 && !s0.everywhere && LY.motion){   // selected: where its motion goes, and its entry point
     if(s0.motion!=="off"&&s0.motion!=="spin"){ g.setLineDash([2*d,4*d]); g.strokeStyle=hexA(col(sel),0.55); g.lineWidth=1.25*d; g.beginPath();
       for(let k=0;k<=96;k++){ const [x,y]=cfPx(f,...motionAt(s0,(s0.phase||0)+k/96)); k?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); g.setLineDash([]); }
     if(s0.entry){ const [x,y]=cfPx(f,...diskc(s0.entry_x,s0.entry_y)), a=5*d; g.strokeStyle=col(sel); g.lineWidth=1.5*d;
       g.beginPath(); g.moveTo(x,y-a); g.lineTo(x+a,y); g.lineTo(x,y+a); g.lineTo(x-a,y); g.closePath(); g.stroke(); } }
+  if(LY.rays && s0 && s0.gains && !(s0.ev>0.5) && !s0.mute){   // sends of the selected sound
+    (s0.points||[]).forEach((p,j)=>{ const [ax,ay]=cfPx(f,...p), gl=s0.gains[j]||[];
+      S.speakers.forEach((sp,k)=>{ const gg=gl[k]||0; if(gg<0.01) return; const fr=Math.max(0,Math.min(1,(20*Math.log10(gg)+40)/40)), [bx,by]=cfPx(f,sp.x,sp.y);
+        g.strokeStyle=hexA(col(sel),0.15+0.6*fr*fr); g.lineWidth=(0.7+2*fr*fr)*d; g.setLineDash([3*d,4*d]); g.beginPath(); g.moveTo(ax,ay); g.lineTo(bx,by); g.stroke(); }); });
+    g.setLineDash([]); }
+  if(!LY.src) return;
   const order=S.sources.map((_,i)=>i).filter(i=>i!==sel).concat(S.sources[sel]?[sel]:[]);
-  order.forEach(i=>{ const s=S.sources[i], c=col(i), on=i===sel, silent=s.mute||s.fader<=-89, al=silent?0.35:1;
-    g.globalAlpha=al;
+  order.forEach(i=>{ const s=S.sources[i], c=col(i), on=i===sel, silent=s.mute||s.fader<=-89||(s.tr_gain??1)<0.02;
+    g.globalAlpha=silent?0.35:1;
     if(s.ev>0.5){ g.strokeStyle=c; g.lineWidth=(on?2.5:1.5)*d; g.setLineDash([6*d,4*d]); g.beginPath(); g.arc(cx,cy,R*(0.9-0.03*i),0,7); g.stroke(); g.setLineDash([]); }
     const pts=(s.points||[]).map(p=>cfPx(f,p[0],p[1])), [ex,ey]=cfPx(f,...(s.eff||[s.x,s.y])), sp=(s.eff_spread||0)*MONO_R*R;
     if(sp>1) pts.forEach(([x,y])=>{ g.fillStyle=hexA(c,0.13); g.beginPath(); g.arc(x,y,sp,0,7); g.fill(); });
@@ -2949,6 +3035,7 @@ function cmpDraw(){
     const r=(on?9:7.5)*d;
     g.fillStyle=c; g.beginPath(); g.arc(ex,ey,r,0,7); g.fill();
     if(on){ g.strokeStyle=theme.ink; g.lineWidth=2*d; g.beginPath(); g.arc(ex,ey,r+3*d,0,7); g.stroke(); }
+    if(s.tr){ g.strokeStyle=c; g.lineWidth=2*d; g.beginPath(); g.arc(ex,ey,r+(on?7:4)*d,-Math.PI/2,-Math.PI/2+2*Math.PI*s.tr.u); g.stroke(); }
     g.fillStyle=lum(c)>0.55?"#111":"#fff"; g.font=`600 ${(on?9:8)*d}px ${'"Inter Variable",Inter,system-ui,sans-serif'}`; g.textAlign="center"; g.textBaseline="middle";
     g.fillText(String(i+1),ex,ey+0.5*d); g.globalAlpha=1; });
 }

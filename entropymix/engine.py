@@ -747,7 +747,7 @@ class Engine:
             on = s.id == self.test["source"]
             return [{b: float(on and b == self.test["bus"]) for b in self.test_buses()}
                     for _ in s.channels]
-        xg = s.xf_gain
+        xg = s.xf_gain * s.tr_gain
         out = []
         for gains in self.source_gains(s):
             d = {bus: g * xg for bus, g in zip(self.speaker_buses, gains)}
@@ -1058,6 +1058,19 @@ class Engine:
 
     # ------------------------------------------------------------- crossfader
     XF_CURVES = ("smooth", "dipless", "cut")
+
+    def transition(self, sid: int, direction: str, style: str = "stage", beats: float = 64,
+                   origin: str = "ui"):
+        """Timed In / Out (see Source.start_transition); direction "stop" = home at once."""
+        s = self.source(sid)
+        if not s:
+            return
+        if direction == "stop":
+            s.stop_transition()
+        elif not s.start_transition(direction, style, beats):
+            return
+        self._kick(s)
+        self.motion_seq += 1
 
     def xf_gain(self, s: Source) -> float:
         """Crossfaderin vahvistus lähteelle (lineaarinen 0..1)."""
@@ -1403,10 +1416,12 @@ class Engine:
                     changed = True
                     if s.entry:
                         s.tick(0)
-                if s.motion != "off" or s.entry or s.gliding():
-                    before = s.eff_state()
+                if s.tr and not self.dry and s.advance_transition(dt * self.bpm / 60.0):
+                    changed = True
+                if s.motion != "off" or s.entry or s.tr or s.gliding():
+                    before = s.eff_state() + (s.tr_gain,)
                     s.tick(dt, beats=self.beats, frozen=self.dry)
-                    changed |= s.eff_state() != before
+                    changed |= s.eff_state() + (s.tr_gain,) != before
                 self._send_spatial(s)
             if changed:
                 self.motion_seq += 1        # kevyt "motion"-viesti UI:lle, ei koko tilaa
