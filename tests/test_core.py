@@ -1269,3 +1269,14 @@ def test_set_test_with_sound_off_platform(tmp_path):
     assert e.test and e.test_sound.kind is None
     assert e.state()["test_sound"]["available"] is False
     e.set_test(None, None)
+
+
+def test_page_icons_inline():
+    """iOS can't fetch the home-screen icon behind the self-signed certificate: it is in the page."""
+    import json as _json
+    from entropymix.web import page_html, manifest_json
+    html = page_html().decode()
+    assert 'rel="apple-touch-icon" href="data:image/png;base64,' in html
+    assert 'href="/icons/apple-touch-icon.png"' not in html
+    m = _json.loads(manifest_json())
+    assert m["icons"] and all(i["src"].startswith("data:image/png;base64,") for i in m["icons"])

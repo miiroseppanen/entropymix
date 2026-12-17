@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hmac
 import json
 import logging
@@ -19,6 +20,30 @@ from .engine import Engine
 
 log = logging.getLogger("web")
 STATIC = Path(__file__).parent / "static"
+
+
+def _data_uri(name: str) -> str:
+    return "data:image/png;base64," + base64.b64encode((STATIC / "icons" / name).read_bytes()).decode()
+
+
+def page_html() -> bytes:
+    """index.html with the home-screen icon and favicon inside the page as data: URIs.
+    iOS fetches apple-touch-icon on its own, without the trust the page has, so behind the
+    self-signed https certificate it gets nothing and shows a plain "E"."""
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for name in ("apple-touch-icon.png", "favicon-32.png"):
+        html = html.replace(f'href="/icons/{name}"', f'href="{_data_uri(name)}"')
+    return html.encode("utf-8")
+
+
+def manifest_json() -> bytes:
+    """The web app manifest with its icons inline, for the same reason."""
+    m = json.loads((STATIC / "manifest.webmanifest").read_text(encoding="utf-8"))
+    for icon in m.get("icons", []):
+        src = icon.get("src", "")
+        if src.startswith("/icons/"):
+            icon["src"] = _data_uri(src[len("/icons/"):])
+    return json.dumps(m).encode("utf-8")
 
 
 class WebUI:
@@ -52,14 +77,13 @@ class WebUI:
 
     async def index(self, request):
         # the page is one ~320 kB file: gzip brings it to ~95 kB over the venue Wi-Fi
-        resp = web.Response(body=(STATIC / "index.html").read_bytes(), content_type="text/html",
+        resp = web.Response(body=page_html(), content_type="text/html",
                             charset="utf-8", headers={"Cache-Control": "no-cache"})
         resp.enable_compression()
         return resp
 
     async def manifest(self, request):
-        return web.FileResponse(STATIC / "manifest.webmanifest",
-                                headers={"Content-Type": "application/manifest+json"})
+        return web.Response(body=manifest_json(), headers={"Content-Type": "application/manifest+json"})
 
     async def sw(self, request):
         return web.FileResponse(STATIC / "sw.js", headers={"Content-Type": "text/javascript",
