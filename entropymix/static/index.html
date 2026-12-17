@@ -896,7 +896,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow{grid-template-columns:10px minmax(0,1fr) auto;row-gap:6px}
 :is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow .vu{grid-column:2/-1;grid-row:2;align-self:auto;width:auto;min-height:0;height:4px}
 :is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(0 calc((1 - var(--vu,0)) * 100%) 0 0)}
-:is(#cmp,#presetsView) .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
+:is(#cmp,#presetsView) .crow.on{background:linear-gradient(var(--c),var(--c)) left 0 top 8px / 3px calc(100% - 16px) no-repeat,var(--sel);box-shadow:none}   /* a straight bar clear of the rounded corners */
 :is(#cmp,#presetsView) .crow.off :is(.nm,.sw){opacity:.45}
 :is(#cmp,#presetsView) .crow .cs{grid-column:1/-1;display:none;margin-top:6px}
 :is(#cmp,#presetsView) [data-sec=list].z2 .crow.open .cs,:is(#cmp,#presetsView) [data-sec=list].z3 .crow .cs{display:block}   /* 2: tapped rows open, 3: all */
@@ -905,7 +905,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) [data-sec=list].z1 .crow :is(.sw,.st,.nm b){display:none}
 :is(#cmp,#presetsView) [data-sec=list].z1 .crow .nm{font-size:11px}
 :is(#cmp,#presetsView) [data-sec=list].z1 .crow .vu{width:5px}
-:is(#cmp,#presetsView) [data-sec=list].z1 .crow.on{box-shadow:inset 0 2px 0 var(--c)}
+:is(#cmp,#presetsView) [data-sec=list].z1 .crow.on{background:linear-gradient(var(--c),var(--c)) center top 0 / calc(100% - 16px) 2px no-repeat,var(--sel)}
 :is(#cmp,#presetsView) .cfxp{display:flex;gap:2px}
 :is(#cmp,#presetsView) .cfxp button{min-height:22px;padding:0 7px;font-size:11px;box-shadow:none}
 :is(#cmp,#presetsView) .cfxp button.on{background:var(--sel);box-shadow:var(--lit)}
@@ -1166,6 +1166,7 @@ body.swiss :is(#cmp,#presetsView) .csh b, body.swiss :is(#cmp,#presetsView) .cgh
 body.swiss :is(#cmp,#presetsView) .csh .cst, body.swiss :is(#cmp,#presetsView) .crow .st, body.swiss :is(#cmp,#presetsView) .cgh span, body.swiss :is(#cmp,#presetsView) .csl output, body.swiss :is(#cmp,#presetsView) .cseg span, body.swiss :is(#cmp,#presetsView) .chint{font-family:var(--micro);font-size:10px}
 body.swiss :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on), body.swiss :is(#cmp,#presetsView) .crow.on{background:var(--sel);color:var(--sel-ink)}
 body.swiss :is(#cmp,#presetsView) .crow.on :is(.nm i,.st){color:var(--sel-ink);opacity:.6}
+body.swiss :is(#cmp,#presetsView) .crow.on{box-shadow:inset 3px 0 0 var(--c)}   /* square corners: an edge line is fine here */
 body.swiss :is(#cmp,#presetsView) #cDry.on{background:var(--acc);color:#0c0c0b}
 body.swiss :is(#cmp,#presetsView) .csl input::-webkit-slider-thumb{border-radius:0;background:var(--bg)}
 body.swiss :is(#cmp,#presetsView) .csl input::-moz-range-thumb{border-radius:0;background:var(--bg)}
@@ -1179,7 +1180,7 @@ body.swiss #layers{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
 #presetsView .pst:first-child .pgh{margin-top:4px}
 #presetsView .crun{margin-top:14px}
 .prun{display:flex;align-items:center;gap:10px;margin:12px 16px 14px;padding:4px 4px 4px 14px;min-height:40px;border-radius:8px;font-size:12px;color:var(--ink);
-  box-shadow:inset 3px 0 0 var(--c);background:linear-gradient(to right,var(--key2) var(--p,0%),var(--key) var(--p,0%))}
+  background:linear-gradient(var(--c),var(--c)) left 0 top 8px / 3px calc(100% - 16px) no-repeat,linear-gradient(to right,var(--key2) var(--p,0%),var(--key) var(--p,0%))}
 .prun[hidden]{display:none}
 .prun .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .prun .ghbtn{flex:none;min-height:32px;padding:0 10px;background:none;box-shadow:none;color:var(--dim)}
