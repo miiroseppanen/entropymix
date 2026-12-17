@@ -1554,8 +1554,9 @@ function drawNow(){
     ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
     ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
     drawStage(d); }
-  if(LY.heat) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
-  if(LY.comb && !editMode) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
+  // Setup always shows the phase (comb) map of the speaker layout instead of the level heatmap
+  if(LY.heat && !editMode) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
+  if(LY.comb || editMode) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w,8,editMode);
   if(LY.meas) drawMeasured(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
@@ -1830,8 +1831,11 @@ function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
 // Per source (and per L/R point): the two strongest arrivals (send level, 1/r distance loss);
 // if they arrive more than 0.05 ms apart, depth = 20·log10((a1+a2)/(a1−a2)) peak to notch.
 // Same maths as spatial.comb_depth_db. Drawn as soft areas: green clean, red ≥ 10 dB notches.
-function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8){
-  const one=S.sources[sel], srcs=one?(one.gains?[one]:[]):S.sources.filter(s=>s.gains&&!s.mute&&s.fader>-60&&(s.xf_gain??1)>0.05);
+// layout = Setup: no source, the speaker layout itself – the depth averaged over a point source
+// placed anywhere on the field (S.probe, from the engine, with the phase guard applied)
+function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
+  const one=S.sources[sel];
+  const srcs=layout?(S.probe?[{gains:S.probe.gains}]:[]):one?(one.gains?[one]:[]):[];
   if(!srcs.length||spk.length<2) return;
   const pm=SC/mpu(), k=Math.max(1,Math.round(pm/(pitch*d))), p=pm/k, M=mpu(), lat=measLatency(spk);
   const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
@@ -1846,12 +1850,14 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8){
     // equal distance (only there do the arrivals coincide; it reads as a stray green bar)
     const fx=(i+0.37)*p/SC*VF(), fy=(j+0.41)*p/SC*VF();
     const dist=spk.map(sp=>Math.max(0.5,Math.hypot(fx-sp.x,fy-sp.y)*M));
-    let worst=0;
+    let worst=0, sum=0, cnt=0;
     for(const s of srcs) for(const gl of s.gains){
       let a1=0,t1=0,a2=0,t2=0;
       for(let q=0;q<spk.length;q++){ const gq=gl[q]||0; if(gq<=0) continue; const a=gq/dist[q], t=dist[q]/0.343+lat[q];
         if(a>a1){ a2=a1; t2=t1; a1=a; t1=t; } else if(a>a2){ a2=a; t2=t; } }
-      if(a2>0 && Math.abs(t1-t2)>=0.05){ const r=Math.min(0.999,a2/a1); worst=Math.max(worst,20*Math.log10((1+r)/(1-r))); } }
+      let dep=0; if(a2>0 && Math.abs(t1-t2)>=0.05){ const r=Math.min(0.999,a2/a1); dep=20*Math.log10((1+r)/(1-r)); }
+      worst=Math.max(worst,dep); sum+=dep; cnt++; }
+    if(layout) worst=sum/Math.max(1,cnt);
     // green = clean (< 3 dB notches) … red = deep (≥ 10 dB); in between the two blend
     const t=Math.max(0,Math.min(1,(worst-3)/7)), o=((ny-1-(j-j0))*nx+(i-i0))*4;
     for(let c=0;c<3;c++) px[o+c]=Math.round(G[c]+(Rd[c]-G[c])*t);

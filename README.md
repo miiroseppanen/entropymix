@@ -335,7 +335,11 @@ Total power is kept, except by Max send. A source can opt out with **Guard** in 
 (e.g. an FX return that should spread). The **Comb** map layer (off by default) colours the
 field for the selected source: green where its two strongest arrivals are far enough apart in
 level to stay clean (< 3 dB notches), shading to red where they cut 10 dB notches or deeper.
-It uses the sends and the distances to the speakers, plus the measured speaker delays below.
+It uses the sends and the distances to the speakers, plus the measured speaker delays below. In
+Setup the field always shows a phase map of the speaker layout itself in place of the level
+heatmap: the comb depth averaged over a point source placed anywhere on the field (with the
+phase guard), so moving a speaker or changing the guard shows at once where the audience hears
+the cleanest sound.
 Rule of thumb: 10 dB apart ≈ 6 dB notches, 15 dB ≈ 3 dB, 20 dB ≈ 2 dB.
 
 **Measure arrival** (Setup → Speaker test) measures it for real. Load the sweep
