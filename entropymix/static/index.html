@@ -2154,9 +2154,15 @@ document.getElementById("xpand").onclick=()=>{ expanded=!expanded; document.body
 
 // ======================= right panel: source =======================
 const f2=v=>v.toFixed(2), fdb=v=>(v>0?"+":"")+v.toFixed(1);
+// Rate knob on a synced source: it steps through the Sync values (right = faster = fewer beats a lap)
+const SYNC_STEPS=SYNCS.map(([v])=>v).filter(v=>v).reverse(), RATE_MAX=0.2, RATE_CURVE=3;
+const syncAt=v=>SYNC_STEPS[Math.max(0,Math.min(SYNC_STEPS.length-1,Math.round(Math.pow(Math.max(0,v/RATE_MAX),1/RATE_CURVE)*(SYNC_STEPS.length-1))))];
+const rateFor=sync=>RATE_MAX*Math.pow(Math.max(0,SYNC_STEPS.indexOf(sync))/(SYNC_STEPS.length-1),RATE_CURVE);
+const lapTxt=t=>t>=90?(t/60).toFixed(1)+" min":t>=10?t.toFixed(0)+" s":t.toFixed(1)+" s";
 const KNOBS={
   space:[["width","L–R",0,1,0.5,f2,false],["rotation","Rotate",-180,180,0,v=>v.toFixed(0)+"°",true,1],["spread","Blur",0,1,0,f2,false],["glide","Glide",0,120,3,v=>v<0.05?"OFF":v<10?v.toFixed(1)+" s":v<60?v.toFixed(0)+" s":Math.floor(v/60)+":"+String(Math.round(v%60)).padStart(2,"0")+" min",false,0.1,3]],
-  motion:[["motion_speed","Rate",0,0.2,0.01,v=>v<0.0005?"Stop":1/v>=90?(1/v/60).toFixed(1)+" min":(1/v).toFixed(0)+" s",false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
+  motion:[["motion_speed","Rate",0,0.2,0.01,v=>{ const s=S&&S.sources[sel]; if(s&&s.sync) return lapTxt(syncAt(v)*60/(S.bpm||120));
+    return v<0.0005?"Stop":lapTxt(1/v); },false,0,3],["motion_size","Size",0,1,0.6,f2,false]],
   entry:[["bloom","Bloom",0,1,0.6,f2,false]],
   fx:[1,2,3,4].map(k=>["fx"+k,"FX "+k,-60,10,-90,v=>v<=-59.5?"OFF":fdb(v),false,0.5]),
   channel:[["filter","Filter",-1,1,0,v=>Math.abs(v)<0.02?"OFF":(v<0?"LP ":"HP ")+Math.abs(v).toFixed(2),true],
@@ -2200,7 +2206,9 @@ function buildSourcePanel(){
       if(!stereo && (p==="width"||p==="rotation")) return;
       if(grp==="fx"){ const sl=slots.find(([n])=>"fx"+n===p); if(!sl) return; label=sl[1].slice(0,8); }
       const off=grp==="fx";                                    // FX send knob at the bottom = off (−∞)
-      const k=makeKnob({p,label,min,max,def:off?min:def,fmt,bipolar,step:step||undefined,curve,send:v=>queue(sel,p,off&&v<=min+0.5?-90:v)}); host.appendChild(k); knobEls[grp][p]=k;
+      const k=makeKnob({p,label,min,max,def:off?min:def,fmt,bipolar,step:step||undefined,curve,send:v=>{ const s=S.sources[sel];
+        if(p==="motion_speed"&&s&&s.sync){ const n=syncAt(v); if(n!==s.sync){ s.sync=n; queue(sel,"sync",n); } return; }
+        queue(sel,p,off&&v<=min+0.5?-90:v); }}); host.appendChild(k); knobEls[grp][p]=k;
     });
   }
   { const ev=document.createElement("button"); ev.id="pcenter"; ev.className="led kbtn"; ev.title="Everywhere: the source plays from all speakers";
@@ -2247,11 +2255,11 @@ function renderSourcePanel(){
   box.querySelectorAll("#pmotion button").forEach(b=>b.classList.toggle("on",b.dataset.m===s.motion));
   { const sy=box.querySelector("#psync"); if(document.activeElement!==sy) sy.value=String(s.sync||0); }
   box.querySelector("#pdraw").classList.toggle("on",drawPath);
-  { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.style.opacity=s.sync?0.35:""; }
+  { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.querySelector(".kl").textContent=s.sync?"Lap":"Rate"; }
   box.querySelector("#pentry").classList.toggle("on",s.entry);
   box.querySelector("#ppick").classList.toggle("on",pickEntry);
   box.querySelector("#pentryamt").textContent=s.entry?`open ${(dbToPos(s.fader)*100).toFixed(0)}%`:"off";
-  for(const grp of Object.values(knobEls)) for(const [p,el] of Object.entries(grp)) if(s[p]!==undefined) setKnob(el,s[p]);
+  for(const grp of Object.values(knobEls)) for(const [p,el] of Object.entries(grp)) if(s[p]!==undefined) setKnob(el,p==="motion_speed"&&s.sync?rateFor(s.sync):s[p]);
 }
 
 // ======================= right panel: speakers =======================

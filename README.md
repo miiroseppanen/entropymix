@@ -280,7 +280,9 @@ moving reverb on FX 1.
 ## Tap tempo and drawn paths
 
 - **Tap** (shows the BPM): tap two or more times. A source's **Sync** (Source → Motion)
-  sets its motion to 1–512 beats per lap at that tempo; *Free* uses the Rate knob. Each
+  sets its motion to 1–512 beats per lap at that tempo; *Free* uses the Rate knob. While
+  synced, the Rate knob turns into **Lap**: it shows the lap time at the tapped tempo and
+  steps through the Sync values (right = faster). Each
   tap also puts the beat clock on the beat.
 - **Path**: *Draw path* in Source → Motion, then draw on the field with one finger. The
   source follows it round and round (up to 24 points, a smooth closed loop).
