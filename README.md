@@ -328,14 +328,17 @@ the ⤢ button in the compact view goes back (the choice is remembered per brows
 Map, Show, Decks and Presets each have − / + for their size (smallest = hidden), so the
 column fits the screen; the sizes are kept per browser.
 
-- **Map**: the field in miniature with the same layers as the big one. Tap a sound to pick
+- **Map**: the field in miniature with the same layers as the big one, minus the heatmap
+  (it would clutter the small map). Tap a sound to pick
   it, drag it to move it. A ring round a sound shows a running In / Out.
-- **Show**: the layer toggles (heatmap, sources, speakers, background, motion, routing).
+- **Show**: the layer toggles (sources, speakers, background, motion, routing).
 - **Decks**: one chip or row per source with a small meter at its right edge and what it is
   doing (× ends a running In / Out at once). Larger sizes add the deck's own **FX** send
   and **Width** sliders (the middle size for the picked deck only); with several FX returns,
   the header picks which one the FX sliders feed.
-- **Presets** run as a short flow, apart from the decks' own settings:
+- **Presets** run as a short flow, one step at a time, apart from the decks' own settings.
+  A tap on a choice moves on to the next step; the numbers 1–4 on top go back, and the
+  line at the bottom sums up what will happen:
   1. **What**: *In* (from Stage, Behind, Left, Right, Spiral – 1.5 turns round the room – or
      Bloom, growing where it is), *Out* (to the same places) or *Move* (Still, Drift, Orbit,
      Sway, Spin, Figure 8).
