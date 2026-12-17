@@ -3104,7 +3104,7 @@ function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"swa
   return ""; }
 function cmpStatus(s){
   if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
-  const mv=cmpMove(s), m=mv==="path"?"Drawn path":((CMP_MOVE.find(p=>p[0]===mv)||[])[1]||"");
+  const mv=cmpMove(s), m=mv==="path"?"Drawn path":mv==="still"?"":((CMP_MOVE.find(p=>p[0]===mv)||[])[1]||"");   // doing nothing: no text
   return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
 // step 4: do it on deck i
 function cmpGo(i){ const s=S.sources[i]; if(!s) return;
