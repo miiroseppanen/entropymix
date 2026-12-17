@@ -20,7 +20,7 @@ Deck N plays through source N (the order in Setup → Inputs; FX returns are ski
 After a deck switch the fader "picks up": it does nothing until it passes the level the
 new deck's source already has, so the level never jumps.
 
-Any other button can be learned for Dry or Tap tempo (Setup → Controller). The DDJ-SB
+Any other button can be learned for Tap tempo (Setup → Controller). The DDJ-SB
 sends the same MIDI whatever deck is chosen, so learned buttons work on both layers.
 Mixxx also reacts to a learned button, so pick one whose Mixxx function you don't need.
 """

@@ -9,7 +9,7 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 - [x] Per-speaker Everywhere switch (e.g. leave fills out when everything plays everywhere)
 - [ ] Try XR18 FX for outdoor decorrelation: a slow, shallow chorus on an FX send, returned only to the rear pair, so the front and rear never play the exact same signal. Also a little stereo ambience reverb from all speakers as an artificial room. Test by ear and with the phone mic at a gig.
 - [x] DDJ-SB + Mixxx: decks over XR18 USB, faders/crossfader/deck switch with pickup
-- [x] Ambrio-inspired: Dry one-touch button, FX returns as movable sources, drawn paths, tap-tempo sync
+- [x] Ambrio-inspired: FX returns as movable sources, drawn paths, tap-tempo sync (a Dry one-touch button was tried and removed)
 - [ ] Test DDJ-SB with Mixxx on the Mac (both programs reading the port, deck switch in sync)
 - [ ] Check FX return sends on a real XR18 (/rtn/N/mix/BB/level, send taps)
 - [ ] Speaker test: measure arrival time and polarity per speaker with the phone (chirp), to align the DSP latency of different speaker models

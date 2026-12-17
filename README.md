@@ -277,18 +277,15 @@ network address is not in the file. `setups/desk-test.json` is a ready desk rig:
 monitors on the XR18 phones output (Main L/R), Mixxx decks 1–4 on USB 1–8 and a
 moving reverb on FX 1.
 
-## Dry, tap tempo and drawn paths
+## Tap tempo and drawn paths
 
-- **Dry** (next to the crossfader): one touch for a break or a drop. Motion holds where
-  it is, DJ filters open and FX sends go silent. Press again and everything comes back.
-  Nothing in the sources changes, so scenes and the live state are untouched.
 - **Tap** (shows the BPM): tap two or more times. A source's **Sync** (Source → Motion)
   sets its motion to 1–512 beats per lap at that tempo; *Free* uses the Rate knob. Each
   tap also puts the beat clock on the beat.
 - **Path**: *Draw path* in Source → Motion, then draw on the field with one finger. The
   source follows it round and round (up to 24 points, a smooth closed loop).
-- Both Dry and Tap can be put on any controller button: **Setup → Controller → Learn**,
-  then press the button.
+- **Tap** can be put on any controller button: **Setup → Controller → Learn**, then press
+  the button.
 - **Master volume** can be put on any controller knob the same way (Learn, then turn
   it). The knob picks up: it acts once it passes the current master level, so it never
   jumps. The DDJ-SB's Master Level knob is likely analog only (Mixxx doesn't map it): if
@@ -300,9 +297,8 @@ moving reverb on FX 1.
 - **Source**: the selected source – position, motion, entry, FX sends, channel EQ.
 - **Control**: everything global you touch during a set – master and booth level, scenes,
   crossfader curve, DDJ decks, panning feel (Rolloff, Blur, Everywhere · stereo) and
-  View from (field turned 180° for someone at the front, per device). Dry and Tap stay
-  on screen all the time (Dry by the crossfader, Tap next to the master; on a phone held upright Tap is on its
-  own row under Dry and EQ).
+  View from (field turned 180° for someone at the front, per device). Tap stays on screen
+  all the time (next to the master; on a phone held upright on its own row under EQ).
 - **Setup**: what you set once – setup guide, phone access (QR code and PIN), mixer,
   inputs, layouts and outputs, space, panning algorithm, speaker test, controller learn,
   setup file, theme.

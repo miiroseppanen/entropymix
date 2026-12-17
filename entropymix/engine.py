@@ -105,7 +105,7 @@ class Engine:
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
-        self.controls: dict = {}                 # learned controller buttons: {"dry": [ch, note], "tap": [...]}
+        self.controls: dict = {}                 # learned controller buttons: {"tap": [ch, note], "master": [...]}
         self._knob_pos: dict = {}                # last position of each learned knob
         self._knob_picked = False                # the master knob has caught the master level
         self._load_layout()
@@ -160,8 +160,6 @@ class Engine:
         self._repairs = 0
         self.meter_seq = 0
         self.version = 0  # kasvaa jokaisesta muutoksesta (UI lähettää tilan uudelleen)
-        # Dry: one button takes motion, filters and FX sends out at once (and back)
-        self.dry = False
         # tempo clock for synced motion: beats since start, BPM from tap tempo or the UI
         # MIDI controllers (ddj.py): state for the UI, learnable buttons, learn mode
         self.ctl: dict = {"ddj": None}
@@ -956,7 +954,7 @@ class Engine:
             self.xair.send(f"/config/buslink/{a}-{a + 1}")
         for a in sorted({c if c % 2 else c - 1 for s in self.inputs() for c in s.channels}):
             self.xair.send(f"/config/chlink/{a}-{a + 1}")
-        if self.can_fx:                          # FX sends set on the mixer: show them, Dry silences them
+        if self.can_fx:                          # FX sends set on the mixer: show them
             for s in self.inputs():
                 if s.channels and s.kind == "in":
                     for bus in (7, 8, 9, 10):
@@ -1121,23 +1119,7 @@ class Engine:
             self._kick(*[s for s in self.sources if s.xf != "thru"])
             self._notify(None, "xf_curve", c, "ui")
 
-    # ------------------------------------------------------------- Dry & tempo
-    def set_dry(self, on: bool | None = None, origin: str = "ui"):
-        """One touch: motion holds where it is, DJ filters open and FX sends go silent –
-        for a break or a drop. Again: everything comes back as it was. Nothing is changed
-        in the sources themselves, so scenes and the live state are untouched."""
-        on = (not self.dry) if on is None else bool(on)
-        if on == self.dry:
-            return
-        self.dry = on
-        for s in self.inputs():
-            for param in ("filter",) + FX_SENDS:
-                # FX sends set on the mixer itself (read back in _on_osc) go silent too
-                if param in s.owned or (param in FX_SENDS and getattr(s, param) > -89):
-                    self._send_strip(s, param, force=True)
-        log.info("Dry %s", "on" if on else "off")
-        self._notify(None, "dry", on, origin)
-
+    # ------------------------------------------------------------- tempo
     def set_bpm(self, bpm: float, origin: str = "ui"):
         bpm = round(min(200.0, max(40.0, float(bpm))), 2)
         if bpm == self.bpm:
@@ -1159,7 +1141,7 @@ class Engine:
         self._notify(None, "tap", len(self._taps), origin)
 
     # ------------------------------------------------------------- controllers
-    LEARNABLE = ("dry", "tap", "master")
+    LEARNABLE = ("tap", "master")
     KNOBS = ("master",)                              # learned from a knob or fader, not a button
 
     def learn(self, name: str | None):
@@ -1186,9 +1168,7 @@ class Engine:
             return True
         for name, k in self.controls.items():
             if k == key and name not in self.KNOBS:
-                if name == "dry":
-                    self.set_dry(None, origin)
-                elif name == "tap":
+                if name == "tap":
                     self.tap_tempo(origin)
                 return True
         return False
@@ -1317,7 +1297,7 @@ class Engine:
                     k = FX_SENDS.index(param) + 7
                     v = getattr(s, param)
                     self.xair.send(f"{p}/mix/{k:02d}/level",
-                                   0.0 if self.dry or v <= -89 else X.db_to_fader(v))
+                                   0.0 if v <= -89 else X.db_to_fader(v))
                 continue
             if param == "fader":
                 if not self.main_mode:               # main-tilassa faderin hoitaa _send_spatial
@@ -1333,7 +1313,7 @@ class Engine:
                 band = {"eq_low": 1, "eq_mid": 2, "eq_high": 3}[param]
                 self.xair.send(f"{p}/eq/{band}/g", X.eqgain_to_float(getattr(s, param)))
             elif param == "filter":
-                typ, hz = filter_to_eq(0.0 if self.dry else s.filter)
+                typ, hz = filter_to_eq(s.filter)
                 key = f"{p}/eq/4/type"
                 if force or self._sent.get(key) != typ:
                     self.xair.send(key, typ)
@@ -1394,8 +1374,8 @@ class Engine:
         if m:
             s = self._source_by_channel(int(m.group(1)))
             param = FX_SENDS[int(m.group(2)) - 7]
-            # ours once owned; while Dry the mixer holds our silence, not the user's level
-            if s and s.kind == "in" and param not in s.owned and not self.dry:
+            # ours once owned
+            if s and s.kind == "in" and param not in s.owned:
                 db = X.fader_to_db(float(args[0]))
                 db = -90.0 if math.isinf(db) else round(db, 1)
                 if s.set(param, db):
@@ -1424,8 +1404,7 @@ class Engine:
             await asyncio.sleep(1 / TICK_HZ)
             now = loop.time()
             dt, last = now - last, now
-            if not self.dry:
-                self.beats += dt * self.bpm / 60.0
+            self.beats += dt * self.bpm / 60.0
             conn = self.xair.connected
             if conn and not self._was_connected:
                 if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up
@@ -1443,11 +1422,11 @@ class Engine:
                     changed = True
                     if s.entry:
                         s.tick(0)
-                if s.tr and not self.dry and s.advance_transition(dt * self.bpm / 60.0):
+                if s.tr and s.advance_transition(dt * self.bpm / 60.0):
                     changed = True
                 if s.motion != "off" or s.entry or s.tr or s.ease or s.gliding():
                     before = s.eff_state() + (s.tr_gain,)
-                    s.tick(dt, beats=self.beats, frozen=self.dry)
+                    s.tick(dt, beats=self.beats)
                     changed |= s.eff_state() + (s.tr_gain,) != before
                 self._send_spatial(s)
             if changed:
@@ -1611,7 +1590,7 @@ class Engine:
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim,
                 "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
-                "dry": self.dry, "bpm": self.bpm, "learning": self.learning, "controls": self.controls,
+                "bpm": self.bpm, "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
                 "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
                                                    for gl in self.source_gains(s)])

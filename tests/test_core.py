@@ -614,27 +614,8 @@ def test_usb_input(tmp_path):
     assert Engine({}, tmp_path / "scenes.json").sources[0].usb
 
 
-def test_dry_button(tmp_path):
-    from entropymix.engine import Engine
-    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
-    sent = []
-    e.xair.send = lambda a, *v: sent.append((a, v))
-    s = e.sources[0]
-    e.set_param(0, "motion", "orbit"); e.set_param(0, "motion_speed", 0.5)
-    e.set_param(0, "filter", 0.8); e.set_param(0, "fx2", 0.0)
-    sent.clear(); e.set_dry(True)
-    assert ("/ch/01/mix/08/level", (0.0,)) in sent                          # FX send silent
-    assert ("/ch/01/eq/4/f", (X_hzf(20000.0),)) in sent                   # filter open
-    ph = s.phase
-    s.tick(1.0, beats=0, frozen=e.dry)
-    assert s.phase == ph                                                    # motion holds
-    assert s.filter == 0.8 and s.fx2 == 0.0                                 # the source keeps its settings
-    sent.clear(); e.set_dry(False)
-    assert ("/ch/01/mix/08/level", (X_db(0.0),)) in sent
-
-
-def test_mixer_fx_send_shown_and_dried(tmp_path):
-    """An FX send set on the XR18 itself shows in EntropyMix and Dry silences it too."""
+def test_mixer_fx_send_shown(tmp_path):
+    """An FX send set on the XR18 itself shows in EntropyMix."""
     from entropymix.engine import Engine
     e = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "scenes.json")
     sent = []
@@ -646,12 +627,6 @@ def test_mixer_fx_send_shown_and_dried(tmp_path):
     s = e.sources[0]
     e._on_osc("/ch/03/mix/07/level", [X_db(-6.0)])
     assert abs(s.fx1 + 6.0) < 0.2 and "fx1" not in s.owned
-    sent.clear(); e.set_dry(True)
-    assert ("/ch/03/mix/07/level", (0.0,)) in sent
-    e._on_osc("/ch/03/mix/07/level", [0.0])                                 # our own silence echoed back
-    assert abs(s.fx1 + 6.0) < 0.2
-    sent.clear(); e.set_dry(False)
-    assert any(a == "/ch/03/mix/07/level" and v[0] > 0.5 for a, v in sent)  # the mixer's level comes back
 
 
 def test_clean_mixer_on_connect(tmp_path):
@@ -730,11 +705,6 @@ def test_fx_return_moves_to_another_slot(tmp_path):
     assert any(a == "/ch/03/mix/08/level" and v[0] > 0.7 for a, v in sent)
 
 
-def X_hzf(hz):
-    from entropymix import xair as X
-    return X.hz_to_eqf(hz)
-
-
 def test_path_motion_and_tempo_sync(tmp_path):
     from entropymix.model import path_point
     sq = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]
@@ -762,11 +732,14 @@ def test_controller_learn(tmp_path):
     from entropymix.engine import Engine
     e = Engine({}, tmp_path / "scenes.json")
     assert not e.controller_button(6, 0x58)
-    e.learn("dry")
-    assert e.controller_button(6, 0x58) and e.controls["dry"] == [6, 0x58] and not e.dry
-    assert e.controller_button(6, 0x58) and e.dry
+    e.learn("tap")
+    assert e.controller_button(6, 0x58) and e.controls["tap"] == [6, 0x58]
+    n = len(e._taps)
+    assert e.controller_button(6, 0x58) and len(e._taps) == n + 1
     e._save_layout()
-    assert Engine({}, tmp_path / "scenes.json").controls == {"dry": [6, 0x58]}
+    assert Engine({}, tmp_path / "scenes.json").controls == {"tap": [6, 0x58]}
+    e.controls["dry"] = [6, 0x59]; e._save_layout()                       # an old Dry button is dropped
+    assert Engine({}, tmp_path / "scenes.json").controls == {"tap": [6, 0x58]}
 
 
 def test_ddj_faders_decks_and_pickup(tmp_path):
@@ -816,7 +789,7 @@ def test_setup_export_import(tmp_path):
     a.xair.send = lambda *x: None
     a.apply_mixer_preset("stereo_test")
     a.edit_source(0, name="Deck 1"); a.set_usb(0, True); a.add_source(); a.add_fx()
-    a.set_param(0, "x", -0.5); a.learn("dry"); a.controller_button(6, 0x58); a.save_scene("intro")
+    a.set_param(0, "x", -0.5); a.learn("tap"); a.controller_button(6, 0x58); a.save_scene("intro")
     data = a.export_setup()
     assert "mixer_ip" not in data["layout"]
     b = Engine({"source": [{"name": "X", "channels": [9, 10]}]}, tmp_path / "b" / "scenes.json")
@@ -826,7 +799,7 @@ def test_setup_export_import(tmp_path):
     assert b.import_setup(data)
     assert b.main_mode and [s.name for s in b.sources] == ["Deck 1", "Input 2", "FX 1"]
     assert b.sources[0].usb and b.sources[2].kind == "fx" and b.sources[0].x == -0.5
-    assert b.controls == {"dry": [6, 0x58]} and "intro" in b.scenes
+    assert b.controls == {"tap": [6, 0x58]} and "intro" in b.scenes
     assert ("/ch/09/mix/01/level", (0.0,)) in sent or any(a.startswith("/ch/09/") for a, _ in sent)
 
 

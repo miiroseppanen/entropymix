@@ -188,7 +188,7 @@ class Source:
     def tick(self, dt: float, beats: float | None = None, frozen: bool = False):
         """Päivittää efektiivisen sijainnin liikkeen perusteella.
         beats: the tempo clock (beats since start) – a synced source follows it.
-        frozen: motion holds where it is (the Dry button); glides still finish."""
+        frozen: motion holds where it is; glides still finish."""
         self._advance_glide(dt)
         if frozen:
             pass

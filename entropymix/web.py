@@ -198,8 +198,6 @@ class WebUI:
             e.delete_scene(m.get("name", ""))
         elif t == "setup_import":
             e.import_setup(m.get("data"), bool(m.get("configure", True)))
-        elif t == "dry":
-            e.set_dry(m.get("value"))
         elif t == "bpm":
             e.set_bpm(m["value"])
         elif t == "tap":
