@@ -50,7 +50,11 @@ class WebUI:
         self.app.router.add_get("/sw.js", self.sw)
 
     async def index(self, request):
-        return web.FileResponse(STATIC / "index.html")
+        # the page is one ~320 kB file: gzip brings it to ~95 kB over the venue Wi-Fi
+        resp = web.Response(body=(STATIC / "index.html").read_bytes(), content_type="text/html",
+                            charset="utf-8", headers={"Cache-Control": "no-cache"})
+        resp.enable_compression()
+        return resp
 
     async def manifest(self, request):
         return web.FileResponse(STATIC / "manifest.webmanifest",
@@ -238,7 +242,8 @@ class WebUI:
             e.ddj.set_deck(int(m["side"]), int(m["deck"]))
 
     async def start(self):
-        runner = web.AppRunner(self.app)
+        # no access log: the control connection carries the PIN in its URL (/ws?pin=…)
+        runner = web.AppRunner(self.app, access_log=None)
         await runner.setup()
         await web.TCPSite(runner, self.host, self.port).start()
         asyncio.create_task(self._broadcast())

@@ -155,7 +155,6 @@ main>section{min-width:0}
   header{gap:6px;padding:8px 10px}
   header .grow{flex-basis:100%;height:0}
   header button{padding:7px 8px;font-size:10px}header select{padding:7px 26px 7px 8px;font-size:10px}
-  .master .vfader-h{width:100px}
 }
 .dgrp{display:flex;gap:10px;align-items:center}
 #tabbar,#scenesView,#presetsView{display:none}
@@ -226,10 +225,6 @@ main>section{min-width:0}
 
 /* strips: expandable EQ + mute */
 .striphead{display:flex;align-items:center;justify-content:space-between;margin:12px 4px 2px}
-.chipbtn{padding:6px 10px;font-size:10px;min-height:0;background:var(--key)}
-.chipbtn b{display:inline-flex;transition:transform .15s;font-weight:400;margin-left:2px}
-body.xp .chipbtn{background:var(--acc);color:#111}
-body.xp .chipbtn b{transform:rotate(180deg)}
 .strips{margin-top:6px}
 .strip .eqblock,.strip .mute{display:none}
 body.xp .strip .eqblock{display:flex}
@@ -594,7 +589,6 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 .gh .ghsw .ghbtn:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
 .gh .ghsw .ghbtn:last-child{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:1px}
 .gh .ghbtn .ic{width:13px;height:13px}
-.gh select.gsel{margin-left:8px;padding-right:26px;width:auto;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px;background-repeat:no-repeat}
 .knobs .kbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;align-self:stretch;min-height:64px;padding:6px 2px;font-size:10px;white-space:nowrap}
 .knobs .kbtn .ic{width:18px;height:18px}
 
@@ -911,11 +905,6 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .cfxp button{min-height:22px;padding:0 7px;font-size:11px;box-shadow:none}
 :is(#cmp,#presetsView) .cfxp button.on{background:var(--sel);box-shadow:var(--lit)}
 /* presets: 1 what → 2 pace → 3 size & level → 4 which deck */
-:is(#cmp,#presetsView) .cstep{display:flex;align-items:baseline;gap:8px;margin:8px 2px 5px}
-:is(#cmp,#presetsView) .cstep:first-child{margin-top:2px}
-:is(#cmp,#presetsView) .cstep em{font:600 10px/1 var(--mono);font-style:normal;width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;background:var(--key2);color:var(--ink);flex:none;align-self:center}
-:is(#cmp,#presetsView) .cstep b{font:600 12px/1 var(--display)}
-:is(#cmp,#presetsView) .cstep span{font-size:11px;color:var(--dim);margin-left:auto;text-align:right}
 :is(#cmp,#presetsView) .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
 :is(#cmp,#presetsView) .cgrid button{flex-direction:column;gap:5px;min-height:46px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
 :is(#cmp,#presetsView) .cgrid button .ic{width:16px;height:16px}
@@ -925,10 +914,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
 :is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
 :is(#cmp,#presetsView) [data-sec=presets].z1 :is(#cTrS,#cMvS) button span{display:none}
-:is(#cmp,#presetsView) .cgrid button.on,:is(#cmp,#presetsView) .cseg button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
-:is(#cmp,#presetsView) .cseg{display:flex;gap:2px;border-radius:6px;overflow:hidden}
-:is(#cmp,#presetsView) .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:30px;font-size:12px}
-:is(#cmp,#presetsView) .cseg.mode button{font-weight:600;min-height:32px}
+:is(#cmp,#presetsView) .cgrid button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
 :is(#cmp,#presetsView) .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
 :is(#cmp,#presetsView) .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:none;
   background-image:linear-gradient(var(--c),var(--c));background-repeat:no-repeat;background-size:calc(100% - 20px) 3px;background-position:center bottom 5px}
@@ -990,7 +976,6 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .crun span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 :is(#cmp,#presetsView) .crun button{min-height:20px;padding:0;background:none;box-shadow:none;color:var(--dim)}
 :is(#cmp,#presetsView) .cpath span{font-size:10px;line-height:1;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;min-height:10px}
-:is(#cmp,#presetsView) .chint{font-size:11px;line-height:1.45;color:var(--dim);margin:0}
 body.light :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfxp button.on,.cdeck button.go,.crow.on){color:#f8f7f4}
 body.light :is(#cmp,#presetsView) .crow.on :is(.nm i,.st){color:#b3aea3}
 body.light :is(#cmp,#presetsView) .clay button{color:#9a958a}
@@ -1434,19 +1419,6 @@ function fromPx(px,py,disk){ const {W,s,cx,cy}=fbox();
   x*=VF(); y*=VF();
   return [Math.max(-1,Math.min(1,x)), Math.max(-1,Math.min(1,y))]; }
 
-const gcv=document.createElement("canvas"), gctx=gcv.getContext("2d");
-let grainPat=null;
-function grain(){
-  if(grainPat) return grainPat;
-  const t=document.createElement("canvas"); t.width=t.height=160; const g=t.getContext("2d"), im=g.createImageData(160,160);
-  for(let i=0;i<im.data.length;i+=4){ const r=Math.random(); im.data[i+3]=Math.round(255*Math.pow(r,1.8)*0.6); }
-  g.putImageData(im,0,0); grainPat=gctx.createPattern(t,"repeat"); return grainPat;
-}
-function compositeGlow(){
-  const w=gcv.width; if(!w) return;
-  gctx.save(); gctx.globalCompositeOperation="destination-out"; gctx.fillStyle=grain(); gctx.fillRect(0,0,w,w); gctx.restore();
-  ctx.save(); ctx.globalAlpha=1; ctx.globalCompositeOperation="destination-over"; ctx.drawImage(gcv,0,0); ctx.restore();
-}
 function diskc(x,y){ const r=Math.hypot(x,y); return r>1?[x/r,y/r]:[x,y]; }
 function speakerLevel(src,k){ let pw=0; src.gains.forEach(gl=>pw+=(gl[k]||0)**2); return Math.sqrt(pw/Math.max(1,src.gains.length)); }
 
@@ -2082,7 +2054,6 @@ cv.addEventListener("lostpointercapture",e=>{ if(drag.has(e.pointerId)||panPtrs.
 addEventListener("blur",()=>{ [...drag.keys(),...panPtrs.keys()].forEach(id=>up({pointerId:id})); gesture=null; });
 
 // ======================= controls: faders & knobs =======================
-const FMIN=-60, FMAX=10;
 function fmtDb(v){ return v<=-89?"−∞":(v>0?"+":"")+v.toFixed(1); }
 // fader position: same law as the XR18 (0 dB at 75 %)
 function dbToPos(db){ if(db<=-89) return 0; let f; if(db<-60) f=(db+90)/480; else if(db<-30) f=(db+70)/160; else if(db<-10) f=(db+50)/80; else f=(db+30)/40; return Math.max(0,Math.min(1,f)); }

@@ -945,8 +945,7 @@ class Engine:
     def guard_scores(self) -> dict:
         """Clean share for every preset and for the current settings ("now"). Cached until the
         speakers, panning or field size change."""
-        key = json.dumps([[(sp["x"], sp["y"]) for sp in self.speakers], self.pan, self.size_m,
-                          self.point_focus_db], sort_keys=True)
+        key = self._layout_key()
         if getattr(self, "_scores_key", None) != key:
             saved = dict(self.pan)
             scores = {}
@@ -960,10 +959,22 @@ class Engine:
             self._scores_key, self._scores = key, scores
         return {"scores": self._scores, "preset": self.guard_preset()}
 
+    def _layout_key(self) -> str:
+        """Everything the probe gains and guard scores depend on: speaker places, panning, field size."""
+        return json.dumps([[(sp["x"], sp["y"]) for sp in self.speakers], self.pan, self.size_m,
+                           self.point_focus_db], sort_keys=True)
+
     def probe_gains(self) -> dict:
         """Speaker levels for a mono source (Blur 0 and 0.5, phase guard on) at a grid of
         places over the field. Setup's phase map averages the comb depth over these, so it
-        shows how clean the speaker layout is for a source anywhere, not just the current mix."""
+        shows how clean the speaker layout is for a source anywhere, not just the current mix.
+        Cached until the speakers, panning or field size change (state() is built up to 20×/s)."""
+        key = self._layout_key()
+        if getattr(self, "_probe_key", None) != key:
+            self._probe, self._probe_key = self._probe_gains(), key
+        return self._probe
+
+    def _probe_gains(self) -> dict:
         pts = [(x / 3, y / 3) for x in range(-3, 4) for y in range(-3, 4) if x * x + y * y <= 9]
         probe = Source(id=-1, name="probe", channels=[0])
         out = []

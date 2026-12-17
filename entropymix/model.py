@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import random
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 
 from .spatial import clamp, clamp_disk, stereo_points
 from .xair import db_to_fader

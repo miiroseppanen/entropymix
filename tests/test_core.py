@@ -1129,6 +1129,10 @@ def test_probe_gains_for_setup_phase_map(tmp_path):
     assert all(len(g) == len(e.speakers) for g in pr["gains"])
     e.set_pan("guard_speakers", 1)
     assert all(sum(1 for v in g if v > 0) == 1 for g in e.probe_gains()["gains"])
+    before = e.probe_gains()["gains"]
+    assert e.probe_gains() is e.probe_gains()                  # cached between state() builds
+    e.move_speaker(0, 0.0, 0.2)                                # moving a speaker refreshes it
+    assert e.probe_gains()["gains"] != before
 
 
 def test_guard_presets_and_scores(tmp_path):
