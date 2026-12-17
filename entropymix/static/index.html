@@ -303,7 +303,7 @@ body.xp .strip .mute{display:block}
 button.led{padding-left:11px}
 button.led::before{display:none}
 
-.fcap{display:none!important}
+.fcap{display:none}
 /* horizontal faders: master + crossfader */
 .hfader{height:46px}
 .hfader::before{top:21px;left:14px;right:14px;height:4px;border-radius:2px;background:#000;opacity:1;box-shadow:inset 0 0 0 1px var(--key2)}
@@ -430,7 +430,7 @@ body.xp .strip.muted .eqline{background:#5a5953}
 /* field zoom reset (shown only when zoomed) */
 #zreset{position:absolute;top:30px;right:10px;z-index:2;width:44px;height:44px;background:var(--key);}
 #zreset.on{display:flex}
-#zreset:not(.on){display:none!important}
+#zreset:not(.on){display:none}
 
 /* phone: field without the box – the ring floats on black and uses the full width */
 @media (max-width:899px), (max-height:500px){
@@ -449,7 +449,7 @@ body.xp .strip.muted .eqline{background:#5a5953}
   #moreseg button{flex:1}
   .phone-only{display:inline-flex!important}
   /* every tab but Map uses the whole height: the field only shows on the Map tab */
-  body:not(.v-map) .fieldwrap,body:not(.v-map) .fcap,body:not(.v-map) #hint{display:none!important}
+  body:not(.v-map) .fieldwrap,body:not(.v-map) .fcap,body:not(.v-map) #hint{display:none}
   #layers button:not([data-l=src]):not([data-l=spk]):not([data-l=motion]){display:none}
 }
 .mlay{display:flex;flex-wrap:wrap;gap:4px}
@@ -472,22 +472,22 @@ body.xp .strip.muted .eqline{background:#5a5953}
 /* phone: the header's Mini button opens the companion view (map, decks, presets), on the same row as the logo and master */
 #minibtn{display:none}
 @media (max-width:899px), (max-height:500px){
-  #minibtn{display:inline-flex;flex:none;align-items:center;justify-content:center;height:40px;min-height:40px!important;padding:0 12px!important;margin-right:4px;font-size:13px;font-weight:500;background:var(--key);box-shadow:none;border-radius:8px;color:var(--ink)}
+  #minibtn{display:inline-flex;flex:none;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;margin-right:4px;font-size:13px;font-weight:500;background:var(--key);box-shadow:none;border-radius:8px;color:var(--ink)}
 }
 @media (max-width:899px) and (orientation:portrait){
-  header h1{margin-right:8px!important;}
+  header h1{margin-right:8px;}
   .fieldwrap .card{width:var(--fsize,min(100%,50dvh))!important}
 }
 @media (max-width:380px) and (orientation:portrait){ header h1{} .master output{display:none} }
 /* phone: Map tab = the field alone, as big as the screen allows */
 @media (max-width:899px), (max-height:500px){
-  body.v-map #mixwrap,body.v-map #panel,body.v-map #scenesView,body.v-map #presetsView{display:none!important}
-  body.v-map .fieldwrap{display:flex!important;flex:1;align-items:center;justify-content:center;min-height:0}
+  body.v-map #mixwrap,body.v-map #panel,body.v-map #scenesView,body.v-map #presetsView{display:none}
+  body.v-map .fieldwrap{display:flex;flex:1;align-items:center;justify-content:center;min-height:0}
 }
 @media (max-width:899px) and (orientation:portrait){
   body.v-map .fieldwrap{align-items:stretch}
-  body.v-map .fieldwrap .card{width:100%!important;height:auto!important;aspect-ratio:auto!important;flex:1}
-  body.v-map #field{height:100%!important}
+  body.v-map .fieldwrap .card{width:100%!important;height:auto;aspect-ratio:auto;flex:1}
+  body.v-map #field{height:100%}
 }
 /* desktop: master and Setup sit on the right with the other controls */
 @media (min-width:900px) and (min-height:501px){
@@ -510,7 +510,7 @@ body.light .banner{background:#ffe1d6;color:#0d0d0d}
 /* desktop: Source / Setup / Scenes tabs at the top of the right column (like the phone's tab bar) */
 #dtabs{display:none}
 @media (min-width:900px) and (min-height:501px){
-  header .dgrp,#editbtn{display:none!important}
+  header .dgrp,#editbtn{display:none}
   #dtabs{display:flex;grid-column:2;grid-row:1;align-self:start}
   #dtabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
   .left{grid-row:1 / span 2}
@@ -537,21 +537,21 @@ body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 
 /* phone master: no speaker icon, value right next to the fader (tap the value = mute) */
 @media (max-width:899px), (max-height:500px){
-  .master .vol{display:none!important}
-  .master{gap:0!important}
-  .master output{height:40px;display:inline-flex!important;align-items:center;justify-content:center;gap:4px;background:var(--key);border-radius:6px;padding:0 6px!important;margin-right:6px}
+  .master .vol{display:none}
+  .master{gap:0}
+  .master output{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:4px;background:var(--key);border-radius:6px;padding:0 6px!important;margin-right:6px}
   .master output::before{content:"";width:12px;height:12px;flex:none;background:currentColor;opacity:.7;
     -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z'/%3E%3C/svg%3E") center/contain no-repeat;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z'/%3E%3C/svg%3E") center/contain no-repeat}
   .master.muted output::before{display:none}
-  .master output{width:60px;min-width:60px!important;flex:none}
+  .master output{width:60px;min-width:60px;flex:none}
   .master .hfader{margin-left:-2px}
 }
 
 /* icon-only buttons are square; buttons with text stay rectangular (cue/mute keep the strip width) */
 button.icon,.spk .evb,.spk .rm,#zreset,.stepper button{aspect-ratio:1;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
 button.icon{width:36px;height:36px}
-.spk{grid-template-columns:22px 1fr 96px 34px 34px!important}
+.spk{grid-template-columns:22px 1fr 96px 34px 34px}
 .spk .evb,.spk .rm{width:34px;height:34px;min-height:34px}
 .stepper button{width:36px;height:36px}
 @media (max-width:899px), (max-height:500px){ #xpand{width:44px;height:44px;padding:0!important;justify-content:center} }
@@ -564,10 +564,10 @@ button.icon{width:36px;height:36px}
 #mmute{background:var(--key)}
 
 @media (min-width:900px) and (min-height:501px){
-  header .master{width:auto!important;gap:8px!important}
-  header .master .lbl{display:inline!important;margin-right:2px}
-  header .master .vol{display:inline-flex!important;width:36px;height:36px;padding:0;align-items:center;justify-content:center}
-  header .master output{min-width:44px!important}
+  header .master{width:auto;gap:8px}
+  header .master .lbl{display:inline;margin-right:2px}
+  header .master .vol{display:inline-flex;width:36px;height:36px;padding:0;align-items:center;justify-content:center}
+  header .master output{min-width:44px}
   header .master .hfader{flex:none;width:var(--mw,300px);margin-left:0}
 }
 
@@ -580,7 +580,7 @@ body.xp .strips.roomy .strip .mute{order:0;margin-top:0}
 body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
 
 /* EQ knobs in the strips: as big as the other knobs (52 px) when they fit, smaller only if needed */
-.strip .knob.mini svg{width:var(--ek,40px)!important;height:var(--ek,40px)!important}
+.strip .knob.mini svg{width:var(--ek,40px);height:var(--ek,40px)}
 
 /* Setup: which mixer is connected and whether it is online */
 #mixstat{margin-left:auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0}
@@ -726,7 +726,7 @@ header #tap{min-height:36px;height:36px;margin-right:4px}
 header .master #tap .tl{display:inline}
 @media (max-width:899px) and (orientation:portrait){
   #taprow{display:flex;margin-top:6px}
-  #taprow #tap{flex:1;justify-content:center;min-height:36px!important;height:36px}
+  #taprow #tap{flex:1;justify-content:center;min-height:36px;height:36px}
   #taprow #tap .tl{display:inline}
 }
 /* the EQ · Mute label ran under the field on laptop widths: icon only there */
@@ -865,7 +865,7 @@ header .master #tap .tl{display:inline}
 #cmp .ch .master{order:9;flex:1 0 100%;display:flex;align-items:center;gap:8px;margin-top:4px}
 #cmp .ch .master #tap,#cmp .ch .master .lbl{display:none!important}
 #cmp .ch .master .hfader{flex:1;width:auto}
-body.cmp>header,body.cmp>main,body.cmp>#tabbar,body.cmp>#xfpop{display:none!important}
+body.cmp>header,body.cmp>main,body.cmp>#tabbar,body.cmp>#xfpop{display:none}
 body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;min-height:100vh;min-height:100dvh}
 :is(#cmp,#presetsView) .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
 :is(#cmp,#presetsView) .ch h1{font:600 14px/1 var(--display);margin:0;letter-spacing:-.005em;flex:1;display:flex;align-items:center;gap:7px;min-width:0}
@@ -1055,11 +1055,11 @@ body.graphic .seg{border-radius:999px;padding:3px;gap:2px}
 body.graphic .seg button{background:transparent}
 body.graphic .seg button.on{background:var(--sel)}
 /* type: wide and heavy for names and numbers, normal width for the rest */
-body.graphic header h1{font:800 28px/.9 var(--display)!important;font-stretch:125%!important;letter-spacing:-.045em!important;margin-left:2px}
+body.graphic header h1{font:800 28px/.9 var(--display);font-stretch:125%;letter-spacing:-.045em;margin-left:2px}
 body.graphic header h1 .h1m{color:var(--acc)}
 body.graphic :is(#masterv,.master output){font:700 16px/1 var(--display);font-stretch:112%}
-body.graphic .gh .t{font:800 17px/1 var(--display)!important;font-stretch:125%!important;letter-spacing:-.03em!important}
-body.graphic .phead .big{font:800 24px/1 var(--display)!important;font-stretch:125%!important;letter-spacing:-.035em!important}
+body.graphic .gh .t{font:800 17px/1 var(--display);font-stretch:125%;letter-spacing:-.03em}
+body.graphic .phead .big{font:800 24px/1 var(--display);font-stretch:125%;letter-spacing:-.035em}
 body.graphic .phead .lvl b{font:700 30px/.9 var(--display);font-stretch:118%;letter-spacing:-.04em}
 body.graphic .lbl, body.graphic .knob .kl, body.graphic .gh .sum{font-weight:560;color:var(--dim)}
 body.graphic .knob .kv{font-weight:650;font-stretch:110%}
@@ -1069,7 +1069,7 @@ body.graphic .ic{stroke-width:1.8}
 /* desktop tabs: one pill track, the current one a blue block */
 body.graphic #dtabs{background:var(--glass);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);}
 body.graphic #dtabs button{min-height:46px;font:750 15px/1 var(--display);font-stretch:118%;letter-spacing:-.02em}
-body.graphic #dtabs button.on{background:var(--sel)!important;color:var(--sel-ink)!important}
+body.graphic #dtabs button.on{background:var(--sel);color:var(--sel-ink)}
 /* source tabs inside the panel */
 body.graphic .tabs button{border-radius:999px;font-weight:620}
 body.graphic .tabs button{background:transparent;border-bottom:0;box-shadow:inset 0 0 0 1px rgba(255,236,230,.22)}
@@ -1083,8 +1083,8 @@ body.graphic .knob .tr, body.graphic .knob .va{stroke-width:3.5;stroke-linecap:r
 /* strips: glass columns, big wide numerals in the source colour */
 body.graphic .strips{gap:8px}
 body.graphic .strip{border-radius:20px}
-body.graphic .strip .num{font:900 26px/.85 var(--display)!important;font-stretch:125%!important;letter-spacing:-.06em!important;color:var(--c)}
-body.graphic .strip .nm{font:700 12px/1.1 var(--display)!important;font-stretch:110%!important;letter-spacing:-.01em!important}
+body.graphic .strip .num{font:900 26px/.85 var(--display);font-stretch:125%;letter-spacing:-.06em;color:var(--c)}
+body.graphic .strip .nm{font:700 12px/1.1 var(--display);font-stretch:110%;letter-spacing:-.01em}
 body.graphic .strip.muted .num{color:var(--dim)}
 /* faders: cream pill caps with the source colour in the middle */
 body.graphic :is(.vfader,.hfader)::before{background:rgba(255,226,220,.16);box-shadow:none}
@@ -1103,21 +1103,21 @@ body.graphic #layers button{color:var(--dim)}
 
 /* popover, setup status */
 body.graphic .pop{background:rgba(26,12,15,.92);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
-body.graphic #mixstat .who{font:800 15px/1.1 var(--display)!important;font-stretch:118%!important;letter-spacing:-.02em!important}
+body.graphic #mixstat .who{font:800 15px/1.1 var(--display);font-stretch:118%;letter-spacing:-.02em}
 body.graphic #mixstat .pill{border-radius:999px}
 /* phone */
 @media (max-width:899px), (max-height:500px){
-  body.graphic header h1{font-size:24px!important}
+  body.graphic header h1{font-size:24px}
   body.graphic .fieldwrap .card{border-radius:24px}
   body.graphic .strip{border-radius:16px}
-  body.graphic .strip .num{font-size:22px!important}
+  body.graphic .strip .num{font-size:22px}
   body.graphic header .hfader .cap{width:24px;margin-left:-12px}
   body.graphic #tabbar{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.2);backdrop-filter:blur(22px) saturate(1.2);border-top:0}
   body.graphic #tabbar button{font-weight:620;border-radius:16px}
   body.graphic #tabbar button.on{color:var(--ink);background:var(--sel);box-shadow:none}
   body.graphic #tabbar button.on .ic{color:var(--ink)}
 }
-@media (max-width:380px) and (orientation:portrait){ body.graphic header h1{font-size:20px!important} }
+@media (max-width:380px) and (orientation:portrait){ body.graphic header h1{font-size:20px} }
 /* setup guide */
 body.graphic #wiz .wbox{background:rgba(26,12,15,.9);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:26px}
 body.graphic #wiz .wq{font:800 32px/1.02 var(--display);font-stretch:125%;letter-spacing:-.045em}
@@ -1141,7 +1141,7 @@ body.graphic{--key:transparent;--key2:rgba(255,246,240,.14);--panel:transparent;
 body.graphic::before{background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/180px 180px,
     url(/images/bg_motionblur.jpg) center/cover no-repeat}
-body.graphic :is(.card,.fieldwrap .card,#dtabs,#tabbar,#layers,#zreset,.psticky,:is(#cmp,#presetsView) .csec){background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body.graphic :is(.card,.fieldwrap .card,#dtabs,#tabbar,#layers,#zreset,.psticky,:is(#cmp,#presetsView) .csec){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
 body.graphic :is(.card,#dtabs,:is(#cmp) .csec){box-shadow:inset 0 0 0 1px var(--ol)}
 body.graphic .strips .strip.card{box-shadow:inset 0 0 0 1px var(--ol)}
 body.graphic :is(button,select,input[type=text],input[type=number]){background:transparent;}
@@ -1150,13 +1150,13 @@ body.graphic :is(.seg,#dtabs,#tabbar,#layers) button{box-shadow:none}
 body.graphic :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
 .spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,.usbb.on,#wiz .chips button.on,#dtabs button.on,#tabbar button.on,.tabs button.on),
 body.graphic.xp :is(#xpand,.chipbtn),
-body.graphic :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.cdeck button.on,.cdeck button.go,.cfxp button.on,.crow.on){background:transparent!important;color:var(--ink)!important;box-shadow:inset 0 0 0 2px var(--ol2)!important}
+body.graphic :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.cdeck button.on,.cdeck button.go,.cfxp button.on,.crow.on){background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ol2)}
 body.graphic #layers button[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ol2)}
 
-body.graphic :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,.banner button,#wiz .wfoot .next:not(.skip)){background:var(--acc)!important;color:#14090b!important;box-shadow:none!important}
+body.graphic :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,.banner button,#wiz .wfoot .next:not(.skip)){background:var(--acc);color:#14090b;box-shadow:none}
 body.graphic :is(#cmp,#presetsView) .crow{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
 body.graphic .prun{background:linear-gradient(to right,rgba(255,246,240,.18) var(--p,0%),transparent var(--p,0%));box-shadow:inset 0 0 0 1px var(--ol)}
-body.graphic :is(.pop,#wiz .wbox){background:rgba(150,20,40,.35)!important;-webkit-backdrop-filter:blur(30px)!important;backdrop-filter:blur(30px)!important;box-shadow:inset 0 0 0 1px var(--ol2)!important}
+body.graphic :is(.pop,#wiz .wbox){background:rgba(150,20,40,.35);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:inset 0 0 0 1px var(--ol2)}
 body.graphic #wiz .wart, body.graphic #wiz .wcard{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
 
 body.graphic .master output, body.graphic #masterv{background:transparent}
@@ -1167,24 +1167,25 @@ body.graphic .vu{background:rgba(255,246,240,.12)}
 /* graphic, clean pass: pure white, and outlines only where they mean something –
    a lone key gets a thin ring, a key in a group only when it is the chosen one; blocks have none */
 body.graphic{--ink:#ffffff;--ol:#ffffff;--ol2:#ffffff;--sel-ink:#ffffff;--dim:rgba(255,255,255,.72)}
-body.graphic :is(.card,.strips .strip.card,#dtabs,.seg,:is(#cmp) .csec,:is(#cmp,#presetsView) .crow,.prun,#wiz .wart,#wiz .wcard){box-shadow:none!important}
+body.graphic :is(.card,.strips .strip.card,#dtabs,.seg,:is(#cmp) .csec,:is(#cmp,#presetsView) .crow,.prun,#wiz .wart,#wiz .wcard){box-shadow:none}
 body.graphic :is(.tabs button,.seg button,.chips button,.tout button,.mpreset button,.mixpick button,#layers button,#dtabs button,#tabbar button,
   :is(#cmp,#presetsView) :is(.cgrid button,.cseg button,.cfx button,.cio button,.cdeck button,.clay button,.cfxp button)){box-shadow:none}
 body.graphic :is(button,select,input[type=text],input[type=number]){box-shadow:inset 0 0 0 1px #fff}
 body.graphic :is(.tabs,.seg,.chips,.tout,.mpreset,.mixpick,#layers,#dtabs,#tabbar,.csz,.cgrid,.cseg,.cfx,.cio,.cdeck,.clay,.cfxp,.gh) button:not(.on):not([aria-pressed=true]),
 body.graphic .strip .hd button, body.graphic header .icon, body.graphic #zreset{box-shadow:none}
 body.graphic #layers button[aria-pressed=false]{opacity:.5}
-body.graphic :is(#cmp,#presetsView) .crow.on, body.graphic #wiz .wcard.sel{box-shadow:inset 0 0 0 2px #fff!important}
+body.graphic :is(#cmp,#presetsView) .crow.on, body.graphic #wiz .wcard.sel{box-shadow:inset 0 0 0 2px #fff}
 @media (max-width:899px), (max-height:500px){ body.graphic #tabbar{box-shadow:none} }
+/* (the repeated .graphic raises specificity above the :is(… .csec) glass rule, which counts as 1,2,1) */
 /* graphic: the right-hand panel (tabs + panel) is a clean white block – square corners throughout, ink in the photo's average red (#5a0a0c), so it reads as cut through to the background */
-body.graphic.graphic.graphic :is(#dtabs,#panel,#scenesView,#presetsView){background:#fff!important;border-radius:0!important;
+body.graphic.graphic.graphic :is(#dtabs,#panel,#scenesView,#presetsView){background:#fff;border-radius:0;
   --ink:#5a0a0c;--dim:rgba(90,10,12,.6);--ol:#5a0a0c;--ol2:#5a0a0c;--sel-ink:#5a0a0c;--line:rgba(90,10,12,.14);--rule:rgba(90,10,12,.14);
   --faint:rgba(90,10,12,.18);--key:transparent;--key2:rgba(90,10,12,.07);color:#5a0a0c}
 body.graphic :is(#dtabs,#panel,#scenesView,#presetsView) *{border-radius:0!important}
 body.graphic #dtabs{padding:0;gap:0;box-shadow:inset 0 -1px 0 rgba(90,10,12,.14)}
 body.graphic #dtabs button{color:#5a0a0c}
-body.graphic #dtabs button.on{box-shadow:inset 0 -3px 0 #5a0a0c!important}
-body.graphic :is(#panel,#scenesView,#presetsView) .tabs button{box-shadow:none!important}
+body.graphic #dtabs button.on{box-shadow:inset 0 -3px 0 #5a0a0c}
+body.graphic :is(#panel,#scenesView,#presetsView) .tabs button{box-shadow:none}
 body.graphic :is(#panel,#scenesView,#presetsView) .tabs button.on{box-shadow:inset 0 -2px 0 #5a0a0c!important}
 body.graphic :is(#panel,#scenesView,#presetsView) .pchip{color:#5a0a0c}
 body.graphic :is(#panel,#scenesView,#presetsView) .knob .va{stroke:#5a0a0c}
@@ -1201,16 +1202,16 @@ body.graphic :is(button,select):focus:not(:focus-visible){outline:none}
   body.graphic :is(#panel,#scenesView,#presetsView){align-self:stretch;margin-top:-16px}
 }
 /* top tabs: the chosen one is a white tab joined to the panel, the rest plain text on the photo */
-body.graphic.graphic.graphic.graphic #dtabs{background:transparent!important;box-shadow:none!important}
-body.graphic.graphic #dtabs button{background:transparent!important;color:#fff!important;box-shadow:none!important}
+body.graphic.graphic.graphic.graphic #dtabs{background:transparent;box-shadow:none}
+body.graphic.graphic #dtabs button{background:transparent;color:#fff;box-shadow:none}
 body.graphic.graphic #dtabs button .ic{color:#fff}
-body.graphic.graphic #dtabs button.on{background:#fff!important;color:#5a0a0c!important}
+body.graphic.graphic #dtabs button.on{background:#fff;color:#5a0a0c}
 body.graphic.graphic #dtabs button.on .ic{color:#5a0a0c}
 /* Presets steps in the white panel: each step its own section – a rule above, a bold heading */
 body.graphic #presetsView .pst{border-top:1px solid rgba(90,10,12,.18);padding:4px 0 12px}
 body.graphic #presetsView .pst:first-child{border-top:0}
 body.graphic #presetsView .pgh{font:800 14px/1 var(--display);font-stretch:118%;letter-spacing:-.02em;color:#5a0a0c;margin:14px 2px 10px}
-body.graphic #presetsView .cdeck button.go{color:#5a0a0c!important}
+body.graphic #presetsView .cdeck button.go{color:#5a0a0c}
 body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-top:12px}
 /* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
 #presetsView .csz{display:none}
