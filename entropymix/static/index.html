@@ -884,11 +884,15 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .crow .st button{width:18px;height:16px;min-height:0;padding:0;border-radius:4px;background:var(--key2);box-shadow:none;font-size:12px;line-height:1}
 #cmp [hidden]{display:none!important}
 #cmp .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
-#cmp .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(100% 0 0 0)}
+#cmp .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(calc((1 - var(--vu,0)) * 100%) 0 0 0)}
+/* middle and large size: the meter runs across the row, under the name */
+#cmp [data-sec=list]:is(.z2,.z3) .crow{grid-template-columns:10px minmax(0,1fr) auto;row-gap:6px}
+#cmp [data-sec=list]:is(.z2,.z3) .crow .vu{grid-column:2/-1;grid-row:2;align-self:auto;width:auto;min-height:0;height:4px}
+#cmp [data-sec=list]:is(.z2,.z3) .crow .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(0 calc((1 - var(--vu,0)) * 100%) 0 0)}
 #cmp .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
 #cmp .crow.off :is(.nm,.sw){opacity:.45}
 #cmp .crow .cs{grid-column:1/-1;display:none;margin-top:6px}
-#cmp [data-sec=list].z3 .crow .cs,#cmp [data-sec=list].z2 .crow.on .cs{display:block}
+#cmp [data-sec=list].z3 .crow .cs{display:block}
 #cmp [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
 #cmp [data-sec=list].z1 .crow{grid-template-columns:minmax(0,1fr) 5px;padding:8px 5px 8px 8px;column-gap:5px}
 #cmp [data-sec=list].z1 .crow :is(.sw,.st,.nm b){display:none}
@@ -3122,7 +3126,7 @@ function buildCmp(){
     ${secHTML("layers",`<div class="clay" id="clay">${LAYERS.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div>`)}
     ${secHTML("list",`<div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
         <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span></span><button class="chome" title="Back home now, full level" aria-label="Back home now" hidden>×</button></span><span class="vu"><i></i></span>
-        <div class="cs">${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
+        <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
       slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")}
     ${secHTML("presets",`
       <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
@@ -3140,11 +3144,12 @@ function buildCmp(){
     sec.querySelectorAll(".csz button").forEach(b=>b.onclick=()=>cmpZoom(k,+b.dataset.d)); });
   box.querySelectorAll("#clay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l]));
   box.querySelectorAll("#cfxp button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
-  // decks: tap = pick (map highlight); sliders = that deck's own FX send and width
+  // decks: tap = pick (map highlight); sliders = that deck's own level, FX send and width
   box.querySelectorAll(".crow").forEach(r=>{ const i=+r.dataset.i;
     r.onclick=e=>{ if(e.target.closest(".cs,button")) return; sel=i; render(); };
     r.querySelector(".chome").onclick=e=>{ e.stopPropagation(); send({type:"transition",source:i,dir:"stop"}); };
     r.querySelectorAll(".cs input").forEach(el=>cmpSlider(el,v=>{ const s=S.sources[i]; if(!s) return;
+      if(el.dataset.p==="vol"){ const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fader",db); return db<=-89?"Off":fmtDb(db); }
       if(el.dataset.p==="fx"){ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fx"+cmpFx,db); return db<=-89?"Off":fmtDb(db); }
       queue(i,s.channels.length===2?"width":"spread",v); return Math.round(v*100)+"%"; })); });
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
@@ -3175,6 +3180,7 @@ function renderCmp(){
   box.querySelectorAll("#cfxp button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
   cmpRows();
   box.querySelectorAll(".crow").forEach(r=>{ const x=S.sources[+r.dataset.i]; if(!x) return;
+    cmpSetSlider(r.querySelector('input[data-p="vol"]'),x.fader<=-89?0:dbToPos(x.fader),x.fader<=-89?"Off":fmtDb(x.fader));
     const fx=r.querySelector('input[data-p="fx"]'); if(fx&&cmpFx!=null){ const db=x["fx"+cmpFx]; cmpSetSlider(fx,db<=-89?0:dbToPos(db),db<=-89?"Off":fmtDb(db)); }
     const w=r.querySelector('input[data-p="width"]'), v=x.channels.length===2?x.width:x.spread; cmpSetSlider(w,v,Math.round(v*100)+"%"); });
   // presets: what's chosen
@@ -3198,7 +3204,7 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
 function cmpTrBar(){}
 function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
   document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;
-    r.querySelector(".vu i").style.clipPath=`inset(${((1-(v==null?0:vuFrac(v)))*100).toFixed(1)}% 0 0 0)`; }); }
+    r.querySelector(".vu").style.setProperty("--vu",(v==null?0:vuFrac(v)).toFixed(3)); }); }
 
 // the field in miniature, same layers as the big one
 const cfR=()=>{ const c=document.getElementById("cfield"); if(!c) return null; const W=c.width, H=c.height;

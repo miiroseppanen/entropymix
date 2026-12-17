@@ -332,10 +332,10 @@ column fits the screen; the sizes are kept per browser.
   (it would clutter the small map). Tap a sound to pick
   it, drag it to move it. A ring round a sound shows a running In / Out.
 - **Show**: the layer toggles (sources, speakers, background, motion, routing).
-- **Decks**: one chip or row per source with a small meter at its right edge and what it is
-  doing (× ends a running In / Out at once). Larger sizes add the deck's own **FX** send
-  and **Width** sliders (the middle size for the picked deck only); with several FX returns,
-  the header picks which one the FX sliders feed.
+- **Decks**: small = chips with a little upright meter; middle = rows with what each deck
+  is doing and a meter across the row; large = the same plus each deck's own **Vol**
+  (its fader), **FX** send and **Width** sliders (with several FX returns, the header picks which one the FX sliders
+  feed). × ends a running In / Out at once.
 - **Presets** go one tap per step, apart from the decks' own settings: *In*, *Out* or
   *Move* → where from / to (Stage, Behind, Left, Right, Spiral – 1.5 turns round the room –
   or Bloom, growing where it is) or which motion (Still, Drift, Orbit, Sway, Spin,
