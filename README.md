@@ -446,9 +446,12 @@ Gestures (touch first, no hover needed):
 
 **Sound from this computer** (default on a Mac): entropymix plays the pink noise – and the
 sweep for Measure arrival – itself, with macOS's own `afplay`, into the test source's USB
-channels (USB n → channel n, as with Mixxx decks over USB). Set the Mac's sound output to the
-XR18 (System Settings → Sound → Output; Mixxx keeps its own device setting). Speaker test shows
-the current output and warns when it is not the mixer. **A deck** is the old way: play
+channels (USB n → channel n, as with Mixxx decks over USB). While it plays, the Mac's sound
+output is switched to the XR18 (found by name over CoreAudio) and switched back afterwards;
+Mixxx keeps its own device. With no XR18 connected over USB nothing plays – never the Mac's
+own speakers. The test source plays at 0 dB and unmuted during the test, whatever its fader
+says. A measured output less than 10 dB above the room is dropped (no sound reached it), so
+Apply trims never levels speakers to background noise. **A deck** is the old way: play
 `/pinknoise.wav` or `/sweep.wav` on the deck yourself.
 
 Setup has a **Speaker test** section at the top, and the field shows a **LISTEN** point: the average audience spot. Drag it to where most of the audience will stand.

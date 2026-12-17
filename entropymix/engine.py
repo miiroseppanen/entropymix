@@ -698,6 +698,18 @@ class Engine:
     def test_buses(self) -> list[int]:
         return self.speaker_buses + [b for b in (self.sub_bus, self.booth_bus) if b]
 
+    TEST_FADER_DB = 0.0                 # the test source plays at unity (pink noise at -18 dBFS)
+
+    def testing(self, s: Source) -> bool:
+        return bool(self.test) and self.test["source"] == s.id
+
+    def fader_db(self, s: Source) -> float:
+        """The fader level sent to the mixer: the test level while s is the test source."""
+        return self.TEST_FADER_DB if self.testing(s) else s.fader
+
+    def muted(self, s: Source) -> bool:
+        return False if self.testing(s) else s.mute
+
     def set_test(self, source: int | None, bus: int | None, sound: str | None = None):
         """Kaiutintesti: valittu lähde soi vain yhdestä lähdöstä, kaikki muut hiljaa.
         Taso seuraa lähteen faderia. None lopettaa testin.
@@ -717,6 +729,11 @@ class Engine:
                         self.xair.send(f"{self.addr(s, ch)}/mix/lr", lr)
         src = self.source(self.test["source"]) if self.test else None
         self.test_sound.play(sound if src and src.kind == "in" else None, src.channels if src else [])
+        # the test source plays at TEST_FADER_DB, unmuted, whatever its own fader says (put back after)
+        was_src = self.source(old["source"]) if old else None
+        for s in {id(x): x for x in (was_src, src) if x}.values():
+            if (was_src is not src) or (old is None) != (self.test is None):
+                self._send_strip(s, "fader"); self._send_strip(s, "mute")
         if self.test != old or self.test_sound.kind != old_sound:
             log.info("Speaker test: %s", self.test or "off")
             self._kick(*self.sources)
@@ -1526,9 +1543,9 @@ class Engine:
                 continue
             if param == "fader":
                 if not self.main_mode:               # main-tilassa faderin hoitaa _send_spatial
-                    self.xair.send(f"{p}/mix/fader", X.db_to_fader(s.fader))
+                    self.xair.send(f"{p}/mix/fader", X.db_to_fader(self.fader_db(s)))
             elif param == "mute":
-                self.xair.send(f"{p}/mix/on", int(not s.mute))
+                self.xair.send(f"{p}/mix/on", int(not self.muted(s)))
             elif param == "cue":
                 self.xair.send(f"/-stat/solosw/{ch:02d}", int(s.cue))
             elif param == "trim" and s.headamp and not s.usb:
@@ -1579,7 +1596,7 @@ class Engine:
         m = RE_CH.match(addr)
         if m:
             s = self._source_by_channel(int(m.group(1)))
-            if not s:
+            if not s or self.testing(s):             # the test level is ours, not the user's fader
                 return
             if m.group(2) == "fader":
                 if self.main_mode:                   # faderit ovat ohjelman omia tässä tilassa
@@ -1696,7 +1713,8 @@ class Engine:
         """Main L/R -tila: aux-lähetykset pre-fader (sisältävät lähteen faderin, muten
         ja crossfaderin), Main-pari kanavan faderilla ja panilla. L- ja R-kaiuttimen
         trimmit lasketaan tähän, koska pareilla on vain yksi yhteinen faderi."""
-        k = 0.0 if s.mute else 10 ** (s.fader / 20) if s.fader > -89 else 0.0
+        fd = self.fader_db(s)
+        k = 0.0 if self.muted(s) else 10 ** (fd / 20) if fd > -89 else 0.0
         trim = {sp["bus"]: 10 ** (float(sp.get("trim", 0.0)) / 20) for sp in self.speakers}
         for ch, tg in zip(s.channels, self._targets(s)):
             gl = gr = 0.0

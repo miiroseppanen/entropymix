@@ -1269,3 +1269,24 @@ def test_set_test_with_sound_off_platform(tmp_path):
     assert e.test and e.test_sound.kind is None
     assert e.state()["test_sound"]["available"] is False
     e.set_test(None, None)
+
+
+def test_speaker_test_overrides_fader_and_mute(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda addr, *a: sent.append((addr, a))
+    s = e.sources[0]
+    s.set("fader", -90); s.set("mute", True)
+    e.test_sound.available = False
+    e.set_test(0, e.speakers[0]["bus"])
+    assert e.fader_db(s) == e.TEST_FADER_DB and not e.muted(s)
+    if not e.main_mode:
+        assert any(a == "/ch/01/mix/on" and v == (1,) for a, v in sent)
+    e._on_osc("/ch/01/mix/fader", [0.75])                 # mixer echoes the test level
+    assert s.fader == -90                                  # the user's fader is kept
+    sent.clear()
+    e.set_test(None, None)
+    assert e.fader_db(s) == -90 and e.muted(s)
+    if not e.main_mode:
+        assert any(a == "/ch/01/mix/on" and v == (0,) for a, v in sent)
