@@ -331,10 +331,22 @@ room reverb to hide it. Control → Panning → **Phase guard** limits how far o
   front, so the front leads (precedence).
 
 Total power is kept, except by Max send. A source can opt out with **Guard** in Source → Space
-(e.g. an FX return that should spread). The **Comb** map layer (off by default) shows, for the
-selected source, where its two strongest arrivals are close enough in level to make ≥ 6 dB
-(yellow ring) or ≥ 10 dB (red) notches, from the sends and the distances to the speakers.
+(e.g. an FX return that should spread). The **Comb** map layer (off by default) colours the
+field for the selected source: green where its two strongest arrivals are far enough apart in
+level to stay clean (< 3 dB notches), shading to red where they cut 10 dB notches or deeper.
+It uses the sends and the distances to the speakers, plus the measured speaker delays below.
 Rule of thumb: 10 dB apart ≈ 6 dB notches, 15 dB ≈ 3 dB, 20 dB ≈ 2 dB.
+
+**Measure arrival** (Setup → Speaker test) measures it for real. Load the sweep
+(`/sweep.wav`, a log sweep repeating every 1.5 s) on the test source's deck instead of the pink
+noise and loop it, stand where you want to know, drag Listen there and tap Measure arrival. The
+phone plays each speaker in turn and finds the sweep in the recording, so it gets every speaker's
+arrival time (ms after the earliest), level and polarity at that spot; the first speaker is
+measured again at the end to cancel clock drift. Each run is kept as a point on the field
+(**Measured** layer, up to 12): ticks towards the speakers with their delay (red = inverted
+polarity) and the selected source's comb depth there. A delay well above the map's distance
+time means latency in that speaker (DSP) or a wrong position; the Comb layer takes it into
+account.
 
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the

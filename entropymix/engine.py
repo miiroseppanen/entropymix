@@ -107,6 +107,8 @@ class Engine:
         self.layout_path = scenes_path.parent / "layout.json"
         self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
         self.listen = {"x": 0.0, "y": -0.35}   # yleisön keskimääräinen kuuntelupiste
+        # phone arrival measurements: [{"at": {x, y}, "t": unix time, "spk": {bus: {ms, db, pol}}}]
+        self.measured: list[dict] = []
         fc = cfg.get("field", {})
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
@@ -449,6 +451,7 @@ class Engine:
             if "mixer_ip" in data:                      # mikserivalinta Setupista ohittaa config.toml:n
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
+            self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             self.size_m = float(data.get("size_m", self.size_m))
@@ -498,6 +501,7 @@ class Engine:
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
              "listen": self.listen, "size_m": self.size_m, "stage": self.stage,
+             "measured": self.measured,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     # ------------------------------------------------------------- setup file
@@ -737,6 +741,31 @@ class Engine:
             self.stage = {"kind": kind, "w": w, "h": h,
                           "x": round(spatial.clamp(float(old["x"] if x is None else x), -1.2, 1.2), 3),
                           "y": round(spatial.clamp(float(old["y"] if y is None else y), -1.2, 1.2), 3)}
+        self._layout_changed()
+
+    MAX_MEASURED = 12
+
+    def add_measurement(self, at: dict, spk: dict):
+        """One phone arrival measurement at a place on the field: per speaker bus the arrival
+        (ms after the earliest), level (dB against the loudest) and polarity (+1 / -1).
+        A new one at (nearly) the same place replaces the old one."""
+        try:
+            x, y = spatial.clamp(float(at["x"]), -1.5, 1.5), spatial.clamp(float(at["y"]), -1.5, 1.5)
+            clean = {str(int(b)): {"ms": round(min(200.0, max(-200.0, float(v["ms"]))), 2),
+                                   "db": round(min(20.0, max(-80.0, float(v["db"]))), 1),
+                                   "pol": -1 if float(v.get("pol", 1)) < 0 else 1}
+                     for b, v in spk.items()}
+        except (KeyError, TypeError, ValueError):
+            return
+        if not clean:
+            return
+        self.measured = [m for m in self.measured
+                         if math.hypot(m["at"]["x"] - x, m["at"]["y"] - y) > 0.05][-(self.MAX_MEASURED - 1):]
+        self.measured.append({"at": {"x": round(x, 3), "y": round(y, 3)}, "t": int(time.time()), "spk": clean})
+        self._layout_changed()
+
+    def clear_measurements(self):
+        self.measured = []
         self._layout_changed()
 
     def set_listen(self, x: float, y: float):
@@ -1617,7 +1646,7 @@ class Engine:
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
-                "max_channels": self.max_channels, "test": self.test, "listen": self.listen,
+                "max_channels": self.max_channels, "test": self.test, "listen": self.listen, "measured": self.measured,
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,

@@ -1541,6 +1541,7 @@ function drawNow(){
     drawStage(d); }
   if(LY.heat) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
   if(LY.comb && !editMode) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
+  if(LY.meas) drawMeasured(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
   ctx.textAlign="right";
@@ -1757,8 +1758,9 @@ const LAYERS=[
   ["bg","Background: grid, stage and listen point",'<path d="M1 5.5h14M1 10.5h14M5.5 1v14M10.5 1v14"/>',"Background"],
   ["motion","Motion: paths, rings and entry arrows",'<circle cx="8" cy="8" r="6" stroke-dasharray="1.6 2.3"/><circle class="f" cx="14" cy="8" r="1.8"/>',"Motion"],
   ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"],
-  ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Yellow ring ≥ 6 dB notches, red ≥ 10 dB",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"]];
-const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true,comb:false};
+  ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Green = clean, red = 10 dB notches or deeper",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"],
+  ["meas","Measured: phone arrival measurements (Setup → Speaker test → Measure arrival) – each speaker's delay, level and polarity at that spot, and the selected source's comb depth there",'<rect x="5" y="5" width="6" height="6" rx="1"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/>',"Measured"]];
+const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,meas:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
 { const box=document.getElementById("layers");
   box.innerHTML=LAYERS.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
@@ -1812,27 +1814,64 @@ function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
 // (all playing sources, worst one, when none is selected).
 // Per source (and per L/R point): the two strongest arrivals (send level, 1/r distance loss);
 // if they arrive more than 0.05 ms apart, depth = 20·log10((a1+a2)/(a1−a2)) peak to notch.
-// Same maths as spatial.comb_depth_db. Only ≥ 6 dB is drawn: yellow ring, ≥ 10 dB red.
-function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=16){
+// Same maths as spatial.comb_depth_db. Drawn as soft areas: green clean, red ≥ 10 dB notches.
+function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8){
   const one=S.sources[sel], srcs=one?(one.gains?[one]:[]):S.sources.filter(s=>s.gains&&!s.mute&&s.fader>-60&&(s.xf_gain??1)>0.05);
   if(!srcs.length||spk.length<2) return;
-  const pm=SC/mpu(), k=Math.max(1,Math.round(pm/(pitch*d))), p=pm/k, M=mpu();
+  const pm=SC/mpu(), k=Math.max(1,Math.round(pm/(pitch*d))), p=pm/k, M=mpu(), lat=measLatency(spk);
   const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
-  const yel=[], red=[];
+  const nx=i1-i0, ny=j1-j0; if(nx<=0||ny<=0) return;
+  // one pixel per cell on a small canvas, then scaled up smoothly: soft tonal areas
+  const oc=drawComb.c||(drawComb.c=document.createElement("canvas")); oc.width=nx; oc.height=ny;
+  const oct=oc.getContext("2d"), img=oct.createImageData(nx,ny), px=img.data;
+  const rgb=h=>{ const x=(h||"#888888").replace("#",""); return [0,2,4].map(o=>parseInt(x.slice(o,o+2),16)); };
+  const G=rgb(theme["--vu-g"]), Rd=rgb(theme["--vu-r"]), A=isLight()?0.30:0.34;
   for(let i=i0;i<i1;i++) for(let j=j0;j<j1;j++){
-    const px=cx0+(i+0.5)*p, py=cy0-(j+0.5)*p; if(px<0||py<0||px>w||py>hgt) continue;
-    const fx=(px-cx0)/SC*VF(), fy=-(py-cy0)/SC*VF();
+    // sampled a little off the cell centre, so a row of cells never sits exactly on a line of
+    // equal distance (only there do the arrivals coincide; it reads as a stray green bar)
+    const fx=(i+0.37)*p/SC*VF(), fy=(j+0.41)*p/SC*VF();
     const dist=spk.map(sp=>Math.max(0.5,Math.hypot(fx-sp.x,fy-sp.y)*M));
     let worst=0;
     for(const s of srcs) for(const gl of s.gains){
       let a1=0,t1=0,a2=0,t2=0;
-      for(let q=0;q<spk.length;q++){ const gq=gl[q]||0; if(gq<=0) continue; const a=gq/dist[q], t=dist[q]/0.343;
+      for(let q=0;q<spk.length;q++){ const gq=gl[q]||0; if(gq<=0) continue; const a=gq/dist[q], t=dist[q]/0.343+lat[q];
         if(a>a1){ a2=a1; t2=t1; a1=a; t1=t; } else if(a>a2){ a2=a; t2=t; } }
       if(a2>0 && Math.abs(t1-t2)>=0.05){ const r=Math.min(0.999,a2/a1); worst=Math.max(worst,20*Math.log10((1+r)/(1-r))); } }
-    if(worst>=10) red.push(px,py); else if(worst>=6) yel.push(px,py); }
-  const r=p*0.22; g.save(); g.lineWidth=Math.max(1*d,p*0.07);
-  [[yel,theme["--vu-y"]],[red,theme["--vu-r"]]].forEach(([b,c])=>{ if(!b.length) return; g.strokeStyle=c; g.beginPath();
-    for(let n=0;n<b.length;n+=2){ g.moveTo(b[n]+r,b[n+1]); g.arc(b[n],b[n+1],r,0,7); } g.stroke(); });
+    // green = clean (< 3 dB notches) … red = deep (≥ 10 dB); in between the two blend
+    const t=Math.max(0,Math.min(1,(worst-3)/7)), o=((ny-1-(j-j0))*nx+(i-i0))*4;
+    for(let c=0;c<3;c++) px[o+c]=Math.round(G[c]+(Rd[c]-G[c])*t);
+    px[o+3]=Math.round(255*A*(0.55+0.45*t)); }
+  oct.putImageData(img,0,0);
+  g.save(); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
+  g.drawImage(oc,cx0+i0*p,cy0-j1*p,nx*p,ny*p); g.restore(); }
+
+// ---- measured points. measLatency: each speaker's extra delay (ms) that the measurements show
+// beyond its distance (DSP latency, wrong position), averaged over the points, earliest = 0.
+function measLatency(spk){
+  const sum=spk.map(()=>0), cnt=spk.map(()=>0);
+  for(const m of S.measured||[]){ const geo=arrivals(spk,m.at);
+    spk.forEach((sp,q)=>{ const v=m.spk[sp.bus]; if(v){ sum[q]+=v.ms-geo[q].ms; cnt[q]++; } }); }
+  const lat=sum.map((s,q)=>cnt[q]?s/cnt[q]:0), lo=Math.min(...lat.filter((v,q)=>cnt[q]),0);
+  return lat.map((v,q)=>cnt[q]?v-lo:0); }
+// comb depth at a measured point for one source: send × measured level, measured arrival
+function measComb(m,src,spk){ let worst=0;
+  for(const gl of src.gains||[]){ const arr=[];
+    spk.forEach((sp,q)=>{ const v=m.spk[sp.bus], g=gl[q]||0; if(v&&g>0) arr.push([g*Math.pow(10,v.db/20),v.ms]); });
+    arr.sort((a,b)=>b[0]-a[0]); if(arr.length<2||Math.abs(arr[0][1]-arr[1][1])<0.05) continue;
+    const r=Math.min(0.999,arr[1][0]/arr[0][0]); worst=Math.max(worst,20*Math.log10((1+r)/(1-r))); }
+  return worst; }
+function drawMeasured(g,d,spk,cx0,cy0,SC){
+  const pts=S.measured||[]; if(!pts.length) return;
+  const src=S.sources[sel], px=(x,y)=>[cx0+x*SC*VF(),cy0-y*SC*VF()], MONO=uiFont();
+  g.save(); g.textAlign="center";
+  for(const m of pts){ const [x,y]=px(m.at.x,m.at.y), a=5*d;
+    // a short tick towards every measured speaker, labelled with its delay; red = inverted polarity
+    spk.forEach(sp=>{ const v=m.spk[sp.bus]; if(!v) return; const [sx,sy]=px(sp.x,sp.y), L=Math.hypot(sx-x,sy-y)||1, ux=(sx-x)/L, uy=(sy-y)/L;
+      g.strokeStyle=v.pol<0?theme["--vu-r"]:hexA(theme.ink,0.5); g.lineWidth=1*d; g.beginPath(); g.moveTo(x+ux*a*1.6,y+uy*a*1.6); g.lineTo(x+ux*a*4,y+uy*a*4); g.stroke();
+      g.fillStyle=v.pol<0?theme["--vu-r"]:theme.dim; g.font=`600 ${7.5*d}px ${MONO}`; g.fillText(v.ms.toFixed(1),x+ux*a*6,y+uy*a*6+2.5*d); });
+    g.strokeStyle=theme.ink; g.lineWidth=1.4*d; g.strokeRect(x-a,y-a,2*a,2*a);
+    const c=src?measComb(m,src,spk):0;
+    if(c>=3){ g.fillStyle=c>=10?theme["--vu-r"]:c>=6?theme["--vu-y"]:theme.dim; g.font=`600 ${8*d}px ${MONO}`; g.textAlign="left"; g.fillText(`comb ${c.toFixed(0)} dB`,x+a*8,y+3*d); g.textAlign="center"; } }
   g.restore(); }
 
 const MONO_R=0.5;   // monolähteen pallo: säde = spread × 0.5 kenttäyksikköä
@@ -2388,6 +2427,8 @@ function buildSpeakerPanel(){
       <div class="small">Play pink noise on this source. Test sends it to one output at a time – tap a speaker on the field or a row below. Level follows the source fader.</div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button id="tarr" style="flex:1">${ic("crosshair")}Measure arrival</button><button id="tmclr" style="flex:0 0 130px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
+      <div class="small">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it. Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div>
       <div class="meter"><i id="tmeter"></i></div>
       <div class="small" id="tmstat"></div></div>
     <div class="group"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
@@ -2476,6 +2517,8 @@ function bindTest(box){
     row.querySelector("button").onclick=()=>(S.test&&S.test.bus===b)?testStop():testTo(b);
     row.querySelector("input").onchange=e=>send({type:"output_trim",bus:b,db:+e.target.value}); });
   box.querySelector("#tmeas").onclick=()=>measuring?(measuring=false):measureAll();
+  box.querySelector("#tarr").onclick=()=>measuring?(measuring=false):measureArrival();
+  box.querySelector("#tmclr").onclick=()=>{ if(confirm("Clear all measured points?")) send({type:"measured_clear"}); };
   box.querySelector("#tapply").onclick=applyTrims;
 }
 function renderTest(box){
@@ -2485,7 +2528,10 @@ function renderTest(box){
     row.querySelector("button").classList.toggle("on",!!S.test&&S.test.bus===o.bus);
     const inp=row.querySelector("input"); if(document.activeElement!==inp) inp.value=(+o.trim).toFixed(1);
     const m=meas[o.bus]; row.querySelector(".lv").textContent=m===undefined?"":m.toFixed(1)+" dB"; });
-  box.querySelector("#tmeas").innerHTML=measuring?ic("square")+"Stop measuring":ic("mic")+"Measure with this phone";
+  box.querySelector("#tmeas").innerHTML=measuring==="level"?ic("square")+"Stop measuring":ic("mic")+"Measure with this phone";
+  box.querySelector("#tarr").innerHTML=measuring==="arrival"?ic("square")+"Stop measuring":ic("crosshair")+"Measure arrival";
+  box.querySelector("#tmeas").disabled=measuring==="arrival"; box.querySelector("#tarr").disabled=measuring==="level";
+  box.querySelector("#tmclr").disabled=measuring||!(S.measured||[]).length;
   box.querySelector("#tapply").disabled=measuring||!testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
   const st=box.querySelector("#tmstat");
   if(!measuring && !st.dataset.msg) st.innerHTML=window.isSecureContext
@@ -2500,7 +2546,7 @@ async function micOpen(){
   const src=ac.createMediaStreamSource(st), hp=ac.createBiquadFilter(), lp=ac.createBiquadFilter(), an=ac.createAnalyser();
   hp.type="highpass"; lp.type="lowpass"; an.fftSize=2048;
   src.connect(hp); hp.connect(lp); lp.connect(an);
-  mic={ac,st,hp,lp,an,buf:new Float32Array(2048)};
+  mic={ac,st,src,hp,lp,an,buf:new Float32Array(2048)};
   (function meter(){ if(!mic) return; const db=micPow(); const el=document.getElementById("tmeter");
     if(el) el.style.width=Math.max(0,Math.min(100,(10*Math.log10(db+1e-12)+70)*100/70))+"%"; requestAnimationFrame(meter); })();
   return mic;
@@ -2511,7 +2557,7 @@ async function micLevel(ms){ let acc=0,n=0; const t0=performance.now(); while(pe
 async function measureAll(){
   const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
   try{ await micOpen(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
-  measuring=true; meas={}; render();
+  measuring="level"; meas={}; render();
   const outs=testOuts().filter(o=>!o.booth);
   micBand(false);
   say("Measuring background noise…"); testStop(); await sleep(300);
@@ -2527,6 +2573,68 @@ async function measureAll(){
     :`Done. Spread ${(Math.max(...sp)-low).toFixed(1)} dB. Apply trims lowers the louder speakers to match the quietest. The phone is not reliable below ~100 Hz, so set the sub by ear.`);
   render();
 }
+// ---- arrival measurement: the deck loops a log sweep (web.py sweep_signal, same numbers),
+// the phone records each speaker in turn and finds the sweep in it with a matched filter
+// (Farina inverse sweep → impulse response). The sweep repeats every P s, so the peak's place
+// within the period is that speaker's arrival – no clock sync with the mixer needed. The first
+// speaker is measured again at the end to take out clock drift between phone and computer.
+const SWEEP={f0:80,f1:12000,T:1.0,P:1.5};
+function sweepInv(sr){
+  const n=Math.round(SWEEP.T*sr), k=Math.log(SWEEP.f1/SWEEP.f0), fade=Math.round(0.005*sr), out=new Float32Array(n);
+  for(let i=0;i<n;i++){ const t=i/sr, f=Math.min(1,i/fade,(n-1-i)/fade);
+    out[n-1-i]=f*Math.sin(2*Math.PI*SWEEP.f0*SWEEP.T/k*(Math.exp(t/SWEEP.T*k)-1))*Math.exp(-t/SWEEP.T*k); }   // −6 dB/oct: flat result
+  return out; }
+function fft(re,im,inv){ const n=re.length;
+  for(let i=1,j=0;i<n;i++){ let b=n>>1; for(;j&b;b>>=1) j^=b; j^=b; if(i<j){ let t=re[i]; re[i]=re[j]; re[j]=t; t=im[i]; im[i]=im[j]; im[j]=t; } }
+  for(let len=2;len<=n;len<<=1){ const a=(inv?2:-2)*Math.PI/len, wr=Math.cos(a), wi=Math.sin(a);
+    for(let i=0;i<n;i+=len){ let cr=1,ci=0;
+      for(let j=0;j<len/2;j++){ const k=i+j, l=k+len/2, xr=re[l]*cr-im[l]*ci, xi=re[l]*ci+im[l]*cr;
+        re[l]=re[k]-xr; im[l]=im[k]-xi; re[k]+=xr; im[k]+=xi; const t=cr*wr-ci*wi; ci=cr*wi+ci*wr; cr=t; } } }
+  if(inv) for(let i=0;i<n;i++){ re[i]/=n; im[i]/=n; } }
+function convolve(x,h){ let n=1; while(n<x.length+h.length) n<<=1;
+  const ar=new Float64Array(n), ai=new Float64Array(n), br=new Float64Array(n), bi=new Float64Array(n);
+  ar.set(x); br.set(h); fft(ar,ai,false); fft(br,bi,false);
+  for(let i=0;i<n;i++){ const r=ar[i]*br[i]-ai[i]*bi[i]; ai[i]=ar[i]*bi[i]+ai[i]*br[i]; ar[i]=r; }
+  fft(ar,ai,true); return ar; }
+function micRecorder(){ if(mic.sp) return;
+  const sp=mic.ac.createScriptProcessor(4096,1,1), z=mic.ac.createGain(); z.gain.value=0; mic.n=0; mic.rec=null;
+  sp.onaudioprocess=e=>{ const d=e.inputBuffer.getChannelData(0), r=mic.rec;
+    if(r && r.len<r.buf.length){ if(r.len===0) r.start=mic.n; const k=Math.min(d.length,r.buf.length-r.len); r.buf.set(d.subarray(0,k),r.len); r.len+=k; }
+    mic.n+=d.length; };
+  mic.src.connect(sp); sp.connect(z); z.connect(mic.ac.destination); mic.sp=sp; }
+async function micRecord(sec){ mic.rec={buf:new Float32Array(Math.round(sec*mic.ac.sampleRate)),len:0,start:0};
+  while(mic.rec.len<mic.rec.buf.length && measuring) await sleep(50); const r=mic.rec; mic.rec=null; return r; }
+function sweepPeak(rec,inv){
+  const y=convolve(rec.buf,inv), n=inv.length; let best=0,bi=n-1,pw=0,c=0;
+  for(let i=n-1;i<rec.buf.length;i++){ const a=Math.abs(y[i]); pw+=y[i]*y[i]; c++; if(a>best){ best=a; bi=i; } }
+  const a=y[bi-1]||0, b=y[bi], e=y[bi+1]||0, den=a-2*b+e, off=den?Math.max(-0.5,Math.min(0.5,0.5*(a-e)/den)):0;
+  return {at:rec.start+bi-(n-1)+off, amp:best, pol:b<0?-1:1, snr:20*Math.log10(best/Math.sqrt(pw/Math.max(1,c)+1e-24))}; }
+async function measureArrival(){
+  const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
+  try{ await micOpen(); micRecorder(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
+  const outs=testOuts().filter(o=>o.spk); if(outs.length<2){ say("Needs at least two speakers."); return; }
+  measuring="arrival"; render();
+  const sr=mic.ac.sampleRate, P=SWEEP.P*sr, inv=sweepInv(sr), at={...(localListen||S.listen)}, res=[];
+  const wrap=v=>{ v%=P; if(v>P/2) v-=P; if(v<=-P/2) v+=P; return v; };
+  for(const o of [...outs,outs[0]]){ if(!measuring) break;
+    say(`${o.name}: sweep on…`); testTo(o.bus); await sleep(1200); if(!measuring) break;
+    say(`${o.name}: listening…`); const rec=await micRecord(SWEEP.P*2+0.2); if(!measuring||!rec) break;
+    res.push({o,...sweepPeak(rec,inv)}); }
+  testStop(); const done=measuring&&res.length===outs.length+1; measuring=false;
+  if(!done){ say("Stopped."); render(); return; }
+  // drift: the first speaker again at the end; spread the change in its phase over the run
+  const first=res[0], last=res[res.length-1], drift=wrap(last.at-first.at)/Math.max(1,last.at-first.at);
+  const rows=res.slice(0,-1).map(r=>({...r, ph:wrap(r.at-first.at-drift*(r.at-first.at))}));
+  const early=Math.min(...rows.map(r=>r.ph)), top=Math.max(...rows.map(r=>r.amp)), pol=rows.filter(r=>r.pol>0).length>=rows.length/2?1:-1;
+  const geo=arrivals(outs.map(o=>S.speakers.find(sp=>sp.bus===o.bus)),at);
+  const spk={}; let html="", weak=rows.filter(r=>r.snr<15).map(r=>r.o.name);
+  rows.forEach((r,i)=>{ const ms=(r.ph-early)/sr*1000, db=20*Math.log10(r.amp/top), inv_=r.pol!==pol;
+    spk[r.o.bus]={ms:+ms.toFixed(2),db:+db.toFixed(1),pol:inv_?-1:1};
+    html+=`<b>${r.o.name}</b> ${ms.toFixed(1)} ms (map ${geo[i].ms.toFixed(1)}) · ${db.toFixed(1)} dB${inv_?" · <b>polarity inverted</b>":""}<br>`; });
+  send({type:"measured",at,spk});
+  say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.`
+    :"A big difference to the map time means latency in that speaker (DSP) or a wrong position. Saved as a point on the field."));
+  render(); }
 function applyTrims(){
   const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined); if(!outs.length) return;
   const low=Math.min(...outs.map(o=>meas[o.bus]));

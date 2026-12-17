@@ -42,6 +42,7 @@ class WebUI:
         self.app.router.add_get("/preset.scn", self.scn)
         self.app.router.add_get("/setup.json", self.setup_json)
         self.app.router.add_get("/pinknoise.wav", self.pinknoise)
+        self.app.router.add_get("/sweep.wav", self.sweep)
         self.app.router.add_static("/fonts/", STATIC / "fonts")
         self.app.router.add_static("/icons/", STATIC / "icons")
         self.app.router.add_get("/manifest.webmanifest", self.manifest)
@@ -81,6 +82,16 @@ class WebUI:
             WebUI._pink = await asyncio.get_running_loop().run_in_executor(None, pink_wav)
         return web.Response(body=WebUI._pink, content_type="audio/wav",
                             headers={"Content-Disposition": 'attachment; filename="entropymix-pink-noise.wav"'})
+
+    _sweep: bytes | None = None
+
+    async def sweep(self, request):
+        """Looping log sweep for the arrival measurement (Setup → Speaker test → Measure
+        arrival). The phone knows the same sweep and finds each speaker's arrival in it."""
+        if WebUI._sweep is None:
+            WebUI._sweep = await asyncio.get_running_loop().run_in_executor(None, sweep_wav)
+        return web.Response(body=WebUI._sweep, content_type="audio/wav",
+                            headers={"Content-Disposition": 'attachment; filename="entropymix-sweep.wav"'})
 
     def _authorized(self, request) -> bool:
         """No PIN set = open (as before). With [web] pin, the control connection needs it."""
@@ -192,6 +203,10 @@ class WebUI:
             e.set_test(m.get("source"), m.get("bus"))
         elif t == "output_trim":
             e.set_output_trim(m["bus"], m["db"])
+        elif t == "measured":
+            e.add_measurement(m.get("at", {}), m.get("spk", {}))
+        elif t == "measured_clear":
+            e.clear_measurements()
         elif t == "listen":
             e.set_listen(m["x"], m["y"])
         elif t == "scene_delete":
@@ -384,6 +399,44 @@ def pink_wav(seconds: float = 30.0, rate: int = 44100, rms_db: float = -18.0) ->
         x = max(-32767, min(32767, int(v * g * f)))
         pcm.append(x); pcm.append(x)
     if pcm.itemsize and array.array("h", [1]).tobytes()[0] == 0:   # big-endian host
+        pcm.byteswap()
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(rate); w.writeframes(pcm.tobytes())
+    return buf.getvalue()
+
+
+# Arrival sweep: a log sweep SWEEP_F0..SWEEP_F1 Hz, SWEEP_T s long, then silence, repeating
+# every SWEEP_P s. index.html builds the same sweep (sweepRef) – keep the numbers in step.
+SWEEP_F0, SWEEP_F1, SWEEP_T, SWEEP_P = 80.0, 12000.0, 1.0, 1.5
+
+
+def sweep_signal(rate: int) -> list[float]:
+    """One period: the sweep (short fades at its ends) and the silence after it."""
+    import math
+    n, k = int(SWEEP_T * rate), math.log(SWEEP_F1 / SWEEP_F0)
+    fade = int(0.005 * rate)
+    out = [0.0] * int(round(SWEEP_P * rate))
+    for i in range(n):
+        t = i / rate
+        f = min(1.0, i / fade, (n - 1 - i) / fade)
+        out[i] = f * math.sin(2 * math.pi * SWEEP_F0 * SWEEP_T / k * (math.exp(t / SWEEP_T * k) - 1))
+    return out
+
+
+def sweep_wav(seconds: float = 90.0, rate: int = 44100, peak_db: float = -12.0) -> bytes:
+    """Stereo 16-bit, the same on both sides, a whole number of periods (loops cleanly)."""
+    import array
+    import io
+    import wave
+    one = sweep_signal(rate)
+    g = 32767 * 10 ** (peak_db / 20)
+    per = array.array("h")
+    for v in one:
+        x = int(v * g)
+        per.append(x); per.append(x)
+    pcm = per * max(1, int(seconds / SWEEP_P))
+    if array.array("h", [1]).tobytes()[0] == 0:       # big-endian host
         pcm.byteswap()
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:

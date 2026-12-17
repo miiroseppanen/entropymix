@@ -1096,3 +1096,26 @@ def test_engine_guard_setting_and_source_override(tmp_path):
     assert sorted(_db(after))[1] <= -15 + 1e-6            # 3rd/4th loudest ≥ 15 dB down
     s.set("guard", False)
     assert e.source_gains(s)[0] == before
+
+
+def test_sweep_wav_loops_whole_periods():
+    import io, wave
+    from entropymix.web import sweep_wav, SWEEP_P
+    w = wave.open(io.BytesIO(sweep_wav(seconds=6, rate=8000)))
+    assert w.getnchannels() == 2 and w.getframerate() == 8000
+    assert w.getnframes() == 4 * int(round(SWEEP_P * 8000))
+
+
+def test_measurements_kept_and_replaced(tmp_path):
+    from entropymix.engine import Engine
+    cfg = {"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}
+    e = Engine(cfg, tmp_path / "scenes.json")
+    e.add_measurement({"x": 0.1, "y": -0.3}, {"1": {"ms": 0, "db": 0, "pol": 1}, "2": {"ms": 3.2, "db": -4, "pol": -1}})
+    e.add_measurement({"x": 0.12, "y": -0.3}, {"1": {"ms": 0, "db": 0}})      # same spot: replaces
+    e.add_measurement({"x": "bad"}, {})                                          # ignored
+    assert len(e.measured) == 1 and e.measured[0]["spk"] == {"1": {"ms": 0, "db": 0, "pol": 1}}
+    e.add_measurement({"x": -0.5, "y": 0.2}, {"2": {"ms": 1, "db": -2, "pol": -1}})
+    e2 = Engine(cfg, tmp_path / "scenes.json")                                   # saved in layout.json
+    assert len(e2.measured) == 2 and e2.measured[1]["spk"]["2"]["pol"] == -1
+    e2.clear_measurements()
+    assert e2.measured == []
