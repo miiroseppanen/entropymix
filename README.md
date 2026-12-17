@@ -344,7 +344,8 @@ column fits the screen; the sizes are kept per browser.
   Figure 8) → pace (16–512 beats on the Tap tempo: the whole In / Out, or one lap) → size
   (25–100 %: how far it travels, or how wide it moves) → for In / Out the level at the far
   end (Off, −24, −12, −6 dB: Out to −12 dB pushes a deck into the background) → the deck.
-  Tapping the deck does it and the flow starts over. The short lines underneath show the
+  The picked deck is chosen already (tap another to change it); **Go** at the right does
+  it and the flow starts over. The short lines underneath show the
   choices so far; tap one to go back to that step. Nothing shows as chosen until it is
   tapped in this round. Below them is what is running now:
   each deck's In / Out or motion and pace, a grey bar behind the row filling with the

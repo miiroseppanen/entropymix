@@ -924,6 +924,11 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cseg.mode button{font-weight:600;min-height:32px}
 #cmp .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
 #cmp .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:inset 0 -3px 0 var(--c)}
+#cmp .cdk{display:flex;gap:3px}
+#cmp .cdk .cdeck{flex:1;min-width:0}
+#cmp .cdeck button.on{background:var(--sel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--c),var(--lit)}
+#cmp .cgo{flex:none;width:68px;flex-direction:column;gap:4px;font-weight:600;background:var(--acc);color:#fff;box-shadow:none}
+#cmp .cgo .ic{width:16px;height:16px}
 #cmp .cdeck button.go{background:var(--sel);color:var(--ink)}
 #cmp .cdeck button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
 #cmp .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
@@ -3148,7 +3153,7 @@ function buildCmp(){
       <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}"><b>${n}</b><span>beats</span></button>`).join("")}</div></div>
       <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}"><b>${Math.round(v*100)}%</b><span>size</span></button>`).join("")}</div></div>
       <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}"><b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span></button>`).join("")}</div></div>
-      <div class="pst" data-st="deck"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div></div>
+      <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`)}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
   box.querySelector("#cDry").onclick=()=>send({type:"dry"});
@@ -3174,7 +3179,9 @@ function buildCmp(){
   pick("#cPace",k=>{ CA.beats=+k; });
   pick("#cSizeS",k=>{ CA.size=+k; });
   pick("#cFloor",k=>{ CA.floor=+k; });
-  box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ cmpGo(+b.dataset.i); setTimeout(()=>{ cmpStep="mode"; CAP.clear(); renderCmp(); },350); });
+  // last step: the picked deck is already chosen; tap another to change it, Go does it and starts over
+  box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
+  box.querySelector("#cGo").onclick=()=>{ cmpGo(sel); setTimeout(()=>{ cmpStep="mode"; CAP.clear(); renderCmp(); },350); };
   cmpBindField(box.querySelector("#cfield"));
   cmpBuilt=cmpSig(); cmpSize(); }
 function cmpSlider(el,fn){ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });
@@ -3202,6 +3209,7 @@ function renderCmp(){
   const mv=CA.mode==="move";
   const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",CAP.has(st)&&b.dataset.k===String(v)));
   mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
+  box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");
   // the path so far: one short segment per step, the choice written on it; tap = back to that step
   const st=cmpSteps(), cur=st.indexOf(cmpStep);
