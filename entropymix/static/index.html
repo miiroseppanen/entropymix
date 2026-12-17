@@ -890,13 +890,13 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
 #cmp .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(calc((1 - var(--vu,0)) * 100%) 0 0 0)}
 /* middle and large size: the meter runs across the row, under the name */
-#cmp [data-sec=list]:is(.z2,.z3) .crow{grid-template-columns:10px minmax(0,1fr) auto;row-gap:6px}
-#cmp [data-sec=list]:is(.z2,.z3) .crow .vu{grid-column:2/-1;grid-row:2;align-self:auto;width:auto;min-height:0;height:4px}
-#cmp [data-sec=list]:is(.z2,.z3) .crow .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(0 calc((1 - var(--vu,0)) * 100%) 0 0)}
+#cmp [data-sec=list]:is(.z2,.z3,.z4) .crow{grid-template-columns:10px minmax(0,1fr) auto;row-gap:6px}
+#cmp [data-sec=list]:is(.z2,.z3,.z4) .crow .vu{grid-column:2/-1;grid-row:2;align-self:auto;width:auto;min-height:0;height:4px}
+#cmp [data-sec=list]:is(.z2,.z3,.z4) .crow .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(0 calc((1 - var(--vu,0)) * 100%) 0 0)}
 #cmp .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
 #cmp .crow.off :is(.nm,.sw){opacity:.45}
 #cmp .crow .cs{grid-column:1/-1;display:none;margin-top:6px}
-#cmp [data-sec=list].z3 .crow .cs{display:block}
+#cmp [data-sec=list].z3 .crow.on .cs,#cmp [data-sec=list].z4 .crow .cs{display:block}   /* 3: the picked deck open, 4: all */
 #cmp [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
 #cmp [data-sec=list].z1 .crow{grid-template-columns:minmax(0,1fr) 5px;padding:8px 5px 8px 8px;column-gap:5px}
 #cmp [data-sec=list].z1 .crow :is(.sw,.st,.nm b){display:none}
@@ -915,7 +915,6 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
 #cmp .cgrid button{flex-direction:column;gap:5px;min-height:46px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
 #cmp .cgrid button .ic{width:16px;height:16px}
-#cmp [data-sec=presets].z3 .cgrid button{min-height:60px;font-size:12px}
 #cmp [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
 #cmp [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
 #cmp [data-sec=presets].z1 :is(#cTrS,#cMvS) button span{display:none}
@@ -948,7 +947,6 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp [data-sec=presets].z1 :is(#cPace,#cSizeS,#cFloor) button span{display:none}
 #cmp [data-sec=presets] .cgrid button{min-height:56px}
 #cmp [data-sec=presets].z1 .cgrid button{min-height:40px}
-#cmp [data-sec=presets].z3 .cgrid button{min-height:72px}
 #cmp .cdeck button{min-height:56px;font-size:15px}
 /* the path so far: short segments, the choice written under each */
 #cmp .cpath{display:flex;gap:4px;margin:8px 0 0}
@@ -3068,11 +3066,11 @@ function applyCmp(){ const on=cmpWanted(); if(on===cmpOn && document.body.classL
 cmpAutoMQ.addEventListener("change",applyCmp);
 
 // section sizes: 0 = hidden … max
-const CMP_SECS={map:["Map",3,2],list:["Decks",3,2],presets:["Presets",3,2]};
+const CMP_SECS={map:["Map",3,2],list:["Decks",4,2],presets:["Presets",2,2]};
 // the map's show / hide toggles sit in Decks behind a button, closed unless opened
 let cmpShow=false; try{ cmpShow=localStorage.getItem("em-cmp-show")==="1"; }catch(e){}
 const cmpZ={}; try{ Object.assign(cmpZ,JSON.parse(localStorage.getItem("em-cmp-z")||"{}")); }catch(e){}
-const zOf=k=>cmpZ[k]??CMP_SECS[k][2];
+const zOf=k=>Math.min(CMP_SECS[k][1],cmpZ[k]??CMP_SECS[k][2]);
 function cmpZoom(k,dz){ cmpZ[k]=Math.max(0,Math.min(CMP_SECS[k][1],zOf(k)+dz));
   try{ localStorage.setItem("em-cmp-z",JSON.stringify(cmpZ)); }catch(e){}
   const sec=document.querySelector(`#cmp [data-sec=${k}]`); if(sec) cmpSecSize(sec,k);
