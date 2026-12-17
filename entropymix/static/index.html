@@ -1177,11 +1177,12 @@ body.swiss #layers{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
 #presetsView .pgh{font:600 11px/1 var(--display);color:var(--dim);margin:14px 2px 6px}
 #presetsView .pst:first-child .pgh{margin-top:4px}
 #presetsView .crun{margin-top:14px}
-.prun{display:flex;align-items:center;gap:10px;margin:2px 16px 8px;padding:6px 6px 6px 12px;border-radius:6px;font-size:12px;color:var(--ink);
+.prun{display:flex;align-items:center;gap:10px;margin:12px 16px 14px;padding:4px 4px 4px 14px;min-height:40px;border-radius:8px;font-size:12px;color:var(--ink);
   box-shadow:inset 3px 0 0 var(--c);background:linear-gradient(to right,var(--key2) var(--p,0%),var(--key) var(--p,0%))}
 .prun[hidden]{display:none}
 .prun .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.prun .ghbtn{flex:none}
+.prun .ghbtn{flex:none;min-height:32px;padding:0 10px;background:none;box-shadow:none;color:var(--dim)}
+.prun .ghbtn:hover{color:var(--ink);background:var(--key2)}
 #presetsView .csec{background:none;padding:0}
 #presetsView .csh{padding-left:2px}
 #presetsView .csh b{font-size:14px}
