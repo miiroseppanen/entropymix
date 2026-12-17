@@ -442,21 +442,19 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
   #zreset{top:26px;right:2px}
 }
 
-/* phone: field size switch in the header (hide / 50-50 / large), on the same row as the logo and master */
-#fieldmode{display:none}
+/* phone: the header's Mini button opens the companion view (map, decks, presets), on the same row as the logo and master */
+#minibtn{display:none}
+@media (max-width:899px), (max-height:500px){
+  #minibtn{display:inline-flex;flex:none;align-items:center;justify-content:center;height:40px;min-height:40px!important;padding:0 12px!important;margin-right:4px;font-size:13px;font-weight:500;background:var(--key);box-shadow:none;border-radius:8px;color:var(--ink)}
+}
 @media (max-width:899px) and (orientation:portrait){
   header h1{margin-right:8px!important;font-size:12px;letter-spacing:.1em}
-  #fieldmode{display:flex;gap:2px;flex:none;margin-right:4px}
-  #fieldmode button{width:36px;height:32px;padding:0;display:none;align-items:center;justify-content:center;background:var(--key);box-shadow:none;border-radius:6px;color:var(--dim)}
-  #fieldmode button.on{display:flex;color:var(--ink)}
-  #fieldmode .ic{width:16px;height:16px;margin:0}
-  body.fm-fold .fieldwrap{display:none}
-  body.fm-half .fieldwrap .card,body.fm-full .fieldwrap .card{width:var(--fsize,min(100%,50dvh))!important}
+  .fieldwrap .card{width:var(--fsize,min(100%,50dvh))!important}
 }
 @media (max-width:380px) and (orientation:portrait){ header h1{font-size:11px;letter-spacing:.1em} .master output{display:none} }
 /* phone: Map tab = the field alone, as big as the screen allows */
 @media (max-width:899px), (max-height:500px){
-  body.v-map #mixwrap,body.v-map #panel,body.v-map #scenesView,body.v-map #presetsView,body.v-map #fieldmode{display:none!important}
+  body.v-map #mixwrap,body.v-map #panel,body.v-map #scenesView,body.v-map #presetsView{display:none!important}
   body.v-map .fieldwrap{display:flex!important;flex:1;align-items:center;justify-content:center;min-height:0}
 }
 @media (max-width:899px) and (orientation:portrait){
@@ -524,12 +522,11 @@ body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
 }
 
 /* icon-only buttons are square; buttons with text stay rectangular (cue/mute keep the strip width) */
-button.icon,.spk .evb,.spk .rm,#zreset,.stepper button,#fieldmode button{aspect-ratio:1;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+button.icon,.spk .evb,.spk .rm,#zreset,.stepper button{aspect-ratio:1;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
 button.icon{width:36px;height:36px}
 .spk{grid-template-columns:22px 1fr 96px 34px 34px!important}
 .spk .evb,.spk .rm{width:34px;height:34px;min-height:34px}
 .stepper button{width:36px;height:36px}
-@media (max-width:899px) and (orientation:portrait){ #fieldmode button:not(.on){display:none!important} #fieldmode button.on{width:40px;height:40px;min-height:40px!important} }
 @media (max-width:899px), (max-height:500px){ #xpand{width:44px;height:44px;padding:0!important;justify-content:center} }
 
 /* master mute: the speaker button (desktop) or the value (phone) toggles it */
@@ -837,6 +834,10 @@ header .master #tap .tl{display:inline}
 /* ---------- compact view: a narrow side column next to Mixxx (about 1/5 of the screen) ----------
    Map, layers, decks and presets each have a size (− / +; smallest = hidden), kept per browser. */
 #cmp{display:none}
+#cmp .ch{flex-wrap:wrap}
+#cmp .ch .master{order:9;flex:1 0 100%;display:flex;align-items:center;gap:8px;margin-top:4px}
+#cmp .ch .master #tap,#cmp .ch .master .lbl{display:none!important}
+#cmp .ch .master .hfader{flex:1;width:auto}
 body.cmp>header,body.cmp>main,body.cmp>#tabbar,body.cmp>#xfpop{display:none!important}
 body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;min-height:100vh;min-height:100dvh}
 :is(#cmp,#presetsView) .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
@@ -1216,7 +1217,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 <!--icons:end-->
 <header>
   <h1>entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
-  <div id="fieldmode" role="group" aria-label="Field size"><button data-fm="fold" aria-label="Hide field"><svg class="ic"><use href="#i-minus"/></svg></button><button data-fm="half" aria-label="Field 50/50"><svg class="ic"><use href="#i-rows-2"/></svg></button><button data-fm="full" aria-label="Field large"><svg class="ic"><use href="#i-square"/></svg></button></div>
+  <button id="minibtn" title="Companion view: map, decks and presets only" aria-label="Companion view">Mini</button>
   <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button id="cmpbtn" class="icon desk" title="Compact view: a narrow column beside Mixxx" aria-label="Compact view"><svg class="ic"><use href="#i-panel-right"/></svg></button>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
@@ -1281,7 +1282,7 @@ let deckFocusN=null;
 function followDeck(){ const dj=(S.ctl||{}).ddj; if(!dj||dj.focus_n==null) return;
   if(deckFocusN!==null && dj.focus_n!==deckFocusN && S.sources[dj.focus]) sel=dj.focus;
   deckFocusN=dj.focus_n; }
-function placeTap(){ const tap=document.getElementById("tap"), m=document.querySelector("header .master");
+function placeTap(){ const tap=document.getElementById("tap"), m=document.querySelector(".master");
   if(tapRowMQ.matches){ const row=document.getElementById("taprow"); if(tap.parentElement!==row) row.appendChild(tap); }
   else if(tap.parentElement!==m) m.prepend(tap); }
 placeTap(); tapRowMQ.addEventListener("change",placeTap);
@@ -1393,7 +1394,7 @@ addEventListener("resize",size); new ResizeObserver(()=>requestAnimationFrame(si
 document.getElementById("zreset").onclick=()=>setZoom(1,0,0);
 const threeColMQ=matchMedia("(min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10)");
 // desktop: logo + volume + master fader in the field column, the fader ending at the field's right edge (like mobile)
-function alignMaster(){ const m=document.querySelector("header .master");
+function alignMaster(){ const m=document.querySelector(".master");
   if(true){ m.style.width=""; return; }    // desktop: fixed width on the right (CSS)
   // three columns: mixer is the left column, so the master ends at its right edge
   const c=(threeColMQ.matches?document.getElementById("mixwrap"):document.querySelector(".fieldwrap .card")).getBoundingClientRect(), r=m.getBoundingClientRect();
@@ -1765,7 +1766,8 @@ const LAYERS=[
   ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"],
   ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Clear = clean, red = notches, strongest at 10 dB or deeper",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"],
   ["meas","Measured: phone arrival measurements (Setup → Speaker test → Measure arrival) – each speaker's delay, level and polarity at that spot, and the selected source's comb depth there",'<rect x="5" y="5" width="6" height="6" rx="1"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/>',"Measured"]];
-const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,meas:true};
+// the heatmap is off by default on a phone: it covers the small field and hides the sources
+const LY={heat:!matchMedia("(max-width: 899px)").matches,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,meas:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
 { const box=document.getElementById("layers");
   box.innerHTML=LAYERS.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
@@ -2824,25 +2826,18 @@ function renderXF(){
 }
 
 // ======================= compact views (iPhone / small tablet) =======================
-// phone field bar: fold (hidden) / half (50/50 with the view below) / full (as large as fits)
-let fieldMode="full"; try{ fieldMode=localStorage.getItem("em-fieldmode")||"full"; }catch(e){}
+// phone: the field is as large as fits above the view below it (the Map tab shows it alone)
 function checkFold(){
-  const b=document.body; ["fold","half","full"].forEach(m=>b.classList.toggle("fm-"+m,m===fieldMode));
-  document.querySelectorAll("#fieldmode button").forEach(x=>x.classList.toggle("on",x.dataset.fm===fieldMode));
   if(!isCompact()||innerHeight<innerWidth) return;
   const hd=document.querySelector("header").offsetHeight, tb=document.getElementById("tabbar").offsetHeight;
   const avail=innerHeight-hd-tb-20, W=innerWidth+12;
   document.documentElement.style.setProperty("--msize",Math.round(Math.min(innerWidth-8,avail))+"px");
   const minBelow=view==="mix"?260:200;
-  const fs=fieldMode==="half"?Math.min(W,avail*0.5):Math.min(W,Math.max(avail*0.5,avail-minBelow));
+  const fs=Math.min(W,Math.max(avail*0.5,avail-minBelow));
   document.documentElement.style.setProperty("--fsize",Math.round(fs)+"px");
   requestAnimationFrame(size);
 }
-function setFieldMode(m){ fieldMode=m; try{ localStorage.setItem("em-fieldmode",m); }catch(e){} checkFold(); }
 addEventListener("resize",checkFold);
-// one button in the header: shows the current field size, tap = next (large → 50/50 → hidden → large)
-const FM_NEXT={full:"half",half:"fold",fold:"full"};
-document.querySelectorAll("#fieldmode button").forEach(x=>x.onclick=()=>setFieldMode(FM_NEXT[fieldMode]||"full"));
 function setView(v){
   view=v; ["mix","map","source","speakers","scenes","presets"].forEach(k=>document.body.classList.toggle("v-"+k,k===v));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
@@ -2975,7 +2970,7 @@ function render(){
     ?"XR18 found. Apply the “"+((S.mixer_presets.find(p=>p.id===S.mixer_preset)||{}).label||"")+"” routing to the mixer?"
     :"XR18 found. Pick a speaker preset in Setup to configure the mixer.";
   setFader(master,S.master,false); masterv.textContent=S.master_mute?"Mute":fmtDb(S.master);
-  const mw=document.querySelector("header .master"); mw.classList.toggle("muted",!!S.master_mute);
+  const mw=document.querySelector(".master"); mw.classList.toggle("muted",!!S.master_mute);
   document.querySelector("#mmute use").setAttribute("href",S.master_mute?"#i-volume-x":"#i-volume-2");
   const names=S.scenes.join("|");
   if(scenesSel.dataset.names!==names){ const cur=scenesSel.value; scenesSel.dataset.names=names;
@@ -3301,8 +3296,13 @@ function setCmp(on){   // remember the choice only where it differs from what th
   cmpPref=on===cmpAutoMQ.matches?null:(on?"compact":"full");
   try{ cmpPref?localStorage.setItem("em-layout",cmpPref):localStorage.removeItem("em-layout"); }catch(e){}
   applyCmp(); }
+// on a phone the companion view keeps the master (level and mute) on its own row under the title
+const touchMQ=matchMedia("(pointer:coarse)");
+const masterEl=()=>document.querySelector(".master");
+function masterHome(){ const m=masterEl(), b=document.getElementById("minibtn"); if(m&&m.previousElementSibling!==b) b.after(m); }
+function masterToCmp(){ const m=masterEl(), h=document.querySelector("#cmp .ch"); if(m&&h&&touchMQ.matches) h.appendChild(m); }
 function applyCmp(){ const on=cmpWanted(); if(on===cmpOn && document.body.classList.contains("cmp")===on) return;
-  cmpOn=on; document.body.classList.toggle("cmp",on); cmpBuilt=null; presetsBuilt=null;
+  masterHome(); cmpOn=on; document.body.classList.toggle("cmp",on); cmpBuilt=null; presetsBuilt=null;
   document.getElementById(on?"presetsView":"cmp").innerHTML="";   // one copy of the presets at a time (shared ids)
   if(on) cmpSize(); else { builtFor=null; size(); } render(); }
 cmpAutoMQ.addEventListener("change",applyCmp);
@@ -3389,6 +3389,7 @@ function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Move",fader:"Fader"}
 function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+"|"+fxSlots().join(",")+curTheme(); }
 const sliderHTML=(id,label,min,max,step,extra="")=>`<div class="csl"${extra}><label>${label}</label><input type="range" data-p="${id}" min="${min}" max="${max}" step="${step}" aria-label="${label}"><output></output></div>`;
 function buildCmp(){
+  masterHome();
   const box=document.getElementById("cmp"), slots=fxSlots();
   if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots[0]||[null])[0];
   box.innerHTML=`<div class="ch"><h1><span class="dot" id="cLink"></span>entropymix</h1>
@@ -3419,7 +3420,7 @@ function buildCmp(){
       queue(i,s.channels.length===2?"width":"spread",v); return Math.round(v*100)+"%"; })); });
   bindPresets(box);
   cmpBindField(box.querySelector("#cfield"));
-  cmpBuilt=cmpSig(); cmpSize(); }
+  masterToCmp(); cmpBuilt=cmpSig(); cmpSize(); }
 // ---- the presets flow: shared by the compact view and the Presets tab of the full view
 function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   return `
@@ -3602,7 +3603,7 @@ function cmpBindField(c){
     queue(down.i,"x",+x.toFixed(3)); queue(down.i,"y",+y.toFixed(3)); });
   const end=()=>{ down=null; }; c.addEventListener("pointerup",end); c.addEventListener("pointercancel",end);
 }
-document.getElementById("cmpbtn").onclick=()=>setCmp(true);
+document.getElementById("cmpbtn").onclick=document.getElementById("minibtn").onclick=()=>setCmp(true);
 
 let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
 if(saved==="swiss") saved="graphic";   // the swiss theme was replaced by graphic
