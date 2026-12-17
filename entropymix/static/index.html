@@ -835,6 +835,169 @@ header .master #tap .tl{display:inline}
   #wiz .wfoot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:no-preference){ #wiz .wbox{animation:wizin .2s cubic-bezier(.2,.8,.2,1)} @keyframes wizin{from{opacity:0;transform:translateY(8px)}} }
+/* ================= swiss poster (branch swiss-poster) =================
+   International-style pass: one grotesk at strong scale contrast, big tabular numerals,
+   square keys on a strict grid with hairline rules, mono microtype for small labels,
+   flat blocks of one accent (orange) on off-black / off-white. Style only – remove
+   this block (and the JetBrains Mono faces in fonts.css) to go back. */
+:root, body.dark{
+  --bg:#0c0c0b;--panel:#0c0c0b;--key:#1d1d1b;--key2:#2a2a27;--line:#33332f;--ink:#efede6;--dim:#8b887f;--faint:#3b3a36;
+  --tile:#1d1d1b;--tilehole:#0c0c0b;--acc:#ff5500;--cue:#ff5500;--acc-ink:#ff6a1f;
+  --rule:#3a3935;--rule2:#efede6;--sel:#efede6;--sel-ink:#0c0c0b;--lit:none;--sh:none}
+body.light{
+  --bg:#ebe9e2;--panel:#ebe9e2;--key:#dcd9d0;--key2:#cbc7bc;--line:#b9b5aa;--ink:#0e0e0d;--dim:#5b5850;--faint:#b4b0a5;
+  --tile:#161615;--tilehole:#3a3a38;--acc:#ff5500;--cue:#ff5500;--acc-ink:#c23a00;
+  --rule:#0e0e0d;--rule2:#0e0e0d;--sel:#0e0e0d;--sel-ink:#ebe9e2;--lit:none;--sh:none}
+:root{--display:"Inter Variable",Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --micro:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace}
+body{font-feature-settings:"tnum","cv11","ss01"}
+/* everything square */
+.card,button,select,input[type=text],input[type=number],.pop,.banner,.spkcard,#zreset,.pchip,#wiz .wbox,#wiz .wart,
+#wiz .wcard,#wiz .wnote,.mpreset button,.vfader .cap,.hfader .cap,#masterv,.master output,#fieldmode button,
+.seg,.muted-badge,#mixstat .pill,.strip .ddjb,.knob.mini.active .kv,#gphone .qr svg,#wiz .qr svg{border-radius:0!important}
+button,select,input[type=text],input[type=number]{box-shadow:none}
+body.light button:not(.on):not(:disabled),body.light #dtabs button:not(.on){box-shadow:inset 0 0 0 1px var(--line)}
+/* mono microtype: small labels, captions, units */
+.lbl,.hint,.small,.gh .sum,.gh .r.lbl,.phead .sub,.knob .kl,.knob .kv,.strip .num,.strip .val,.strip .state,
+.pop .ph,.pop .row .st,#mixstat .det,#mixstat .pill,.tout .lv,.spk .n,#knobov .kl,#knobov i,.muted-badge,
+.xfside span,#wiz .wsec>.lbl,#wiz .wrail .n,#wiz .wnum,#wiz .wurl,#gphone .purl{font-family:var(--micro)}
+.lbl,.gh .sum,.gh .r.lbl,.knob .kl,.phead .sub,.pop .ph,#mixstat .det{font-size:10px;letter-spacing:.02em;font-weight:450}
+.hint,.small{font:400 10.5px/1.55 var(--micro);letter-spacing:0}
+.knob .kv{font-size:11px;font-weight:500}
+/* ---------- header: wordmark set large, a hairline under the bar ---------- */
+header{border-bottom:1px solid var(--rule);padding-top:14px;padding-bottom:14px}
+header h1{font:700 30px/.9 var(--display)!important;letter-spacing:-.055em!important;margin-left:0}
+header h1 .h1m{color:var(--acc)}
+header .master .lbl{font-size:10px}
+#masterv,.master output{font:600 15px/1 var(--display);letter-spacing:-.02em}
+main{padding-top:16px}
+/* ---------- keys: flat, square; choice = inverted block; live = orange block ---------- */
+button,select,input[type=text],input[type=number]{background:var(--key);font-weight:500;letter-spacing:-.005em}
+button:active{transform:none;background:var(--key2)}
+:is(body.dark,body.light) :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
+.spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,
+#dtabs button.on,.usbb.on,#wiz .chips button.on),
+:is(body.dark,body.light).xp :is(#xpand,.chipbtn){background:var(--sel);color:var(--sel-ink);box-shadow:none}
+:is(body.dark,body.light) :is(.seg button.on,.chips button.on,button.led.on,#dtabs button.on,.gh .ghbtn.on,#xpand.on,.usbb.on) .ic,
+:is(body.dark,body.light).xp :is(#xpand,.chipbtn) .ic{color:var(--sel-ink)}
+:is(body.dark,body.light) .tout button.on .lbl{color:var(--sel-ink);opacity:.6}
+:is(body.dark,body.light) :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,#dry.on,.banner button,#wiz .wfoot .next:not(.skip)){background:var(--acc);color:#0c0c0b;box-shadow:none}
+.master.muted #masterv{background:var(--acc);color:#0c0c0b}
+.seg{gap:1px;background:var(--rule)}
+.seg button{background:var(--bg)}
+body.light .seg button:not(.on){box-shadow:none}
+.ic{stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}
+/* ---------- desktop tabs: a ruled index; the current one is an orange block ---------- */
+#dtabs{gap:0;background:none;border-top:2px solid var(--rule2)}
+#dtabs button{justify-content:flex-start;padding:0 12px;min-height:52px;background:transparent;font:600 18px/1 var(--display);letter-spacing:-.03em;border-right:1px solid var(--rule)}
+#dtabs button:last-child{border-right:0}
+#dtabs button .ic{display:none}
+#dtabs button::before{font:500 10px/1 var(--micro);letter-spacing:0;align-self:flex-start;margin-top:8px;margin-right:6px;opacity:.7}
+#dtabs button:nth-child(1)::before{content:"A"}#dtabs button:nth-child(2)::before{content:"B"}#dtabs button:nth-child(3)::before{content:"C"}
+:is(body.dark,body.light) #dtabs button.on{background:var(--acc)!important;color:#0c0c0b!important}
+body.light #dtabs button:not(.on){box-shadow:none}
+/* ---------- source tabs inside the panel ---------- */
+.psticky{border-radius:0;box-shadow:none;border-bottom:1px solid var(--rule)}
+.tabs{padding:0;gap:0}
+.tabs button{border-bottom:0;border-right:1px solid var(--rule);padding:12px 12px 12px;font:500 12px/1 var(--display);min-height:44px}
+.tabs button .sw{border-radius:0}
+.tabs button.on{color:var(--ink);background:var(--key);box-shadow:inset 0 -3px 0 var(--c)}
+/* the panel names its source with a big numeral (desktop) */
+@media (min-width:900px) and (min-height:700px){
+  .psticky .phead{display:flex;align-items:flex-end;padding:14px 16px 12px;border-top:1px solid var(--rule)}
+  .pchip{width:auto;height:auto;background:none;color:var(--c);font:600 54px/.8 var(--display);letter-spacing:-.06em;place-items:start}
+  .phead .big{font:600 26px/1 var(--display)!important;letter-spacing:-.035em!important}
+  .phead .lvl b{font:500 38px/.85 var(--display);letter-spacing:-.04em;margin-bottom:6px}
+}
+/* ---------- groups: a hairline above each, numbered in mono ---------- */
+#panel,#scenesView{counter-reset:grp}
+#panel .group,#scenesView .group{border-top:1px solid var(--rule);counter-increment:grp;padding-top:12px}
+#panel .psticky+.group,#scenesView .group:first-child{border-top:0}
+.gh{margin:0 0 14px;align-items:baseline}
+.gh .t{font:600 17px/1 var(--display)!important;letter-spacing:-.025em!important}
+.gh .t::before{content:counter(grp,decimal-leading-zero);font:500 10px/1 var(--micro);color:var(--dim);margin-right:10px;vertical-align:3px;letter-spacing:0}
+.gh .ghbtn{min-height:30px;font-size:11px}
+/* tabular rows: hairlines between, not boxes */
+.tout,.spk,.scrow,.mixpick{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
+.spkcard{background:transparent;border-top:2px solid var(--rule2);padding:12px 0 4px}
+.spkcard .chips button{background:var(--key)}
+.mpreset{gap:1px;background:var(--rule);border:1px solid var(--rule)}
+.mpreset button{background:var(--bg);box-shadow:none!important}
+.stepper b{font:600 34px/1 var(--display);letter-spacing:-.04em}
+/* knobs: thin flat rings, square ends */
+.knob .tr,.knob .va{stroke-linecap:butt;stroke-width:2.5}
+.knob .ptr{stroke-linecap:butt}
+#knobov b{font:600 88px/.85 var(--display);letter-spacing:-.06em}
+/* ---------- strips: columns on a ruled grid, big numerals ---------- */
+.strips{gap:0;border-top:2px solid var(--rule2);border-bottom:1px solid var(--rule);padding:0;overflow-x:auto}
+.strip{background:transparent;border-right:1px solid var(--rule);border-radius:0;padding:10px 6px 10px}
+.strip:last-child{border-right:0}
+.strip.card{background:transparent}
+.strip .hd{align-items:flex-start;width:100%;padding:0 2px}
+.strip .num{font:500 26px/.85 var(--display)!important;letter-spacing:-.05em!important;color:var(--c)}
+.strip .nm{font:600 12px/1.1 var(--display)!important;letter-spacing:-.01em!important}
+.strip .val{font-size:11px;align-self:flex-start;padding-left:2px}
+.strip button{min-height:36px}
+.strips[data-n="1"] .strip .num,.strips[data-n="2"] .strip .num{font-size:34px!important}
+.strip .sw{border-radius:0}
+.strip.muted .num{color:var(--dim)}
+/* faders: square caps, thin tracks */
+.vfader::before,.hfader::before{border-radius:0;box-shadow:none;background:var(--faint)}
+.vfader::before{width:2px;margin-left:-1px}
+.vfader .fill{width:2px;margin-left:-1px;border-radius:0}
+.hfader::before,.hfader .fill,.hfader .fillb{height:2px;top:22px;border-radius:0}
+.vfader .cap{height:24px;margin-top:-12px;background:var(--bg);border:1.5px solid var(--ink);box-shadow:none}
+.vfader .cap::after{height:4px;margin-top:-2px;left:6px;right:6px;border-radius:0}
+.hfader .cap{width:22px;margin-left:-11px;background:var(--bg);border:1.5px solid var(--ink);box-shadow:none}
+.hfader .cap::after{border-radius:0;width:2px;margin-left:-1px}
+body.light .vfader .cap,body.light .hfader .cap{background:var(--bg);box-shadow:none}
+body.light .vfader::before,body.light .hfader::before{background:#b4b0a5;box-shadow:none}
+.vfader .tick{background:var(--rule);width:6px}
+.vu,.vu i{border-radius:0!important}
+/* crossfader row */
+#mixwrap .striphead{gap:1px;margin-top:0;padding-top:8px}
+.xfside b{font:600 20px/1 var(--display);letter-spacing:-.03em}
+/* ---------- field: square card on the grid ---------- */
+.fieldwrap .card{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
+.banner{background:var(--acc);color:#0c0c0b;box-shadow:none;font:500 12px/1.4 var(--display)}
+body.light .banner{background:var(--acc);color:#0c0c0b}
+:is(body.dark,body.light) .banner button{background:#0c0c0b;color:var(--acc)}
+#zreset{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
+/* ---------- popover, setup status ---------- */
+.pop{box-shadow:0 0 0 1px var(--rule2);background:var(--bg)}
+.pop .row{border-radius:0;border-bottom:1px solid var(--line)}
+#mixstat .who{font:600 15px/1.1 var(--display)!important;letter-spacing:-.02em!important}
+#mixstat .pill{font-weight:600}
+/* ---------- phone ---------- */
+@media (max-width:899px), (max-height:500px){
+  header{border-bottom:0;padding-bottom:8px}
+  header h1{font-size:25px!important}
+  .fieldwrap .card{background:transparent;box-shadow:none}
+  .strips{border-top-width:2px}
+  .strip{padding:8px 3px}
+  .strip .num{font-size:22px!important}
+  .strip .nm{font-size:11px!important}
+  #tabbar{gap:0;border-top:2px solid var(--rule2);padding-top:0}
+  #tabbar button{border-right:1px solid var(--rule);font:500 10px/1 var(--micro);letter-spacing:0;padding-top:10px;gap:6px}
+  #tabbar button:last-child{border-right:0}
+  #tabbar button .ic{width:19px;height:19px;stroke-width:1.5}
+  #tabbar button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
+  #tabbar button.on .ic{color:var(--ink)}
+  .master output{background:var(--key)}
+}
+@media (max-width:899px) and (orientation:portrait){ header h1{font-size:24px!important} }
+@media (max-width:380px) and (orientation:portrait){ header h1{font-size:21px!important} }
+/* ---------- setup guide ---------- */
+#wiz .wbox{box-shadow:0 0 0 1px var(--rule2)}
+#wiz .whead .t{font:600 15px/1 var(--display);letter-spacing:-.02em}
+#wiz .wq{font:600 34px/1.02 var(--display);letter-spacing:-.045em}
+#wiz .wrail{gap:0;padding:0;border-bottom:1px solid var(--rule)}
+#wiz .wrail button{border-right:1px solid var(--rule);min-height:44px}
+#wiz .wrail .n,#wiz .wnum,#wiz .wtick,#wiz .wdot,.dot{border-radius:0}
+#wiz .wcard{background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+#wiz .wcard.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+#wiz .wnote{background:transparent;border-left:3px solid var(--acc);padding:4px 0 4px 14px}
+#wiz .wart{background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1079,7 +1242,7 @@ function drawGhost(s,i,cx,cy,rad,d){
   if(local[i] || s.entry || s.motion!=="off" || (s.ev||0)>0.5) return;
   const t=localGhost[i]||{x:s.x,y:s.y}, [tx,ty]=toPx(t.x,t.y), dist=Math.hypot(tx-cx,ty-cy);
   if(dist<6*d) return;
-  const c=col(i), r=Math.max(rad,10*d), MONO='"Inter Variable",Inter,system-ui,sans-serif';
+  const c=col(i), r=Math.max(rad,10*d), MONO='"JetBrains Mono Variable","JetBrains Mono",ui-monospace,monospace';
   ctx.save();
   ctx.setLineDash([3*d,4*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(tx,ty);
   ctx.strokeStyle=hexA(theme.bg,0.6); ctx.lineWidth=4*d; ctx.stroke();                      // dark halo so it reads over patterns
@@ -1154,7 +1317,7 @@ function drawGrid(d,cx0,cy0,R){
 }
 function drawStage(d){
   const st=localStage||S.stage; if(!st) return;
-  const [x,y]=toPx(st.x,st.y), pm=scale()/mpu(), ww=Math.max(st.w*pm,14*d), hh=Math.max(st.h*pm,14*d), MONO='"Inter Variable",Inter,system-ui,sans-serif';
+  const [x,y]=toPx(st.x,st.y), pm=scale()/mpu(), ww=Math.max(st.w*pm,14*d), hh=Math.max(st.h*pm,14*d), MONO='"JetBrains Mono Variable","JetBrains Mono",ui-monospace,monospace';
   ctx.fillStyle=hexA(theme.ink,0.05); ctx.strokeStyle=hexA(theme.ink,editMode?0.5:0.25); ctx.lineWidth=1*d; ctx.setLineDash([4*d,3*d]);
   ctx.beginPath(); if(st.kind==="performer") ctx.arc(x,y,ww/2,0,7); else ctx.roundRect(x-ww/2,y-hh/2,ww,hh,3*d); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle=hexA(theme.ink,0.45); ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.textAlign="center";
@@ -1168,7 +1331,7 @@ let drawQueued=false;
 function draw(){ if(drawQueued) return; drawQueued=true; requestAnimationFrame(()=>{ drawQueued=false; drawNow(); }); }
 function drawNow(){
   if(!S||!cv.width) return;
-  const w=cv.width, d=cdpr(), MONO='"Inter Variable",Inter,system-ui,sans-serif', R=scale();
+  const w=cv.width, d=cdpr(), MONO='"JetBrains Mono Variable","JetBrains Mono",ui-monospace,monospace', R=scale();
   const [cx0,cy0]=toPx(0,0); fieldLabel(); kickAnim();
   ctx.clearRect(0,0,w,cv.height); ctx.textAlign="center";
   drawGrid(d,cx0,cy0,R);
