@@ -915,6 +915,8 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
 #cmp .cgrid button{flex-direction:column;gap:5px;min-height:46px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
 #cmp .cgrid button .ic{width:16px;height:16px}
+#cmp .cgrid button em{font-style:normal;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
+#cmp .cgrid button.on em{color:var(--ink)}
 #cmp [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
 #cmp [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
 #cmp [data-sec=presets].z1 :is(#cTrS,#cMvS) button span{display:none}
@@ -3150,9 +3152,9 @@ function buildCmp(){
       <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
       <div class="pst" data-st="move"><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
-      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}"><b>${n}</b><span>beats</span></button>`).join("")}</div></div>
-      <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}"><b>${Math.round(v*100)}%</b><span>size</span></button>`).join("")}</div></div>
-      <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}"><b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}"><b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}"><b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}"><b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
       <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`)}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
@@ -3210,6 +3212,11 @@ function renderCmp(){
   const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",CAP.has(st)&&b.dataset.k===String(v)));
   mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
   box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
+  // rough real-world values beside the choices: time at the tapped tempo, metres in this room
+  const bpm=S.bpm||120, secs=n=>{ const t=n*60/bpm; return t<90?`≈${Math.round(t)} s`:`≈${(t/60).toFixed(t<600?1:0)} min`; };
+  box.querySelectorAll("#cPace button").forEach(b=>{ const t=secs(+b.dataset.k), e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  const span=CA.mode!=="move"?1:{drift:0.6,orbit:0.9,sway:0.7,fig8:0.65}[CA.move]||1;   // field units per 100 %
+  box.querySelectorAll("#cSizeS button").forEach(b=>{ const m=+b.dataset.k*span*mpu(), t=`≈${m<10?m.toFixed(1):Math.round(m)} m`, e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");
   // the path so far: one short segment per step, the choice written on it; tap = back to that step
   const st=cmpSteps(), cur=st.indexOf(cmpStep);
