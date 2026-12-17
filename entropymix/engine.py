@@ -628,6 +628,27 @@ class Engine:
             self._send_master()
         self._layout_changed()
 
+    BUS_KEYS = ("bus", "trim", "eq", "hpf", "room_eq", "model")   # what belongs to the cable, not the place
+
+    def reroute_speakers(self, buses: list):
+        """Fix the routing to match the room: speaker i (a place and a name on the map) gets
+        output buses[i]. buses must be the speakers' own outputs in a new order. Trim and EQ go
+        with the output (they belong to the speaker at the end of that cable)."""
+        try:
+            buses = [int(b) for b in buses]
+        except (TypeError, ValueError):
+            return
+        if sorted(buses) != sorted(sp["bus"] for sp in self.speakers):
+            return
+        by_bus = {sp["bus"]: {k: sp[k] for k in self.BUS_KEYS if k in sp} for sp in self.speakers}
+        for sp, b in zip(self.speakers, buses):
+            for k in self.BUS_KEYS:
+                sp.pop(k, None)
+            sp.update(copy.deepcopy(by_bus[b]))
+        self._send_master()
+        self._kick(*self.sources)
+        self._layout_changed()
+
     def add_speaker(self, x: float = 0.0, y: float = 0.0):
         free = self.free_buses()
         if not free:
