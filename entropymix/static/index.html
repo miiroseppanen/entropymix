@@ -867,6 +867,10 @@ header .master #tap .tl{display:inline}
 #cmp .ch .master .hfader{flex:1;width:auto}
 body.cmp>header,body.cmp>main,body.cmp>#tabbar,body.cmp>#xfpop{display:none}
 body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;min-height:100vh;min-height:100dvh}
+/* on a phone the page itself never scrolls (body is a fixed-height column), so the companion view scrolls inside */
+@media (max-width:899px), (max-height:500px){
+  body.cmp #cmp{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+}
 :is(#cmp,#presetsView) .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
 :is(#cmp,#presetsView) .ch h1{font:600 14px/1 var(--display);margin:0;letter-spacing:-.005em;flex:1;display:flex;align-items:center;gap:7px;min-width:0}
 :is(#cmp,#presetsView) .ch h1 .dot{flex:0 0 7px;width:7px;height:7px}
@@ -2604,6 +2608,7 @@ function renderSourcePanel(){
 // Setup → Space: area size, stage, and the speaker tapped on the field (aim, beam, distance)
 function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S) return;
   box.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("on",+b.dataset.area===S.size_m));
+  box.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ));
   box.querySelectorAll("[data-stage]").forEach(b=>b.classList.toggle("on",(b.dataset.stage||null)===(S.stage?S.stage.kind:null)));
   const el=document.getElementById("spkdet"); if(!el) return;
   const sp=S.speakers[spkSel];
@@ -2638,22 +2643,21 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
     if(!confirm(ip==="demo"?"Use the demo mixer? No hardware: input and speaker levels are simulated, nothing is sent to a real mixer.":ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
     send({type:"mixer_select",ip}); }; }
 // Setup = five groups under small headings; each section folds open in place (an accordion) and
-// shows how it stands now in its header. Open sections are kept per device; Phone (QR) and Mixer start open.
+// shows how it stands now in its header. All closed when the page opens; what you open stays open until a reload.
 const SETUP_LIST=[["Connection",[["mixer","Mixer"],["phone","Phone"]]],["Room",[["speakers","Speakers"],["space","Space"]]],
   ["Music",[["inputs","Inputs"],["ctl","Controller"]]],["Sound",[["pan","Panning"]]],["Tuning",[["test","Speaker test"]]],
   ["More",[["file","Setup file"],["device","This device"]]]];
-const accOpen=new Set(["mixer","phone"]);
-try{ const v=JSON.parse(localStorage.getItem("em-acc")||"null"); if(Array.isArray(v)){ accOpen.clear(); v.forEach(k=>accOpen.add(k)); } }catch(e){}
+const accOpen=new Set();   // every section starts closed when the page opens
 function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), dj=(S.ctl||{}).ddj, nfx=S.sources.filter(x=>x.kind==="fx").length;
   return {mixer:[S.mixer,S.connected?"Online":"Offline",mp?mp.label:""].filter(Boolean).join(" · "),
     phone:S.pin_on?"PIN on":"No PIN",
     speakers:`${S.speakers.length} speakers`+(S.sub_bus?" + sub":S.assign_lr?" · sub on Main":""),
-    space:`${S.size_m} m`+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):""),
+    space:`${S.size_m} m`+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):"")+(viewDJ?" · DJ view":""),
     inputs:`${nIn()} inputs`+(nfx?` · ${nfx} FX`:""),
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
     pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
     test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
-    file:"Export · import", device:THEME_NAMES[curTheme()]+" · "+(viewDJ?"DJ view":"audience view")}[k]||""; }
+    file:"Export · import", device:THEME_NAMES[curTheme()]}[k]||""; }
 // move each section's groups into its accordion; a group heading that only repeats the section name is dropped
 function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   host.innerHTML=SETUP_LIST.map(([g,rows])=>`<div class="sgh">${g}</div>`+rows.map(([k,t])=>`<section class="acc" data-acc="${k}">
@@ -2664,7 +2668,7 @@ function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   syncAcc(); }
 function syncAcc(){ document.querySelectorAll("#sacc .acc").forEach(sec=>{ const on=accOpen.has(sec.dataset.acc);
   sec.classList.toggle("open",on); sec.querySelector(".acch").setAttribute("aria-expanded",on); }); }
-function setAcc(k,on){ on?accOpen.add(k):accOpen.delete(k); try{ localStorage.setItem("em-acc",JSON.stringify([...accOpen])); }catch(e){} syncAcc();
+function setAcc(k,on){ on?accOpen.add(k):accOpen.delete(k); syncAcc();
   if(on&&k==="test") requestAnimationFrame(drawListenMap); }   // the small map can only size itself once it shows
 function renderSetupList(){ document.querySelectorAll("#sacc .acc").forEach(sec=>{ const v=sec.querySelector(".v"), t=setupSum(sec.dataset.acc); if(v.textContent!==t) v.textContent=t; }); }
 function buildSpeakerPanel(){
@@ -2708,6 +2712,7 @@ function buildSpeakerPanel(){
     <div class="group" data-pg="space"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
       <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${AREAS.concat(AREAS.includes(S.size_m)?[]:[S.size_m]).sort((a,b)=>a-b).map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
+      <div class="sprow"><span class="lbl">View from</span><span class="chips" id="vfrom" title="This device only: which way up the map is"><button data-view="audience">Audience</button><button data-view="dj">DJ / stage</button></span></div>
       </div>
     <div class="group" data-pg="speakers" id="gspkdet"><div id="spkdet"></div></div>
     <div class="group" data-pg="pan"><div class="gh"><span class="t">Panning</span></div>
@@ -2748,6 +2753,7 @@ function buildSpeakerPanel(){
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
   box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
+  box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
   box.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>send({type:"stage",kind:b.dataset.stage||null}));
   box.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{ if(confirm("Replace the current layout?")) send({type:"layout_preset",name:b.dataset.preset}); });
   box.querySelectorAll("#spklist .spk").forEach(row=>{
@@ -3309,11 +3315,8 @@ function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createE
   box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
   bindGpre(box); return box; }
 function viewNode(){ if(viewEl) return viewEl; const box=viewEl=document.createElement("div");
-  box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">View</span></div>
-        <div class="sprow"><span class="lbl">View from</span><span class="chips"><button data-view="audience">Audience</button><button data-view="dj">DJ</button></span></div>
-        <div class="sprow"><span class="lbl">On the map</span></div>
+  box.innerHTML=`<div class="sprow"><span class="lbl">On the map</span></div>
         <div class="chips mlay" id="mlay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}">${short}</button>`).join("")}</div>`;
-  box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
   box.querySelectorAll("#mlay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l])); syncLayers(); return box; }
 const bindGpre=box=>box.querySelectorAll(".gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
 function renderGuardPre(){ if(!S.guard) return; const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
@@ -3330,7 +3333,7 @@ function renderFeel(){ if(!feelEl||!feelEl.isConnected) return; const box=feelEl
   box.querySelector("#evhint").textContent={side:"Left-side speakers play L, right-side R. Keeps the stereo image; each channel comes from half the speakers.",
     wide:"L and R alternate around the ring (diagonals). Enveloping and diffuse, no left/right image. Same amount of overlap as Stereo.",
     mono:"Same mono sum from every speaker. Most comb filtering – use only for mono material."}[ev];
-  if(viewEl) viewEl.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ)); }
+ }
 function renderScenesView(){
   const box=document.getElementById("scenesView"), dj=(S.ctl||{}).ddj, hasDecks=!!(dj&&!dj.missing);
   const sig=JSON.stringify([!!S.booth_bus,hasDecks]);
