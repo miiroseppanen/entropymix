@@ -307,6 +307,44 @@ moving reverb on FX 1.
   inputs, layouts and outputs, space, panning algorithm, speaker test, controller learn,
   setup file, theme.
 
+### Heatmap and map layers
+The field shows how loud it is where, all sources summed, as a grid of glyphs like a VU meter
+in 2D: · quiet, ╱, + (yellow) and ● (red, loud). Each speaker's output (the mixer's meters;
+without them an estimate from faders and sends) falls off with distance (inverse square) and
+behind its beam. 0 dB is 2 m in front of a speaker playing −18 dBFS; the glyphs start at −24,
+−15, −9 and −3 dB. The sub is left out.
+
+The small symbols in the field's bottom-right corner show or hide the layers: heatmap,
+sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows) and
+routing (the selected source's sends). The choice is kept per device.
+
+### Compact view (a side column next to Mixxx)
+For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the
+narrow column at the side. A browser window up to 560 px wide on a laptop/desktop opens in
+the compact view by itself; the ▯ button in the header switches to it in any window, and
+the ⤢ button in the compact view goes back (the choice is remembered per browser).
+`http://localhost:8080/?compact` opens it directly.
+
+Map, Show, Decks and Presets each have − / + for their size (smallest = hidden), so the
+column fits the screen; the sizes are kept per browser.
+
+- **Map**: the field in miniature with the same layers as the big one. Tap a sound to pick
+  it, drag it to move it. A ring round a sound shows a running In / Out.
+- **Show**: the layer toggles (heatmap, sources, speakers, background, motion, routing).
+- **Decks**: one row (or chip) per source with its meter and what it is doing.
+- **In / Out** (timed, on the Tap tempo): pick where from / to – Stage, Behind, Left, Right,
+  Spiral (1.5 turns round the room) or Bloom (grows / shrinks where it is) – and the
+  Length (32–256 beats, default 128), then **In** or **Out**. In starts silent at the far
+  point and arrives at the sound's place; Out goes there and fades to silence, and the
+  sound stays out (OUT on the field) until In. × = back home now at full level. In / Out
+  only scales the sound's speaker sends: the channel fader stays where the DJ left it (so a
+  sub fed from Main L/R by the "sub on Main" presets keeps playing it).
+  Not saved: after a restart every sound is in.
+- **Move** (slow, synced to Tap): Still, Drift (256 beats), Orbit (128), Sway (64),
+  Spin (128, stereo only), Figure 8 (256, a path). **Pace** = beats per lap (32–256).
+- **FX**: the send to an FX return (picker when there are several). **Width**: L–R width
+  for a stereo source, blur for a mono one.
+
 ## FX returns as sources (moving reverb and delay)
 **Setup → Inputs → Add FX return** puts one of the XR18's four effects on the field as
 a source of its own: place the reverb behind the audience, let a delay orbit, send it

@@ -135,6 +135,9 @@ class WebUI:
             self.set_pin(m.get("value", ""))
         elif t == "set":
             e.set_param(int(m["source"]), m["param"], m["value"], origin="ui", glide=bool(m.get("glide", False)))
+        elif t == "transition":
+            e.transition(int(m["source"]), str(m.get("dir", "")), str(m.get("style", "stage")),
+                         float(m.get("beats", 64)))
         elif t == "master":
             e.set_master(m["value"])
         elif t == "mixer_search":

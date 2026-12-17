@@ -424,9 +424,10 @@ body.xp #xpand{background:var(--acc);color:#111}
   #editbtn{margin-left:14px}
 }
 
-/* minimal meters: -48…0 dBFS, grey → white, orange above -6 */
-.vfader .vu{position:absolute;top:14px;bottom:14px;left:calc(50% - 10px);width:3px;border-radius:2px;background:#111;pointer-events:none}
-.hfader .vu{position:absolute;top:14px;left:14px;right:14px;height:3px;border-radius:2px;background:#111;pointer-events:none}
+/* meters: 0 dBFS at the fader's 0 dB tick, down to the -60 tick, on the fader's dB law (so the
+   meter reads against the tick lines). Ends set by JS from DB_TICKS; kept off the fader track. */
+.vfader .vu{position:absolute;top:var(--vu-top,14px);bottom:var(--vu-bot,14px);left:calc(50% - 15px);width:3px;border-radius:2px;background:#111;pointer-events:none}
+.hfader .vu{position:absolute;top:11px;left:var(--vu-bot,14px);right:var(--vu-top,14px);height:3px;border-radius:2px;background:#111;pointer-events:none}
 .vu i{position:absolute;inset:0;border-radius:2px;clip-path:inset(100% 0 0 0)}
 .vfader .vu i{background:linear-gradient(to top,#6d6a63 0%,var(--ink) 70%,var(--acc) 87.5%)}
 .hfader .vu i{background:linear-gradient(to right,#6d6a63 0%,var(--ink) 70%,var(--acc) 87.5%);clip-path:inset(0 100% 0 0)}
@@ -511,8 +512,8 @@ body.light .banner{background:#ffe1d6;color:#0d0d0d}
 /* meter colours: green to -18 dBFS, yellow to -6, red above */
 :root,body.dark{--vu-g:#2fdc6a;--vu-y:#ffd23f;--vu-r:#ff2a00}
 body.light{--vu-g:#139a43;--vu-y:#d99a00;--vu-r:#e01e00}
-.vfader .vu i,body.light .vfader .vu i{background:linear-gradient(to top,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
-.hfader .vu i,body.light .hfader .vu i{background:linear-gradient(to right,var(--vu-g) 0 62.5%,var(--vu-y) 62.5% 87.5%,var(--vu-r) 87.5%)}
+.vfader .vu i,body.light .vfader .vu i{background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%))}
+.hfader .vu i,body.light .hfader .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%))}
 
 /* phone master: no speaker icon, value right next to the fader (tap the value = mute) */
 @media (max-width:899px), (max-height:500px){
@@ -835,192 +836,307 @@ header .master #tap .tl{display:inline}
   #wiz .wfoot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 }
 @media (prefers-reduced-motion:no-preference){ #wiz .wbox{animation:wizin .2s cubic-bezier(.2,.8,.2,1)} @keyframes wizin{from{opacity:0;transform:translateY(8px)}} }
-/* ================= swiss poster (branch swiss-poster) =================
+/* ---------- compact view: a narrow side column next to Mixxx (about 1/5 of the screen) ----------
+   Map, layers, decks and presets each have a size (− / +; smallest = hidden), kept per browser. */
+#cmp{display:none}
+body.cmp>header,body.cmp>main,body.cmp>#tabbar,body.cmp>#xfpop{display:none!important}
+body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;min-height:100vh;min-height:100dvh}
+#cmp .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
+#cmp .ch h1{font:600 14px/1 var(--display);margin:0;letter-spacing:-.005em;flex:1;display:flex;align-items:center;gap:7px;min-width:0}
+#cmp .ch h1 .dot{flex:0 0 7px;width:7px;height:7px}
+#cmp .ch h1 .dot.on{background:var(--vu-g)}
+#cmp .ch button{min-height:32px;padding:0 10px}
+#cmp .ch #cTap b{font-weight:600}
+#cmp .ch #cDry.on{background:var(--acc);color:#111;box-shadow:none}
+#cmp .csec{border-radius:10px;background:var(--panel)}
+#cmp .csh{display:flex;align-items:center;gap:6px;padding:2px 2px 0 10px;min-height:26px}
+#cmp .csh b{font:600 12px/1 var(--display);flex:1}
+#cmp .csh .cst{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmp .csh .csz{display:flex;gap:2px}
+#cmp .csh .csz button{width:24px;height:22px;padding:0;border-radius:5px;font-size:14px;line-height:1;background:none;box-shadow:none;color:var(--dim)}
+#cmp .csh .csz button:hover{color:var(--ink);background:var(--key)}
+#cmp .csh .csz button:disabled{opacity:.25}
+#cmp .csec.z0 .csb{display:none}
+#cmp .csb{padding:0 6px 8px}
+/* map */
+#cmp .cfield{position:relative;width:100%;aspect-ratio:1;touch-action:none}
+#cmp [data-sec=map].z1 .cfield{aspect-ratio:5/3}
+#cmp [data-sec=map].z3 .cfield{aspect-ratio:4/5}
+#cmp .cfield canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+/* layers */
+#cmp .clay{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+#cmp [data-sec=layers].z2 .clay{grid-template-columns:repeat(2,1fr)}
+#cmp .clay button{display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 8px;background:none;box-shadow:none;color:var(--faint);gap:8px;font-size:11px}
+#cmp .clay button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;flex:none}
+#cmp .clay button svg .f{fill:currentColor;stroke:none}
+#cmp .clay button span{display:none}
+#cmp [data-sec=layers].z2 .clay button{justify-content:flex-start}
+#cmp [data-sec=layers].z2 .clay button span{display:inline}
+#cmp .clay button[aria-pressed=true]{color:var(--ink);background:var(--key)}
+/* decks */
+#cmp .clist{display:flex;flex-direction:column;gap:2px}
+#cmp .crow{position:relative;display:grid;grid-template-columns:10px 1fr auto;grid-template-rows:auto 3px;column-gap:8px;row-gap:5px;align-items:center;
+  width:100%;padding:7px 8px 6px;border-radius:7px;background:var(--key);box-shadow:none;text-align:left;font:500 12px/1.1 var(--mono);overflow:hidden}
+#cmp .crow .sw{grid-row:1/3;width:10px;height:10px;border-radius:3px;background:var(--c);align-self:start;margin-top:1px}
+#cmp .crow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmp .crow .nm i{font-style:normal;color:var(--dim);margin-right:6px}
+#cmp .crow .st{color:var(--dim);font-size:11px;white-space:nowrap}
+#cmp .crow .m{grid-column:2/4;height:3px;border-radius:2px;background:var(--key2);overflow:hidden}
+#cmp .crow .m i{display:block;height:100%;width:100%;background:var(--c);transform-origin:left;transform:scaleX(0)}
+#cmp .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
+#cmp .crow.off .nm,#cmp .crow.off .sw{opacity:.45}
+#cmp [data-sec=list].z2 .crow{grid-template-rows:auto;padding:6px 8px 7px}
+#cmp [data-sec=list].z2 .crow .sw{grid-row:auto;margin:0;align-self:center}
+#cmp [data-sec=list].z2 .crow .m{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:0}
+#cmp [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
+#cmp [data-sec=list].z1 .crow{grid-template-columns:1fr;grid-template-rows:auto;padding:7px 4px 8px;text-align:center;justify-items:center}
+#cmp [data-sec=list].z1 .crow :is(.sw,.st){display:none}
+#cmp [data-sec=list].z1 .crow .nm{font-size:11px;max-width:100%}
+#cmp [data-sec=list].z1 .crow .nm b{display:none}
+#cmp [data-sec=list].z1 .crow .m{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}
+#cmp [data-sec=list].z1 .crow.on{box-shadow:inset 0 2px 0 var(--c)}
+/* presets */
+#cmp .cgh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 2px 6px}
+#cmp .cgh b{font:600 12px/1 var(--display)}
+#cmp .cgh span{font-size:11px;color:var(--dim);text-align:right}
+#cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+#cmp .cgrid button{flex-direction:column;gap:5px;min-height:48px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
+#cmp .cgrid button .ic{width:16px;height:16px}
+#cmp [data-sec=presets].z3 .cgrid button{min-height:64px;font-size:12px}
+#cmp [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
+#cmp [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
+#cmp [data-sec=presets].z1 .cgrid button span{display:none}
+#cmp .cgrid button.on,#cmp .cseg button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
+#cmp .cio{display:grid;grid-template-columns:1fr 1fr 40px;gap:3px;margin-top:3px}
+#cmp .cio button{position:relative;min-height:38px;overflow:hidden;font-weight:600}
+#cmp .cio button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--acc);transform-origin:left;transform:scaleX(0)}
+#cmp .cio button.on{background:var(--sel);color:var(--ink)}
+#cmp .cseg{display:flex;gap:2px;margin-top:3px;border-radius:6px;overflow:hidden}
+#cmp .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:28px;font-size:11px}
+#cmp .cseg span{align-self:center;font-size:11px;color:var(--dim);padding:0 6px 0 2px;white-space:nowrap;min-width:72px}
+#cmp .cgap{height:8px}
+/* sliders */
+#cmp .cctl{padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+#cmp .csl{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px}
+#cmp .csl label{font:600 12px/1 var(--display)}
+#cmp .csl output{font-size:12px;text-align:right;color:var(--dim)}
+#cmp .csl input{width:100%;margin:0;height:30px;accent-color:var(--c);cursor:pointer;background:none;-webkit-appearance:none;appearance:none}
+#cmp .csl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) 0 var(--v,0%),var(--key2) var(--v,0%))}
+#cmp .csl input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;margin-top:-11px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
+#cmp .csl input::-moz-range-track{height:4px;border-radius:2px;background:var(--key2)}
+#cmp .csl input::-moz-range-progress{height:4px;border-radius:2px;background:var(--c)}
+#cmp .csl input::-moz-range-thumb{width:16px;height:24px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
+#cmp .cfx{display:flex;gap:4px;margin:0 0 2px 56px}
+#cmp .cfx button{min-height:24px;padding:0 8px;font-size:11px}
+#cmp .cfx button.on{background:var(--sel);box-shadow:var(--lit)}
+#cmp .chint{font-size:11px;line-height:1.45;color:var(--dim);margin:0}
+body.light #cmp :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.crow.on){color:#f8f7f4}
+body.light #cmp .crow.on :is(.nm i,.st){color:#b3aea3}
+body.light #cmp .crow.on .m{background:#4a4740}
+body.light #cmp .clay button{color:#9a958a}
+body.light #cmp .clay button[aria-pressed=true]{color:#0d0d0d}
+@media (pointer:coarse){#cmpbtn{display:none}}   /* compact view is for a mouse-driven side column */
+/* map layers: small symbol toggles in the field's corner */
+#layers{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;gap:2px;padding:2px;border-radius:8px;background:color-mix(in srgb,var(--panel) 82%,transparent)}
+#layers button{width:30px;height:30px;padding:0;border-radius:6px;background:none;box-shadow:none;color:var(--faint);display:grid;place-items:center}
+#layers button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+#layers button svg .f{fill:currentColor;stroke:none}
+#layers button[aria-pressed=true]{color:var(--ink);background:var(--key)}
+#layers button:hover{color:var(--ink)}
+body.light #layers button{color:#9a958a}
+body.light #layers button[aria-pressed=true]{color:#0d0d0d;background:var(--key)}
+/* ================= swiss poster – the "swiss" theme =================
    International-style pass: one grotesk at strong scale contrast, big tabular numerals,
    square keys on a strict grid with hairline rules, mono microtype for small labels,
-   flat blocks of one accent (orange) on off-black / off-white. Style only – remove
-   this block (and the JetBrains Mono faces in fonts.css) to go back. */
-:root, body.dark{
+   flat blocks of one accent (orange) on off-black. Every rule is scoped to body.swiss;
+   the theme button cycles dark → light → swiss. */
+body.swiss{
   --bg:#0c0c0b;--panel:#0c0c0b;--key:#1d1d1b;--key2:#2a2a27;--line:#33332f;--ink:#efede6;--dim:#8b887f;--faint:#3b3a36;
   --tile:#1d1d1b;--tilehole:#0c0c0b;--acc:#ff5500;--cue:#ff5500;--acc-ink:#ff6a1f;
   --rule:#3a3935;--rule2:#efede6;--sel:#efede6;--sel-ink:#0c0c0b;--lit:none;--sh:none}
-body.light{
-  --bg:#ebe9e2;--panel:#ebe9e2;--key:#dcd9d0;--key2:#cbc7bc;--line:#b9b5aa;--ink:#0e0e0d;--dim:#5b5850;--faint:#b4b0a5;
-  --tile:#161615;--tilehole:#3a3a38;--acc:#ff5500;--cue:#ff5500;--acc-ink:#c23a00;
-  --rule:#0e0e0d;--rule2:#0e0e0d;--sel:#0e0e0d;--sel-ink:#ebe9e2;--lit:none;--sh:none}
-:root{--display:"Inter Variable",Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
+
+body.swiss{--display:"Inter Variable",Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;
   --micro:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace}
-body{font-feature-settings:"tnum","cv11","ss01"}
+body.swiss{font-feature-settings:"tnum","cv11","ss01"}
 /* everything square */
-.card,button,select,input[type=text],input[type=number],.pop,.banner,.spkcard,#zreset,.pchip,#wiz .wbox,#wiz .wart,
-#wiz .wcard,#wiz .wnote,.mpreset button,.vfader .cap,.hfader .cap,#masterv,.master output,#fieldmode button,
-.seg,.muted-badge,#mixstat .pill,.strip .ddjb,.knob.mini.active .kv,#gphone .qr svg,#wiz .qr svg{border-radius:0!important}
-button,select,input[type=text],input[type=number]{box-shadow:none}
-body.light button:not(.on):not(:disabled),body.light #dtabs button:not(.on){box-shadow:inset 0 0 0 1px var(--line)}
+body.swiss .card, body.swiss button, body.swiss select, body.swiss input[type=text], body.swiss input[type=number], body.swiss .pop, body.swiss .banner, body.swiss .spkcard, body.swiss #zreset, body.swiss .pchip, body.swiss #wiz .wbox, body.swiss #wiz .wart, body.swiss #wiz .wcard, body.swiss #wiz .wnote, body.swiss .mpreset button, body.swiss .vfader .cap, body.swiss .hfader .cap, body.swiss #masterv, body.swiss .master output, body.swiss #fieldmode button, body.swiss .seg, body.swiss .muted-badge, body.swiss #mixstat .pill, body.swiss .strip .ddjb, body.swiss .knob.mini.active .kv, body.swiss #gphone .qr svg, body.swiss #wiz .qr svg{border-radius:0!important}
+body.swiss button, body.swiss select, body.swiss input[type=text], body.swiss input[type=number]{box-shadow:none}
+
 /* mono microtype: small labels, captions, units */
-.lbl,.hint,.small,.gh .sum,.gh .r.lbl,.phead .sub,.knob .kl,.knob .kv,.strip .num,.strip .val,.strip .state,
-.pop .ph,.pop .row .st,#mixstat .det,#mixstat .pill,.tout .lv,.spk .n,#knobov .kl,#knobov i,.muted-badge,
-.xfside span,#wiz .wsec>.lbl,#wiz .wrail .n,#wiz .wnum,#wiz .wurl,#gphone .purl{font-family:var(--micro)}
-.lbl,.gh .sum,.gh .r.lbl,.knob .kl,.phead .sub,.pop .ph,#mixstat .det{font-size:10px;letter-spacing:.02em;font-weight:450}
-.hint,.small{font:400 10.5px/1.55 var(--micro);letter-spacing:0}
-.knob .kv{font-size:11px;font-weight:500}
+body.swiss .lbl, body.swiss .hint, body.swiss .small, body.swiss .gh .sum, body.swiss .gh .r.lbl, body.swiss .phead .sub, body.swiss .knob .kl, body.swiss .knob .kv, body.swiss .strip .num, body.swiss .strip .val, body.swiss .strip .state, body.swiss .pop .ph, body.swiss .pop .row .st, body.swiss #mixstat .det, body.swiss #mixstat .pill, body.swiss .tout .lv, body.swiss .spk .n, body.swiss #knobov .kl, body.swiss #knobov i, body.swiss .muted-badge, body.swiss .xfside span, body.swiss #wiz .wsec>.lbl, body.swiss #wiz .wrail .n, body.swiss #wiz .wnum, body.swiss #wiz .wurl, body.swiss #gphone .purl{font-family:var(--micro)}
+body.swiss .lbl, body.swiss .gh .sum, body.swiss .gh .r.lbl, body.swiss .knob .kl, body.swiss .phead .sub, body.swiss .pop .ph, body.swiss #mixstat .det{font-size:10px;letter-spacing:.02em;font-weight:450}
+body.swiss .hint, body.swiss .small{font:400 10.5px/1.55 var(--micro);letter-spacing:0}
+body.swiss .knob .kv{font-size:11px;font-weight:500}
 /* ---------- header: wordmark set large, a hairline under the bar ---------- */
-header{border-bottom:1px solid var(--rule);padding-top:14px;padding-bottom:14px}
-header h1{font:700 30px/.9 var(--display)!important;letter-spacing:-.055em!important;margin-left:0}
-header h1 .h1m{color:var(--acc)}
-header .master .lbl{font-size:10px}
-#masterv,.master output{font:600 15px/1 var(--display);letter-spacing:-.02em}
-main{padding-top:16px}
+body.swiss header{border-bottom:1px solid var(--rule);padding-top:14px;padding-bottom:14px}
+body.swiss header h1{font:700 30px/.9 var(--display)!important;letter-spacing:-.055em!important;margin-left:0}
+body.swiss header h1 .h1m{color:var(--acc)}
+body.swiss header .master .lbl{font-size:10px}
+body.swiss #masterv, body.swiss .master output{font:600 15px/1 var(--display);letter-spacing:-.02em}
+body.swiss main{padding-top:16px}
 /* ---------- keys: flat, square; choice = inverted block; live = orange block ---------- */
-button,select,input[type=text],input[type=number]{background:var(--key);font-weight:500;letter-spacing:-.005em}
-button:active{transform:none;background:var(--key2)}
-:is(body.dark,body.light) :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
+body.swiss button, body.swiss select, body.swiss input[type=text], body.swiss input[type=number]{background:var(--key);font-weight:500;letter-spacing:-.005em}
+body.swiss button:active{transform:none;background:var(--key2)}
+body.swiss :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
 .spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,
-#dtabs button.on,.usbb.on,#wiz .chips button.on),
-:is(body.dark,body.light).xp :is(#xpand,.chipbtn){background:var(--sel);color:var(--sel-ink);box-shadow:none}
-:is(body.dark,body.light) :is(.seg button.on,.chips button.on,button.led.on,#dtabs button.on,.gh .ghbtn.on,#xpand.on,.usbb.on) .ic,
-:is(body.dark,body.light).xp :is(#xpand,.chipbtn) .ic{color:var(--sel-ink)}
-:is(body.dark,body.light) .tout button.on .lbl{color:var(--sel-ink);opacity:.6}
-:is(body.dark,body.light) :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,#dry.on,.banner button,#wiz .wfoot .next:not(.skip)){background:var(--acc);color:#0c0c0b;box-shadow:none}
-.master.muted #masterv{background:var(--acc);color:#0c0c0b}
-.seg{gap:1px;background:var(--rule)}
-.seg button{background:var(--bg)}
-body.light .seg button:not(.on){box-shadow:none}
-.ic{stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}
+#dtabs button.on,.usbb.on,#wiz .chips button.on), body.swiss.xp :is(#xpand,.chipbtn){background:var(--sel);color:var(--sel-ink);box-shadow:none}
+body.swiss :is(.seg button.on,.chips button.on,button.led.on,#dtabs button.on,.gh .ghbtn.on,#xpand.on,.usbb.on) .ic, body.swiss.xp :is(#xpand,.chipbtn) .ic{color:var(--sel-ink)}
+body.swiss .tout button.on .lbl{color:var(--sel-ink);opacity:.6}
+body.swiss :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,#dry.on,.banner button,#wiz .wfoot .next:not(.skip)){background:var(--acc);color:#0c0c0b;box-shadow:none}
+body.swiss .master.muted #masterv{background:var(--acc);color:#0c0c0b}
+body.swiss .seg{gap:1px;background:var(--rule)}
+body.swiss .seg button{background:var(--bg)}
+
+body.swiss .ic{stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}
 /* ---------- desktop tabs: a ruled index; the current one is an orange block ---------- */
-#dtabs{gap:0;background:none;border-top:2px solid var(--rule2)}
-#dtabs button{justify-content:flex-start;padding:0 12px;min-height:52px;background:transparent;font:600 18px/1 var(--display);letter-spacing:-.03em;border-right:1px solid var(--rule)}
-#dtabs button:last-child{border-right:0}
-#dtabs button .ic{display:none}
-#dtabs button::before{font:500 10px/1 var(--micro);letter-spacing:0;align-self:flex-start;margin-top:8px;margin-right:6px;opacity:.7}
-#dtabs button:nth-child(1)::before{content:"A"}#dtabs button:nth-child(2)::before{content:"B"}#dtabs button:nth-child(3)::before{content:"C"}
-:is(body.dark,body.light) #dtabs button.on{background:var(--acc)!important;color:#0c0c0b!important}
-body.light #dtabs button:not(.on){box-shadow:none}
+body.swiss #dtabs{gap:0;background:none;border-top:2px solid var(--rule2)}
+body.swiss #dtabs button{justify-content:flex-start;padding:0 12px;min-height:52px;background:transparent;font:600 18px/1 var(--display);letter-spacing:-.03em;border-right:1px solid var(--rule)}
+body.swiss #dtabs button:last-child{border-right:0}
+body.swiss #dtabs button .ic{display:none}
+body.swiss #dtabs button::before{font:500 10px/1 var(--micro);letter-spacing:0;align-self:flex-start;margin-top:8px;margin-right:6px;opacity:.7}
+body.swiss #dtabs button:nth-child(1)::before{content:"A"}body.swiss #dtabs button:nth-child(2)::before{content:"B"}body.swiss #dtabs button:nth-child(3)::before{content:"C"}
+body.swiss #dtabs button.on{background:var(--acc)!important;color:#0c0c0b!important}
+
 /* ---------- source tabs inside the panel ---------- */
-.psticky{border-radius:0;box-shadow:none;border-bottom:1px solid var(--rule)}
-.tabs{padding:0;gap:0}
-.tabs button{border-bottom:0;border-right:1px solid var(--rule);padding:12px 12px 12px;font:500 12px/1 var(--display);min-height:44px}
-.tabs button .sw{border-radius:0}
-.tabs button.on{color:var(--ink);background:var(--key);box-shadow:inset 0 -3px 0 var(--c)}
+body.swiss .psticky{border-radius:0;box-shadow:none;border-bottom:1px solid var(--rule)}
+body.swiss .tabs{padding:0;gap:0}
+body.swiss .tabs button{border-bottom:0;border-right:1px solid var(--rule);padding:12px 12px 12px;font:500 12px/1 var(--display);min-height:44px}
+body.swiss .tabs button .sw{border-radius:0}
+body.swiss .tabs button.on{color:var(--ink);background:var(--key);box-shadow:inset 0 -3px 0 var(--c)}
 /* the panel names its source with a big numeral (desktop) */
 @media (min-width:900px) and (min-height:700px){
-  .psticky .phead{display:flex;align-items:flex-end;padding:14px 16px 12px;border-top:1px solid var(--rule)}
-  .pchip{width:auto;height:auto;background:none;color:var(--c);font:600 54px/.8 var(--display);letter-spacing:-.06em;place-items:start}
-  .phead .big{font:600 26px/1 var(--display)!important;letter-spacing:-.035em!important}
-  .phead .lvl b{font:500 38px/.85 var(--display);letter-spacing:-.04em;margin-bottom:6px}
+  body.swiss .psticky .phead{display:flex;align-items:flex-end;padding:14px 16px 12px;border-top:1px solid var(--rule)}
+  body.swiss .pchip{width:auto;height:auto;background:none;color:var(--c);font:600 54px/.8 var(--display);letter-spacing:-.06em;place-items:start}
+  body.swiss .phead .big{font:600 26px/1 var(--display)!important;letter-spacing:-.035em!important}
+  body.swiss .phead .lvl b{font:500 38px/.85 var(--display);letter-spacing:-.04em;margin-bottom:6px}
 }
 /* ---------- groups: a hairline above each, numbered in mono ---------- */
-#panel,#scenesView{counter-reset:grp}
-#panel .group,#scenesView .group{border-top:1px solid var(--rule);counter-increment:grp;padding-top:12px}
-#panel .psticky+.group,#scenesView .group:first-child{border-top:0}
-.gh{margin:0 0 14px;align-items:baseline}
-.gh .t{font:600 17px/1 var(--display)!important;letter-spacing:-.025em!important}
-.gh .t::before{content:counter(grp,decimal-leading-zero);font:500 10px/1 var(--micro);color:var(--dim);margin-right:10px;vertical-align:3px;letter-spacing:0}
-.gh .ghbtn{min-height:30px;font-size:11px}
+body.swiss #panel, body.swiss #scenesView{counter-reset:grp}
+body.swiss #panel .group, body.swiss #scenesView .group{border-top:1px solid var(--rule);counter-increment:grp;padding-top:12px}
+body.swiss #panel .psticky+.group, body.swiss #scenesView .group:first-child{border-top:0}
+body.swiss .gh{margin:0 0 14px;align-items:baseline}
+body.swiss .gh .t{font:600 17px/1 var(--display)!important;letter-spacing:-.025em!important}
+body.swiss .gh .t::before{content:counter(grp,decimal-leading-zero);font:500 10px/1 var(--micro);color:var(--dim);margin-right:10px;vertical-align:3px;letter-spacing:0}
+body.swiss .gh .ghbtn{min-height:30px;font-size:11px}
 /* tabular rows: hairlines between, not boxes */
-.tout,.spk,.scrow,.mixpick{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
-.spkcard{background:transparent;border-top:2px solid var(--rule2);padding:12px 0 4px}
-.spkcard .chips button{background:var(--key)}
-.mpreset{gap:1px;background:var(--rule);border:1px solid var(--rule)}
-.mpreset button{background:var(--bg);box-shadow:none!important}
-.stepper b{font:600 34px/1 var(--display);letter-spacing:-.04em}
+body.swiss .tout, body.swiss .spk, body.swiss .scrow, body.swiss .mixpick{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
+body.swiss .spkcard{background:transparent;border-top:2px solid var(--rule2);padding:12px 0 4px}
+body.swiss .spkcard .chips button{background:var(--key)}
+body.swiss .mpreset{gap:1px;background:var(--rule);border:1px solid var(--rule)}
+body.swiss .mpreset button{background:var(--bg);box-shadow:none!important}
+body.swiss .stepper b{font:600 34px/1 var(--display);letter-spacing:-.04em}
 /* knobs: thin flat rings, square ends */
-.knob .tr,.knob .va{stroke-linecap:butt;stroke-width:2.5}
-.knob .ptr{stroke-linecap:butt}
-#knobov b{font:600 88px/.85 var(--display);letter-spacing:-.06em}
+body.swiss .knob .tr, body.swiss .knob .va{stroke-linecap:butt;stroke-width:2.5}
+body.swiss .knob .ptr{stroke-linecap:butt}
+body.swiss #knobov b{font:600 88px/.85 var(--display);letter-spacing:-.06em}
 /* ---------- strips: columns on a ruled grid, big numerals ---------- */
-.strips{gap:0;border-top:2px solid var(--rule2);border-bottom:1px solid var(--rule);padding:0;overflow-x:auto}
-.strip{background:transparent;border-right:1px solid var(--rule);border-radius:0;padding:10px 6px 10px}
-.strip:last-child{border-right:0}
-.strip.card{background:transparent}
-.strip .hd{align-items:flex-start;width:100%;padding:0 2px}
-.strip .num{font:500 26px/.85 var(--display)!important;letter-spacing:-.05em!important;color:var(--c)}
-.strip .nm{font:600 12px/1.1 var(--display)!important;letter-spacing:-.01em!important}
-.strip .val{font-size:11px;align-self:flex-start;padding-left:2px}
-.strip button{min-height:36px}
-.strips[data-n="1"] .strip .num,.strips[data-n="2"] .strip .num{font-size:34px!important}
-.strip .sw{border-radius:0}
-.strip.muted .num{color:var(--dim)}
+body.swiss .strips{gap:0;border-top:2px solid var(--rule2);border-bottom:1px solid var(--rule);padding:0;overflow-x:auto}
+body.swiss .strip{background:transparent;border-right:1px solid var(--rule);border-radius:0;padding:10px 6px 10px}
+body.swiss .strip:last-child{border-right:0}
+body.swiss .strip.card{background:transparent}
+body.swiss .strip .hd{align-items:flex-start;width:100%;padding:0 2px}
+body.swiss .strip .num{font:500 26px/.85 var(--display)!important;letter-spacing:-.05em!important;color:var(--c)}
+body.swiss .strip .nm{font:600 12px/1.1 var(--display)!important;letter-spacing:-.01em!important}
+body.swiss .strip .val{font-size:11px;align-self:flex-start;padding-left:2px}
+body.swiss .strip button{min-height:36px}
+body.swiss .strips[data-n="1"] .strip .num, body.swiss .strips[data-n="2"] .strip .num{font-size:34px!important}
+body.swiss .strip .sw{border-radius:0}
+body.swiss .strip.muted .num{color:var(--dim)}
 /* faders: square caps, thin tracks */
-.vfader::before,.hfader::before{border-radius:0;box-shadow:none;background:var(--faint)}
-.vfader::before{width:2px;margin-left:-1px}
-.vfader .fill{width:2px;margin-left:-1px;border-radius:0}
-.hfader::before,.hfader .fill,.hfader .fillb{height:2px;top:22px;border-radius:0}
-.vfader .cap{height:24px;margin-top:-12px;background:var(--bg);border:1.5px solid var(--ink);box-shadow:none}
-.vfader .cap::after{height:4px;margin-top:-2px;left:6px;right:6px;border-radius:0}
-.hfader .cap{width:22px;margin-left:-11px;background:var(--bg);border:1.5px solid var(--ink);box-shadow:none}
-.hfader .cap::after{border-radius:0;width:2px;margin-left:-1px}
-body.light .vfader .cap,body.light .hfader .cap{background:var(--bg);box-shadow:none}
-body.light .vfader::before,body.light .hfader::before{background:#b4b0a5;box-shadow:none}
-.vfader .tick{background:var(--rule);width:6px}
-.vu,.vu i{border-radius:0!important}
+body.swiss .vfader::before, body.swiss .hfader::before{border-radius:0;box-shadow:none;background:var(--faint)}
+body.swiss .vfader::before{width:2px;margin-left:-1px}
+body.swiss .vfader .fill{width:2px;margin-left:-1px;border-radius:0}
+body.swiss .hfader::before, body.swiss .hfader .fill, body.swiss .hfader .fillb{height:2px;top:22px;border-radius:0}
+body.swiss .vfader .cap{height:24px;margin-top:-12px;background:var(--bg);border:1.5px solid var(--ink);box-shadow:none}
+body.swiss .vfader .cap::after{height:4px;margin-top:-2px;left:6px;right:6px;border-radius:0}
+body.swiss .hfader .cap{width:22px;margin-left:-11px;background:var(--bg);border:1.5px solid var(--ink);box-shadow:none}
+body.swiss .hfader .cap::after{border-radius:0;width:2px;margin-left:-1px}
+
+
+body.swiss .vfader .tick{background:var(--rule);width:6px}
+body.swiss .vu, body.swiss .vu i{border-radius:0!important}
 /* crossfader row */
-#mixwrap .striphead{gap:1px;margin-top:0;padding-top:8px}
-.xfside b{font:600 20px/1 var(--display);letter-spacing:-.03em}
+body.swiss #mixwrap .striphead{gap:1px;margin-top:0;padding-top:8px}
+body.swiss .xfside b{font:600 20px/1 var(--display);letter-spacing:-.03em}
 /* ---------- field: square card on the grid ---------- */
-.fieldwrap .card{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
-.banner{background:var(--acc);color:#0c0c0b;box-shadow:none;font:500 12px/1.4 var(--display)}
-body.light .banner{background:var(--acc);color:#0c0c0b}
-:is(body.dark,body.light) .banner button{background:#0c0c0b;color:var(--acc)}
-#zreset{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
+body.swiss .fieldwrap .card{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
+body.swiss .banner{background:var(--acc);color:#0c0c0b;box-shadow:none;font:500 12px/1.4 var(--display)}
+
+body.swiss .banner button{background:#0c0c0b;color:var(--acc)}
+body.swiss #zreset{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
 /* ---------- popover, setup status ---------- */
-.pop{box-shadow:0 0 0 1px var(--rule2);background:var(--bg)}
-.pop .row{border-radius:0;border-bottom:1px solid var(--line)}
-#mixstat .who{font:600 15px/1.1 var(--display)!important;letter-spacing:-.02em!important}
-#mixstat .pill{font-weight:600}
+body.swiss .pop{box-shadow:0 0 0 1px var(--rule2);background:var(--bg)}
+body.swiss .pop .row{border-radius:0;border-bottom:1px solid var(--line)}
+body.swiss #mixstat .who{font:600 15px/1.1 var(--display)!important;letter-spacing:-.02em!important}
+body.swiss #mixstat .pill{font-weight:600}
 /* ---------- phone ---------- */
 @media (max-width:899px), (max-height:500px){
-  header{border-bottom:0;padding-bottom:8px}
-  header h1{font-size:25px!important}
-  .fieldwrap .card{background:transparent;box-shadow:none}
-  .strips{border-top-width:2px}
-  .strip{padding:8px 3px}
-  .strip .num{font-size:22px!important}
-  .strip .nm{font-size:11px!important}
-  #tabbar{gap:0;border-top:2px solid var(--rule2);padding-top:0}
-  #tabbar button{border-right:1px solid var(--rule);font:500 10px/1 var(--micro);letter-spacing:0;padding-top:10px;gap:6px}
-  #tabbar button:last-child{border-right:0}
-  #tabbar button .ic{width:19px;height:19px;stroke-width:1.5}
-  #tabbar button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
-  #tabbar button.on .ic{color:var(--ink)}
-  .master output{background:var(--key)}
+  body.swiss header{border-bottom:0;padding-bottom:8px}
+  body.swiss header h1{font-size:25px!important}
+  body.swiss .fieldwrap .card{background:transparent;box-shadow:none}
+  body.swiss .strips{border-top-width:2px}
+  body.swiss .strip{padding:8px 3px}
+  body.swiss .strip .num{font-size:22px!important}
+  body.swiss .strip .nm{font-size:11px!important}
+  body.swiss #tabbar{gap:0;border-top:2px solid var(--rule2);padding-top:0}
+  body.swiss #tabbar button{border-right:1px solid var(--rule);font:500 10px/1 var(--micro);letter-spacing:0;padding-top:10px;gap:6px}
+  body.swiss #tabbar button:last-child{border-right:0}
+  body.swiss #tabbar button .ic{width:19px;height:19px;stroke-width:1.5}
+  body.swiss #tabbar button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
+  body.swiss #tabbar button.on .ic{color:var(--ink)}
+  body.swiss .master output{background:var(--key)}
 }
-@media (max-width:899px) and (orientation:portrait){ header h1{font-size:24px!important} }
-@media (max-width:380px) and (orientation:portrait){ header h1{font-size:21px!important} }
+@media (max-width:899px) and (orientation:portrait){ body.swiss header h1{font-size:24px!important} }
+@media (max-width:380px) and (orientation:portrait){ body.swiss header h1{font-size:21px!important} }
 /* ---------- setup guide ---------- */
-#wiz .wbox{box-shadow:0 0 0 1px var(--rule2)}
-#wiz .whead .t{font:600 15px/1 var(--display);letter-spacing:-.02em}
-#wiz .wq{font:600 34px/1.02 var(--display);letter-spacing:-.045em}
-#wiz .wrail{gap:0;padding:0;border-bottom:1px solid var(--rule)}
-#wiz .wrail button{border-right:1px solid var(--rule);min-height:44px}
-#wiz .wrail .n,#wiz .wnum,#wiz .wtick,#wiz .wdot,.dot{border-radius:0}
-#wiz .wcard{background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
-#wiz .wcard.sel{box-shadow:inset 0 0 0 2px var(--acc)}
-#wiz .wnote{background:transparent;border-left:3px solid var(--acc);padding:4px 0 4px 14px}
-#wiz .wart{background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
+body.swiss #wiz .wbox{box-shadow:0 0 0 1px var(--rule2)}
+body.swiss #wiz .whead .t{font:600 15px/1 var(--display);letter-spacing:-.02em}
+body.swiss #wiz .wq{font:600 34px/1.02 var(--display);letter-spacing:-.045em}
+body.swiss #wiz .wrail{gap:0;padding:0;border-bottom:1px solid var(--rule)}
+body.swiss #wiz .wrail button{border-right:1px solid var(--rule);min-height:44px}
+body.swiss #wiz .wrail .n, body.swiss #wiz .wnum, body.swiss #wiz .wtick, body.swiss #wiz .wdot, body.swiss .dot{border-radius:0}
+body.swiss #wiz .wcard{background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+body.swiss #wiz .wcard.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+body.swiss #wiz .wnote{background:transparent;border-left:3px solid var(--acc);padding:4px 0 4px 14px}
+body.swiss #wiz .wart{background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
+/* compact side column and map layers */
+body.swiss #cmp .csec, body.swiss #cmp .crow, body.swiss #cmp .cseg, body.swiss #cmp .csh .csz button, body.swiss #cmp .clay button, body.swiss #cmp .cgrid button, body.swiss #cmp .cio button, body.swiss #cmp .cfx button, body.swiss #layers, body.swiss #layers button, body.swiss #cmp .crow .sw, body.swiss #cmp .crow .m{border-radius:0}
+body.swiss #cmp .csec{background:transparent;border-top:2px solid var(--rule2)}
+body.swiss #cmp .ch h1{font:700 18px/1 var(--display);letter-spacing:-.05em}
+body.swiss #cmp .csh b, body.swiss #cmp .cgh b, body.swiss #cmp .csl label{font:600 13px/1 var(--display);letter-spacing:-.02em}
+body.swiss #cmp .csh .cst, body.swiss #cmp .crow .st, body.swiss #cmp .cgh span, body.swiss #cmp .csl output, body.swiss #cmp .cseg span, body.swiss #cmp .chint{font-family:var(--micro);font-size:10px}
+body.swiss #cmp :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on), body.swiss #cmp .crow.on{background:var(--sel);color:var(--sel-ink)}
+body.swiss #cmp .crow.on :is(.nm i,.st){color:var(--sel-ink);opacity:.6}
+body.swiss #cmp #cDry.on{background:var(--acc);color:#0c0c0b}
+body.swiss #cmp .csl input::-webkit-slider-thumb{border-radius:0;background:var(--bg)}
+body.swiss #cmp .csl input::-moz-range-thumb{border-radius:0;background:var(--bg)}
+body.swiss #cmp .csl input::-webkit-slider-runnable-track{border-radius:0;height:2px}
+body.swiss #cmp .csl input::-webkit-slider-thumb{margin-top:-12px}
+body.swiss #layers{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="dark">
 <!--icons:start Lucide icons, ISC licence, (c) Lucide Contributors. Built by tools/build_icons.py-->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol><symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" /></symbol><symbol id="i-maximize-2" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="m21 3-7 7" /> <path d="m3 21 7-7" /> <path d="M9 21H3v-6" /></symbol><symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" /></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="m15 15 6 6" /> <path d="m15 9 6-6" /> <path d="M21 16v5h-5" /> <path d="M21 8V3h-5" /> <path d="M3 16v5h5" /> <path d="m3 21 6-6" /> <path d="M3 8V3h5" /> <path d="M9 9 3 3" /></symbol></svg>
 <!--icons:end-->
 <header>
   <h1>entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
   <div id="fieldmode" role="group" aria-label="Field size"><button data-fm="fold" aria-label="Hide field"><svg class="ic"><use href="#i-minus"/></svg></button><button data-fm="half" aria-label="Field 50/50"><svg class="ic"><use href="#i-rows-2"/></svg></button><button data-fm="full" aria-label="Field large"><svg class="ic"><use href="#i-square"/></svg></button></div>
   <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
+  <button id="cmpbtn" class="icon desk" title="Compact view: a narrow column beside Mixxx" aria-label="Compact view"><svg class="ic"><use href="#i-panel-right"/></svg></button>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <span class="grow"></span>
   <span class="desk dgrp"><select id="scenes" aria-label="Recall scene"><option value="">Scenes</option></select>
   <button id="sload"><svg class="ic"><use href="#i-folder-open"/></svg>Recall</button>
   <button id="ssave"><svg class="ic"><use href="#i-save"/></svg>Store</button>
   <button id="sdel" class="icon" title="Delete scene"><svg class="ic"><use href="#i-x"/></svg></button>
-  <button id="theme" class="icon" title="Light / dark"><svg class="ic"><use href="#i-contrast"/></svg></button></span>
+  <button id="theme" class="icon" title="Theme: dark / light / swiss"><svg class="ic"><use href="#i-contrast"/></svg></button></span>
 </header>
 <main>
   <section class="left">
     <div class="fcap lbl"><span id="frontcap"><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
-    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field" tabindex="0" role="img" aria-label="Field"></canvas><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
+    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field" tabindex="0" role="img" aria-label="Field"></canvas><div id="layers" role="group" aria-label="Show on the map"></div><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
     <div id="mixwrap"><div class="strips" id="strips"></div>
       <div class="striphead">
         <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
@@ -1036,6 +1152,7 @@ body.light .banner{background:var(--acc);color:#0c0c0b}
   <section class="panel card" id="panel"></section>
   <section class="card" id="scenesView"></section>
 </main>
+<section id="cmp" aria-label="Compact view"></section>
 <div id="xfpop" class="pop"></div>
 <div id="txbar" role="progressbar" aria-label="Sending to the mixer"></div>
 <nav id="tabbar">
@@ -1054,9 +1171,9 @@ const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
 const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["spin","Spin","rotate-cw"],["drift","Drift","wind"],["swing","Swing","move-horizontal"],["path","Path","spline"]];
-const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"]];   // beats per lap
+const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
-let S=null, sel=0, ws=null, editMode=false;
+let S=null, sel=0, ws=null, editMode=false, cmpOn=false;
 const busy=new Set(), drag=new Map(), local={}, localSpk={}, pending=new Map();
 // a drag cut short (app switch, notification) must not leave a control deaf to the mixer
 function releaseAll(){ busy.forEach(el=>el.classList?.remove("active")); busy.clear(); }
@@ -1110,12 +1227,12 @@ function onMeters(m){ const now=performance.now(), dt=Math.min(0.5,(now-(meterT|
   const ps=meters&&meters.src||[];
   meters={spk:m.spk.map((v,k)=>v==null?null:Math.max(v,(prev[k]??-90)-fall)), sub:m.sub,
           src:(m.src||[]).map((v,k)=>Math.max(v,(ps[k]??-90)-fall))};
-  const frac=v=>Math.max(0,Math.min(1,((v??-90)+48)/48));
+  const frac=vuFrac;
   document.querySelectorAll("#strips .strip").forEach((st,i)=>{ const el=st.querySelector(".vu i"); if(el) el.style.clipPath=`inset(${(1-frac(meters.src[i]))*100}% 0 0 0)`; });
   const out=Math.max(-90,...meters.spk.filter(v=>v!=null));   // master = loudest speaker output
   const mi=document.querySelector("#master .vu i"); if(mi) mi.style.clipPath=`inset(0 ${(1-frac(out))*100}% 0 0)`;
   if(!meterRaf) meterRaf=requestAnimationFrame(()=>{ meterRaf=0; draw(); });
-  if(wizStep>=0) wizMeters(); }
+  if(wizStep>=0) wizMeters(); cmpMeters(); }
 const metersLive=()=>meters && performance.now()-meterT<1500;
 setInterval(()=>{ if(meters && !metersLive()){ meters=null;
   document.querySelectorAll(".vfader .vu i").forEach(el=>el.style.clipPath="inset(100% 0 0 0)");
@@ -1130,7 +1247,7 @@ let renderQueued=false;
 function scheduleRender(){ if(renderQueued) return; renderQueued=true; requestAnimationFrame(()=>{ renderQueued=false; render(); }); }
 function onMotion(m){
   m.sources.forEach((d,i)=>{ const s=S.sources[i]; if(!s) return; const xg=s.xf_gain; Object.assign(s,d);
-    if(xg!==s.xf_gain){ const st=document.querySelectorAll("#strips .strip")[i]; const v=st&&st.querySelector(".vfader"); if(v) v.style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2); } });
+    if(xg!==s.xf_gain||d.tr_gain!==undefined){ const st=document.querySelectorAll("#strips .strip")[i]; const v=st&&st.querySelector(".vfader"); if(v) v.style.opacity=s.mute?"":(0.35+0.65*s.xf_gain*(s.tr_gain??1)).toFixed(2); } });
   draw(); }
 // PIN ([web] pin in config.toml): asked once per device, kept in this browser
 let pinAsked=false, pinRefused=false;
@@ -1160,13 +1277,17 @@ function flush(){ flushQ=false; for(const m of pending.values()) send(m); pendin
 { const set0=pending.set.bind(pending); pending.set=(k,v)=>{ set0(k,v); if(!flushQ){ flushQ=true; requestAnimationFrame(flush); } return pending; }; }
 
 // ======================= theme =======================
-function setTheme(t){ document.body.classList.toggle("dark",t==="dark"); document.body.classList.toggle("light",t==="light");
+const THEMES=["dark","light","swiss"], THEME_NAMES={dark:"Dark",light:"Light",swiss:"Swiss"};
+const curTheme=()=>THEMES.find(t=>document.body.classList.contains(t))||"dark";
+// canvas labels: mono microtype in the swiss theme, Inter otherwise
+const uiFont=()=>document.body.classList.contains("swiss")?'"JetBrains Mono Variable","JetBrains Mono",ui-monospace,monospace':'"Inter Variable",Inter,system-ui,sans-serif';
+function setTheme(t){ if(!THEMES.includes(t)) t="dark"; for(const k of THEMES) document.body.classList.toggle(k,t===k);
   try{ localStorage.setItem("em-theme",t); }catch(e){}
   readTheme(); document.querySelector('meta[name=theme-color]').content=theme.bg;
   const st=document.getElementById("strips"); if(st) st.dataset.sig="";   // rebuild strips/tabs with the theme's colours
   builtFor=null; if(S) render();
   for(const g of Object.values(knobEls)) for(const el of Object.values(g)) paint(el,el.value); draw(); }
-document.getElementById("theme").onclick=()=>setTheme(document.body.classList.contains("dark")?"light":"dark");
+document.getElementById("theme").onclick=()=>setTheme(THEMES[(THEMES.indexOf(curTheme())+1)%THEMES.length]);
 
 // ======================= field =======================
 const cv=document.getElementById("field"), ctx=cv.getContext("2d");
@@ -1242,7 +1363,7 @@ function drawGhost(s,i,cx,cy,rad,d){
   if(local[i] || s.entry || s.motion!=="off" || (s.ev||0)>0.5) return;
   const t=localGhost[i]||{x:s.x,y:s.y}, [tx,ty]=toPx(t.x,t.y), dist=Math.hypot(tx-cx,ty-cy);
   if(dist<6*d) return;
-  const c=col(i), r=Math.max(rad,10*d), MONO='"JetBrains Mono Variable","JetBrains Mono",ui-monospace,monospace';
+  const c=col(i), r=Math.max(rad,10*d), MONO=uiFont();
   ctx.save();
   ctx.setLineDash([3*d,4*d]); ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(tx,ty);
   ctx.strokeStyle=hexA(theme.bg,0.6); ctx.lineWidth=4*d; ctx.stroke();                      // dark halo so it reads over patterns
@@ -1317,7 +1438,7 @@ function drawGrid(d,cx0,cy0,R){
 }
 function drawStage(d){
   const st=localStage||S.stage; if(!st) return;
-  const [x,y]=toPx(st.x,st.y), pm=scale()/mpu(), ww=Math.max(st.w*pm,14*d), hh=Math.max(st.h*pm,14*d), MONO='"JetBrains Mono Variable","JetBrains Mono",ui-monospace,monospace';
+  const [x,y]=toPx(st.x,st.y), pm=scale()/mpu(), ww=Math.max(st.w*pm,14*d), hh=Math.max(st.h*pm,14*d), MONO=uiFont();
   ctx.fillStyle=hexA(theme.ink,0.05); ctx.strokeStyle=hexA(theme.ink,editMode?0.5:0.25); ctx.lineWidth=1*d; ctx.setLineDash([4*d,3*d]);
   ctx.beginPath(); if(st.kind==="performer") ctx.arc(x,y,ww/2,0,7); else ctx.roundRect(x-ww/2,y-hh/2,ww,hh,3*d); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle=hexA(theme.ink,0.45); ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.textAlign="center";
@@ -1328,17 +1449,18 @@ let localStage=null, spkSel=-1;
 function cdpr(){ return Math.min(window.devicePixelRatio||1, 2); }
 // draw at most once per frame, however many messages arrive
 let drawQueued=false;
-function draw(){ if(drawQueued) return; drawQueued=true; requestAnimationFrame(()=>{ drawQueued=false; drawNow(); }); }
+function draw(){ if(drawQueued) return; drawQueued=true; requestAnimationFrame(()=>{ drawQueued=false; cmpOn?cmpDraw():drawNow(); }); }
 function drawNow(){
   if(!S||!cv.width) return;
-  const w=cv.width, d=cdpr(), MONO='"JetBrains Mono Variable","JetBrains Mono",ui-monospace,monospace', R=scale();
+  const w=cv.width, d=cdpr(), MONO=uiFont(), R=scale();
   const [cx0,cy0]=toPx(0,0); fieldLabel(); kickAnim();
   ctx.clearRect(0,0,w,cv.height); ctx.textAlign="center";
-  drawGrid(d,cx0,cy0,R);
-  // panning area: only a faint hairline, the real listening area can be any shape
-  ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
-  ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
-  drawStage(d);
+  if(LY.bg){ drawGrid(d,cx0,cy0,R);
+    // panning area: only a faint hairline, the real listening area can be any shape
+    ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
+    ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
+    drawStage(d); }
+  if(LY.heat) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
   ctx.textAlign="right";
@@ -1352,7 +1474,7 @@ function drawNow(){
     if(dragZone.in){ ctx.fillStyle=hexA(theme.acc,0.12); ctx.fill(); } ctx.fillStyle=dragZone.in?theme.acc:theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("Everywhere",cx0,cy0+zr+14*d); }
   // everywhere sources: one lane each along the rim, drawn in the source's line style
   const evList=S.sources.map((s,i)=>[s,i]).filter(([s])=>(s.ev||0)>0.001);
-  evList.forEach(([s,i],k)=>{ const c=col(i), lvl=s.mute?0:dbToPos(s.fader)*(s.xf_gain??1), kind=PATTERNS[i%PATTERNS.length], rr=R-5*d-k*8*d;
+  if(LY.src) evList.forEach(([s,i],k)=>{ const c=col(i), lvl=s.mute?0:dbToPos(s.fader)*(s.xf_gain??1), kind=PATTERNS[i%PATTERNS.length], rr=R-5*d-k*8*d;
     if(rr<20*d) return;
     ctx.globalAlpha=(editMode?0.2:1)*s.ev*(lvl>0.01?0.45+0.55*lvl:0.35);
     ctx.strokeStyle=lvl>0.01?c:theme.dim; ctx.lineCap="round";
@@ -1360,13 +1482,13 @@ function drawNow(){
     ctx.setLineDash(DASH[kind].map(v=>v*d)); ctx.beginPath(); ctx.arc(cx0,cy0,rr,0,7); ctx.stroke();
     ctx.setLineDash([]); ctx.lineCap="butt"; ctx.globalAlpha=1; });
   const clusterIdx={}; evList.forEach(([s,i],k)=>clusterIdx[i]=k); const nCl=evList.length;
-  if(S.sources.some(s=>(s.ev||0)>0.5) && !dragZone.on){ ctx.fillStyle=theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("Everywhere",cx0,cy0-(nCl>1?42:28)*d); }
+  if(LY.src && S.sources.some(s=>(s.ev||0)>0.5) && !dragZone.on){ ctx.fillStyle=theme.dim; ctx.font=`600 ${8.5*d}px ${MONO}`; ctx.fillText("Everywhere",cx0,cy0-(nCl>1?42:28)*d); }
 
   // speakers: round marker with a notch where it faces, its beam, and a level arc
   const selSrc=S.sources[sel];
   const spk=S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp);
   const Lp=localListen||S.listen, arr=arrivals(spk,Lp), pm=R/mpu();
-  spk.forEach((sp,k)=>{
+  if(LY.spk||editMode) spk.forEach((sp,k)=>{
     const [px,py]=toPx(sp.x,sp.y), r=(editMode?13:11)*d, A=-spkAim(sp)+VOFF(), beam=spkBeam(sp)*Math.PI/180, on=editMode&&k===spkSel;
     // beam: faint edges (and fill for the selected speaker in Setup), about 6 m long
     if(beam>0){ const reach=Math.max(6*pm,46*d);
@@ -1413,7 +1535,7 @@ function drawNow(){
   });
 
   // listening point (audience average): where to stand when measuring
-  { const L=localListen||S.listen, [lx,ly]=toPx(L.x,L.y), r=(editMode?9:6)*d;
+  if(LY.bg||editMode){ const L=localListen||S.listen, [lx,ly]=toPx(L.x,L.y), r=(editMode?9:6)*d;
     ctx.strokeStyle=editMode?theme.acc:theme.faint; ctx.lineWidth=1.5*d;
     ctx.beginPath(); ctx.arc(lx,ly,r,0,7); ctx.moveTo(lx-r-5*d,ly); ctx.lineTo(lx+r+5*d,ly); ctx.moveTo(lx,ly-r-5*d); ctx.lineTo(lx,ly+r+5*d); ctx.stroke();
     if(editMode){ ctx.fillStyle=theme.acc; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="center"; ctx.fillText("Listen",lx,ly+r+16*d); } }
@@ -1421,13 +1543,13 @@ function drawNow(){
   // entry points (vanishing points) and animated paths toward them
   const tnow=performance.now()/1000;
   S.sources.forEach((s,i)=>{
-    if(!s.entry || editMode) return;
+    if(!s.entry || editMode || !LY.src) return;
     const c=col(i), on=i===sel;
     const ep=localEntry[i]||{x:s.entry_x,y:s.entry_y}, tp=local[i]||{x:s.x,y:s.y};
     const [ex,ey]=toPx(...diskc(ep.x,ep.y)), [tx,ty]=toPx(...diskc(tp.x,tp.y));
     const len=Math.hypot(ex-tx,ey-ty);
     // virtaava katkoviiva kohteesta kohti katoamispistettä
-    if(len>18*d){
+    if(len>18*d && LY.motion){
       const ux=(ex-tx)/len, uy=(ey-ty)/len, sx=tx+ux*14*d, sy=ty+uy*14*d, fx=ex-ux*15*d, fy=ey-uy*15*d;
       ctx.globalAlpha=on?0.95:0.55; ctx.strokeStyle=c; ctx.lineWidth=(on?1.6:1.2)*d;
       ctx.setLineDash([5*d,6*d]); ctx.lineDashOffset=-(tnow*22*d)%(11*d);
@@ -1448,10 +1570,10 @@ function drawNow(){
     if(pathDraft && pathDraft.length>1){ ctx.save(); ctx.strokeStyle=col(sel); ctx.lineWidth=2.5*d; ctx.lineJoin=ctx.lineCap="round"; ctx.beginPath();
       pathDraft.forEach(([x,y],k)=>{ const [px,py]=toPx(x,y); k?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke(); ctx.restore(); } }
   // rays from the selected source's points to the speakers: thickness and brightness = send level
-  if(!editMode && selSrc && selSrc.gains && !(selSrc.ev>0.5)){
+  if(LY.rays && !editMode && selSrc && selSrc.gains && !(selSrc.ev>0.5)){
     let pts=selSrc.points;
     if(local[sel] && selSrc.motion==="off" && !selSrc.entry){ const dx=local[sel].x-selSrc.eff[0], dy=local[sel].y-selSrc.eff[1]; pts=pts.map(p=>[p[0]+dx,p[1]+dy]); }
-    const c=col(sel), quiet=selSrc.mute||selSrc.fader<=-80;
+    const c=col(sel), quiet=selSrc.mute||selSrc.fader<=-80||(selSrc.tr_gain??1)<0.02;
     const mv=metersLive()&&meters.src?meters.src[sel]:null, inAmt=mv==null?1:Math.max(0.15,Math.min(1,(mv+48)/40));
     ctx.save(); ctx.lineCap="round";
     pts.forEach((p,j)=>{ const gl=selSrc.gains[j]||[], [ax,ay]=toPx(...p);
@@ -1475,7 +1597,7 @@ function drawNow(){
     if(local[i] && s.motion==="off" && !s.entry){ const dx=local[i].x-s.eff[0], dy=local[i].y-s.eff[1]; pts=pts.map(p=>[p[0]+dx,p[1]+dy]); eff=[local[i].x,local[i].y]; }
     // soiva taso 0..1 (faderin asento × crossfader); hiljainen = mute, faderi alhaalla tai XF pois
     const lvl=s.mute?0:dbToPos(s.fader)*(s.xf_gain??1);
-    const why=s.mute?"MUTED":(s.fader<=-80?"OFF":((s.xf_gain??1)<0.02?"XF":""));
+    const why=s.mute?"MUTED":(s.fader<=-80?"OFF":((s.xf_gain??1)<0.02?"XF":((s.tr_gain??1)<0.02?"OUT":"")));
     const silent=why!=="";
     const alpha=editMode?0.2:(silent?0.85:1);
     ctx.globalAlpha=alpha;
@@ -1484,6 +1606,11 @@ function drawNow(){
     const eS=effSpread(s), sR=eS*MONO_R*R, rad=stereo?eW*R+sR:sR;   // rad = outer extent (labels, ghost)
     const ptsPx=pts.map(p=>toPx(...p));
     const ghost=silent?theme.dim:c, ev=s.ev||0, pa=1-ev;
+    if(!LY.src){   // sources hidden: keep what picking and the motion guides need
+      corePos[i]=[cx,cy]; ctx.globalAlpha=1;
+      if(!editMode && pa>0.01){ ghosts.push([s,i,cx,cy,rad,d]); if(on) guideArgs=[s,i,cx,cy,rad,d,stereo?ptsPx:[[cx,cy]],sR]; }
+      if(LY.motion && !on && s.motion!=="off" && pa>0.01){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,12*d)+6*d,0,7); ctx.stroke(); ctx.setLineDash([]); }
+      return; }
     ctx.globalAlpha=alpha*pa;
     // area filled with the source's own pattern; level = pattern opacity + ring weight; silent = dashed outline
     const areas=stereo?ptsPx:[[cx,cy]];
@@ -1497,7 +1624,7 @@ function drawNow(){
       ctx.beginPath(); ctx.moveTo(...ptsPx[0]); ctx.lineTo(...ptsPx[1]); ctx.stroke(); ctx.setLineDash([]); }
     if(!editMode && pa>0.01) ghosts.push([s,i,cx,cy,rad,d]);
     if(on && !editMode && pa>0.01){ guideArgs=[s,i,cx,cy,rad,d,stereo?ptsPx:[[cx,cy]],sR]; }
-    else if(s.motion!=="off" && pa>0.01){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,12*d)+6*d,0,7); ctx.stroke(); ctx.setLineDash([]); }
+    else if(LY.motion && s.motion!=="off" && pa>0.01){ ctx.strokeStyle=ghost; ctx.lineWidth=1*d; ctx.setLineDash([2*d,3*d]); ctx.beginPath(); ctx.arc(cx,cy,Math.max(rad,12*d)+6*d,0,7); ctx.stroke(); ctx.setLineDash([]); }
     // L / R on the perimeter
     if(stereo && eW*R>2*d && pa>0.01){ ctx.font=`600 ${7*d}px ${MONO}`;
       [[pts[0],"L"],[pts[1],"R"]].forEach(([p,t])=>{ const [x,y]=toPx(...p); ctx.fillStyle=theme.panel; ctx.strokeStyle=silent?ghost:c; ctx.lineWidth=(silent?1:1.2)*d;
@@ -1521,11 +1648,11 @@ function drawNow(){
       ctx.fillStyle=why==="MUTED"?"#111":theme.ink; ctx.fillText(why,kx,by+8.8*d); }
     ctx.globalAlpha=1;
   });
-  if(guideArgs) drawGuides(...guideArgs);   // on top of every source's pattern
-  ghosts.forEach(a=>drawGhost(...a));
+  if(guideArgs && LY.motion) drawGuides(...guideArgs);   // on top of every source's pattern
+  if(LY.motion) ghosts.forEach(a=>drawGhost(...a));
   // katoamispisteiden päällyskerros: pyörivä ulkorengas ja numero näkyvät, vaikka lähde olisi vetäytynyt pisteeseen
   S.sources.forEach((s,i)=>{
-    if(!s.entry || editMode) return;
+    if(!s.entry || editMode || !LY.src) return;
     const c=col(i), on=i===sel, ep=localEntry[i]||{x:s.entry_x,y:s.entry_y}, [ex,ey]=toPx(...diskc(ep.x,ep.y));
     // kehä ja numero päälle, jotta piste näkyy, vaikka lähde olisi vetäytynyt siihen
     const er=(on?12:10)*d;
@@ -1536,11 +1663,69 @@ function drawNow(){
     ctx.globalAlpha=1;
   });
   // size handle of the selected source
-  if(!editMode && S.sources[sel]){ const h=sizeHandle(sel); if(h){ const [hx,hy]=toPx(h.hx,h.hy), r=6*d;
+  if(LY.src && !editMode && S.sources[sel]){ const h=sizeHandle(sel); if(h){ const [hx,hy]=toPx(h.hx,h.hy), r=6*d;
     const [ox,oy]=toPx(h.cx,h.cy); ctx.strokeStyle=theme.ink; ctx.lineWidth=1*d; ctx.setLineDash([1.5*d,3*d]);
     ctx.beginPath(); ctx.moveTo(ox,oy); ctx.lineTo(hx,hy); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle=theme.ink; ctx.fillRect(hx-r,hy-r,2*r,2*r); ctx.fillStyle=col(sel); ctx.fillRect(hx-r+2.5*d,hy-r+2.5*d,2*r-5*d,2*r-5*d); } }
 }
+
+// ---- map layers (per device): heatmap, sources, background, motion guides, routing rays
+const LAYERS=[
+  ["heat","Heatmap: how loud it is where, all sources summed",'<circle class="f" cx="3.5" cy="3.5" r="1"/><path d="M9.5 6.5l4-4"/><path d="M3.5 10v5M1 12.5h5"/><circle class="f" cx="12" cy="12.5" r="2.6"/>',"Heatmap"],
+  ["src","Sources",'<path d="M1.5 8h13"/><circle class="f" cx="8" cy="8" r="3.4"/>',"Sources"],
+  ["spk","Speakers",'<circle cx="8" cy="8" r="5.5"/><circle class="f" cx="8" cy="8" r="1.6"/><path class="f" d="M8 .8l2.2 3.4H5.8z"/>',"Speakers"],
+  ["bg","Background: grid, stage and listen point",'<path d="M1 5.5h14M1 10.5h14M5.5 1v14M10.5 1v14"/>',"Background"],
+  ["motion","Motion: paths, rings and entry arrows",'<circle cx="8" cy="8" r="6" stroke-dasharray="1.6 2.3"/><circle class="f" cx="14" cy="8" r="1.8"/>',"Motion"],
+  ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"]];
+const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true};
+try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
+{ const box=document.getElementById("layers");
+  box.innerHTML=LAYERS.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); setLayer(b.dataset.l,!LY[b.dataset.l]); });
+  ["pointerdown","pointerup","dblclick"].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
+  syncLayers(); }
+function syncLayers(){ document.querySelectorAll("#layers button,#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l])); }
+function setLayer(k,on){ LY[k]=on; syncLayers(); try{ localStorage.setItem("em-layers",JSON.stringify(LY)); }catch(e){} draw(); }
+
+// ---- heatmap: summed level by place, drawn as glyphs like a VU meter in 2D.
+// Each speaker's output (mixer meters; without them, an estimate from faders and sends) spreads
+// with distance (inverse square, 2 m reference) and its beam (up to −12 dB behind it).
+// 0 dB = 2 m in front of a speaker playing −18 dBFS (nominal level). Glyph = level against that:
+// · from −24 dB, ╱ from −15, + from −9 (VU yellow), ● from −3 (VU red). A sub (no beam) is left out.
+const HEAT_R0=2, HEAT_REF=-18, HEAT_STEPS=[-24,-15,-9,-3];
+function heatSpeakers(spk){
+  const live=metersLive();
+  return spk.map((sp,k)=>{ if(!spkBeam(sp)) return null;
+    let pw;
+    if(live && meters.spk[k]!=null) pw=Math.pow(10,meters.spk[k]/10);
+    else { pw=0; S.sources.forEach(s=>{ if(s.mute||!s.gains||s.fader<=-80) return; const a=Math.pow(10,(Math.min(s.fader,10)-12)/20)*(s.xf_gain??1)*(s.tr_gain??1)*speakerLevel(s,k); pw+=a*a; }); }
+    pw*=Math.pow(10,(S.master_mute?-90:Math.min(S.master||0,10))/10);
+    return pw>1e-9?{x:sp.x,y:sp.y,pw,aim:spkAim(sp),half:spkBeam(sp)*Math.PI/360}:null; }).filter(Boolean); }
+// g = canvas context, (cx0, cy0) = field centre in px, SC = px per field unit, pitch = glyph spacing in css px
+function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
+  const ctx=g, hs=heatSpeakers(spk); if(!hs.length) return;
+  const pm=SC/mpu();
+  const k=Math.max(1,Math.round(pm/(pitch*d))), p=pm/k, M=mpu(), r02=HEAT_R0*HEAT_R0;   // cells sit inside the 1 m grid
+  const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
+  const cols=[hexA(theme.ink,0.32),hexA(theme.ink,0.42),theme["--vu-y"],theme["--vu-r"]];
+  const buckets=[[],[],[],[]];
+  for(let i=i0;i<i1;i++) for(let j=j0;j<j1;j++){
+    const px=cx0+(i+0.5)*p, py=cy0-(j+0.5)*p; if(px<0||py<0||px>w||py>hgt) continue;
+    const fx=(px-cx0)/SC*VF(), fy=-(py-cy0)/SC*VF();
+    let I=0;
+    for(const s of hs){ const dx=fx-s.x, dy=fy-s.y, dm2=(dx*dx+dy*dy)*M*M;
+      let off=Math.abs(((Math.atan2(dy,dx)-s.aim)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
+      const dir=off<=s.half?1:Math.pow(10,-1.2*Math.min(1,(off-s.half)/Math.max(0.3,Math.PI-s.half)));
+      I+=s.pw*dir*r02/(dm2+r02); }
+    const db=10*Math.log10(I+1e-12)-HEAT_REF; let lv=-1; for(let q=0;q<4;q++) if(db>=HEAT_STEPS[q]) lv=q;
+    if(lv>=0) buckets[lv].push(px,py); }
+  ctx.save(); ctx.lineCap="round";
+  buckets.forEach((b,lv)=>{ if(!b.length) return; ctx.fillStyle=ctx.strokeStyle=cols[lv]; ctx.beginPath();
+    if(lv===0){ const r=Math.max(0.9*d,p*0.08); for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]+r,b[n+1]); ctx.arc(b[n],b[n+1],r,0,7); } ctx.fill(); }
+    else if(lv===1){ const a=p*0.3; ctx.lineWidth=Math.max(1*d,p*0.08); for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]-a,b[n+1]+a); ctx.lineTo(b[n]+a,b[n+1]-a); } ctx.stroke(); }
+    else if(lv===2){ const a=p*0.3; ctx.lineWidth=Math.max(1.2*d,p*0.11); for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]-a,b[n+1]); ctx.lineTo(b[n]+a,b[n+1]); ctx.moveTo(b[n],b[n+1]-a); ctx.lineTo(b[n],b[n+1]+a); } ctx.stroke(); }
+    else { const r=p*0.32; for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]+r,b[n+1]); ctx.arc(b[n],b[n+1],r,0,7); } ctx.fill(); } });
+  ctx.restore(); }
 
 const MONO_R=0.5;   // monolähteen pallo: säde = spread × 0.5 kenttäyksikköä
 function hexA(hex,a){ const h=hex.replace("#",""); if(h.length<6) return `rgba(200,200,200,${a})`; return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`; }
@@ -1745,6 +1930,12 @@ function setFader(el,db,vertical,force){ if(busy.has(el)&&!force) return; const 
   if(vertical){ cap.style.top=`calc(14px + ${(1-f)*100}% - ${(1-f)*28}px)`; if(fill) fill.style.height=`calc((100% - 28px) * ${f})`; }
   else { cap.style.left=`calc(14px + ${f*100}% - ${f*28}px)`; if(fill) fill.style.width=`calc((100% - 28px) * ${f})`; } }
 const DB_TICKS=[0,-10,-20,-30,-60];
+// meters span the tick lines: 0 dBFS at the top tick, the bottom tick = silence, same law as the fader
+const VU_HI=dbToPos(DB_TICKS[0]), VU_LO=dbToPos(DB_TICKS[DB_TICKS.length-1]);
+function vuFrac(v){ return Math.max(0,Math.min(1,(dbToPos(Math.min(0,v??-90))-VU_LO)/(VU_HI-VU_LO))); }
+{ const r=document.documentElement.style, at=(p,px)=>`calc(14px + ${p*100}% - ${p*px}px)`;
+  r.setProperty("--vu-top",at(1-VU_HI,28)); r.setProperty("--vu-bot",at(VU_LO,28));
+  r.setProperty("--vu-ys",(vuFrac(-18)*100).toFixed(1)+"%"); r.setProperty("--vu-rs",(vuFrac(-6)*100).toFixed(1)+"%"); }
 
 // rotary knob (SVG): drag up/down, double-tap to reset
 const KA0=-135, KA1=135;
@@ -1851,7 +2042,7 @@ function renderStrips(){
   S.sources.forEach((s,i)=>{
     const d=box.children[i]; d.style.setProperty("--c",col(i));
     d.classList.toggle("muted",s.mute); d.classList.toggle("fx",s.kind==="fx");
-    d.querySelector(".vfader").style.opacity=s.mute?"":(0.35+0.65*s.xf_gain).toFixed(2);
+    d.querySelector(".vfader").style.opacity=s.mute?"":(0.35+0.65*s.xf_gain*(s.tr_gain??1)).toFixed(2);
     d.querySelector(".nm").textContent=s.name;
     { const b=d.querySelector(".ddjb"), sd=ddjSide(i), dj=(S.ctl||{}).ddj; b.classList.toggle("on",sd>=0);
       if(sd>=0){ const wait=dj.picked&&dj.picked[sd]===false, deck=dj.decks[sd];
@@ -2086,7 +2277,7 @@ function buildSpeakerPanel(){
         <button id="simport" style="flex:1">${ic("folder-open")}Import</button><input type="file" id="sfile" accept=".json,application/json" hidden></div>
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
     <div class="group"><div class="gh"><span class="t">Display</span></div>
-      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Light or dark theme for this device</span><button id="theme3">${ic("contrast")}Theme</button></div></div>`;
+      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or swiss</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div></div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
   box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
@@ -2522,6 +2713,7 @@ function render(){
   renderStrips(); renderXF(); editMode?renderSpeakerPanel():renderSourcePanel();
   wizAuto(); if(wizStep>=0) renderWiz();
   if(isCompact() ? view==="scenes" : deskView==="scenes") renderScenesView();
+  if(cmpOn) renderCmp();
   draw();
 }
 
@@ -2820,12 +3012,227 @@ const animWanted=()=>S && (S.test || (!editMode && S.sources.some(s=>s.entry)) |
 function anim(t){ if(!animWanted()){ animOn=false; return; } if(t-lastAnim>33){ lastAnim=t; draw(); } requestAnimationFrame(anim); }
 function kickAnim(){ if(!animOn && animWanted()){ animOn=true; requestAnimationFrame(anim); } }
 
+// ======================= compact view =======================
+// A narrow column (about 1/5 of the screen) beside Mixxx: where each sound is, one-touch
+// animation presets per channel, FX send and width. Map, layers, decks and presets each have a
+// size (− / +, smallest = hidden). Presets are ordinary source settings (motion, sync, path) or
+// a timed In / Out run by the server, so the full view shows the same thing.
+const cmpAutoMQ=matchMedia("(pointer:fine) and (max-width:560px)");
+let cmpPref=null; try{ cmpPref=localStorage.getItem("em-layout"); }catch(e){}
+if(new URLSearchParams(location.search).has("compact")) cmpPref="compact";
+const cmpWanted=()=>cmpPref==="compact" || (cmpPref!=="full" && cmpAutoMQ.matches);
+function setCmp(on){   // remember the choice only where it differs from what the window size would pick
+  cmpPref=on===cmpAutoMQ.matches?null:(on?"compact":"full");
+  try{ cmpPref?localStorage.setItem("em-layout",cmpPref):localStorage.removeItem("em-layout"); }catch(e){}
+  applyCmp(); }
+function applyCmp(){ const on=cmpWanted(); if(on===cmpOn && document.body.classList.contains("cmp")===on) return;
+  cmpOn=on; document.body.classList.toggle("cmp",on); cmpBuilt=null;
+  if(on) cmpSize(); else { builtFor=null; size(); } render(); }
+cmpAutoMQ.addEventListener("change",applyCmp);
+
+// section sizes: 0 = hidden … max
+const CMP_SECS={map:["Map",3,2],layers:["Show",2,1],list:["Decks",3,2],presets:["Presets",3,2]};
+const cmpZ={}; try{ Object.assign(cmpZ,JSON.parse(localStorage.getItem("em-cmp-z")||"{}")); }catch(e){}
+const zOf=k=>cmpZ[k]??CMP_SECS[k][2];
+function cmpZoom(k,dz){ cmpZ[k]=Math.max(0,Math.min(CMP_SECS[k][1],zOf(k)+dz));
+  try{ localStorage.setItem("em-cmp-z",JSON.stringify(cmpZ)); }catch(e){}
+  const sec=document.querySelector(`#cmp [data-sec=${k}]`); if(sec) cmpSecSize(sec,k);
+  if(k==="map") requestAnimationFrame(cmpSize); }
+function cmpSecSize(sec,k){ const z=zOf(k); sec.className=`csec z${z}`;
+  sec.querySelector("[data-d='-1']").disabled=z<=0; sec.querySelector("[data-d='1']").disabled=z>=CMP_SECS[k][1]; }
+const secHTML=(k,body,extra="")=>`<div class="csec" data-sec="${k}"><div class="csh"><b>${CMP_SECS[k][0]}</b>${extra}<span class="csz"><button data-d="-1" aria-label="${CMP_SECS[k][0]} smaller" title="Smaller">−</button><button data-d="1" aria-label="${CMP_SECS[k][0]} larger" title="Larger">+</button></span></div><div class="csb">${body}</div></div>`;
+
+// In / Out: timed, on the beat clock. In comes from the far point (silent) to the sound's place,
+// Out goes there and fades away – and stays out until In.
+const CMP_TR=[["stage","Stage","arrow-down"],["behind","Behind","arrow-up"],["left","Left","arrow-right"],
+              ["right","Right","arrow-left"],["spiral","Spiral","orbit"],["bloom","Bloom","expand"]];
+const CMP_LEN=[32,64,128,256];
+let cmpTrStyle="stage", cmpTrLen=128;
+try{ cmpTrStyle=localStorage.getItem("em-cmp-trs")||"stage"; cmpTrLen=+(localStorage.getItem("em-cmp-trl")||128); }catch(e){}
+// Move: slow motion synced to the tapped tempo (beats per lap)
+const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(0.62*Math.sin(a)).toFixed(3),+(0.42*Math.sin(2*a)).toFixed(3)]; });
+const CMP_MOVE=[
+  {k:"still",t:"Still",i:"circle-dot",set:{motion:"off"}},
+  {k:"drift",t:"Drift",i:"wind",set:{motion:"drift",motion_size:0.45,sync:256}},
+  {k:"orbit",t:"Orbit",i:"orbit",set:{motion:"orbit",motion_size:0.7,sync:128}},
+  {k:"sway",t:"Sway",i:"move-horizontal",set:{motion:"swing",motion_size:0.5,sync:64}},
+  {k:"spin",t:"Spin",i:"rotate-cw",set:{motion:"spin",sync:128},stereo:true},
+  {k:"fig8",t:"Figure 8",i:"infinity",set:{motion:"path",path:FIG8,sync:256}}];
+const CMP_PACE=[32,64,128,256];
+const near=(a,b,e=0.02)=>Math.abs(a-b)<e;
+function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"sway",spin:"spin"}[s.motion];
+  if(m) return m;
+  if(s.motion==="path") return (s.path||[]).length===FIG8.length && s.path.every((p,k)=>near(p[0],FIG8[k][0])&&near(p[1],FIG8[k][1]))?"fig8":"path";
+  return ""; }
+function cmpStatus(s){
+  if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
+  const mv=cmpMove(s), m=mv==="path"?"Drawn path":(CMP_MOVE.find(p=>p.k===mv)||{}).t||"";
+  return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
+function cmpApplyMove(i,k){ const p=CMP_MOVE.find(x=>x.k===k); for(const [kk,vv] of Object.entries(p.set)) queue(i,kk,vv);
+  if(S.sources[i].everywhere) queue(i,"everywhere",false); }
+function cmpTr(i,dir){ send({type:"transition",source:i,dir,style:cmpTrStyle,beats:cmpTrLen}); }
+
+let cmpBuilt=null, cmpPanelFor=null, cmpSlide=null, cmpFx=null;
+function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+(isLight()?"L":""); }
+function buildCmp(){
+  const box=document.getElementById("cmp");
+  box.innerHTML=`<div class="ch"><h1><span class="dot" id="cLink"></span>entropymix</h1>
+      <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
+      <button id="cDry" title="Dry: motion holds, filters open, FX sends off – press again to bring it all back">Dry</button>
+      <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
+    ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
+    ${secHTML("layers",`<div class="clay" id="clay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div>`)}
+    ${secHTML("list",`<div class="clist" id="clist">${S.sources.map((s,i)=>`<button class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}"><span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"></span><span class="m"><i></i></span></button>`).join("")}</div>`)}
+    ${secHTML("presets",`<div id="cpre"></div>`,`<span class="cst" id="cSel"></span>`)}
+    <div class="csec cctl" id="cctl"></div>`;
+  box.querySelector("#cTap").onclick=()=>send({type:"tap"});
+  box.querySelector("#cDry").onclick=()=>send({type:"dry"});
+  box.querySelector("#cFull").onclick=()=>setCmp(false);
+  box.querySelectorAll(".csec[data-sec]").forEach(sec=>{ const k=sec.dataset.sec; cmpSecSize(sec,k);
+    sec.querySelectorAll(".csz button").forEach(b=>b.onclick=()=>cmpZoom(k,+b.dataset.d)); });
+  box.querySelectorAll("#clay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l]));
+  box.querySelectorAll(".crow").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
+  cmpBindField(box.querySelector("#cfield"));
+  cmpPanelFor=null; cmpBuilt=cmpSig(); cmpSize(); }
+function buildCmpPanel(){
+  const pre=document.getElementById("cpre"), ctl=document.getElementById("cctl"), s=S.sources[sel];
+  if(!s){ pre.innerHTML=ctl.innerHTML=""; return; }
+  const stereo=s.channels.length===2, slots=fxSlots(), isFx=s.kind==="fx";
+  if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots.find(([n])=>s["fx"+n]>-89)||slots[0]||[null])[0];
+  document.getElementById("cmp").style.setProperty("--c",col(sel)); cmpPanelFor=sel+"|"+cmpBuilt;
+  const btn=(k,t,i,extra="")=>`<button data-k="${k}" title="${t}"${extra}>${ic(i)}<span>${t}</span></button>`;
+  pre.innerHTML=`<div class="cgh"><b>In / Out</b><span>slow, on the beat</span></div>
+      <div class="cgrid" id="cTrS">${CMP_TR.map(([k,t,i])=>btn(k,t,i)).join("")}</div>
+      <div class="cio"><button id="cIn">In<i></i></button><button id="cOut">Out<i></i></button><button id="cHome" class="icon" title="Back home now, full level" aria-label="Back home now">${ic("x")}</button></div>
+      <div class="cseg" id="cLen"><span>Length</span>${CMP_LEN.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>
+    <div class="cgap"></div>
+    <div class="cgh"><b>Move</b><span>beats per lap</span></div>
+      <div class="cgrid" id="cMove">${CMP_MOVE.map(p=>btn(p.k,p.t,p.i,p.stereo&&!stereo?" disabled":"")).join("")}</div>
+      <div class="cseg" id="cPace"><span>Pace</span>${CMP_PACE.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>`;
+  ctl.innerHTML=`${isFx?"":slots.length?`<div class="csl"><label for="cFxS">FX</label><input type="range" id="cFxS" min="0" max="1" step="0.005" aria-label="FX send"><output id="cFxV"></output></div>
+      ${slots.length>1?`<div class="cfx" id="cFxPick">${slots.map(([n,nm])=>`<button data-n="${n}">${wesc(nm.slice(0,10))}</button>`).join("")}</div>`:""}`
+      :`<p class="chint">FX: add an FX return in the full view (Setup → Inputs).</p>`}
+    <div class="csl"><label for="cWS">Width</label><input type="range" id="cWS" min="0" max="1" step="0.01" aria-label="Width"><output id="cWV"></output></div>`;
+  pre.querySelectorAll("#cTrS button").forEach(b=>b.onclick=()=>{ cmpTrStyle=b.dataset.k; try{ localStorage.setItem("em-cmp-trs",cmpTrStyle); }catch(e){}
+    const x=S.sources[sel]; if(x.tr) cmpTr(sel,x.tr.dir>0?"in":"out"); renderCmp(); });   // a running one follows the new style
+  pre.querySelectorAll("#cLen button").forEach(b=>b.onclick=()=>{ cmpTrLen=+b.dataset.n; try{ localStorage.setItem("em-cmp-trl",cmpTrLen); }catch(e){}
+    const x=S.sources[sel]; if(x.tr) cmpTr(sel,x.tr.dir>0?"in":"out"); renderCmp(); });
+  pre.querySelector("#cIn").onclick=()=>cmpTr(sel,"in");
+  pre.querySelector("#cOut").onclick=()=>cmpTr(sel,"out");
+  pre.querySelector("#cHome").onclick=()=>cmpTr(sel,"stop");
+  pre.querySelectorAll("#cMove button").forEach(b=>b.onclick=()=>cmpApplyMove(sel,b.dataset.k));
+  pre.querySelectorAll("#cPace button").forEach(b=>b.onclick=()=>queue(sel,"sync",+b.dataset.n));
+  ctl.querySelectorAll("#cFxPick button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
+  const slide=(el,fn)=>{ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });
+    const end=()=>{ if(cmpSlide===el) cmpSlide=null; }; el.addEventListener("pointerup",end); el.addEventListener("change",end); el.addEventListener("blur",end);
+    el.addEventListener("input",()=>{ el.style.setProperty("--v",el.value*100+"%"); fn(+el.value); }); };
+  slide(ctl.querySelector("#cFxS"),v=>{ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2;
+    queue(sel,"fx"+cmpFx,db); ctl.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); });
+  slide(ctl.querySelector("#cWS"),v=>{ queue(sel,stereo?"width":"spread",v); ctl.querySelector("#cWV").textContent=Math.round(v*100)+"%"; });
+}
+function renderCmp(){
+  if(cmpBuilt!==cmpSig()) buildCmp();
+  if(cmpPanelFor!==sel+"|"+cmpBuilt) buildCmpPanel();
+  const box=document.getElementById("cmp"), s=S.sources[sel];
+  box.querySelector("#cLink").classList.toggle("on",!!S.connected);
+  box.querySelector("#cLink").title=S.connected?(S.mixer||"Mixer")+" connected":"No mixer";
+  box.querySelector("#cBpm").textContent=Math.round(S.bpm||120);
+  box.querySelector("#cDry").classList.toggle("on",!!S.dry);
+  box.querySelector("#cFront").textContent=viewDJ?"Front ↓":"Front ↑";
+  box.querySelectorAll("#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l]));
+  cmpRows();
+  if(!s) return;
+  box.querySelector("#cSel").textContent=String(sel+1).padStart(2,"0")+" "+s.name;
+  const mv=cmpMove(s), tr=s.tr;
+  box.querySelectorAll("#cTrS button").forEach(b=>b.classList.toggle("on",b.dataset.k===(tr?tr.style:cmpTrStyle)));
+  box.querySelectorAll("#cLen button").forEach(b=>b.classList.toggle("on",+b.dataset.n===(tr?tr.beats:cmpTrLen)));
+  cmpTrBar(s);
+  box.querySelectorAll("#cMove button").forEach(b=>b.classList.toggle("on",b.dataset.k===mv));
+  box.querySelectorAll("#cPace button").forEach(b=>{ b.classList.toggle("on",s.motion!=="off"&&s.sync===+b.dataset.n); b.disabled=s.motion==="off"; });
+  box.querySelectorAll("#cFxPick button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
+  const fx=box.querySelector("#cFxS");
+  if(fx && cmpSlide!==fx && cmpFx!=null){ const db=s["fx"+cmpFx], v=db<=-89?0:dbToPos(db); fx.value=v; fx.style.setProperty("--v",v*100+"%");
+    box.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); }
+  const w=box.querySelector("#cWS"), stereo=s.channels.length===2;
+  if(w && cmpSlide!==w){ const v=stereo?s.width:s.spread; w.value=v; w.style.setProperty("--v",v*100+"%"); box.querySelector("#cWV").textContent=Math.round(v*100)+"%"; }
+  cmpMeters(); draw(); }
+// light updates while sources move (motion messages): row texts and the In / Out progress
+function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, x=S.sources[i]; if(!x) return;
+    r.classList.toggle("on",i===sel); r.classList.toggle("off",x.mute||x.fader<=-89||(x.tr_gain??1)<0.02);
+    const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st"); if(st.textContent!==t) st.textContent=t; }); }
+function cmpTrBar(s){ const tr=s&&s.tr, i=document.getElementById("cIn"), o=document.getElementById("cOut"); if(!i) return;
+  i.classList.toggle("on",!!tr&&tr.dir>0); o.classList.toggle("on",!!tr&&tr.dir<0);
+  i.querySelector("i").style.transform=`scaleX(${tr&&tr.dir>0?tr.u:0})`; o.querySelector("i").style.transform=`scaleX(${tr&&tr.dir<0?1-tr.u:0})`; }
+function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
+  document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;
+    r.querySelector(".m i").style.transform=`scaleX(${v==null?0:vuFrac(v).toFixed(3)})`; }); }
+
+// the field in miniature, same layers as the big one
+const cfR=()=>{ const c=document.getElementById("cfield"); if(!c) return null; const W=c.width, H=c.height;
+  return {c,W,H,R:zOf("map")>=3?W*0.5:Math.min(W,H)*0.42}; };
+const cfPx=(f,x,y)=>[f.W/2+x*VF()*f.R, f.H/2-y*VF()*f.R];
+function cmpSize(){ const f=cfR(); if(!f) return; const r=f.c.getBoundingClientRect(), d=cdpr();
+  f.c.width=Math.round(r.width*d); f.c.height=Math.round(r.height*d); draw(); }
+addEventListener("resize",()=>{ if(cmpOn) requestAnimationFrame(cmpSize); });
+function cmpDraw(){
+  if(cmpOn && S){ cmpRows(); const s=S.sources[sel]; if(s) cmpTrBar(s); }
+  const f=cfR(); if(!S||!f||!f.W||zOf("map")===0) return; const g=f.c.getContext("2d"), d=cdpr(), {W,H,R}=f, [cx,cy]=[W/2,H/2];
+  g.clearRect(0,0,W,H);
+  if(LY.bg){ g.lineWidth=1*d; g.strokeStyle=hexA(theme.ink,0.12); g.beginPath(); g.arc(cx,cy,R,0,7); g.stroke();
+    g.strokeStyle=hexA(theme.ink,0.06); g.beginPath(); g.arc(cx,cy,R/2,0,7); g.moveTo(cx-R,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy+R); g.stroke(); }
+  if(LY.heat) drawHeat(g,d,S.speakers,cx,cy,R,W,H,8);
+  const live=metersLive();
+  if(LY.spk) S.speakers.forEach((sp,k)=>{ const [x,y]=cfPx(f,sp.x,sp.y), lv=live&&meters.spk?vuFrac(meters.spk[k]):0, a=5*d;
+    g.fillStyle=theme.tile; g.fillRect(x-a,y-a,2*a,2*a); g.fillStyle=hexA(theme.ink,0.25+0.7*lv); g.fillRect(x-a+1.5*d,y-a+1.5*d,2*a-3*d,2*a-3*d); });
+  const s0=S.sources[sel];
+  if(s0 && !s0.everywhere && LY.motion){   // selected: where its motion goes, and its entry point
+    if(s0.motion!=="off"&&s0.motion!=="spin"){ g.setLineDash([2*d,4*d]); g.strokeStyle=hexA(col(sel),0.55); g.lineWidth=1.25*d; g.beginPath();
+      for(let k=0;k<=96;k++){ const [x,y]=cfPx(f,...motionAt(s0,(s0.phase||0)+k/96)); k?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); g.setLineDash([]); }
+    if(s0.entry){ const [x,y]=cfPx(f,...diskc(s0.entry_x,s0.entry_y)), a=5*d; g.strokeStyle=col(sel); g.lineWidth=1.5*d;
+      g.beginPath(); g.moveTo(x,y-a); g.lineTo(x+a,y); g.lineTo(x,y+a); g.lineTo(x-a,y); g.closePath(); g.stroke(); } }
+  if(LY.rays && s0 && s0.gains && !(s0.ev>0.5) && !s0.mute){   // sends of the selected sound
+    (s0.points||[]).forEach((p,j)=>{ const [ax,ay]=cfPx(f,...p), gl=s0.gains[j]||[];
+      S.speakers.forEach((sp,k)=>{ const gg=gl[k]||0; if(gg<0.01) return; const fr=Math.max(0,Math.min(1,(20*Math.log10(gg)+40)/40)), [bx,by]=cfPx(f,sp.x,sp.y);
+        g.strokeStyle=hexA(col(sel),0.15+0.6*fr*fr); g.lineWidth=(0.7+2*fr*fr)*d; g.setLineDash([3*d,4*d]); g.beginPath(); g.moveTo(ax,ay); g.lineTo(bx,by); g.stroke(); }); });
+    g.setLineDash([]); }
+  if(!LY.src) return;
+  const order=S.sources.map((_,i)=>i).filter(i=>i!==sel).concat(S.sources[sel]?[sel]:[]);
+  order.forEach(i=>{ const s=S.sources[i], c=col(i), on=i===sel, silent=s.mute||s.fader<=-89||(s.tr_gain??1)<0.02;
+    g.globalAlpha=silent?0.35:1;
+    if(s.ev>0.5){ g.strokeStyle=c; g.lineWidth=(on?2.5:1.5)*d; g.setLineDash([6*d,4*d]); g.beginPath(); g.arc(cx,cy,R*(0.9-0.03*i),0,7); g.stroke(); g.setLineDash([]); }
+    const pts=(s.points||[]).map(p=>cfPx(f,p[0],p[1])), [ex,ey]=cfPx(f,...(s.eff||[s.x,s.y])), sp=(s.eff_spread||0)*MONO_R*R;
+    if(sp>1) pts.forEach(([x,y])=>{ g.fillStyle=hexA(c,0.13); g.beginPath(); g.arc(x,y,sp,0,7); g.fill(); });
+    if(pts.length===2){ g.strokeStyle=c; g.lineWidth=(on?2:1.25)*d; g.beginPath(); g.moveTo(...pts[0]); g.lineTo(...pts[1]); g.stroke();
+      pts.forEach(([x,y])=>{ g.fillStyle=c; g.beginPath(); g.arc(x,y,2.5*d,0,7); g.fill(); }); }
+    const r=(on?9:7.5)*d;
+    g.fillStyle=c; g.beginPath(); g.arc(ex,ey,r,0,7); g.fill();
+    if(on){ g.strokeStyle=theme.ink; g.lineWidth=2*d; g.beginPath(); g.arc(ex,ey,r+3*d,0,7); g.stroke(); }
+    if(s.tr){ g.strokeStyle=c; g.lineWidth=2*d; g.beginPath(); g.arc(ex,ey,r+(on?7:4)*d,-Math.PI/2,-Math.PI/2+2*Math.PI*s.tr.u); g.stroke(); }
+    g.fillStyle=lum(c)>0.55?"#111":"#fff"; g.font=`600 ${(on?9:8)*d}px ${'"Inter Variable",Inter,system-ui,sans-serif'}`; g.textAlign="center"; g.textBaseline="middle";
+    g.fillText(String(i+1),ex,ey+0.5*d); g.globalAlpha=1; });
+}
+// tap a sound to pick it, drag to move it (it glides there in its Glide time)
+function cmpBindField(c){
+  let down=null;
+  const at=e=>{ const r=c.getBoundingClientRect(), d=cdpr(); return [(e.clientX-r.left)*d,(e.clientY-r.top)*d]; };
+  c.addEventListener("pointerdown",e=>{ const f=cfR(), [px,py]=at(e); let best=-1, bd=1e9;
+    S.sources.forEach((s,i)=>{ const [x,y]=cfPx(f,...(s.eff||[s.x,s.y])), dd=Math.hypot(x-px,y-py); if(dd<bd){ bd=dd; best=i; } });
+    if(best<0||bd>26*cdpr()) return;
+    down={i:best,px,py,moved:false}; c.setPointerCapture(e.pointerId); if(sel!==best){ sel=best; render(); } });
+  c.addEventListener("pointermove",e=>{ if(!down) return; const f=cfR(), [px,py]=at(e);
+    if(!down.moved && Math.hypot(px-down.px,py-down.py)<6*cdpr()) return; down.moved=true;
+    let [x,y]=diskc((px-f.W/2)/f.R*VF(),-(py-f.H/2)/f.R*VF());
+    queue(down.i,"x",+x.toFixed(3)); queue(down.i,"y",+y.toFixed(3)); });
+  const end=()=>{ down=null; }; c.addEventListener("pointerup",end); c.addEventListener("pointercancel",end);
+}
+document.getElementById("cmpbtn").onclick=()=>setCmp(true);
+
 let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
 // installable app (needs https or localhost; on iPhone "Add to Home Screen" works over plain http too)
 if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 { const qp=new URLSearchParams(location.search).get("pin");
   if(qp){ try{ localStorage.setItem("em-pin",qp); }catch(e){} history.replaceState(null,"",location.pathname); } }
-setTheme(saved); setView("map"); size(); connect(); if(!isCompact()) setDeskView("source");
+setTheme(saved); setView("map"); size(); applyCmp(); connect(); if(!isCompact()) setDeskView("source");
 if(document.fonts) document.fonts.ready.then(()=>{ builtFor=null; render(); size(); });
 </script>
 </body>

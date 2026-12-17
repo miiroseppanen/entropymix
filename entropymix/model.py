@@ -9,7 +9,10 @@ from .spatial import clamp, clamp_disk, stereo_points
 from .xair import db_to_fader
 
 MOTIONS = ("off", "orbit", "spin", "drift", "swing", "path")
-SYNCS = (0, 1, 2, 4, 8, 16, 32, 64)   # beats per motion cycle; 0 = free (Rate)
+SYNCS = (0, 1, 2, 4, 8, 16, 32, 64, 128, 256)   # beats per motion cycle; 0 = free (Rate)
+# timed In / Out: where the sound comes from or goes to ("bloom" = grows / shrinks where it is)
+TR_STYLES = ("stage", "behind", "left", "right", "spiral", "bloom")
+TR_POINTS = {"stage": (0.0, 1.0), "behind": (0.0, -1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0)}
 KINDS = ("in", "fx")                  # input channel / FX return (XR18 /rtn/1-4)
 FX_SENDS = ("fx1", "fx2", "fx3", "fx4")
 MAX_PATH = 24
@@ -85,6 +88,10 @@ class Source:
     eff_width: float = field(default=0.5, repr=False)
     eff_spread: float = field(default=0.0, repr=False)
     xf_gain: float = field(default=1.0, repr=False)   # engine päivittää crossfaderista
+    # timed In / Out (runtime only): u = 0 away (silent, at the far point) .. 1 home.
+    # dir +1 = coming in, -1 = going out; u moves 1/beats per beat. Out stays out until In.
+    tr: dict | None = field(default=None, repr=False)
+    tr_gain: float = field(default=1.0, repr=False)
     # mixer settings EntropyMix has taken over (set by the user, a scene or the saved
     # live state). Trim/EQ/filter are only sent to the mixer once they are owned, so
     # connecting never resets a preamp or EQ the user set on the mixer itself.
@@ -210,9 +217,59 @@ class Source:
             x, y = ex + (x - ex) * t, ey + (y - ey) * t
             width = width * t
             spread = max(spread, self.bloom) * t
+        if self.tr:
+            x, y, width, spread = self._transition(x, y, width, spread)
         self.eff_x, self.eff_y = x, y
         self.eff_width, self.eff_spread = width, spread
         self.eff_rot = ((rot + 180) % 360) - 180
+
+    # --- timed In / Out ------------------------------------------------------
+    def start_transition(self, direction: str, style: str = "stage", beats: float = 64) -> bool:
+        """In: from the far point (silent) to its place. Out: from where it is now to the far
+        point, fading to silence, and it stays out until an In. Reversing midway carries on
+        from where it is."""
+        if direction not in ("in", "out") or style not in TR_STYLES:
+            return False
+        beats = min(1024.0, max(1.0, float(beats)))
+        u = self.tr["u"] if self.tr else (1.0 if direction == "out" else 0.0)
+        self.tr = {"dir": 1 if direction == "in" else -1, "style": style, "beats": beats, "u": u}
+        self.tick(0)
+        return True
+
+    def stop_transition(self):
+        """Back home at once, at full level."""
+        self.tr = None
+        self.tr_gain = 1.0
+        self.tick(0)
+
+    def advance_transition(self, dbeats: float) -> bool:
+        """Moves u on by dbeats. Returns True while it still changes."""
+        tr = self.tr
+        if not tr:
+            return False
+        u = min(1.0, max(0.0, tr["u"] + tr["dir"] * dbeats / tr["beats"]))
+        moving = u != tr["u"]
+        tr["u"] = u
+        if tr["dir"] > 0 and u >= 1.0:
+            self.tr = None                                       # arrived: plain source again
+            self.tr_gain = 1.0
+        return moving
+
+    def _transition(self, x, y, width, spread):
+        tr = self.tr
+        u = tr["u"] * tr["u"] * (3 - 2 * tr["u"])                 # smoothstep: slow start and end
+        # level: full while it travels the last part, so the movement is heard; silent at the far end
+        self.tr_gain = math.sin(min(1.0, u * 1.6) * math.pi / 2)
+        st = tr["style"]
+        if st == "spiral":                                        # 1.5 turns round the room, edge → place
+            r, a = math.hypot(x, y), math.atan2(y, x)
+            r, a = 1.0 + (r - 1.0) * u, a + 3 * math.pi * (1 - u)
+            x, y = r * math.cos(a), r * math.sin(a)
+        elif st in TR_POINTS:
+            fx, fy = TR_POINTS[st]
+            x, y = fx + (x - fx) * u, fy + (y - fy) * u
+        x, y = clamp_disk(clamp(x), clamp(y))
+        return x, y, width * u, spread * u
 
     def entry_amount(self) -> float:
         """0 = faderi alhaalla (piste), 1 = faderi aivan ylhäällä (täysi levitys).
@@ -246,10 +303,12 @@ class Source:
                  eff=[round(self.eff_x, 3), round(self.eff_y, 3)], ev=round(self.ev, 3),
                  eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3),
                  phase=round(self.phase % 1000, 4), seed=round(self._seed, 3), eff_rot=round(self.eff_rot, 1),
-                 xf_gain=round(self.xf_gain, 3))
+                 xf_gain=round(self.xf_gain, 3), tr_gain=round(self.tr_gain, 3),
+                 tr=dict(self.tr, u=round(self.tr["u"], 4)) if self.tr else None)
         return d
 
-    MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "eff_rot", "xf_gain")
+    MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "eff_rot", "xf_gain",
+                   "tr_gain", "tr")
     # web.py adds "gains" (per point, per speaker) so the speaker rays and dB labels follow motion
 
     def to_motion(self) -> dict:
