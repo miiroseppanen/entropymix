@@ -400,6 +400,22 @@ typical extra ripple, the worst, and the share of the walk with strong comb (ove
 a second speaker within 6 dB). It is the worst case – one sound from every speaker – so walk
 again after taking a speaker's delay off or changing the layout, and compare.
 
+**Each speaker** (under the map check): place and own delay solved together from all usable
+points – arrival time = distance / speed of sound + the speaker's own delay + a per-point clock
+offset, levels by distance – with the map places as a soft prior (±1 m). A delay that is the
+same everywhere is told apart from a wrong place. Per speaker: how far off the map it is, its
+delay against the earliest one, polarity, each with ± from the fit, and the call: OK, *move it
+on the map* (one tap: *Move to the measured places*), *check its DSP delay* or *check its
+polarity*. Points are judged with a found delay taken out.
+
+**Guided round.** The small map marks where to measure: straight in front of each speaker and
+one in the middle of those. Tap a numbered spot to put Listen exactly there, stand there and
+Measure arrival; a spot turns to ✓ once a usable point is near it.
+
+**Speaker delays** (under Suggestions): the XR18 has no output delay, so when a speaker plays
+late the advice is for the speakers themselves – take that much off its delay setting, or add
+to the others so all match. It lines them up electrically, not towards one spot.
+
 **Second mic.** Another device can listen along – say the laptop next to the desk, at
 `http://localhost:8080` (the mic needs localhost or https). In Speaker test tap *This device
 listens too* on it and tap where it stands on the small map. Every arrival run started on the

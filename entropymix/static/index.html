@@ -1905,8 +1905,10 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
 // beyond its distance (DSP latency, wrong position), averaged over the points, earliest = 0.
 // ---- reading the measurements: what one point says, in plain words ({k:"ok"|"warn"|"bad", t})
 const SOUND=343;   // m/s
+let rigDelay={};   // bus → ms a speaker plays late by itself (from the solve), taken out before judging a point
 function measRead(m,spk=S.speakers){
-  spk=spk.filter(s=>m.spk[s.bus]); const v=spk.map(s=>m.spk[s.bus]), geo=arrivals(spk,m.at);
+  spk=spk.filter(s=>m.spk[s.bus]); const raw=spk.map(s=>m.spk[s.bus]), geo=arrivals(spk,m.at);
+  const lo=Math.min(...raw.map((x,i)=>x.ms-(rigDelay[spk[i].bus]||0))), v=raw.map((x,i)=>({...x,ms:x.ms-(rigDelay[spk[i].bus]||0)-lo}));
   const idx=f=>v.reduce((b,x,i)=>f(x,v[b])?i:b,0);
   const first=idx((x,y)=>x.ms<y.ms), loud=idx((x,y)=>x.db>y.db), near=geo.reduce((b,x,i)=>x.m<geo[b].m?i:b,0);
   const jit=Math.max(0,...v.map(x=>x.jit||0));
@@ -1916,7 +1918,7 @@ function measRead(m,spk=S.speakers){
     if(dt>lim+0.5&&(!over||dt-lim>over.dt-over.lim)) over={a,b,dt,lim}; }
   const wrong=spk.length>1&&first!==near&&geo[first].ms>0.5;   // the map's far speaker was heard first
   const tells=Math.max(...geo.map(g=>g.ms))>0.5;                 // near the middle a point says little about sides
-  return {spk,v,geo,first,loud,near,jit,over,wrong,tells,unsure:jit>0.3||!!over}; }
+  return {spk,v,raw,geo,first,loud,near,jit,over,wrong,tells,unsure:jit>0.3||!!over}; }
 function measNotes(m){
   const r=measRead(m), {spk,v,geo,first,loud,near}=r, out=[];
   if(spk.length<2) return [{k:"warn",t:"Only one speaker in this point."}];
@@ -1927,7 +1929,8 @@ function measNotes(m){
   else if(!r.unsure) out.push({k:"ok",t:`${first===near?spk[first].name+" nearest":"About as far from each"}, as on the map (map ${geo.map((g,i)=>`${spk[i].name} ${g.ms.toFixed(1)}`).join(" · ")} ms).`});
   if(loud!==first&&v[loud].db-v[first].db>3) out.push({k:"warn",t:`${spk[first].name} arrives first but ${spk[loud].name} is ${(v[loud].db-v[first].db).toFixed(0)} dB louder: a reflection, or something between you and ${spk[first].name}.`});
   const inv=spk.filter((s,i)=>v[i].pol<0); if(inv.length) out.push({k:"warn",t:`${inv.map(s=>s.name).join(", ")} polarity inverted – check the cable or the speaker's polarity setting.`});
-  if(!r.unsure){ const o=v.map((x,i)=>i).sort((a,b)=>v[b].db-v[a].db), a=v[o[0]], b=v[o[1]], dt=Math.abs(a.ms-b.ms);
+  const own=spk.filter(s=>rigDelay[s.bus]); if(own.length) out.push({k:"warn",t:`Judged with ${own.map(s=>`${s.name}'s own ${rigDelay[s.bus].toFixed(1)} ms delay`).join(", ")} taken out; the comb below is as heard.`});
+  if(!r.unsure){ const R=r.raw, o=R.map((x,i)=>i).sort((a,b)=>R[b].db-R[a].db), a=R[o[0]], b=R[o[1]], dt=Math.abs(a.ms-b.ms);
     if(dt>=0.05){ const q=Math.min(0.999,Math.pow(10,(b.db-a.db)/20)), depth=20*Math.log10((1+q)/(1-q)), f1=500/dt;
       out.push({k:depth>=10?"warn":"ok",t:`The same sound from ${spk[o[0]].name} and ${spk[o[1]].name}: notches ${depth.toFixed(0)} dB deep, the first at ${f1<1000?f1.toFixed(0)+" Hz":(f1/1000).toFixed(1)+" kHz"}, then every ${(1000/dt).toFixed(0)} Hz.${depth>=10?" Strong comb here: the guard or a single speaker per source helps.":""}`}); } }
   return out; }
@@ -1944,12 +1947,9 @@ function measSummary(){
       out.push({k:"bad",t:`In ${bad} of ${ms.length} points the speaker the map puts farther away was heard first and loudest: ${spk[0].name} and ${spk[1].name} look swapped. Swap the cables (Test plays ${spk[0].name} – it should come from the ${spk[0].x<spk[1].x?"left":"right"}), or fix it below (Is the map right?).`}); }
     else out.push({k:"bad",t:`In ${bad} of ${ms.length} points a speaker the map puts farther away was heard first. Check with Test which speaker plays, and move it on the map.`}); }
   else if(bad&&good) out.push({k:"bad",t:`The points disagree: ${good} match the map, ${bad} ${bad>1?"have":"has"} the sides the other way round. If you swapped cables or speakers on the map between runs, delete the older points and measure again.`});
-  // a speaker late by the same amount everywhere = its own delay or DSP latency
-  spk.forEach(sp=>{ const res=sure.map(r=>{ const i=r.spk.indexOf(sp); return i<0?null:r.v[i].ms-r.geo[i].ms; }).filter(x=>x!==null);
-    if(res.length<2) return; const mu=res.reduce((a,b)=>a+b,0)/res.length, sd=Math.sqrt(res.reduce((a,b)=>a+(b-mu)**2,0)/res.length);
-    if(mu>1&&sd<1) out.push({k:"warn",t:`${sp.name} is about ${mu.toFixed(1)} ms late in every point: a delay or DSP setting in that speaker. Set it to 0 there, or keep it – the Comb layer already counts it.`}); });
+  // (a speaker's own delay is in "Each speaker", solved together with its place)
   const un=rd.filter(r=>r.unsure).length;
-  if(un) out.push({k:"warn",t:`${un} of ${ms.length} points don't add up (marked below): a speaker with its own delay (see the map check), or a bad run – then delete and measure again. They are left out of the Comb layer.`});
+  if(un) out.push({k:"warn",t:`${un} of ${ms.length} points don't add up (marked below): a speaker with its own delay (see Each speaker), or a bad run – then delete and measure again. They are left out of the Comb layer.`});
   if(!out.length&&good) out.push({k:"ok",t:`${good} point${good>1?"s":""} match${good>1?"":"es"} the map.`});
   return {notes:out,swap}; }
 // ---- a corrected layout from the arrival points: which speaker really is where, the room's
@@ -2053,48 +2053,127 @@ function eqHTML(){ const pts=(S.measured||[]).filter(m=>!measRead(m).unsure||tru
   html+=`<div class="small">Dashed: measured, averaged over the points. Solid: with the EQ. EQ evens out the tone; it can't take out comb notches, which move with every step – those need the delay, the layout and the phase guard. Apply writes all 6 bands of that output's EQ on the XR18 (an EQ set there by hand is replaced); Remove sets them flat.</div>`;
   html+=`<div style="display:flex;gap:8px;margin-top:6px">${any?`<button id="tmeq" style="flex:1">${ic("check")}Apply EQ</button>`:""}${have?`<button id="tmeqoff" style="flex:1">${ic("x")}Remove EQ</button>`:""}</div></div>`;
   return {html,fits}; }
+// ---- where each speaker really is and how late it plays, solved together from the arrival
+// points: t = distance/c + own delay + (a per-point unknown clock offset), and level = -20 log r
+// + trim + own gain (+ a per-point offset). Map positions are a soft prior (±1 m), so a few
+// points are enough to say "fits" or "off by 1.2 m", and a delay that is the same everywhere
+// is told apart from a wrong place. Robust (Huber) Levenberg–Marquardt; σ from the curvature.
+function solveRig(spk,pts,mu){
+  const n=spk.length, use=pts.filter(m=>spk.filter(s=>m.spk[s.bus]).length>=2&&!spk.some(s=>m.spk[s.bus]&&(m.spk[s.bus].jit||0)>0.3));
+  if(!use.length||n<2) return null;
+  const P0=spk.flatMap(s=>[s.x*mu,s.y*mu,0,0]);      // x, y (m), delay (ms), gain (dB) per speaker
+  const ST=0.3, SL=3, SP=1.0, SD=20, SG=6, C=343;
+  const resid=p=>{ const r=[];
+    for(const m of use){ const px=m.at.x*mu, py=m.at.y*mu, et=[], el=[];
+      spk.forEach((s,i)=>{ const v=m.spk[s.bus]; if(!v) return; const d=Math.max(0.2,Math.hypot(p[4*i]-px,p[4*i+1]-py));
+        et.push(v.ms-(d/C*1000+p[4*i+2])); el.push(v.db-(-20*Math.log10(d)+(+s.trim||0)+p[4*i+3])); });
+      const bt=et.reduce((a,b)=>a+b,0)/et.length, bl=el.reduce((a,b)=>a+b,0)/el.length;
+      et.forEach(e=>r.push((e-bt)/ST)); el.forEach(e=>r.push((e-bl)/SL)); }
+    spk.forEach((s,i)=>{ r.push((p[4*i]-P0[4*i])/SP, (p[4*i+1]-P0[4*i+1])/SP, p[4*i+2]/SD, p[4*i+3]/SG); });
+    return r; };
+  const huber=r=>r.map(v=>Math.abs(v)<=2?1:Math.sqrt(2/Math.abs(v)));
+  let p=[...P0], lam=1e-2; const N=p.length;
+  const cost=(p,w)=>resid(p).reduce((a,v,k)=>a+(v*w[k])**2,0);
+  let w=huber(resid(p));
+  for(let it=0;it<60;it++){
+    const r0=resid(p).map((v,k)=>v*w[k]), J=[];
+    for(let j=0;j<N;j++){ const q=[...p]; const h=j%4<2?1e-4:1e-3; q[j]+=h; const r1=resid(q); J.push(r1.map((v,k)=>(v*w[k]-r0[k])/h)); }
+    const A=[...Array(N)].map((_,a)=>[...Array(N)].map((_,b)=>J[a].reduce((s,v,k)=>s+v*J[b][k],0))), g=J.map(col=>col.reduce((s,v,k)=>s+v*r0[k],0));
+    let ok=false;
+    for(let t=0;t<8&&!ok;t++){ const M=A.map((row,a)=>row.map((v,b)=>v+(a===b?lam*(A[a][a]+1e-9):0))), dx=gaussSolve(M,g.map(v=>-v));
+      if(!dx){ lam*=10; continue; } const q=p.map((v,k)=>v+dx[k]);
+      if(cost(q,w)<cost(p,w)){ p=q; lam=Math.max(1e-6,lam/3); ok=true; } else lam*=10; }
+    w=huber(resid(p)); if(!ok) break; }
+  // uncertainty: diagonal of (JᵀJ)⁻¹ at the end
+  const r0=resid(p).map((v,k)=>v*w[k]), J=[]; for(let j=0;j<N;j++){ const q=[...p]; const h=j%4<2?1e-4:1e-3; q[j]+=h; J.push(resid(q).map((v,k)=>(v*w[k]-r0[k])/h)); }
+  const A=[...Array(N)].map((_,a)=>[...Array(N)].map((_,b)=>J[a].reduce((s,v,k)=>s+v*J[b][k],0)));
+  const inv=[...Array(N)].map((_,j)=>{ const e=[...Array(N)].map((_,k)=>k===j?1:0); return gaussSolve(A.map(r=>[...r]),e)||Array(N).fill(Infinity); });
+  const cov=inv.map((c,j)=>c[j]);
+  const ref=spk.map((_,i)=>i).reduce((a,i)=>p[4*i+2]<p[4*a+2]?i:a,0), dmin=p[4*ref+2];
+  // a delay is only known against another speaker: σ of the difference to the earliest one
+  const sDiff=i=>i===ref?0:Math.sqrt(Math.max(0,cov[4*i+2]+cov[4*ref+2]-2*inv[4*i+2][4*ref+2]));
+  return {points:use.length,spk:spk.map((s,i)=>{ const pol=use.filter(m=>m.spk[s.bus]).map(m=>m.spk[s.bus].pol||1);
+    return {name:s.name,bus:s.bus,x:p[4*i]/mu,y:p[4*i+1]/mu,err:Math.hypot(p[4*i]-P0[4*i],p[4*i+1]-P0[4*i+1]),
+      sPos:Math.sqrt(Math.max(0,cov[4*i])+Math.max(0,cov[4*i+1])),delay:p[4*i+2]-dmin,sDelay:sDiff(i),
+      inverted:pol.length>0&&pol.filter(v=>v<0).length>pol.length/2,seen:pol.length}; })}; }
+function gaussSolve(M,b){ const n=b.length, A=M.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){ let piv=c; for(let r=c+1;r<n;r++) if(Math.abs(A[r][c])>Math.abs(A[piv][c])) piv=r;
+    if(Math.abs(A[piv][c])<1e-12) return null; [A[c],A[piv]]=[A[piv],A[c]];
+    for(let r=0;r<n;r++){ if(r===c) continue; const f=A[r][c]/A[c][c]; if(f) for(let k=c;k<=n;k++) A[r][k]-=f*A[c][k]; } }
+  return A.map((r,i)=>r[n]/r[i]); }
+
+// what to do about each speaker, from the solve: off on the map, late, or inverted
+function rigCalls(rig){ if(!rig) return [];
+  return rig.spk.map(r=>({...r, moveIt:r.err>Math.max(0.3,1.5*r.sPos), late:r.delay>Math.max(1,1.5*r.sDelay)})); }
+function rigHTML(rig){ const c=rigCalls(rig); if(!c.length) return "";
+  const rows=c.map(r=>{ const rec=[r.moveIt?"move it on the map":"",r.late?"check its DSP delay":"",r.inverted?"check its polarity":""].filter(Boolean);
+    return `<div class="mnote ${rec.length?(r.late||r.moveIt?"bad":"warn"):"ok"}"><b>${r.name.replace(/</g,"&lt;")}</b> ${busName(r.bus)} · place ${r.err<0.05?"as on the map":`${r.err.toFixed(1)} m off`} (±${r.sPos.toFixed(1)}) · delay ${r.delay.toFixed(1)} ms (±${r.sDelay.toFixed(1)})${r.inverted?" · polarity inverted":""} – ${rec.length?rec.join(", "):"OK"}</div>`; }).join("");
+  const mv=c.some(r=>r.moveIt);
+  return `<div class="lbl" style="margin:10px 0 2px">Each speaker, from ${rig.points} point${rig.points>1?"s":""} (place and delay solved together)</div>${rows}
+    ${mv?`<button id="tmrig" style="margin-top:6px">${ic("move")}Move to the measured places</button>`:""}`; }
+function applyRig(rig){ rigCalls(rig).forEach(r=>{ if(!r.moveIt) return; const i=S.speakers.findIndex(s=>s.bus===r.bus);
+  if(i>=0) send({type:"speaker_move",idx:i,x:Math.max(-1,Math.min(1,r.x)),y:Math.max(-1,Math.min(1,r.y))}); }); }
+// line the speakers up electrically: what to add to (or take off) each speaker's own delay setting
+function dspHTML(rig){ const c=rigCalls(rig); if(!c.some(r=>r.late)) return "";
+  const mx=Math.max(...c.map(r=>r.delay)), late=c.filter(r=>r.late);
+  return `<div class="lbl" style="margin:12px 0 2px">Speaker delays (set in the speakers – the XR18 has no output delay)</div>
+    <div class="mnote warn">${late.map(r=>`${r.name.replace(/</g,"&lt;")} plays ${r.delay.toFixed(1)} ms late`).join(", ")}. If ${late.length>1?"they have":"it has"} a delay setting, take that much off. Otherwise add to the others so they all match: ${c.map(r=>`${r.name.replace(/</g,"&lt;")} +${(mx-r.delay).toFixed(1)} ms`).join(" · ")}.</div>
+    <div class="small">This lines them up electrically, not towards one spot, so the layout still works everywhere. Measure again after.</div>`; }
+// ---- guided round: where to measure for a confident map – in front of each speaker (towards
+// the middle) and one in the middle of those. A spot is done when a usable point is near it.
+function walkTargets(){ const spk=S.speakers; if(spk.length<2) return [];
+  const mu=mpu(), D=Math.max(0.7,Math.min(3,0.15*(S.size_m||24)))/mu;
+  // straight out in front of each speaker, towards the field's middle line (a corner speaker: diagonally)
+  const t=spk.map(s=>{ const ax=Math.abs(s.x), ay=Math.abs(s.y); let dx=0,dy=0;
+    if(ay>=ax*1.25) dy=-Math.sign(s.y); else if(ax>=ay*1.25) dx=-Math.sign(s.x); else { dx=-Math.sign(s.x)/Math.SQRT2; dy=-Math.sign(s.y)/Math.SQRT2; }
+    const k=Math.min(D,Math.hypot(s.x,s.y)*0.9); return {x:s.x+dx*k,y:s.y+dy*k,name:"in front of "+s.name}; });
+  t.push({x:t.reduce((a,p)=>a+p.x,0)/t.length,y:t.reduce((a,p)=>a+p.y,0)/t.length,name:"middle"});
+  const good=(S.measured||[]).filter(m=>!measRead(m).unsure||true).filter(m=>!Object.values(m.spk).some(v=>(v.jit||0)>0.3)), r=Math.max(0.4/mu,D*0.35);
+  return t.map(p=>({...p,done:good.some(m=>Math.hypot(m.at.x-p.x,m.at.y-p.y)<r)})); }
+function walkHTML(){ const t=walkTargets(); if(!t.length) return ""; const done=t.filter(p=>p.done).length, next=t.findIndex(p=>!p.done);
+  return noteHTML({k:done===t.length?"ok":"warn",t:done===t.length?`Guided round done: all ${t.length} spots measured.`
+    :`Guided round: ${done} of ${t.length} spots measured. Next: spot ${next+1} (${t[next].name}) – tap it on the small map, stand there and Measure arrival.`}); }
 let fitGap=0;   // the real distance the user typed (metres), this page only
 function layoutFit(){ return fitLayout(S.speakers,S.measured||[],S.size_m||24,fitGap); }
-function fitHTML(f){
+function fitHTML(f,rig){
   const spk=S.speakers; if(spk.length<2||!(S.measured||[]).length) return "";
   const lines=[];
   if(f.moved) lines.push(`Places: ${spk.map((s,a)=>f.perm[a]!==a?`${busName(s.bus)} goes where ${spk[f.perm[a]].name} is`:"").filter(Boolean).join(", ")} – the levels say so in ${f.good.length} point${f.good.length>1?"s":""}.`);
   if(f.renamed&&!f.moved) lines.push(`Names follow the places: ${spk.map((s,a)=>f.names[a]!==s.name?`${busName(s.bus)} → ${f.names[a]}`:"").filter(Boolean).join(", ")}.`);
   if(f.size!==null) lines.push(`Room size ${S.size_m} → ${f.size} m${f.why==="gap"?` (${spk[0].name}–${spk[1].name} ${fitGap} m)`:" (from the arrival times)"}.`);
   if(f.out.length) lines.push(`Throw away point${f.out.length>1?"s":""} ${f.out.map(i=>i+1).join(", ")}: lost samples, or levels no layout explains.`);
-  if(f.lat) f.lat.forEach((v,j)=>{ if(Math.abs(v)>1) lines.push(`${(v>0?spk[j+1]:spk[0]).name} (${busName((v>0?spk[j+1]:spk[0]).bus)}) plays about ${Math.abs(v).toFixed(1)} ms later than ${(v>0?spk[0]:spk[j+1]).name} everywhere: a delay setting or a wireless link in that speaker. Take it off there – it makes more comb than any layout.`); });
   const md=Math.hypot(spk[0].x-spk[1].x,spk[0].y-spk[1].y)*mpu();
   // is the map confirmed? every output has to be the loudest in at least one good point
   const pts=S.measured||[], heard=new Set(f.good.map(i=>{ const m=pts[i]; let b=null,v=-1e9; spk.forEach(s=>{ const x=m.spk[s.bus]; if(x&&x.db>v){ v=x.db; b=s.bus; } }); return b; }));
-  const missing=spk.filter(s=>!heard.has(s.bus)), fix=f.moved||f.renamed||f.out.length||f.size!==null, late=f.lat&&f.lat.some(v=>Math.abs(v)>1);
+  const calls=f.moved?[]:rigCalls(rig), missing=spk.filter(s=>!heard.has(s.bus)), fix=f.moved||f.renamed||f.out.length||f.size!==null||calls.some(r=>r.moveIt);
   const scaleOk=(f.why==="gap"||fitGap>0)&&f.size===null;
   const status=fix?{k:"bad",t:"The map doesn't match the room yet. Fix it below, then measure again to confirm."}
     :missing.length?{k:"warn",t:`Not confirmed yet: measure close to ${missing.map(s=>s.name).join(", ")} too – every speaker needs a point where it is the nearest.`}
     :{k:"ok",t:`Confirmed by ${f.good.length} points: every output is where the map says, with the right name.${scaleOk?" Room size matches the distance you typed.":" Room size not checked yet – type the real distance below."}`};
   return `<div class="mfit"><div class="gh" style="margin-top:4px"><span class="t">Is the map right?</span><span class="r lbl">${f.good.length} of ${pts.length} points usable</span></div>
-    ${noteHTML(status)}
+    ${noteHTML(status)}${walkHTML()}
     ${lines.map(t=>`<div class="mnote warn">${t.replace(/</g,"&lt;")}</div>`).join("")}
     <div class="sprow"><span class="lbl" style="white-space:nowrap">${spk[0].name}–${spk[1].name}</span><input type="number" id="tmgap" step="0.1" min="0.3" max="100" placeholder="${md.toFixed(1)}" value="${fitGap||""}" style="width:80px" aria-label="Real distance between ${spk[0].name} and ${spk[1].name} in metres"><span class="lbl">m in the room (tape) – sets the room size</span></div>
     ${f.moved?`<div class="mnote warn">Three ways to fix it: <b>Fix the routing</b> keeps the map and the names and swaps the outputs in entropymix; <b>Fix the map</b> moves the speakers on the map to where the cables go; or swap the cables yourself – ${spk.map((s,a)=>f.perm[a]!==a?busName(s.bus):"").filter(Boolean).join(" ↔ ")} at the XR18 – and measure again.</div>
       <div style="display:flex;gap:8px;margin-top:6px"><button id="tmroute" style="flex:1">${ic("check")}Fix the routing</button><button id="tmfit" style="flex:1">${ic("move")}Fix the map</button></div>`
-      :f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Fix the map</button>`:""}</div>
-    <div class="mfit"><div class="gh" style="margin-top:14px"><span class="t">Suggestions</span><span class="r lbl">on a confirmed map</span></div>${fix?`<div class="mnote warn">Fix the map first – these follow it.</div>`:""}${guardHTML(f)}</div>`; }
-function guardHTML(f){ const a=guardAdvice(f); if(!a) return "";
+      :f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Fix the map</button>`:""}${f.moved?"":rigHTML(rig)}</div>
+    <div class="mfit"><div class="gh" style="margin-top:14px"><span class="t">Suggestions</span><span class="r lbl">on a confirmed map</span></div>${fix?`<div class="mnote warn">Fix the map first – these follow it.</div>`:""}${f.moved?"":dspHTML(rig)}${guardHTML(f,rig)}</div>`; }
+function guardHTML(f,rig){ const a=guardAdvice(f,rig); if(!a) return "";
   const pc=v=>Math.round((v||0)*100)+" %", name=g=>g[0].toUpperCase()+g.slice(1);
   const t=a.pick===a.now?`Phase guard: ${name(a.pick)} already – ${pc(a.score)} of the field clean.`
     :`Phase guard: ${name(a.pick)} – ${pc(a.score)} of the field clean (now ${pc(a.cur)}).${a.pick==="solo"?" Nothing lighter gets far: each source plays from one speaker.":""}`;
   return `<div class="lbl" style="margin:8px 0 2px">Phase guard</div>
-    ${a.late?`<div class="mnote bad">A speaker plays late (see the map check): take its delay off in the speaker first – the guard can't cancel a delay, and these numbers assume none.</div>`:""}
+    ${a.late?`<div class="mnote bad">A speaker plays late (see Speaker delays): take its delay off in the speaker first – the guard can't cancel a delay, and these numbers assume none.</div>`:""}
     <div class="mnote ${a.pick===a.now?"ok":"warn"}">${t}</div>
     ${a.pick!==a.now?`<button id="tmguard" data-g="${a.pick}" style="margin-top:6px">${ic("check")}Use ${name(a.pick)}</button>`:""}`; }
 // the phase guard to use: the lightest preset that gets close to the best clean share without
 // Solo (Solo is always clean, but a moving source jumps from speaker to speaker)
 const GUARD_ORDER=["off","light","medium","strong"];
-function guardAdvice(f){ const sc=(S.guard||{}).scores; if(!sc) return null;
+function guardAdvice(f,rig){ const sc=(S.guard||{}).scores; if(!sc) return null;
   const best=Math.max(...GUARD_ORDER.map(g=>sc[g]||0));
   let pick=GUARD_ORDER.find(g=>(sc[g]||0)>=Math.min(0.85,best-0.03))||"strong";
   if(best<0.6&&(sc.solo||0)>best+0.2) pick="solo";
-  const late=f&&f.lat&&f.lat.some(v=>Math.abs(v)>1);
+  const late=rigCalls(rig).some(r=>r.late);
   return {pick,now:S.guard.preset,score:sc[pick],cur:sc.now,late}; }
 function applyRoute(f){            // the places and names stay, the outputs move to where the cables really go
   const nb=[]; S.speakers.forEach((s,a)=>nb[f.perm[a]]=s.bus); send({type:"speaker_reroute",buses:nb});
@@ -2857,6 +2936,8 @@ function drawListenMap(){
   const arr=arrivals(S.speakers,L);
   S.speakers.forEach((sp,i)=>{ const [x,y]=f.to(sp.x,sp.y); g.fillStyle=theme.ink; g.beginPath(); g.arc(x,y,4*d,0,7); g.fill();
     g.fillStyle=theme.dim; g.fillText(`${sp.name} ${arr[i].m.toFixed(1)} m`,x,y+(y<H/2?-8:15)*d); });
+  walkTargets().forEach((p,i)=>{ const [x,y]=f.to(p.x,p.y); g.strokeStyle=hexA(theme.ink,p.done?0.25:0.7); g.lineWidth=1.2*d; g.setLineDash(p.done?[]:[3*d,3*d]);
+    g.beginPath(); g.arc(x,y,9*d,0,7); g.stroke(); g.setLineDash([]); g.fillStyle=p.done?theme.dim:theme.ink; g.fillText(p.done?"✓":String(i+1),x,y+3*d); });
   const ha=helper&&helperAt(); if(ha){ const [hx,hy]=f.to(ha.x,ha.y); g.strokeStyle=theme.ink; g.lineWidth=1.6*d; g.strokeRect(hx-6*d,hy-4*d,12*d,8*d);
     g.fillStyle=theme.dim; g.textAlign="left"; g.fillText("this device",hx+9*d,hy+3*d); g.textAlign="center"; }
   const [lx,ly]=f.to(L.x,L.y), c=theme["--vu-r"]||theme.ink;
@@ -2865,15 +2946,18 @@ function drawListenMap(){
   // measured points, each with its own delete (a run that went wrong)
   const list=document.getElementById("tmlist"), ms=S.measured||[];
   const sig=JSON.stringify([ms,S.speakers.map(s=>[s.bus,s.x,s.y,s.name,s.trim,s.room_eq]),S.size_m,fitGap,S.guard]);
-  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig; const sum=measSummary(), fit=ms.length?layoutFit():null;
+  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig; const rig=ms.length?solveRig(S.speakers,ms,mpu()):null;
+    rigDelay={}; rigCalls(rig).forEach(r=>{ if(r.late) rigDelay[r.bus]=r.delay; });   // before the notes: they judge without it
+    const sum=measSummary(), fit=ms.length?layoutFit():null;
     const eq=ms.length?eqHTML():"";
-    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`:"")+(fit?fitHTML(fit):"")+(eq?eq.html:"")
+    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`:"")+(fit?fitHTML(fit,rig):"")+(eq?eq.html:"")
       +ms.map((m,i)=>{ const t=m.t?new Date(m.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
       const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms · ${m.spk[s.bus].db.toFixed(0)} dB${m.spk[s.bus].pol<0?" inv":""}`).join(" / ");
       return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("");
     list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
     const ap=list.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
     const ar=list.querySelector("#tmroute"); if(ar) ar.onclick=()=>applyRoute(fit);
+    const rg=list.querySelector("#tmrig"); if(rg) rg.onclick=()=>applyRig(rig);
     const gb=list.querySelector("#tmguard"); if(gb) gb.onclick=()=>send({type:"guard_preset",name:gb.dataset.g});
     const qa=list.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"room_eq",eq:e}); };
     const qo=list.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); };
@@ -2882,7 +2966,8 @@ function bindListenMap(box){
   const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
   const set=e=>{ drawListenMap(); const r=cv.getBoundingClientRect(), d=cdpr(), f=cv._fit;
     let [x,y]=f.from((e.clientX-r.left)*d,(e.clientY-r.top)*d); x=Math.max(-1.2,Math.min(1.2,x)); y=Math.max(-1.2,Math.min(1.2,y));
-    x=snapM(x); y=snapM(y);
+    const near=walkTargets().find(p=>{ const [px,py]=f.to(p.x,p.y); return Math.hypot(px-(e.clientX-r.left)*d,py-(e.clientY-r.top)*d)<14*d; });
+    if(near){ x=+near.x.toFixed(3); y=+near.y.toFixed(3); } else { x=snapM(x); y=snapM(y); }   // a guided spot: exactly there
     if(helper){ try{ localStorage.setItem("em-helper-at",JSON.stringify({x,y})); }catch(e){} drawListenMap(); return; }   // a listening device marks its own spot
     localListen={x,y}; pending.set("listen",{type:"listen",x,y}); drawListenMap(); draw(); };
   cv.onpointerdown=e=>{ down=true; cv.setPointerCapture(e.pointerId); set(e); };
