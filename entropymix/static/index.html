@@ -147,7 +147,6 @@ main>section{min-width:0}
 .stepper>button{width:40px;font-size:16px;padding:6px 0}
 .stepper b{font:500 22px/1 var(--display);min-width:24px;text-align:center}
 .small{font:10px/1.6 var(--mono);color:var(--dim);letter-spacing:.04em;margin-top:10px}
-body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,color-mix(in srgb,var(--acc) 5%,transparent) 10px 20px)}
 @media (max-width:860px){
   main{grid-template-columns:1fr;padding:10px}
   .panel{position:static}
@@ -1192,9 +1191,14 @@ body.graphic :is(#panel,#scenesView,#presetsView) #layers button, body.graphic :
 body.graphic :is(button,select):focus:not(:focus-visible){outline:none}
 @media (min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10){
   /* one white column from the tabs to the bottom: no gap under the tabs */
-  body.graphic #dtabs{margin-bottom:-16px;position:relative;z-index:1;box-shadow:none!important}
-  body.graphic :is(#panel,#scenesView,#presetsView){align-self:stretch}
+  body.graphic :is(#panel,#scenesView,#presetsView){align-self:stretch;margin-top:-16px}
 }
+/* top tabs: the chosen one is a white tab joined to the panel, the rest plain text on the photo */
+body.graphic.graphic.graphic.graphic #dtabs{background:transparent!important;box-shadow:none!important}
+body.graphic.graphic #dtabs button{background:transparent!important;color:#fff!important;box-shadow:none!important}
+body.graphic.graphic #dtabs button .ic{color:#fff}
+body.graphic.graphic #dtabs button.on{background:#fff!important;color:#5a0a0c!important}
+body.graphic.graphic #dtabs button.on .ic{color:#5a0a0c}
 /* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
 #presetsView .csz{display:none}
 .pgh:empty{display:none}
