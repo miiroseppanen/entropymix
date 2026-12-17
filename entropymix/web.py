@@ -137,7 +137,7 @@ class WebUI:
             e.set_param(int(m["source"]), m["param"], m["value"], origin="ui", glide=bool(m.get("glide", False)))
         elif t == "transition":
             e.transition(int(m["source"]), str(m.get("dir", "")), str(m.get("style", "stage")),
-                         float(m.get("beats", 64)))
+                         float(m.get("beats", 64)), float(m.get("reach", 1.0)), float(m.get("floor", -90.0)))
         elif t == "master":
             e.set_master(m["value"])
         elif t == "mixer_search":

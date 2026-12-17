@@ -983,3 +983,13 @@ def test_demo_mixer_is_offered_but_never_picked_by_auto():
     assert x.demo is not None and not x.auto
     x.select(None)
     assert x.demo is None and x.auto
+
+
+def test_transition_reach_and_floor():
+    s = Source(id=0, name="A", channels=[1], x=0.0, y=0.0)
+    s.tick(0)
+    assert s.start_transition("out", "left", beats=2, reach=0.5, floor_db=-12)
+    s.advance_transition(2.0)
+    s.tick(0)
+    assert abs(s.eff_x + 0.5) < 1e-6                                            # half way to the left edge
+    assert abs(s.tr_gain - 10 ** (-12 / 20)) < 1e-6                             # background level, not silent

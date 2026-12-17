@@ -224,15 +224,20 @@ class Source:
         self.eff_rot = ((rot + 180) % 360) - 180
 
     # --- timed In / Out ------------------------------------------------------
-    def start_transition(self, direction: str, style: str = "stage", beats: float = 64) -> bool:
+    def start_transition(self, direction: str, style: str = "stage", beats: float = 64,
+                         reach: float = 1.0, floor_db: float = -90.0) -> bool:
         """In: from the far point (silent) to its place. Out: from where it is now to the far
         point, fading to silence, and it stays out until an In. Reversing midway carries on
-        from where it is."""
+        from where it is. reach 0..1 = how far away the far point is (1 = the edge / the
+        named side); floor_db = the level at the far end (-90 = silent, e.g. -12 = background)."""
         if direction not in ("in", "out") or style not in TR_STYLES:
             return False
         beats = min(1024.0, max(1.0, float(beats)))
+        reach = min(1.0, max(0.1, float(reach)))
+        floor_db = min(0.0, max(-90.0, float(floor_db)))
         u = self.tr["u"] if self.tr else (1.0 if direction == "out" else 0.0)
-        self.tr = {"dir": 1 if direction == "in" else -1, "style": style, "beats": beats, "u": u}
+        self.tr = {"dir": 1 if direction == "in" else -1, "style": style, "beats": beats, "u": u,
+                   "reach": round(reach, 3), "floor": round(floor_db, 1)}
         self.tick(0)
         return True
 
@@ -259,17 +264,20 @@ class Source:
         tr = self.tr
         u = tr["u"] * tr["u"] * (3 - 2 * tr["u"])                 # smoothstep: slow start and end
         # level: full while it travels the last part, so the movement is heard; silent at the far end
-        self.tr_gain = math.sin(min(1.0, u * 1.6) * math.pi / 2)
-        st = tr["style"]
+        fl_db = tr.get("floor", -90.0)
+        fl = 0.0 if fl_db <= -89 else 10 ** (fl_db / 20)
+        self.tr_gain = fl + (1 - fl) * math.sin(min(1.0, u * 1.6) * math.pi / 2)
+        st, reach, v = tr["style"], tr.get("reach", 1.0), 1 - u    # v = how far away, 0..1
         if st == "spiral":                                        # 1.5 turns round the room, edge → place
             r, a = math.hypot(x, y), math.atan2(y, x)
-            r, a = 1.0 + (r - 1.0) * u, a + 3 * math.pi * (1 - u)
+            r, a = r + (1.0 - r) * reach * v, a + 3 * math.pi * reach * v
             x, y = r * math.cos(a), r * math.sin(a)
         elif st in TR_POINTS:
             fx, fy = TR_POINTS[st]
-            x, y = fx + (x - fx) * u, fy + (y - fy) * u
+            x, y = x + (fx - x) * reach * v, y + (fy - y) * reach * v
         x, y = clamp_disk(clamp(x), clamp(y))
-        return x, y, width * u, spread * u
+        k = 1 - reach * v                                         # a short trip keeps more of its size
+        return x, y, width * k, spread * k
 
     def entry_amount(self) -> float:
         """0 = faderi alhaalla (piste), 1 = faderi aivan ylhäällä (täysi levitys).

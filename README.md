@@ -331,19 +331,24 @@ column fits the screen; the sizes are kept per browser.
 - **Map**: the field in miniature with the same layers as the big one. Tap a sound to pick
   it, drag it to move it. A ring round a sound shows a running In / Out.
 - **Show**: the layer toggles (heatmap, sources, speakers, background, motion, routing).
-- **Decks**: one row (or chip) per source with its meter and what it is doing.
-- **In / Out** (timed, on the Tap tempo): pick where from / to – Stage, Behind, Left, Right,
-  Spiral (1.5 turns round the room) or Bloom (grows / shrinks where it is) – and the
-  Length (32–256 beats, default 128), then **In** or **Out**. In starts silent at the far
-  point and arrives at the sound's place; Out goes there and fades to silence, and the
-  sound stays out (OUT on the field) until In. × = back home now at full level. In / Out
-  only scales the sound's speaker sends: the channel fader stays where the DJ left it (so a
-  sub fed from Main L/R by the "sub on Main" presets keeps playing it).
-  Not saved: after a restart every sound is in.
-- **Move** (slow, synced to Tap): Still, Drift (256 beats), Orbit (128), Sway (64),
-  Spin (128, stereo only), Figure 8 (256, a path). **Pace** = beats per lap (32–256).
-- **FX**: the send to an FX return (picker when there are several). **Width**: L–R width
-  for a stereo source, blur for a mono one.
+- **Decks**: one chip or row per source with a small meter at its right edge and what it is
+  doing (× ends a running In / Out at once). Larger sizes add the deck's own **FX** send
+  and **Width** sliders (the middle size for the picked deck only); with several FX returns,
+  the header picks which one the FX sliders feed.
+- **Presets** run as a short flow, apart from the decks' own settings:
+  1. **What**: *In* (from Stage, Behind, Left, Right, Spiral – 1.5 turns round the room – or
+     Bloom, growing where it is), *Out* (to the same places) or *Move* (Still, Drift, Orbit,
+     Sway, Spin, Figure 8).
+  2. **Pace**: 32–256 beats on the Tap tempo – the whole In / Out, or one lap of Move.
+  3. **Size and level**: how far it travels (In / Out) or how wide it moves (Move), and for
+     In / Out the level at the far end (Off, −24, −12 or −6 dB: Out to −12 dB pushes a deck
+     into the background instead of silence).
+  4. **Do it on**: tap a deck (or several, one after another).
+
+  In starts at the far end and arrives at the sound's place; Out goes there and stays out
+  (OUT on the field) until In. In / Out only scales the sound's speaker sends: the channel
+  fader stays where the DJ left it (so a sub fed from Main L/R by the "sub on Main" presets
+  keeps playing it). Not saved: after a restart every sound is in.
 
 ## FX returns as sources (moving reverb and delay)
 **Setup → Inputs → Add FX return** puts one of the XR18's four effects on the field as

@@ -1060,14 +1060,14 @@ class Engine:
     XF_CURVES = ("smooth", "dipless", "cut")
 
     def transition(self, sid: int, direction: str, style: str = "stage", beats: float = 64,
-                   origin: str = "ui"):
+                   reach: float = 1.0, floor_db: float = -90.0, origin: str = "ui"):
         """Timed In / Out (see Source.start_transition); direction "stop" = home at once."""
         s = self.source(sid)
         if not s:
             return
         if direction == "stop":
             s.stop_transition()
-        elif not s.start_transition(direction, style, beats):
+        elif not s.start_transition(direction, style, beats, reach, floor_db):
             return
         self._kick(s)
         self.motion_seq += 1

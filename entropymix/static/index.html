@@ -873,66 +873,67 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp [data-sec=layers].z2 .clay button{justify-content:flex-start}
 #cmp [data-sec=layers].z2 .clay button span{display:inline}
 #cmp .clay button[aria-pressed=true]{color:var(--ink);background:var(--key)}
-/* decks */
+/* decks: chips (small), rows, rows with sliders (large); a small VU at the right edge of each */
 #cmp .clist{display:flex;flex-direction:column;gap:2px}
-#cmp .crow{position:relative;display:grid;grid-template-columns:10px 1fr auto;grid-template-rows:auto 3px;column-gap:8px;row-gap:5px;align-items:center;
-  width:100%;padding:7px 8px 6px;border-radius:7px;background:var(--key);box-shadow:none;text-align:left;font:500 12px/1.1 var(--mono);overflow:hidden}
-#cmp .crow .sw{grid-row:1/3;width:10px;height:10px;border-radius:3px;background:var(--c);align-self:start;margin-top:1px}
+#cmp .crow{position:relative;display:grid;grid-template-columns:10px minmax(0,1fr) auto 6px;align-items:center;column-gap:8px;
+  width:100%;padding:7px 6px 7px 8px;border-radius:7px;background:var(--key);box-shadow:none;text-align:left;font:500 12px/1.1 var(--mono);cursor:pointer}
+#cmp .crow .sw{width:10px;height:10px;border-radius:3px;background:var(--c)}
 #cmp .crow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cmp .crow .nm i{font-style:normal;color:var(--dim);margin-right:6px}
-#cmp .crow .st{color:var(--dim);font-size:11px;white-space:nowrap}
-#cmp .crow .m{grid-column:2/4;height:3px;border-radius:2px;background:var(--key2);overflow:hidden}
-#cmp .crow .m i{display:block;height:100%;width:100%;background:var(--c);transform-origin:left;transform:scaleX(0)}
+#cmp .crow .st{color:var(--dim);font-size:11px;white-space:nowrap;display:flex;align-items:center;gap:4px}
+#cmp .crow .st button{width:18px;height:16px;min-height:0;padding:0;border-radius:4px;background:var(--key2);box-shadow:none;font-size:12px;line-height:1}
+#cmp [hidden]{display:none!important}
+#cmp .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
+#cmp .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(100% 0 0 0)}
 #cmp .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
-#cmp .crow.off .nm,#cmp .crow.off .sw{opacity:.45}
-#cmp [data-sec=list].z2 .crow{grid-template-rows:auto;padding:6px 8px 7px}
-#cmp [data-sec=list].z2 .crow .sw{grid-row:auto;margin:0;align-self:center}
-#cmp [data-sec=list].z2 .crow .m{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:0}
-#cmp [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
-#cmp [data-sec=list].z1 .crow{grid-template-columns:1fr;grid-template-rows:auto;padding:7px 4px 8px;text-align:center;justify-items:center}
-#cmp [data-sec=list].z1 .crow :is(.sw,.st){display:none}
-#cmp [data-sec=list].z1 .crow .nm{font-size:11px;max-width:100%}
-#cmp [data-sec=list].z1 .crow .nm b{display:none}
-#cmp [data-sec=list].z1 .crow .m{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}
+#cmp .crow.off :is(.nm,.sw){opacity:.45}
+#cmp .crow .cs{grid-column:1/-1;display:none;margin-top:6px}
+#cmp [data-sec=list].z3 .crow .cs,#cmp [data-sec=list].z2 .crow.on .cs{display:block}
+#cmp [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+#cmp [data-sec=list].z1 .crow{grid-template-columns:minmax(0,1fr) 5px;padding:8px 5px 8px 8px;column-gap:5px}
+#cmp [data-sec=list].z1 .crow :is(.sw,.st,.nm b){display:none}
+#cmp [data-sec=list].z1 .crow .nm{font-size:11px}
+#cmp [data-sec=list].z1 .crow .vu{width:5px}
 #cmp [data-sec=list].z1 .crow.on{box-shadow:inset 0 2px 0 var(--c)}
-/* presets */
-#cmp .cgh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 2px 6px}
-#cmp .cgh b{font:600 12px/1 var(--display)}
-#cmp .cgh span{font-size:11px;color:var(--dim);text-align:right}
-#cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
-#cmp .cgrid button{flex-direction:column;gap:5px;min-height:48px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
+#cmp .cfxp{display:flex;gap:2px}
+#cmp .cfxp button{min-height:22px;padding:0 7px;font-size:11px;box-shadow:none}
+#cmp .cfxp button.on{background:var(--sel);box-shadow:var(--lit)}
+/* presets: 1 what → 2 pace → 3 size & level → 4 which deck */
+#cmp .cstep{display:flex;align-items:baseline;gap:8px;margin:8px 2px 5px}
+#cmp .cstep:first-child{margin-top:2px}
+#cmp .cstep em{font:600 10px/1 var(--mono);font-style:normal;width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;background:var(--key2);color:var(--ink);flex:none;align-self:center}
+#cmp .cstep b{font:600 12px/1 var(--display)}
+#cmp .cstep span{font-size:11px;color:var(--dim);margin-left:auto;text-align:right}
+#cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
+#cmp .cgrid button{flex-direction:column;gap:5px;min-height:46px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
 #cmp .cgrid button .ic{width:16px;height:16px}
-#cmp [data-sec=presets].z3 .cgrid button{min-height:64px;font-size:12px}
+#cmp [data-sec=presets].z3 .cgrid button{min-height:60px;font-size:12px}
 #cmp [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
 #cmp [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
 #cmp [data-sec=presets].z1 .cgrid button span{display:none}
 #cmp .cgrid button.on,#cmp .cseg button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
-#cmp .cio{display:grid;grid-template-columns:1fr 1fr 40px;gap:3px;margin-top:3px}
-#cmp .cio button{position:relative;min-height:38px;overflow:hidden;font-weight:600}
-#cmp .cio button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--acc);transform-origin:left;transform:scaleX(0)}
-#cmp .cio button.on{background:var(--sel);color:var(--ink)}
-#cmp .cseg{display:flex;gap:2px;margin-top:3px;border-radius:6px;overflow:hidden}
-#cmp .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:28px;font-size:11px}
-#cmp .cseg span{align-self:center;font-size:11px;color:var(--dim);padding:0 6px 0 2px;white-space:nowrap;min-width:72px}
-#cmp .cgap{height:8px}
+#cmp .cseg{display:flex;gap:2px;border-radius:6px;overflow:hidden}
+#cmp .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:30px;font-size:12px}
+#cmp .cseg.mode button{font-weight:600;min-height:32px}
+#cmp .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
+#cmp .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:inset 0 -3px 0 var(--c)}
+#cmp .cdeck button.go{background:var(--sel);color:var(--ink)}
+#cmp .cdeck button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+#cmp .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
 /* sliders */
-#cmp .cctl{padding:6px 8px;display:flex;flex-direction:column;gap:2px}
-#cmp .csl{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px}
+#cmp .csl{display:grid;grid-template-columns:44px 1fr 46px;align-items:center;gap:8px}
 #cmp .csl label{font:600 12px/1 var(--display)}
 #cmp .csl output{font-size:12px;text-align:right;color:var(--dim)}
-#cmp .csl input{width:100%;margin:0;height:30px;accent-color:var(--c);cursor:pointer;background:none;-webkit-appearance:none;appearance:none}
+#cmp .csl input{width:100%;margin:0;height:28px;accent-color:var(--c);cursor:pointer;background:none;-webkit-appearance:none;appearance:none}
 #cmp .csl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) 0 var(--v,0%),var(--key2) var(--v,0%))}
-#cmp .csl input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;margin-top:-11px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
+#cmp .csl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-10px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
 #cmp .csl input::-moz-range-track{height:4px;border-radius:2px;background:var(--key2)}
 #cmp .csl input::-moz-range-progress{height:4px;border-radius:2px;background:var(--c)}
-#cmp .csl input::-moz-range-thumb{width:16px;height:24px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
-#cmp .cfx{display:flex;gap:4px;margin:0 0 2px 56px}
-#cmp .cfx button{min-height:24px;padding:0 8px;font-size:11px}
-#cmp .cfx button.on{background:var(--sel);box-shadow:var(--lit)}
+#cmp .csl input::-moz-range-thumb{width:14px;height:22px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
+#cmp .csl.off{opacity:.35;pointer-events:none}
 #cmp .chint{font-size:11px;line-height:1.45;color:var(--dim);margin:0}
-body.light #cmp :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.crow.on){color:#f8f7f4}
+body.light #cmp :is(.cgrid button.on,.cseg button.on,.cfxp button.on,.cdeck button.go,.crow.on){color:#f8f7f4}
 body.light #cmp .crow.on :is(.nm i,.st){color:#b3aea3}
-body.light #cmp .crow.on .m{background:#4a4740}
 body.light #cmp .clay button{color:#9a958a}
 body.light #cmp .clay button[aria-pressed=true]{color:#0d0d0d}
 @media (pointer:coarse){#cmpbtn{display:none}}   /* compact view is for a mouse-driven side column */
@@ -3044,130 +3045,141 @@ function cmpSecSize(sec,k){ const z=zOf(k); sec.className=`csec z${z}`;
   sec.querySelector("[data-d='-1']").disabled=z<=0; sec.querySelector("[data-d='1']").disabled=z>=CMP_SECS[k][1]; }
 const secHTML=(k,body,extra="")=>`<div class="csec" data-sec="${k}"><div class="csh"><b>${CMP_SECS[k][0]}</b>${extra}<span class="csz"><button data-d="-1" aria-label="${CMP_SECS[k][0]} smaller" title="Smaller">−</button><button data-d="1" aria-label="${CMP_SECS[k][0]} larger" title="Larger">+</button></span></div><div class="csb">${body}</div></div>`;
 
-// In / Out: timed, on the beat clock. In comes from the far point (silent) to the sound's place,
-// Out goes there and fades away – and stays out until In.
+// Presets run as a short flow, separate from the decks' own settings:
+// 1 what (In, Out or Move, and how) → 2 pace (beats) → 3 size and level → 4 which deck does it.
+// In / Out is timed by the server on the beat clock: In comes from the far point (quiet) to the
+// sound's place, Out goes there and fades, and stays out until In. Move = slow synced motion.
 const CMP_TR=[["stage","Stage","arrow-down"],["behind","Behind","arrow-up"],["left","Left","arrow-right"],
               ["right","Right","arrow-left"],["spiral","Spiral","orbit"],["bloom","Bloom","expand"]];
-const CMP_LEN=[32,64,128,256];
-let cmpTrStyle="stage", cmpTrLen=128;
-try{ cmpTrStyle=localStorage.getItem("em-cmp-trs")||"stage"; cmpTrLen=+(localStorage.getItem("em-cmp-trl")||128); }catch(e){}
-// Move: slow motion synced to the tapped tempo (beats per lap)
-const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(0.62*Math.sin(a)).toFixed(3),+(0.42*Math.sin(2*a)).toFixed(3)]; });
-const CMP_MOVE=[
-  {k:"still",t:"Still",i:"circle-dot",set:{motion:"off"}},
-  {k:"drift",t:"Drift",i:"wind",set:{motion:"drift",motion_size:0.45,sync:256}},
-  {k:"orbit",t:"Orbit",i:"orbit",set:{motion:"orbit",motion_size:0.7,sync:128}},
-  {k:"sway",t:"Sway",i:"move-horizontal",set:{motion:"swing",motion_size:0.5,sync:64}},
-  {k:"spin",t:"Spin",i:"rotate-cw",set:{motion:"spin",sync:128},stereo:true},
-  {k:"fig8",t:"Figure 8",i:"infinity",set:{motion:"path",path:FIG8,sync:256}}];
+const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(Math.sin(a)).toFixed(3),+(0.68*Math.sin(2*a)).toFixed(3)]; });
+const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit","Orbit","orbit"],
+                ["sway","Sway","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];
+const CMP_MOTION={still:"off",drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
 const CMP_PACE=[32,64,128,256];
+const CMP_FLOOR=[-90,-24,-12,-6];   // level at the far end: off, far back, background, a bit down
+const CA={mode:"in",inS:"stage",outS:"stage",move:"drift",beats:128,size:0.8,floor:-90};
+try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
+const saveCA=()=>{ try{ localStorage.setItem("em-cmp-act",JSON.stringify(CA)); }catch(e){} };
 const near=(a,b,e=0.02)=>Math.abs(a-b)<e;
 function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"sway",spin:"spin"}[s.motion];
   if(m) return m;
-  if(s.motion==="path") return (s.path||[]).length===FIG8.length && s.path.every((p,k)=>near(p[0],FIG8[k][0])&&near(p[1],FIG8[k][1]))?"fig8":"path";
+  if(s.motion==="path"){ const P=s.path||[], k=P.length===FIG8.length?P[3][0]/FIG8[3][0]:0;
+    return k>0 && P.every((p,j)=>near(p[0],FIG8[j][0]*k)&&near(p[1],FIG8[j][1]*k))?"fig8":"path"; }
   return ""; }
 function cmpStatus(s){
   if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
-  const mv=cmpMove(s), m=mv==="path"?"Drawn path":(CMP_MOVE.find(p=>p.k===mv)||{}).t||"";
+  const mv=cmpMove(s), m=mv==="path"?"Drawn path":((CMP_MOVE.find(p=>p[0]===mv)||[])[1]||"");
   return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
-function cmpApplyMove(i,k){ const p=CMP_MOVE.find(x=>x.k===k); for(const [kk,vv] of Object.entries(p.set)) queue(i,kk,vv);
-  if(S.sources[i].everywhere) queue(i,"everywhere",false); }
-function cmpTr(i,dir){ send({type:"transition",source:i,dir,style:cmpTrStyle,beats:cmpTrLen}); }
+// step 4: do it on deck i
+function cmpGo(i){ const s=S.sources[i]; if(!s) return;
+  if(CA.mode==="move"){ const m=CA.move, set={motion:CMP_MOTION[m]};
+    if(m!=="still") set.sync=CA.beats;
+    if(m==="drift"||m==="orbit"||m==="sway") set.motion_size=+(CA.size*(m==="drift"?0.6:m==="orbit"?0.9:0.7)).toFixed(3);
+    if(m==="fig8") set.path=FIG8.map(([x,y])=>[+(x*0.65*CA.size).toFixed(3),+(y*0.65*CA.size).toFixed(3)]);
+    for(const [k,v] of Object.entries(set)) queue(i,k,v);
+    if(s.everywhere) queue(i,"everywhere",false);
+    if(s.tr && s.tr.dir>0) send({type:"transition",source:i,dir:"stop"}); }
+  else send({type:"transition",source:i,dir:CA.mode,style:CA.mode==="in"?CA.inS:CA.outS,beats:CA.beats,reach:CA.size,floor:CA.floor});
+  const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
-let cmpBuilt=null, cmpPanelFor=null, cmpSlide=null, cmpFx=null;
-function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+(isLight()?"L":""); }
+let cmpBuilt=null, cmpSlide=null, cmpFx=null;
+function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+"|"+fxSlots().join(",")+curTheme(); }
+const sliderHTML=(id,label,min,max,step,extra="")=>`<div class="csl"${extra}><label>${label}</label><input type="range" data-p="${id}" min="${min}" max="${max}" step="${step}" aria-label="${label}"><output></output></div>`;
 function buildCmp(){
-  const box=document.getElementById("cmp");
+  const box=document.getElementById("cmp"), slots=fxSlots();
+  if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots[0]||[null])[0];
+  const choices=(list,cur)=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   box.innerHTML=`<div class="ch"><h1><span class="dot" id="cLink"></span>entropymix</h1>
       <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
       <button id="cDry" title="Dry: motion holds, filters open, FX sends off – press again to bring it all back">Dry</button>
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
     ${secHTML("layers",`<div class="clay" id="clay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div>`)}
-    ${secHTML("list",`<div class="clist" id="clist">${S.sources.map((s,i)=>`<button class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}"><span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"></span><span class="m"><i></i></span></button>`).join("")}</div>`)}
-    ${secHTML("presets",`<div id="cpre"></div>`,`<span class="cst" id="cSel"></span>`)}
-    <div class="csec cctl" id="cctl"></div>`;
+    ${secHTML("list",`<div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
+        <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span></span><button class="chome" title="Back home now, full level" aria-label="Back home now" hidden>×</button></span><span class="vu"><i></i></span>
+        <div class="cs">${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
+      slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")}
+    ${secHTML("presets",`
+      <div class="cstep"><em>1</em><b>What</b><span id="cWhatHint"></span></div>
+      <div class="cseg mode" id="cMode"><button data-m="in">In</button><button data-m="out">Out</button><button data-m="move">Move</button></div>
+      <div class="cgrid" id="cTrS">${choices(CMP_TR)}</div><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div>
+      <div class="cstep"><em>2</em><b>Pace</b><span id="cPaceHint"></span></div>
+      <div class="cseg" id="cPace">${CMP_PACE.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>
+      <div class="cstep"><em>3</em><b>Size and level</b></div>
+      ${sliderHTML("size","Size",0.1,1,0.01,' id="cSize"')}
+      <div class="csl" id="cFloorRow"><label>Level</label><div class="cseg" id="cFloor">${CMP_FLOOR.map(v=>`<button data-v="${v}">${v<=-89?"Off":v+" dB"}</button>`).join("")}</div><output></output></div>
+      <div class="cstep"><em>4</em><b>Do it on</b><span>tap a deck</span></div>
+      <div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div>`)}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
   box.querySelector("#cDry").onclick=()=>send({type:"dry"});
   box.querySelector("#cFull").onclick=()=>setCmp(false);
   box.querySelectorAll(".csec[data-sec]").forEach(sec=>{ const k=sec.dataset.sec; cmpSecSize(sec,k);
     sec.querySelectorAll(".csz button").forEach(b=>b.onclick=()=>cmpZoom(k,+b.dataset.d)); });
   box.querySelectorAll("#clay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l]));
-  box.querySelectorAll(".crow").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
+  box.querySelectorAll("#cfxp button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
+  // decks: tap = pick (map highlight); sliders = that deck's own FX send and width
+  box.querySelectorAll(".crow").forEach(r=>{ const i=+r.dataset.i;
+    r.onclick=e=>{ if(e.target.closest(".cs,button")) return; sel=i; render(); };
+    r.querySelector(".chome").onclick=e=>{ e.stopPropagation(); send({type:"transition",source:i,dir:"stop"}); };
+    r.querySelectorAll(".cs input").forEach(el=>cmpSlider(el,v=>{ const s=S.sources[i]; if(!s) return;
+      if(el.dataset.p==="fx"){ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fx"+cmpFx,db); return db<=-89?"Off":fmtDb(db); }
+      queue(i,s.channels.length===2?"width":"spread",v); return Math.round(v*100)+"%"; })); });
+  // presets
+  box.querySelectorAll("#cMode button").forEach(b=>b.onclick=()=>{ CA.mode=b.dataset.m; saveCA(); renderCmp(); });
+  box.querySelectorAll("#cTrS button").forEach(b=>b.onclick=()=>{ CA[CA.mode==="out"?"outS":"inS"]=b.dataset.k; saveCA(); renderCmp(); });
+  box.querySelectorAll("#cMvS button").forEach(b=>b.onclick=()=>{ CA.move=b.dataset.k; saveCA(); renderCmp(); });
+  box.querySelectorAll("#cPace button").forEach(b=>b.onclick=()=>{ CA.beats=+b.dataset.n; saveCA(); renderCmp(); });
+  box.querySelectorAll("#cFloor button").forEach(b=>b.onclick=()=>{ CA.floor=+b.dataset.v; saveCA(); renderCmp(); });
+  cmpSlider(box.querySelector("#cSize input"),v=>{ CA.size=v; saveCA(); return Math.round(v*100)+"%"; });
+  box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>cmpGo(+b.dataset.i));
   cmpBindField(box.querySelector("#cfield"));
-  cmpPanelFor=null; cmpBuilt=cmpSig(); cmpSize(); }
-function buildCmpPanel(){
-  const pre=document.getElementById("cpre"), ctl=document.getElementById("cctl"), s=S.sources[sel];
-  if(!s){ pre.innerHTML=ctl.innerHTML=""; return; }
-  const stereo=s.channels.length===2, slots=fxSlots(), isFx=s.kind==="fx";
-  if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots.find(([n])=>s["fx"+n]>-89)||slots[0]||[null])[0];
-  document.getElementById("cmp").style.setProperty("--c",col(sel)); cmpPanelFor=sel+"|"+cmpBuilt;
-  const btn=(k,t,i,extra="")=>`<button data-k="${k}" title="${t}"${extra}>${ic(i)}<span>${t}</span></button>`;
-  pre.innerHTML=`<div class="cgh"><b>In / Out</b><span>slow, on the beat</span></div>
-      <div class="cgrid" id="cTrS">${CMP_TR.map(([k,t,i])=>btn(k,t,i)).join("")}</div>
-      <div class="cio"><button id="cIn">In<i></i></button><button id="cOut">Out<i></i></button><button id="cHome" class="icon" title="Back home now, full level" aria-label="Back home now">${ic("x")}</button></div>
-      <div class="cseg" id="cLen"><span>Length</span>${CMP_LEN.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>
-    <div class="cgap"></div>
-    <div class="cgh"><b>Move</b><span>beats per lap</span></div>
-      <div class="cgrid" id="cMove">${CMP_MOVE.map(p=>btn(p.k,p.t,p.i,p.stereo&&!stereo?" disabled":"")).join("")}</div>
-      <div class="cseg" id="cPace"><span>Pace</span>${CMP_PACE.map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>`;
-  ctl.innerHTML=`${isFx?"":slots.length?`<div class="csl"><label for="cFxS">FX</label><input type="range" id="cFxS" min="0" max="1" step="0.005" aria-label="FX send"><output id="cFxV"></output></div>
-      ${slots.length>1?`<div class="cfx" id="cFxPick">${slots.map(([n,nm])=>`<button data-n="${n}">${wesc(nm.slice(0,10))}</button>`).join("")}</div>`:""}`
-      :`<p class="chint">FX: add an FX return in the full view (Setup → Inputs).</p>`}
-    <div class="csl"><label for="cWS">Width</label><input type="range" id="cWS" min="0" max="1" step="0.01" aria-label="Width"><output id="cWV"></output></div>`;
-  pre.querySelectorAll("#cTrS button").forEach(b=>b.onclick=()=>{ cmpTrStyle=b.dataset.k; try{ localStorage.setItem("em-cmp-trs",cmpTrStyle); }catch(e){}
-    const x=S.sources[sel]; if(x.tr) cmpTr(sel,x.tr.dir>0?"in":"out"); renderCmp(); });   // a running one follows the new style
-  pre.querySelectorAll("#cLen button").forEach(b=>b.onclick=()=>{ cmpTrLen=+b.dataset.n; try{ localStorage.setItem("em-cmp-trl",cmpTrLen); }catch(e){}
-    const x=S.sources[sel]; if(x.tr) cmpTr(sel,x.tr.dir>0?"in":"out"); renderCmp(); });
-  pre.querySelector("#cIn").onclick=()=>cmpTr(sel,"in");
-  pre.querySelector("#cOut").onclick=()=>cmpTr(sel,"out");
-  pre.querySelector("#cHome").onclick=()=>cmpTr(sel,"stop");
-  pre.querySelectorAll("#cMove button").forEach(b=>b.onclick=()=>cmpApplyMove(sel,b.dataset.k));
-  pre.querySelectorAll("#cPace button").forEach(b=>b.onclick=()=>queue(sel,"sync",+b.dataset.n));
-  ctl.querySelectorAll("#cFxPick button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
-  const slide=(el,fn)=>{ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });
-    const end=()=>{ if(cmpSlide===el) cmpSlide=null; }; el.addEventListener("pointerup",end); el.addEventListener("change",end); el.addEventListener("blur",end);
-    el.addEventListener("input",()=>{ el.style.setProperty("--v",el.value*100+"%"); fn(+el.value); }); };
-  slide(ctl.querySelector("#cFxS"),v=>{ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2;
-    queue(sel,"fx"+cmpFx,db); ctl.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); });
-  slide(ctl.querySelector("#cWS"),v=>{ queue(sel,stereo?"width":"spread",v); ctl.querySelector("#cWV").textContent=Math.round(v*100)+"%"; });
-}
+  cmpBuilt=cmpSig(); cmpSize(); }
+function cmpSlider(el,fn){ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });
+  const end=()=>{ if(cmpSlide===el) cmpSlide=null; }; el.addEventListener("pointerup",end); el.addEventListener("change",end); el.addEventListener("blur",end);
+  el.addEventListener("input",()=>{ el.style.setProperty("--v",(el.value-el.min)/(el.max-el.min)*100+"%"); const t=fn(+el.value); if(t!=null) el.parentElement.querySelector("output").textContent=t; }); }
+function cmpSetSlider(el,v,txt){ if(!el||cmpSlide===el) return; el.value=v; el.style.setProperty("--v",(v-el.min)/(el.max-el.min)*100+"%"); el.parentElement.querySelector("output").textContent=txt; }
 function renderCmp(){
   if(cmpBuilt!==cmpSig()) buildCmp();
-  if(cmpPanelFor!==sel+"|"+cmpBuilt) buildCmpPanel();
   const box=document.getElementById("cmp"), s=S.sources[sel];
+  box.style.setProperty("--c",s?col(sel):theme.ink);
   box.querySelector("#cLink").classList.toggle("on",!!S.connected);
   box.querySelector("#cLink").title=S.connected?(S.mixer||"Mixer")+" connected":"No mixer";
   box.querySelector("#cBpm").textContent=Math.round(S.bpm||120);
   box.querySelector("#cDry").classList.toggle("on",!!S.dry);
   box.querySelector("#cFront").textContent=viewDJ?"Front ↓":"Front ↑";
   box.querySelectorAll("#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l]));
+  box.querySelectorAll("#cfxp button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
   cmpRows();
-  if(!s) return;
-  box.querySelector("#cSel").textContent=String(sel+1).padStart(2,"0")+" "+s.name;
-  const mv=cmpMove(s), tr=s.tr;
-  box.querySelectorAll("#cTrS button").forEach(b=>b.classList.toggle("on",b.dataset.k===(tr?tr.style:cmpTrStyle)));
-  box.querySelectorAll("#cLen button").forEach(b=>b.classList.toggle("on",+b.dataset.n===(tr?tr.beats:cmpTrLen)));
-  cmpTrBar(s);
-  box.querySelectorAll("#cMove button").forEach(b=>b.classList.toggle("on",b.dataset.k===mv));
-  box.querySelectorAll("#cPace button").forEach(b=>{ b.classList.toggle("on",s.motion!=="off"&&s.sync===+b.dataset.n); b.disabled=s.motion==="off"; });
-  box.querySelectorAll("#cFxPick button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
-  const fx=box.querySelector("#cFxS");
-  if(fx && cmpSlide!==fx && cmpFx!=null){ const db=s["fx"+cmpFx], v=db<=-89?0:dbToPos(db); fx.value=v; fx.style.setProperty("--v",v*100+"%");
-    box.querySelector("#cFxV").textContent=db<=-89?"Off":fmtDb(db); }
-  const w=box.querySelector("#cWS"), stereo=s.channels.length===2;
-  if(w && cmpSlide!==w){ const v=stereo?s.width:s.spread; w.value=v; w.style.setProperty("--v",v*100+"%"); box.querySelector("#cWV").textContent=Math.round(v*100)+"%"; }
+  box.querySelectorAll(".crow").forEach(r=>{ const x=S.sources[+r.dataset.i]; if(!x) return;
+    const fx=r.querySelector('input[data-p="fx"]'); if(fx&&cmpFx!=null){ const db=x["fx"+cmpFx]; cmpSetSlider(fx,db<=-89?0:dbToPos(db),db<=-89?"Off":fmtDb(db)); }
+    const w=r.querySelector('input[data-p="width"]'), v=x.channels.length===2?x.width:x.spread; cmpSetSlider(w,v,Math.round(v*100)+"%"); });
+  // presets: what's chosen
+  const mv=CA.mode==="move";
+  box.querySelectorAll("#cMode button").forEach(b=>b.classList.toggle("on",b.dataset.m===CA.mode));
+  box.querySelector("#cTrS").hidden=mv; box.querySelector("#cMvS").hidden=!mv;
+  box.querySelectorAll("#cTrS button").forEach(b=>b.classList.toggle("on",b.dataset.k===(CA.mode==="out"?CA.outS:CA.inS)));
+  box.querySelectorAll("#cMvS button").forEach(b=>b.classList.toggle("on",b.dataset.k===CA.move));
+  box.querySelectorAll("#cPace button").forEach(b=>b.classList.toggle("on",+b.dataset.n===CA.beats));
+  box.querySelectorAll("#cFloor button").forEach(b=>b.classList.toggle("on",+b.dataset.v===CA.floor));
+  box.querySelector("#cWhatHint").textContent=mv?"slow motion, on the beat":CA.mode==="in"?"comes in from":"goes out to";
+  box.querySelector("#cPaceHint").textContent=mv?(CA.move==="still"?"–":"beats per lap"):"beats, start to end";
+  const noSize=mv&&(CA.move==="still"||CA.move==="spin");
+  box.querySelector("#cSize").classList.toggle("off",noSize);
+  cmpSetSlider(box.querySelector("#cSize input"),CA.size,Math.round(CA.size*100)+"%");
+  box.querySelector("#cFloorRow").classList.toggle("off",mv);
+  box.querySelector("#cPace").classList.toggle("off",mv&&CA.move==="still");
   cmpMeters(); draw(); }
 // light updates while sources move (motion messages): row texts and the In / Out progress
 function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, x=S.sources[i]; if(!x) return;
     r.classList.toggle("on",i===sel); r.classList.toggle("off",x.mute||x.fader<=-89||(x.tr_gain??1)<0.02);
-    const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st"); if(st.textContent!==t) st.textContent=t; }); }
-function cmpTrBar(s){ const tr=s&&s.tr, i=document.getElementById("cIn"), o=document.getElementById("cOut"); if(!i) return;
-  i.classList.toggle("on",!!tr&&tr.dir>0); o.classList.toggle("on",!!tr&&tr.dir<0);
-  i.querySelector("i").style.transform=`scaleX(${tr&&tr.dir>0?tr.u:0})`; o.querySelector("i").style.transform=`scaleX(${tr&&tr.dir<0?1-tr.u:0})`; }
+    const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st span"); if(st.textContent!==t) st.textContent=t;
+    r.querySelector(".chome").hidden=!x.tr; });
+  document.querySelectorAll("#cdeck button").forEach(b=>{ const x=S.sources[+b.dataset.i]; if(!x) return;
+    b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>0?x.tr.u:1-x.tr.u):0})`; }); }
+function cmpTrBar(){}
 function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
   document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;
-    r.querySelector(".m i").style.transform=`scaleX(${v==null?0:vuFrac(v).toFixed(3)})`; }); }
+    r.querySelector(".vu i").style.clipPath=`inset(${((1-(v==null?0:vuFrac(v)))*100).toFixed(1)}% 0 0 0)`; }); }
 
 // the field in miniature, same layers as the big one
 const cfR=()=>{ const c=document.getElementById("cfield"); if(!c) return null; const W=c.width, H=c.height;
