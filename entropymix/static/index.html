@@ -928,6 +928,20 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
 #cmp .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:inset 0 -3px 0 var(--c)}
 #cmp .cdk{display:flex;gap:3px}
+#cmp .pst[data-st=deck]{position:relative;overflow:hidden}
+#cmp .cdone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--ink);opacity:0;pointer-events:none}
+#cmp .cdone .ic{width:18px;height:18px;color:var(--acc)}
+#cmp .cdone span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+#cmp .sent .cgo{animation:cgoOut .42s cubic-bezier(.5,0,.9,.4) forwards}
+#cmp .sent .cdeck button{transition:opacity .3s,transform .3s}
+#cmp .sent .cdeck button:not(.on){opacity:.12}
+#cmp .sent .cdeck{animation:cfade .3s .55s ease-in forwards}
+#cmp .sent .cdone{animation:cdoneIn .25s .6s ease-out forwards}
+#cmp .cpath.sent{opacity:.25;transition:opacity .4s}
+@keyframes cgoOut{to{transform:translateX(130%);opacity:0}}
+@keyframes cfade{to{opacity:0}}
+@keyframes cdoneIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#cmp .sent .cgo{animation:cfade .2s forwards}#cmp .sent .cdone{animation-duration:.01s}}
 #cmp .cdk .cdeck{flex:1;min-width:0}
 #cmp .cdeck button.on{background:var(--sel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--c),var(--lit)}
 #cmp .cgo{flex:none;width:68px;flex-direction:column;gap:4px;font-weight:600;background:var(--acc);color:#fff;box-shadow:none}
@@ -3165,7 +3179,7 @@ function buildCmp(){
       <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
-      <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div></div>
+      <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`)}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
   box.querySelector("#cDry").onclick=()=>send({type:"dry"});
@@ -3194,7 +3208,12 @@ function buildCmp(){
   pick("#cFloor",k=>{ CA.floor=+k; });
   // last step: the picked deck is already chosen; tap another to change it, Go does it and starts over
   box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
-  box.querySelector("#cGo").onclick=()=>{ cmpGo(sel); setTimeout(()=>{ cmpStep="mode"; CAP.clear(); renderCmp(); },350); };
+  // Go: the button runs off to the right, the other decks fade, a short line says what started, then back to the start
+  box.querySelector("#cGo").onclick=()=>{ const pst=box.querySelector('.pst[data-st="deck"]'); if(pst.classList.contains("sent")) return;
+    const what=cmpSteps().filter(k=>k!=="deck").map(cmpLabel).filter(Boolean).join(" · ");
+    box.querySelector("#cDone").innerHTML=`${ic("check")}<b style="color:${col(sel)}">${String(sel+1).padStart(2,"0")}</b><span>${wesc(what)}</span>`;
+    cmpGo(sel); pst.classList.add("sent"); box.querySelector("#cPath").classList.add("sent");
+    setTimeout(()=>{ pst.classList.remove("sent"); box.querySelector("#cPath").classList.remove("sent"); cmpStep="mode"; CAP.clear(); renderCmp(); },1300); };
   cmpBindField(box.querySelector("#cfield"));
   cmpBuilt=cmpSig(); cmpSize(); }
 function cmpSlider(el,fn){ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });

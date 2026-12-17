@@ -347,7 +347,8 @@ column fits the screen; the sizes are kept per browser.
   Each choice carries a rough real-world value: seconds at the tapped tempo, metres in this
   room (from `size_m`), and how loud the far end feels (−10 dB ≈ half as loud).
   The picked deck is chosen already (tap another to change it); **Go** at the right does
-  it and the flow starts over. The short lines underneath show the
+  it: the button runs off, a short line confirms what started on which deck, and the flow
+  starts over. The short lines underneath show the
   choices so far; tap one to go back to that step. Nothing shows as chosen until it is
   tapped in this round. Below them is what is running now:
   each deck's In / Out or motion and pace, a grey bar behind the row filling with the
