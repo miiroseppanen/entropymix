@@ -3137,7 +3137,7 @@ const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit"
                 ["sway","Sway","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];
 const CMP_MOTION={still:"off",drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
 const CMP_PACE=[16,32,64,128,256,512];
-const CMP_FLOOR=[-90,-24,-12,-6];   // level at the far end: off, far back, background, a bit down
+const CMP_FLOOR=[-90,-24,-12,-6];   // Away level: how loud it is when away (out, or before an In): silent, far back, background, a bit down
 const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // ease in from Go, landing on the next … of the beat clock
 const CA={mode:"in",inS:"stage",outS:"stage",move:"drift",beats:128,size:0.75,floor:-90,start:0};
 try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
@@ -3186,7 +3186,7 @@ function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2
 function cmpSteps(){ if(CA.mode==="fader") return ["mode","style","size","start","deck"];   // held on the line fader: no pace or far-end level
   if(CA.mode!=="move") return ["mode","style","pace","size","level","start","deck"];
   const m=CA.move; return ["mode","move"].concat(m==="still"?[]:["pace"],m==="still"||m==="spin"?[]:["size"],["start","deck"]); }
-const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Motion",pace:"Pace",size:"Size",level:"Far end",start:"Start",deck:"Deck"})[k]||"";
+const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Motion",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
 function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Move",fader:"Fader"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
   move:(CMP_MOVE.find(p=>p[0]===CA.move)||[])[1], pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
@@ -3233,7 +3233,7 @@ function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k=
       <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
       <div class="pst" data-st="pace"><div class="pgh"></div><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="size"><div class="pgh"></div><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="level"><div class="pgh"></div><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
+      <div class="pst" data-st="level"><div class="pgh"></div><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"silent":"dB away"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
       <div class="pst" data-st="start"><div class="pgh"></div><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="deck"><div class="pgh"></div><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`; }
