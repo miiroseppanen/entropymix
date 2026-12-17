@@ -72,7 +72,7 @@ so they stay yours. Copy `local.example/` to `local/` to start. A preset there c
   each speaker's output when you press *Configure XR18*;
 - place each speaker exactly (name, model, bus incl. Main `"L"`/`"R"`, position);
 - add a **booth monitor**: an output with all sources summed, following the
-  crossfader, with its own level (Live → Booth) that the master doesn't move.
+  crossfader, with its own level (Control → Booth) that the master doesn't move.
 
 Local presets appear in Setup → Mixer marked with ★.
 
@@ -258,7 +258,7 @@ EntropyMix opens the DDJ-SB too (macOS lets both programs read it; needs
 
 After a deck switch the fader **picks up**: it does nothing until it passes the level
 the new deck already has, so nothing jumps. If Mixxx and EntropyMix disagree about the
-decks, tap the right ones in **Live → Decks**. The DDJ-SB doesn't know the deck itself:
+decks, tap the right ones in **Control → Decks**. The DDJ-SB doesn't know the deck itself:
 Mixxx and EntropyMix each count SHIFT + KEY LOCK presses, and either one goes back to
 decks 1/2 when it restarts (Mixxx also when its controller preferences are saved). The
 Mix strips show which deck each DDJ fader drives right now (**L3**, **R2** …; outlined
@@ -298,7 +298,7 @@ moving reverb on FX 1.
 - **Map** (first in the phone tab bar, where the app opens): the field alone, filling the screen between the header and the
   tab bar – for placing and moving sources on a small phone. Pinch to zoom.
 - **Source**: the selected source – position, motion, entry, FX sends, channel EQ.
-- **Live**: everything global you touch during a set – master and booth level, scenes,
+- **Control**: everything global you touch during a set – master and booth level, scenes,
   crossfader curve, DDJ decks, panning feel (Rolloff, Blur, Everywhere · stereo) and
   View from (field turned 180° for someone at the front, per device). Dry and Tap stay
   on screen all the time (Dry by the crossfader, Tap next to the master; on a phone held upright Tap is on its
@@ -338,7 +338,8 @@ column fits the screen; the sizes are kept per browser.
   accent colour) or one whose fader is down (−60 dB or lower). The layers button in the Decks header opens
   the map's show / hide toggles (sources, speakers, background, motion, routing); closed
   by default.
-- **Presets** (also a tab of its own in the full view, next to Source / Live / Setup) go one tap per step, apart from the decks' own settings: *In*, *Out* or
+- **Presets** (also the first tab of the full view: Presets / Source / Control / Setup; the Source tab
+  shows the preset or motion running on the picked deck, with a Stop) go one tap per step, apart from the decks' own settings: *In*, *Out* or
   *Move* → where from / to (Stage, Behind, Left, Right, Spiral – 1.5 turns round the room –
   or Bloom, growing where it is) or which motion (Still, Drift, Orbit, Sway, Spin,
   Figure 8) → pace (16–512 beats on the Tap tempo: the whole In / Out, or one lap) → size
@@ -377,7 +378,7 @@ speakers play less of the same signal – useful outdoors (see *About phase*).
 
 Most of the time every source plays over the whole area, and now and then one is panned to a side or sent off into a corner. EntropyMix treats that as two states:
 
-- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources keep their image: left-side speakers play L and right-side speakers R (Live → Panning → Everywhere · stereo). *Wide* alternates L/R around the ring for a diffuse, enveloping sound; *Mono* sends the same sum everywhere and has the most comb filtering.
+- **Everywhere**: the source plays from every speaker. On the field it becomes a lane on the rim, drawn in its own line style, and its number sits in the centre. Stereo sources keep their image: left-side speakers play L and right-side speakers R (Control → Panning → Everywhere · stereo). *Wide* alternates L/R around the ring for a diffuse, enveloping sound; *Mono* sends the same sum everywhere and has the most comb filtering.
 - **Placed**: the source plays where its area is, filled with its pattern.
 
 Gestures (touch first, no hover needed):
