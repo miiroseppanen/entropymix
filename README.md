@@ -373,6 +373,15 @@ timing: the sweep repeats every 1.5 s, so its repeats in one recording must be e
 apart; if not, the phone lost samples and the point is marked unsteady. Points that don't add
 up are left out of the Comb layer.
 
+**Suggested layout** (under the notes) turns the points into a corrected map you apply with
+one tap: which output really is where (decided by the levels, which no clock error touches –
+arrival times only vote, and a move needs two points that agree), names that follow the places
+(a stereo pair: L is the audience's left), the room size, and the points to throw away. Type
+the real distance between the first two speakers (a tape is enough) and the room size follows
+from it; without it the room size comes from the arrival times only when three or more good
+points agree on it. A speaker that plays the same amount late everywhere is named too – a delay
+setting or a wireless link in that speaker.
+
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the
 narrow column at the side. A browser window up to 560 px wide on a laptop/desktop opens in

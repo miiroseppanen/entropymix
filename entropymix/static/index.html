@@ -1935,7 +1935,7 @@ function measSummary(){
   const bad=side.filter(r=>r.wrong&&r.loud===r.first).length, good=side.filter(r=>!r.wrong).length, out=[];
   let swap=false;
   if(bad&&!good){ if(spk.length===2){ swap=true;
-      out.push({k:"bad",t:`In ${bad} of ${ms.length} points the speaker the map puts farther away was heard first and loudest: ${spk[0].name} and ${spk[1].name} look swapped. Swap the cables (Test plays ${spk[0].name} – it should come from the ${spk[0].x<spk[1].x?"left":"right"}), or swap them on the map.`}); }
+      out.push({k:"bad",t:`In ${bad} of ${ms.length} points the speaker the map puts farther away was heard first and loudest: ${spk[0].name} and ${spk[1].name} look swapped. Swap the cables (Test plays ${spk[0].name} – it should come from the ${spk[0].x<spk[1].x?"left":"right"}), or apply the suggested layout below.`}); }
     else out.push({k:"bad",t:`In ${bad} of ${ms.length} points a speaker the map puts farther away was heard first. Check with Test which speaker plays, and move it on the map.`}); }
   else if(bad&&good) out.push({k:"bad",t:`The points disagree: ${good} match the map, ${bad} ${bad>1?"have":"has"} the sides the other way round. If you swapped cables or speakers on the map between runs, delete the older points and measure again.`});
   // a speaker late by the same amount everywhere = its own delay or DSP latency
@@ -1946,8 +1946,78 @@ function measSummary(){
   if(un) out.push({k:"warn",t:`${un} of ${ms.length} points don't add up (marked below) – delete them and measure again. They are left out of the Comb layer.`});
   if(!out.length&&good) out.push({k:"ok",t:`${good} point${good>1?"s":""} match${good>1?"":"es"} the map.`});
   return {notes:out,swap}; }
-function swapTwoSpeakers(){ const [a,b]=S.speakers; if(!a||!b) return;
-  send({type:"speaker_move",idx:0,x:b.x,y:b.y}); send({type:"speaker_move",idx:1,x:a.x,y:a.y}); }
+// ---- a corrected layout from the arrival points: which speaker really is where, the room's
+// scale, names that follow the places, and the points to throw away. Levels decide the places
+// (no clock in them); arrival times only vote on who came first, because a phone timing slip or
+// a speaker's own delay can move them by many ms. The scale comes from a distance the user knows,
+// or from the times when at least 3 good points agree on it.
+function permsOf(n){ if(n>4) return [[...Array(n).keys()]]; const out=[];
+  const go=(p,rest)=>{ if(!rest.length) out.push(p); rest.forEach((r,i)=>go([...p,r],rest.filter((_,j)=>j!==i))); };
+  go([],[...Array(n).keys()]); return out; }
+function fitLayout(spk,pts,size,gap){            // gap: real metres between spk[0] and spk[1], or 0
+  const n=spk.length, mp=size/2, id=[...Array(n).keys()], use=[], out=[];
+  pts.forEach((m,i)=>{ const has=spk.filter(s=>m.spk[s.bus]);
+    (has.length>=2&&!has.some(s=>(m.spk[s.bus].jit||0)>0.3)?use:out).push(i); });
+  const dist=(p,m,k=1)=>Math.max(0.15,Math.hypot(p.x-m.at.x,p.y-m.at.y)*mp*k);
+  const cost=(perm,m)=>{ let c=0,q=0;
+    for(let a=0;a<n;a++) for(let b=a+1;b<n;b++){ const va=m.spk[spk[a].bus], vb=m.spk[spk[b].bus]; if(!va||!vb) continue;
+      const da=dist(spk[perm[a]],m), db=dist(spk[perm[b]],m);
+      const lv=(va.db-vb.db)-(20*Math.log10(db/da)+(+spk[a].trim||0)-(+spk[b].trim||0));
+      c+=Math.min(1,(lv/6)**2);
+      const pt=(da-db)/SOUND*1000, mt=va.ms-vb.ms;
+      if(Math.abs(pt)>0.3&&Math.abs(mt)>0.3&&Math.sign(pt)!==Math.sign(mt)) c+=0.3;
+      q++; }
+    return q?c/q:0; };
+  const total=p=>use.reduce((t,i)=>t+cost(p,pts[i]),0);
+  let perm=id, bc=total(id);
+  for(const p of permsOf(n)) if(p.some((v,i)=>v!==i)){ const c=total(p)+0.25; if(c<bc) { perm=p; bc=c; } }
+  // a move needs two good points that each say so
+  if(perm!==id && use.filter(i=>cost(perm,pts[i])+0.2<cost(id,pts[i])).length<2) perm=id;
+  use.forEach(i=>{ if(cost(perm,pts[i])>0.6) out.push(i); });
+  const good=use.filter(i=>!out.includes(i));
+  const place=spk.map((_,a)=>({x:spk[perm[a]].x,y:spk[perm[a]].y}));
+  let names=spk.map((_,a)=>spk[perm[a]].name);
+  if(n===2&&names.every(v=>/^[LR]$/.test(v))) names=place[0].x<=place[1].x?["L","R"]:["R","L"];   // L = audience left
+  // scale
+  let newSize=null, why=null, lat=null;
+  if(gap>0&&n>=2){ const md=Math.hypot(place[0].x-place[1].x,place[0].y-place[1].y);
+    if(md>0.01){ newSize=gap/md*2; why="gap"; } }
+  if(good.length>=3){
+    const fitK=k=>{ let c=0; const L=[];
+      for(let j=1;j<n;j++){ const r=good.map(i=>{ const m=pts[i], v0=m.spk[spk[0].bus], vj=m.spk[spk[j].bus]; if(!v0||!vj) return null;
+          return (vj.ms-v0.ms)-(dist(place[j],m,k)-dist(place[0],m,k))/SOUND*1000; }).filter(x=>x!==null).sort((a,b)=>a-b);
+        if(!r.length){ L.push(0); continue; } const med=r[r.length>>1]; L.push(med); r.forEach(x=>c+=Math.min(1,((x-med)/1)**2)); }
+      return {c,L}; };
+    let bk=1,bcost=Infinity,bl=null; const ks=[]; if(why==="gap") ks.push(newSize/size); else for(let k=0.25;k<=4;k*=1.04) ks.push(k);
+    const cs=ks.map(k=>{ const f=fitK(k); if(f.c<bcost){ bcost=f.c; bk=k; bl=f.L; } return f.c; });
+    const ok=ks.filter((k,i)=>cs[i]<=bcost+0.5);
+    if(!why&&Math.max(...ok)/Math.min(...ok)<1.5&&Math.abs(Math.log(bk))>Math.log(1.15)){ newSize=size*bk; why="times"; }
+    lat=bl; }
+  if(newSize!==null){ newSize=Math.min(200,Math.max(4,Math.round(newSize*2)/2)); if(Math.abs(newSize-size)<0.5) newSize=null; }
+  const moved=perm.some((v,i)=>v!==i), renamed=names.some((v,i)=>v!==spk[i].name);
+  return {use,good,out,perm,moved,place,names,renamed,size:newSize,why,lat,any:moved||renamed||newSize!==null||out.length>0}; }
+let fitGap=0;   // the real distance the user typed (metres), this page only
+function layoutFit(){ return fitLayout(S.speakers,S.measured||[],S.size_m||24,fitGap); }
+function fitHTML(f){
+  const spk=S.speakers; if(spk.length<2||!(S.measured||[]).length) return "";
+  const lines=[];
+  if(f.moved) lines.push(`Places: ${spk.map((s,a)=>f.perm[a]!==a?`${busName(s.bus)} goes where ${spk[f.perm[a]].name} is`:"").filter(Boolean).join(", ")} – the levels say so in ${f.good.length} point${f.good.length>1?"s":""}.`);
+  if(f.renamed) lines.push(`Names follow the places: ${spk.map((s,a)=>f.names[a]!==s.name?`${busName(s.bus)} → ${f.names[a]}`:"").filter(Boolean).join(", ")}.${f.moved?" Or swap the cables and keep the map as it is.":""}`);
+  if(f.size!==null) lines.push(`Room size ${S.size_m} → ${f.size} m${f.why==="gap"?` (${spk[0].name}–${spk[1].name} ${fitGap} m)`:" (from the arrival times)"}.`);
+  if(f.out.length) lines.push(`Throw away point${f.out.length>1?"s":""} ${f.out.map(i=>i+1).join(", ")}: lost samples, or levels no layout explains.`);
+  if(f.lat) f.lat.forEach((v,j)=>{ if(Math.abs(v)>1) lines.push(`${spk[j+1].name} plays about ${Math.abs(v).toFixed(1)} ms ${v>0?"later":"earlier"} than ${spk[0].name} everywhere: a delay setting or a wireless link in a speaker.`); });
+  const md=Math.hypot(spk[0].x-spk[1].x,spk[0].y-spk[1].y)*mpu();
+  return `<div class="mfit"><div class="gh" style="margin-top:4px"><span class="t">Suggested layout</span><span class="r lbl">from ${f.good.length} of ${(S.measured||[]).length} points</span></div>
+    ${lines.length?lines.map(t=>`<div class="mnote warn">${t.replace(/</g,"&lt;")}</div>`).join(""):`<div class="mnote ok">The map already fits the measurements${f.good.length<2?" – measure 2 or more points away from the middle to be sure":""}.</div>`}
+    <div class="sprow"><span class="lbl" style="white-space:nowrap">${spk[0].name}–${spk[1].name}</span><input type="number" id="tmgap" step="0.1" min="0.3" max="100" placeholder="${md.toFixed(1)}" value="${fitGap||""}" style="width:80px" aria-label="Real distance between ${spk[0].name} and ${spk[1].name} in metres"><span class="lbl">m in the room (tape) – sets the room size</span></div>
+    ${f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Apply layout</button>`:""}</div>`; }
+function applyFit(f){
+  const spk=S.speakers.map(s=>({...s}));
+  spk.forEach((s,a)=>{ if(f.perm[a]!==a) send({type:"speaker_move",idx:a,x:f.place[a].x,y:f.place[a].y});
+    if(f.names[a]!==s.name) send({type:"speaker_edit",idx:a,name:f.names[a]}); });
+  if(f.size!==null) send({type:"area",value:f.size});
+  [...f.out].sort((a,b)=>b-a).forEach(i=>send({type:"measured_delete",index:i}));
+  fitGap=0; }
 function measLatency(spk){
   const sum=spk.map(()=>0), cnt=spk.map(()=>0);
   for(const m of S.measured||[]){ if(measRead(m).unsure) continue; const geo=arrivals(spk,m.at);
@@ -2698,14 +2768,15 @@ function drawListenMap(){
   const pos=document.getElementById("tlpos"); if(pos) pos.textContent=`${(L.x*mpu()).toFixed(1)} m · ${(L.y*mpu()).toFixed(1)} m from the centre`;
   // measured points, each with its own delete (a run that went wrong)
   const list=document.getElementById("tmlist"), ms=S.measured||[];
-  const sig=JSON.stringify([ms,S.speakers.map(s=>[s.bus,s.x,s.y]),S.size_m]);
-  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig; const sum=measSummary();
-    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}${sum.swap?`<button id="tmswap" style="margin-top:6px">${ic("move-horizontal")}Swap ${S.speakers[0].name} and ${S.speakers[1].name} on the map</button>`:""}</div>`:"")
+  const sig=JSON.stringify([ms,S.speakers.map(s=>[s.bus,s.x,s.y,s.name,s.trim]),S.size_m,fitGap]);
+  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig; const sum=measSummary(), fit=ms.length?layoutFit():null;
+    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`:"")+(fit?fitHTML(fit):"")
       +ms.map((m,i)=>{ const t=m.t?new Date(m.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
       const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms · ${m.spk[s.bus].db.toFixed(0)} dB${m.spk[s.bus].pol<0?" inv":""}`).join(" / ");
       return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("");
     list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
-    const sw=list.querySelector("#tmswap"); if(sw) sw.onclick=swapTwoSpeakers; } }
+    const ap=list.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
+    const gi=list.querySelector("#tmgap"); if(gi) gi.onchange=()=>{ fitGap=Math.max(0,+gi.value||0); drawListenMap(); }; } }
 function bindListenMap(box){
   const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
   const set=e=>{ drawListenMap(); const r=cv.getBoundingClientRect(), d=cdpr(), f=cv._fit;
