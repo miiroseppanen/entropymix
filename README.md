@@ -314,8 +314,8 @@ behind its beam. 0 dB is 2 m in front of a speaker playing −18 dBFS; the glyph
 −15, −9 and −3 dB. The sub is left out.
 
 The small symbols in the field's bottom-right corner show or hide the layers: heatmap,
-sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows) and
-routing (the selected source's sends). The choice is kept per device.
+sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows),
+routing (the selected source's sends), comb, source risk and measured points. The choice is kept per device.
 
 ### Phase guard and the Comb risk layer
 When one source plays from two speakers at similar levels, the copies reach a listener at
@@ -350,6 +350,23 @@ heatmap: the comb depth averaged over a point source placed anywhere on the fiel
 phase guard), so moving a speaker or changing the guard shows at once where the audience hears
 the cleanest sound.
 Rule of thumb: 10 dB apart ≈ 6 dB notches, 15 dB ≈ 3 dB, 20 dB ≈ 2 dB.
+
+**Adaptive** (next to the presets): **Manual** applies the guard the same everywhere.
+**Adaptive** also raises Focus by itself where a source would comb for much of the audience,
+and leaves it free elsewhere. For a grid of source places (13 × 13, a point and a half-blurred
+source) it tries extra Focus up to 3 × **Protection** and keeps the smallest extra that is
+within 2 % of the cleanest result, so at those places it is never worse than Manual (more Focus
+is not always better: it can move the equal-level zone onto listeners). Between grid places
+the extra is blended, so a moving source changes smoothly. The header shows the clean % with
+Adaptive and, in brackets, the same settings by hand; the preset % are always by hand. Right
+between two speakers stays risky whatever the Focus (two equal speakers stay equal): move the
+source off that line or use Solo there.
+
+The **Risk** map layer (off by default, not in Setup) shows the same thing for the source's
+place instead of the listener's: red where a point source would cut notches of 6 dB or more
+for a large part of the audience (from 10 %, full red at 50 %), with the guard as set now.
+With the layer on, the selected source gets a red ring when it sits in a risky place and its
+motion path a red band where it runs through one, so paths can be drawn around the red.
 
 **Measure arrival** (Setup → Speaker test) measures it for real. Load the sweep
 (`/sweep.wav`, a log sweep repeating every 1.5 s) on the test source's deck instead of the pink

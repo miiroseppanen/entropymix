@@ -98,7 +98,10 @@ class Engine:
                     "guard_speakers": int(pc.get("guard_speakers", 0)),
                     "guard_gap": float(pc.get("guard_gap_db", 0.0)),
                     "guard_max_send": float(pc.get("guard_max_send_db", 0.0)),
-                    "guard_ev_rear": float(pc.get("guard_ev_rear_db", 0.0))}
+                    "guard_ev_rear": float(pc.get("guard_ev_rear_db", 0.0)),
+                    # Adaptive: the guard tightens by itself where the source risk map is red
+                    "guard_mode": "adaptive" if pc.get("guard_mode") == "adaptive" else "manual",
+                    "guard_protect": float(pc.get("guard_protect", 0.5))}
         self.booth_bus: int | None = None
         self.booth_db: float = -6.0
         self.booth_hpf: float = 0.0
@@ -1037,6 +1040,10 @@ class Engine:
             self.pan["guard_max_send"] = min(0.0, max(-30.0, float(value)))
         elif param == "guard_ev_rear":        # Everywhere: rear speakers this many dB down
             self.pan["guard_ev_rear"] = min(20.0, max(0.0, float(value)))
+        elif param == "guard_mode" and value in ("manual", "adaptive"):
+            self.pan["guard_mode"] = value
+        elif param == "guard_protect":        # Adaptive: 0 = like Manual .. 1 = full extra focus
+            self.pan["guard_protect"] = min(1.0, max(0.0, float(value)))
         else:
             return
         self._layout_changed()
@@ -1087,12 +1094,18 @@ class Engine:
             saved = dict(self.pan)
             scores = {}
             try:
-                for name, p in self.GUARD_PRESETS.items():
-                    self.pan.update(p)
+                for name, p in self.GUARD_PRESETS.items():   # the presets as they are by hand
+                    self.pan.update(p, guard_mode="manual")
                     scores[name] = round(self._clean_share(), 3)
             finally:
                 self.pan.clear(); self.pan.update(saved)
             scores["now"] = round(self._clean_share(), 3)
+            if self.pan.get("guard_mode") == "adaptive":    # what the same settings give without Adaptive
+                try:
+                    self.pan["guard_mode"] = "manual"
+                    scores["manual"] = round(self._clean_share(), 3)
+                finally:
+                    self.pan.clear(); self.pan.update(saved)
             self._scores_key, self._scores = key, scores
         return {"scores": self._scores, "preset": self.guard_preset()}
 
@@ -1127,6 +1140,139 @@ class Engine:
             loop.call_later(wait + 0.01, rest)
         return True
 
+    RISK_N = 13          # source risk map: RISK_N × RISK_N source places over the field
+    ADAPT_STEPS = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0)   # extra Focus Adaptive may add (× Protection)
+    ADAPT_SPREADS = (0.0, 0.5)                           # Adaptive's map for a point and a blurred source
+
+    def _risk_key(self) -> str:
+        """What the unguarded gains depend on: speaker places, panning without the guard
+        knobs, field size."""
+        pan = {k: v for k, v in self.pan.items() if not k.startswith("guard_")}
+        return json.dumps([[(sp["x"], sp["y"]) for sp in self.speakers], pan, self.size_m,
+                           self.point_focus_db], sort_keys=True)
+
+    def _risk_base(self) -> dict:
+        """Per risk-grid place and spread: the unguarded gains of a source there, and for every
+        listener place (ears) the distance and arrival time from each speaker. Cached."""
+        key = self._risk_key()
+        if getattr(self, "_rbase_key", None) == key:
+            return self._rbase
+        n, pts = self.RISK_N, [(sp["x"], sp["y"]) for sp in self.speakers]
+        m = self.size_m / 2
+        ears = [[max(0.5, math.hypot(x / 3 - sx, y / 3 - sy) * m) for sx, sy in pts]
+                for x in range(-3, 4) for y in range(-3, 4) if x * x + y * y <= 9]
+        probe = Source(id=-1, name="risk", channels=[0])
+        probe.guard = False
+        gains = {}
+        for sp in self.ADAPT_SPREADS:
+            probe.spread = sp
+            row = []
+            for j in range(n):
+                for i in range(n):
+                    probe.x, probe.y = -1 + 2 * i / (n - 1), -1 + 2 * j / (n - 1)
+                    probe.tick(0)
+                    row.append(self.source_gains(probe)[0])
+            gains[sp] = row
+        self._rbase, self._rbase_key = {"ears": ears, "gains": gains}, key
+        return self._rbase
+
+    def _risk_of(self, g, ears) -> float:
+        """Share of the ears that hear comb notches of CLEAN_DB or more (same model as
+        spatial.comb_depth_db, distances precomputed)."""
+        lim = 10 ** (self.CLEAN_DB / 20)
+        r_lim = (lim - 1) / (lim + 1)                # depth >= CLEAN_DB  <=>  a2/a1 >= r_lim
+        bad = 0
+        for dist in ears:
+            a1 = a2 = d1 = d2 = 0.0
+            for v, dq in zip(g, dist):
+                if v <= 0:
+                    continue
+                a = v / dq
+                if a > a1:
+                    a2, d2, a1, d1 = a1, d1, a, dq
+                elif a > a2:
+                    a2, d2 = a, dq
+            if a2 > 0 and abs(d1 - d2) / 0.343 >= 0.05 and a2 / a1 >= r_lim:
+                bad += 1
+        return bad / len(ears)
+
+    def _guarded(self, g, focus):
+        ms = self.pan.get("guard_max_send", 0.0)
+        return spatial.phase_guard(g, self.pan.get("guard_speakers", 0), self.pan.get("guard_gap", 0.0),
+                                   ms if ms < 0 else None, focus)
+
+    def _adapt_map(self) -> dict:
+        """Adaptive: for each grid place (and spread), the extra Focus that gives the least comb
+        risk there, trying only up to 3 × Protection and taking the smallest extra that is
+        within 2 % of the best. So at every grid place Adaptive is never worse than Manual
+        (more Focus is not always better: it can move the equal-level zone onto listeners).
+        Cached; during a drag the old map is kept."""
+        key = self._layout_key()
+        have = getattr(self, "_adapt", None)
+        if have is not None and (self._adapt_key == key or self._scores_settling(key)):
+            return have
+        base, prot = self.pan.get("guard_focus", 1.0), self.pan.get("guard_protect", 0.0)
+        rb = self._risk_base()
+        steps = [e for e in self.ADAPT_STEPS if e <= 3.0 * prot + 1e-9]
+        out = {}
+        for sp, row in rb["gains"].items():
+            extra = []
+            for g in row:
+                risks = [self._risk_of(self._guarded(g, base + e), rb["ears"]) for e in steps]
+                best = min(risks)
+                extra.append(next(e for e, r in zip(steps, risks) if r <= best + 0.02))
+            out[sp] = extra
+        self._adapt, self._adapt_key = out, key
+        return out
+
+    def adapt_extra(self, x: float, y: float, spread: float) -> float:
+        """Adaptive's extra Focus at a source place: bilinear between grid places and linear
+        between the point and blurred maps, so a moving source's guard changes smoothly."""
+        mp, n = self._adapt_map(), self.RISK_N
+        fx = (spatial.clamp(x) + 1) / 2 * (n - 1)
+        fy = (spatial.clamp(y) + 1) / 2 * (n - 1)
+        i, j = min(n - 2, int(fx)), min(n - 2, int(fy))
+        u, v = fx - i, fy - j
+        def at(grid):
+            a, b = grid[j * n + i], grid[j * n + i + 1]
+            c, d = grid[(j + 1) * n + i], grid[(j + 1) * n + i + 1]
+            return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+        s0, s1 = self.ADAPT_SPREADS
+        w = min(1.0, max(0.0, (spread - s0) / (s1 - s0)))
+        return at(mp[s0]) * (1 - w) + at(mp[s1]) * w
+
+    def risk_at(self, x: float, y: float) -> float:
+        """Unguarded risk (0..1) of a point source at (x, y), bilinear between grid places."""
+        grid, n = self.source_risk()["raw"], self.RISK_N
+        fx = (spatial.clamp(x) + 1) / 2 * (n - 1)
+        fy = (spatial.clamp(y) + 1) / 2 * (n - 1)
+        i, j = min(n - 2, int(fx)), min(n - 2, int(fy))
+        u, v = fx - i, fy - j
+        a, b = grid[j * n + i], grid[j * n + i + 1]
+        c, d = grid[(j + 1) * n + i], grid[(j + 1) * n + i + 1]
+        return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v
+
+    def source_risk(self) -> dict:
+        """Source risk map for the UI: for a point source at each grid place, the share of the
+        audience area with comb notches of CLEAN_DB or more. "raw" = the layout alone (guard
+        off), "now" = with the guard as set (Adaptive included). Cached like the guard scores."""
+        key = self._layout_key()
+        if getattr(self, "_risk_now_key", None) != key and (
+                getattr(self, "_risk_now", None) is None or not self._scores_settling(key)):
+            rb = self._risk_base()
+            row = rb["gains"][0.0]
+            raw = [round(self._risk_of(g, rb["ears"]), 3) for g in row]
+            if len(self.speakers) < 2:
+                now = raw
+            else:
+                base = self.pan.get("guard_focus", 1.0)
+                adapt = self.pan.get("guard_mode") == "adaptive" and self.pan.get("guard_protect", 0.0) > 0
+                extra = self._adapt_map()[0.0] if adapt else [0.0] * len(row)
+                now = [round(self._risk_of(self._guarded(g, base + e), rb["ears"]), 3)
+                       for g, e in zip(row, extra)]
+            self._risk_now, self._risk_now_key = {"n": self.RISK_N, "raw": raw, "now": now}, key
+        return self._risk_now
+
     def probe_gains(self) -> dict:
         """Speaker levels for a mono source (Blur 0 and 0.5, phase guard on) at a grid of
         places over the field. Setup's phase map averages the comb depth over these, so it
@@ -1157,11 +1303,11 @@ class Engine:
         placed = [spatial.gains(x, y, pts, self.pan["algo"], roll,
                                 self.pan["blur"], s.eff_spread) for x, y in s.points()]
         if s.guard:
-            ms = self.pan.get("guard_max_send", 0.0)
-            placed = [spatial.phase_guard(g, self.pan.get("guard_speakers", 0),
-                                          self.pan.get("guard_gap", 0.0), ms if ms < 0 else None,
-                                          self.pan.get("guard_focus", 1.0))
-                      for g in placed]
+            focus = self.pan.get("guard_focus", 1.0)
+            prot = self.pan.get("guard_protect", 0.0) if self.pan.get("guard_mode") == "adaptive" else 0.0
+            foci = ([focus + self.adapt_extra(x, y, s.eff_spread) for x, y in s.points()]
+                    if prot > 0 and len(pts) > 1 else [focus] * len(placed))
+            placed = [self._guarded(g, f) for g, f in zip(placed, foci)]
         e = s.ev
         if e <= 0 or not pts:
             return placed
@@ -1935,6 +2081,7 @@ class Engine:
                 "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured,
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
+                "risk": self.source_risk(),
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
