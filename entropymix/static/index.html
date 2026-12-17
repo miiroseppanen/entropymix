@@ -915,6 +915,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
 #cmp .cgrid button{flex-direction:column;gap:5px;min-height:46px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
 #cmp .cgrid button .ic{width:16px;height:16px}
+#cmp .cgrid button .gl{width:24px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 #cmp .cgrid button em{font-style:normal;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
 #cmp .cgrid button.on em{color:var(--ink)}
 #cmp [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
@@ -3127,6 +3128,14 @@ let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode";
 const CAP=new Set();
 const cmpOpen=new Set();   // decks rows opened by a tap (middle size); all closed to begin with   // steps tapped in this round: only those show as chosen
 const CMP_SIZE=[0.25,0.5,0.75,1];
+// small drawn glyphs for the number steps: a wave that slows down, a ring that grows, a speaker that gets louder
+const gl=body=>`<svg class="ic gl" viewBox="0 0 24 16" aria-hidden="true">${body}</svg>`;
+function glPace(n){ const cyc=Math.max(0.5,4/Math.log2(n/8)); let d="M1 8";   // 16 beats: many waves, 512: one slow swell
+  for(let x=1;x<=23;x+=0.5) d+=` L${x.toFixed(1)} ${(8-5*Math.sin((x-1)/22*cyc*2*Math.PI)).toFixed(2)}`; return gl(`<path d="${d}"/>`); }
+const glSize=v=>gl(`<circle cx="12" cy="8" r="7" opacity=".25"/><circle cx="12" cy="8" r="${(7*v).toFixed(2)}"/>`);
+function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2 6h3l4-3v10l-4-3H2z"/>`;
+  if(!n) return gl(cone+`<path d="M14 5l5 6M19 5l-5 6"/>`);
+  return gl(cone+[0,1,2].slice(0,n).map(k=>`<path d="M${12+k*3.5} ${5-k*1.5}q${2+k} ${3+k*1.5} 0 ${6+k*3}"/>`).join("")); }
 function cmpSteps(){ if(CA.mode!=="move") return ["mode","style","pace","size","level","deck"];
   const m=CA.move; return ["mode","move"].concat(m==="still"?[]:["pace"],m==="still"||m==="spin"?[]:["size"],["deck"]); }
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; renderCmp(); }
@@ -3153,9 +3162,9 @@ function buildCmp(){
       <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
       <div class="pst" data-st="move"><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
-      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}"><b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}"><b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}"><b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
+      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
       <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`)}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
