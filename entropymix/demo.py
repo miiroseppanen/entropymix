@@ -4,7 +4,7 @@ Pick "Demo mixer" in Setup → Mixer (or set ip = "demo" in config.toml). The X 
 then hands its OSC messages to this class instead of the network. It answers like an
 XR18: /xinfo, queries (links off, post-fader taps), and /meters/1 with
   - input channels that play "music": a 124 BPM pulse, phrases with breakdowns, decks
-    that fade in and out at their own pace, a little L/R difference,
+    that get louder and quieter at their own pace (never silent), a little L/R difference,
   - speaker buses, FX returns and Main L/R summed from what EntropyMix sends
     (send level × channel fader × mute), so the meters, heatmap and rays follow the map.
 Nothing leaves the computer. Automatic search never picks the demo on its own.
@@ -28,6 +28,7 @@ DEMO_INFO = {"name": "Demo mixer", "model": "Demo mixer", "fw": "simulated"}
 CHANNELS, BUSES, FX = 16, 6, 4
 BPM = 124.0
 METER_HZ = 20
+QUIET = 0.3                                       # the quiet stretch: about -10 dB
 SILENT = -90.0
 
 
@@ -58,22 +59,25 @@ class _Voice:
         self.kind = kind                         # "beat" (DJ deck), "pad", "voice"
         self.base = rng.uniform(-16, -10)
         self.period = rng.uniform(70, 160)       # seconds per play/rest cycle
-        self.phase = rng.uniform(0.05, 0.35)      # everything plays at first, then takes turns
+        self.phase = rng.uniform(0.05, 0.35)      # everything plays loud at first, then takes turns
         self.duty = rng.uniform(0.6, 0.85)       # share of the cycle it plays
         self.lr = rng.uniform(-1.5, 1.5)         # L/R level difference (dB)
         self.wob = rng.uniform(0.05, 0.2)
 
     def activity(self, t: float) -> float:
-        """0..1: fades in, plays, fades out, rests."""
+        """QUIET..1: plays loud, then a quieter stretch. Never silent: a channel that is
+        set up always shows signal, so a fader or send can always be tried."""
         p = (t / self.period + self.phase) % 1.0
         fade = 8.0 / self.period
         if p < fade:
-            return p / fade
-        if p < self.duty - fade:
-            return 1.0
-        if p < self.duty:
-            return (self.duty - p) / fade
-        return 0.0
+            a = p / fade
+        elif p < self.duty - fade:
+            a = 1.0
+        elif p < self.duty:
+            a = (self.duty - p) / fade
+        else:
+            a = 0.0
+        return QUIET + (1 - QUIET) * a
 
     def level(self, t: float, noise: float) -> float:
         a = self.activity(t)
@@ -93,9 +97,7 @@ class _Voice:
             db += 3 * math.sin(2 * math.pi * t * self.wob) - (0 if breakdown else 3)
         else:                                     # voice: phrases of syllables with gaps
             ph = (t / (beat * 8)) % 1.0
-            if ph > 0.7:
-                return SILENT
-            db += 4 * abs(math.sin(t * 7.3)) - 3
+            db += 4 * abs(math.sin(t * 7.3)) - 3 - (14 if ph > 0.7 else 0)   # breath between phrases
         return db + 20 * math.log10(a) + noise
 
 
@@ -206,7 +208,8 @@ class DemoMixer:
             dbs = []
             for c in range(CHANNELS):
                 pre = int(self._get(f"/ch/{c + 1:02d}/mix/{bus:02d}/tap") or XAIR_TAP_POST) != XAIR_TAP_POST
-                src = ch[c] if pre else post[c]
+                on = int(self._get(f"/ch/{c + 1:02d}/mix/on") or 0)
+                src = (ch[c] if on else -math.inf) if pre else post[c]   # mute silences pre sends too
                 dbs.append(src + _fader_db(self._get(f"/ch/{c + 1:02d}/mix/{bus:02d}/level")))
             return _sum_db(dbs)
 

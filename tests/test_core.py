@@ -969,6 +969,8 @@ def test_demo_mixer_answers_and_meters_follow_sends():
     d.receive(msg("/ch/01/mix/01/level", 0.75))
     v = d.meters(1.0)
     assert abs(v[X.xair_meter_index(1)] - v[0]) < 0.01          # 0 dB fader and send: bus = channel
+    for t in range(0, 600, 3):                                  # a used channel never goes silent
+        assert d.meters(float(t))[0] > -40
     d.receive(msg("/ch/01/mix/on", 0))
     assert d.meters(1.0)[X.xair_meter_index(1)] == -90          # muted
 

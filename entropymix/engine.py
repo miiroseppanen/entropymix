@@ -1404,7 +1404,10 @@ class Engine:
                 self.beats += dt * self.bpm / 60.0
             conn = self.xair.connected
             if conn and not self._was_connected:
-                self._setup_mixer()
+                if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up
+                    self.configure_mixer()
+                else:
+                    self._setup_mixer()
             self._was_connected = conn
             if conn:
                 self._refresh_slice(dt)

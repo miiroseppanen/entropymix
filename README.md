@@ -493,7 +493,7 @@ delay fields, XR18 FX tests for outdoor gigs, and later a Live / Max for Live en
 
 The quickest way: pick **Demo mixer** in Setup → Mixer (or in the setup guide's mixer step,
 "Try the demo mixer"). It is an XR18 simulated inside EntropyMix, so nothing else needs to run:
-the decks "play" (a 124 BPM pulse, breakdowns, decks that fade in and out in turn) and the
+the decks "play" (a 124 BPM pulse, breakdowns, decks that get louder and quieter in turn) and the
 speaker, FX and Main meters follow what EntropyMix sends, so meters, the heatmap and the rays
 can be tried without hardware. No sound. Automatic search never picks it; it stays selected
 until you pick another mixer (or `ip = "demo"` in config.toml). See `entropymix/demo.py`.
