@@ -1150,6 +1150,8 @@ def test_measurements_kept_and_replaced(tmp_path):
     assert len(e2.measured) == 2 and e2.measured[1]["spk"]["2"]["pol"] == -1
     e2.clear_measurements()
     assert e2.measured == []
+    e2.add_measurement({"x": 0, "y": 0}, {"1": {"ms": 0, "db": 0, "jit": 0.123}, "2": {"ms": 2, "db": -1, "jit": 99}})
+    assert e2.measured[0]["spk"]["1"]["jit"] == 0.12 and e2.measured[0]["spk"]["2"]["jit"] == 50.0
 
 
 def test_probe_gains_for_setup_phase_map(tmp_path):

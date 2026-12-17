@@ -362,6 +362,17 @@ polarity) and the selected source's comb depth there. A delay well above the map
 time means latency in that speaker (DSP) or a wrong position; the Comb layer takes it into
 account.
 
+Each point is read out in plain words under Speaker test: which speaker was heard first and
+whether the map agrees, a gap bigger than the distance between two speakers allows (a delay
+or DSP setting, the wrong room size or a bad run), a first arrival that isn't the loudest (a
+reflection or something in the way), inverted polarity, and the comb the two loudest make
+there (notch depth, first notch, spacing). Across the points it spots swapped speakers – the
+far one on the map heard first and loudest – with a one-tap *Swap on the map* for a stereo
+pair, and a speaker that is late by the same amount everywhere. The phone also checks its own
+timing: the sweep repeats every 1.5 s, so its repeats in one recording must be exactly that far
+apart; if not, the phone lost samples and the point is marked unsteady. Points that don't add
+up are left out of the Comb layer.
+
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the
 narrow column at the side. A browser window up to 560 px wide on a laptop/desktop opens in
