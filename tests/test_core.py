@@ -1302,3 +1302,28 @@ def test_delete_one_measurement(tmp_path):
     e.delete_measurement(0)
     e.delete_measurement(5)                                   # out of range: ignored
     assert [m["at"]["x"] for m in e.measured] == [0.5]
+
+
+def test_room_eq_set_sent_and_cleared(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("stereo_test")
+    sent.clear()
+    e.set_room_eq({"101": [[250, -5, 1.4], [3000, 9, 2], [8000, -20, 50], [1, 2, 3], [5, 5, 5]]})
+    assert [sp.get("room_eq") for sp in e.speakers][0] == [sp.get("room_eq") for sp in e.speakers][1]   # L/R share
+    eq = e.speakers[0]["room_eq"]
+    assert len(eq) == 4 and eq[1][2] == 3.0 and eq[2][2] == -12.0 and eq[2][3] == 8.0 and eq[3][1] == 40.0
+    d = dict((a, v) for a, v in sent if v)
+    assert d["/lr/eq/2/g"] == (X.eqgain_to_float(-5),) and not any(a.startswith("/bus/") for a, _ in sent)
+    e2 = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")     # kept in layout.json
+    assert e2.speakers[1]["room_eq"][0][1] == 250
+    sent.clear()
+    e.set_room_eq({"102": []})
+    assert "room_eq" not in e.speakers[0] and dict((a, v) for a, v in sent if v)["/lr/eq/2/g"] == (X.eqgain_to_float(0),)
+    e.add_measurement({"x": 0, "y": 0}, {"101": {"ms": 0, "db": 0, "fr": [1.234, 99] + [0] * 30}})
+    assert e.measured[-1]["spk"]["101"]["fr"][:2] == [1.2, 40.0] and len(e.measured[-1]["spk"]["101"]["fr"]) == 24

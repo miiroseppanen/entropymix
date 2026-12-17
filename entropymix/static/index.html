@@ -1943,7 +1943,7 @@ function measSummary(){
     if(res.length<2) return; const mu=res.reduce((a,b)=>a+b,0)/res.length, sd=Math.sqrt(res.reduce((a,b)=>a+(b-mu)**2,0)/res.length);
     if(mu>1&&sd<1) out.push({k:"warn",t:`${sp.name} is about ${mu.toFixed(1)} ms late in every point: a delay or DSP setting in that speaker. Set it to 0 there, or keep it – the Comb layer already counts it.`}); });
   const un=rd.filter(r=>r.unsure).length;
-  if(un) out.push({k:"warn",t:`${un} of ${ms.length} points don't add up (marked below) – delete them and measure again. They are left out of the Comb layer.`});
+  if(un) out.push({k:"warn",t:`${un} of ${ms.length} points don't add up (marked below): a speaker with its own delay (see the map check), or a bad run – then delete and measure again. They are left out of the Comb layer.`});
   if(!out.length&&good) out.push({k:"ok",t:`${good} point${good>1?"s":""} match${good>1?"":"es"} the map.`});
   return {notes:out,swap}; }
 // ---- a corrected layout from the arrival points: which speaker really is where, the room's
@@ -1996,6 +1996,56 @@ function fitLayout(spk,pts,size,gap){            // gap: real metres between spk
   if(newSize!==null){ newSize=Math.min(200,Math.max(4,Math.round(newSize*2)/2)); if(Math.abs(newSize-size)<0.5) newSize=null; }
   const moved=perm.some((v,i)=>v!==i), renamed=names.some((v,i)=>v!==spk[i].name);
   return {use,good,out,perm,moved,place,names,renamed,size:newSize,why,lat,any:moved||renamed||newSize!==null||out.length>0}; }
+// ---- room EQ from the sweeps: the response of each output (Main L/R together: one EQ on the
+// XR18) averaged over the good points, against a gentle house curve (flat to 1 kHz, then
+// -0.5 dB/oct); a few peaking bands, mostly cuts – a dip is often a comb or a room null that a
+// boost can't fill, so boosts stop at +3 dB. Below 100 Hz the phone's mic isn't to be trusted.
+function peqDb(f,hz,g,q,fs=48000){ const A=Math.pow(10,g/40), w0=2*Math.PI*hz/fs, al=Math.sin(w0)/(2*q), c=Math.cos(w0);
+  const b0=1+al*A, b1=-2*c, b2=1-al*A, a0=1+al/A, a1=-2*c, a2=1-al/A, w=2*Math.PI*f/fs;
+  const mag=(x0,x1,x2)=>{ const re=x0+x1*Math.cos(w)+x2*Math.cos(2*w), im=-x1*Math.sin(w)-x2*Math.sin(2*w); return re*re+im*im; };
+  return 10*Math.log10(mag(b0,b1,b2)/mag(a0,a1,a2)); }
+function eqGroups(){ const spk=S.speakers.filter(s=>testOuts().some(o=>o.spk&&o.bus===s.bus));
+  const main=spk.filter(s=>s.bus===101||s.bus===102), g=spk.filter(s=>!main.includes(s)).map(s=>({name:s.name,label:busName(s.bus),buses:[s.bus],key:s.bus}));
+  if(main.length) g.unshift({name:main.map(s=>s.name).join(" + "),label:"MAIN L/R (one EQ)",buses:main.map(s=>s.bus),key:main[0].bus});
+  return g; }
+function eqFit(group,pts){
+  const curves=[]; pts.forEach(m=>group.buses.forEach(b=>{ const v=m.spk[b]; if(v&&Array.isArray(v.fr)&&v.fr.length>=FR_BANDS&&(v.jit||0)<=0.3) curves.push(v.fr); }));
+  if(curves.length<2) return {curves:curves.length};
+  const target=k=>{ const f=frHz(k); return f<=1000?0:-0.5*Math.log2(f/1000); };
+  let avg=[...Array(FR_BANDS).keys()].map(k=>10*Math.log10(curves.reduce((a,c)=>a+Math.pow(10,c[k]/10),0)/curves.length)-target(k));
+  avg=avg.map((v,k)=>0.25*(avg[k-1]??v)+0.5*v+0.25*(avg[k+1]??v));
+  const ref=avg.filter((_,k)=>frHz(k)>=200&&frHz(k)<=5000).sort((a,b)=>a-b), med=ref[ref.length>>1];
+  const d=avg.map(v=>v-med), use=k=>frHz(k)>=100&&frHz(k)<=8000, bands=[];
+  const res=()=>d.map((v,k)=>v+bands.reduce((a,[hz,g,q])=>a+peqDb(frHz(k),hz,g,q),0));
+  for(let it=0;it<4;it++){ const r=res(); let bk=-1,bw=0;
+    r.forEach((v,k)=>{ if(!use(k)) return; const w=v>0?v:-0.5*v; if(w>bw){ bw=w; bk=k; } });
+    if(bw<2) break;
+    const v=r[bk], g=Math.max(-12,Math.min(3,-0.8*v)); let wid=1;
+    for(let k=bk-1;k>=0&&Math.sign(r[k])===Math.sign(v)&&Math.abs(r[k])>Math.abs(v)/2;k--) wid++;
+    for(let k=bk+1;k<FR_BANDS&&Math.sign(r[k])===Math.sign(v)&&Math.abs(r[k])>Math.abs(v)/2;k++) wid++;
+    const N=Math.max(1/3,wid/3), q=Math.max(0.7,Math.min(4,Math.sqrt(Math.pow(2,N))/(Math.pow(2,N)-1)));
+    bands.push([Math.round(frHz(bk)),+g.toFixed(1),+q.toFixed(2)]); }
+  const after=res(), rms=a=>Math.sqrt(a.filter((_,k)=>use(k)).reduce((s,v,k)=>s+v*v,0)/a.filter((_,k)=>use(k)).length);
+  return {curves:curves.length,bands,before:d,after,rmsBefore:rms(d),rmsAfter:rms(after)}; }
+function eqCurveSVG(f){ const W=300,H=64, x=k=>k/(FR_BANDS-1)*W, y=v=>H/2-Math.max(-12,Math.min(12,v))*H/26;
+  const line=a=>a.map((v,k)=>`${k?"L":"M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const kx=hz=>x(3*Math.log2(hz/100)), tick=hz=>`<line x1="${kx(hz)}" x2="${kx(hz)}" y1="0" y2="${H}" stroke="var(--faint)" stroke-width="0.5" vector-effect="non-scaling-stroke"/>`;
+  const labels=[200,1000,5000].map(hz=>`<span class="lbl" style="position:absolute;bottom:2px;left:calc(${(kx(hz)/W*100).toFixed(1)}% + 3px)">${hz<1000?hz:hz/1000+"k"}</span>`).join("");
+  return `<div style="position:relative">${labels}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H}px;display:block" aria-label="Response before and after the EQ">
+    <line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="var(--faint)" stroke-width="0.5"/>${[200,1000,5000].map(tick).join("")}
+    <path d="${line(f.before)}" fill="none" stroke="var(--dim)" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>
+    <path d="${line(f.after)}" fill="none" stroke="var(--ink)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`; }
+function eqHTML(){ const pts=(S.measured||[]).filter(m=>!measRead(m).unsure||true), gs=eqGroups(); if(!gs.length||!pts.length) return "";
+  const fits=gs.map(g=>({g,f:eqFit(g,pts)})), have=S.speakers.some(s=>s.room_eq);
+  let html=`<div class="mfit"><div class="lbl" style="margin:12px 0 2px">EQ from the sweeps</div>`;
+  fits.forEach(({g,f})=>{
+    html+=`<div class="lbl" style="margin:8px 0 2px">${g.name.replace(/</g,"&lt;")} · ${g.label}</div>`;
+    if(!f.bands){ html+=`<div class="mnote warn">${f.curves?"One response so far":"No response yet"} – Measure arrival at 2 or more places (older points have none).</div>`; return; }
+    html+=eqCurveSVG(f)+`<div class="mnote ${f.bands.length?"warn":"ok"}">${f.bands.length?f.bands.map(([hz,g_,q])=>`${hz<1000?hz+" Hz":(hz/1000).toFixed(1)+" kHz"} ${g_>0?"+":""}${g_} dB Q${q}`).join(" · ")+` – off the curve ${f.rmsBefore.toFixed(1)} → ${f.rmsAfter.toFixed(1)} dB (from ${f.curves} responses).`:`Already within 2 dB of the curve – no EQ needed.`}</div>`; });
+  const any=fits.some(({f})=>f.bands&&f.bands.length);
+  html+=`<div class="small">Dashed: measured, averaged over the points. Solid: with the EQ. EQ evens out the tone; it can't take out comb notches, which move with every step – those need the delay, the layout and the phase guard. Apply writes all 6 bands of that output's EQ on the XR18 (an EQ set there by hand is replaced); Remove sets them flat.</div>`;
+  html+=`<div style="display:flex;gap:8px;margin-top:6px">${any?`<button id="tmeq" style="flex:1">${ic("check")}Apply EQ</button>`:""}${have?`<button id="tmeqoff" style="flex:1">${ic("x")}Remove EQ</button>`:""}</div></div>`;
+  return {html,fits}; }
 let fitGap=0;   // the real distance the user typed (metres), this page only
 function layoutFit(){ return fitLayout(S.speakers,S.measured||[],S.size_m||24,fitGap); }
 function fitHTML(f){
@@ -2005,12 +2055,38 @@ function fitHTML(f){
   if(f.renamed) lines.push(`Names follow the places: ${spk.map((s,a)=>f.names[a]!==s.name?`${busName(s.bus)} → ${f.names[a]}`:"").filter(Boolean).join(", ")}.${f.moved?" Or swap the cables and keep the map as it is.":""}`);
   if(f.size!==null) lines.push(`Room size ${S.size_m} → ${f.size} m${f.why==="gap"?` (${spk[0].name}–${spk[1].name} ${fitGap} m)`:" (from the arrival times)"}.`);
   if(f.out.length) lines.push(`Throw away point${f.out.length>1?"s":""} ${f.out.map(i=>i+1).join(", ")}: lost samples, or levels no layout explains.`);
-  if(f.lat) f.lat.forEach((v,j)=>{ if(Math.abs(v)>1) lines.push(`${spk[j+1].name} plays about ${Math.abs(v).toFixed(1)} ms ${v>0?"later":"earlier"} than ${spk[0].name} everywhere: a delay setting or a wireless link in a speaker.`); });
+  if(f.lat) f.lat.forEach((v,j)=>{ if(Math.abs(v)>1) lines.push(`${(v>0?spk[j+1]:spk[0]).name} (${busName((v>0?spk[j+1]:spk[0]).bus)}) plays about ${Math.abs(v).toFixed(1)} ms later than ${(v>0?spk[0]:spk[j+1]).name} everywhere: a delay setting or a wireless link in that speaker. Take it off there – it makes more comb than any layout.`); });
   const md=Math.hypot(spk[0].x-spk[1].x,spk[0].y-spk[1].y)*mpu();
-  return `<div class="mfit"><div class="gh" style="margin-top:4px"><span class="t">Suggested layout</span><span class="r lbl">from ${f.good.length} of ${(S.measured||[]).length} points</span></div>
-    ${lines.length?lines.map(t=>`<div class="mnote warn">${t.replace(/</g,"&lt;")}</div>`).join(""):`<div class="mnote ok">The map already fits the measurements${f.good.length<2?" – measure 2 or more points away from the middle to be sure":""}.</div>`}
+  // is the map confirmed? every output has to be the loudest in at least one good point
+  const pts=S.measured||[], heard=new Set(f.good.map(i=>{ const m=pts[i]; let b=null,v=-1e9; spk.forEach(s=>{ const x=m.spk[s.bus]; if(x&&x.db>v){ v=x.db; b=s.bus; } }); return b; }));
+  const missing=spk.filter(s=>!heard.has(s.bus)), fix=f.moved||f.renamed||f.out.length||f.size!==null, late=f.lat&&f.lat.some(v=>Math.abs(v)>1);
+  const scaleOk=(f.why==="gap"||fitGap>0)&&f.size===null;
+  const status=fix?{k:"bad",t:"The map doesn't match the room yet. Fix it below, then measure again to confirm."}
+    :missing.length?{k:"warn",t:`Not confirmed yet: measure close to ${missing.map(s=>s.name).join(", ")} too – every speaker needs a point where it is the nearest.`}
+    :{k:"ok",t:`Confirmed by ${f.good.length} points: every output is where the map says, with the right name.${scaleOk?" Room size matches the distance you typed.":" Room size not checked yet – type the real distance below."}`};
+  return `<div class="mfit"><div class="gh" style="margin-top:4px"><span class="t">Is the map right?</span><span class="r lbl">${f.good.length} of ${pts.length} points usable</span></div>
+    ${noteHTML(status)}
+    ${lines.map(t=>`<div class="mnote warn">${t.replace(/</g,"&lt;")}</div>`).join("")}
     <div class="sprow"><span class="lbl" style="white-space:nowrap">${spk[0].name}–${spk[1].name}</span><input type="number" id="tmgap" step="0.1" min="0.3" max="100" placeholder="${md.toFixed(1)}" value="${fitGap||""}" style="width:80px" aria-label="Real distance between ${spk[0].name} and ${spk[1].name} in metres"><span class="lbl">m in the room (tape) – sets the room size</span></div>
-    ${f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Apply layout</button>`:""}</div>`; }
+    ${f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Fix the map</button>`:""}</div>
+    <div class="mfit"><div class="gh" style="margin-top:14px"><span class="t">Suggestions</span><span class="r lbl">on a confirmed map</span></div>${fix?`<div class="mnote warn">Fix the map first – these follow it.</div>`:""}${guardHTML(f)}</div>`; }
+function guardHTML(f){ const a=guardAdvice(f); if(!a) return "";
+  const pc=v=>Math.round((v||0)*100)+" %", name=g=>g[0].toUpperCase()+g.slice(1);
+  const t=a.pick===a.now?`Phase guard: ${name(a.pick)} already – ${pc(a.score)} of the field clean.`
+    :`Phase guard: ${name(a.pick)} – ${pc(a.score)} of the field clean (now ${pc(a.cur)}).${a.pick==="solo"?" Nothing lighter gets far: each source plays from one speaker.":""}`;
+  return `<div class="lbl" style="margin:8px 0 2px">Phase guard</div>
+    ${a.late?`<div class="mnote bad">A speaker plays late (see the map check): take its delay off in the speaker first – the guard can't cancel a delay, and these numbers assume none.</div>`:""}
+    <div class="mnote ${a.pick===a.now?"ok":"warn"}">${t}</div>
+    ${a.pick!==a.now?`<button id="tmguard" data-g="${a.pick}" style="margin-top:6px">${ic("check")}Use ${name(a.pick)}</button>`:""}`; }
+// the phase guard to use: the lightest preset that gets close to the best clean share without
+// Solo (Solo is always clean, but a moving source jumps from speaker to speaker)
+const GUARD_ORDER=["off","light","medium","strong"];
+function guardAdvice(f){ const sc=(S.guard||{}).scores; if(!sc) return null;
+  const best=Math.max(...GUARD_ORDER.map(g=>sc[g]||0));
+  let pick=GUARD_ORDER.find(g=>(sc[g]||0)>=Math.min(0.85,best-0.03))||"strong";
+  if(best<0.6&&(sc.solo||0)>best+0.2) pick="solo";
+  const late=f&&f.lat&&f.lat.some(v=>Math.abs(v)>1);
+  return {pick,now:S.guard.preset,score:sc[pick],cur:sc.now,late}; }
 function applyFit(f){
   const spk=S.speakers.map(s=>({...s}));
   spk.forEach((s,a)=>{ if(f.perm[a]!==a) send({type:"speaker_move",idx:a,x:f.place[a].x,y:f.place[a].y});
@@ -2768,14 +2844,18 @@ function drawListenMap(){
   const pos=document.getElementById("tlpos"); if(pos) pos.textContent=`${(L.x*mpu()).toFixed(1)} m · ${(L.y*mpu()).toFixed(1)} m from the centre`;
   // measured points, each with its own delete (a run that went wrong)
   const list=document.getElementById("tmlist"), ms=S.measured||[];
-  const sig=JSON.stringify([ms,S.speakers.map(s=>[s.bus,s.x,s.y,s.name,s.trim]),S.size_m,fitGap]);
+  const sig=JSON.stringify([ms,S.speakers.map(s=>[s.bus,s.x,s.y,s.name,s.trim,s.room_eq]),S.size_m,fitGap,S.guard]);
   if(list && list.dataset.sig!==sig){ list.dataset.sig=sig; const sum=measSummary(), fit=ms.length?layoutFit():null;
-    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`:"")+(fit?fitHTML(fit):"")
+    const eq=ms.length?eqHTML():"";
+    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`:"")+(fit?fitHTML(fit):"")+(eq?eq.html:"")
       +ms.map((m,i)=>{ const t=m.t?new Date(m.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
       const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms · ${m.spk[s.bus].db.toFixed(0)} dB${m.spk[s.bus].pol<0?" inv":""}`).join(" / ");
       return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("");
     list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
     const ap=list.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
+    const gb=list.querySelector("#tmguard"); if(gb) gb.onclick=()=>send({type:"guard_preset",name:gb.dataset.g});
+    const qa=list.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"room_eq",eq:e}); };
+    const qo=list.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); };
     const gi=list.querySelector("#tmgap"); if(gi) gi.onchange=()=>{ fitGap=Math.max(0,+gi.value||0); drawListenMap(); }; } }
 function bindListenMap(box){
   const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
@@ -2902,6 +2982,19 @@ function micRecorder(){ if(mic.sp) return;
   mic.src.connect(sp); sp.connect(z); z.connect(mic.ac.destination); mic.sp=sp; }
 async function micRecord(sec){ mic.rec={buf:new Float32Array(Math.round(sec*mic.ac.sampleRate)),len:0,start:0};
   while(mic.rec.len<mic.rec.buf.length && measuring) await sleep(50); const r=mic.rec; mic.rec=null; return r; }
+// frequency response from the impulse response around the peak: 2 ms before to 80 ms after
+// (direct sound plus the early room), in 1/3-octave bands from 100 Hz (FR_BANDS), dB
+const FR_BANDS=21, frHz=k=>100*Math.pow(2,k/3);
+function irResponse(y,bi,sr){
+  const pre=Math.round(0.002*sr), len=Math.round(0.08*sr); let N=1; while(N<pre+len) N<<=1;
+  const re=new Float64Array(N), im=new Float64Array(N), fade=Math.round(0.02*sr);
+  for(let i=0;i<pre+len;i++){ const j=bi-pre+i; if(j<0||j>=y.length) continue;
+    const w=i<pre?0.5-0.5*Math.cos(Math.PI*i/pre):i>pre+len-fade?0.5+0.5*Math.cos(Math.PI*(i-(pre+len-fade))/fade):1; re[i]=y[j]*w; }
+  fft(re,im,false);
+  const out=[]; for(let k=0;k<FR_BANDS;k++){ const f=frHz(k), lo=Math.max(1,Math.floor(f/Math.pow(2,1/6)*N/sr)), hi=Math.max(lo,Math.ceil(f*Math.pow(2,1/6)*N/sr));
+    let pw=0; for(let i=lo;i<=hi;i++) pw+=re[i]*re[i]+im[i]*im[i]; out.push(10*Math.log10(pw/(hi-lo+1)+1e-30)); }
+  const mid=out.filter((_,k)=>frHz(k)>=200&&frHz(k)<=5000), m=mid.reduce((a,b)=>a+b,0)/mid.length;
+  return out.map(v=>+(v-m).toFixed(1)); }
 function sweepPeak(rec,inv,P){
   const y=convolve(rec.buf,inv), n=inv.length; let best=0,bi=n-1,pw=0,c=0;
   for(let i=n-1;i<rec.buf.length;i++){ const a=Math.abs(y[i]); pw+=y[i]*y[i]; c++; if(a>best){ best=a; bi=i; } }
@@ -2912,7 +3005,7 @@ function sweepPeak(rec,inv,P){
   for(const k of [-1,1]){ const c0=Math.round(bi+k*P); if(c0-w<n-1||c0+w>=rec.buf.length) continue;
     let bb=0,bj=c0; for(let i=c0-w;i<=c0+w;i++){ const v=Math.abs(y[i]); if(v>bb){ bb=v; bj=i; } }
     jit=Math.max(jit,bb>0.3*best?Math.abs(bj-c0)/sr*1000:5); }
-  return {at:rec.start+bi-(n-1)+off, amp:best, pol:b<0?-1:1, jit, snr:20*Math.log10(best/Math.sqrt(pw/Math.max(1,c)+1e-24))}; }
+  return {at:rec.start+bi-(n-1)+off, amp:best, pol:b<0?-1:1, jit, fr:irResponse(y,bi,sr), snr:20*Math.log10(best/Math.sqrt(pw/Math.max(1,c)+1e-24))}; }
 async function measureArrival(){
   const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
   if(!testReady(say,"sweep")) return;
@@ -2938,7 +3031,7 @@ async function measureArrival(){
   const geo=arrivals(outs.map(o=>S.speakers.find(sp=>sp.bus===o.bus)),at);
   const spk={}; let html="", weak=rows.filter(r=>r.snr<15).map(r=>r.o.name);
   rows.forEach((r,i)=>{ const ms=(r.ph-early)/sr*1000, db=20*Math.log10(r.amp/top), inv_=r.pol!==pol;
-    spk[r.o.bus]={ms:+ms.toFixed(2),db:+db.toFixed(1),pol:inv_?-1:1,jit:+r.jit.toFixed(2)};
+    spk[r.o.bus]={ms:+ms.toFixed(2),db:+db.toFixed(1),pol:inv_?-1:1,jit:+r.jit.toFixed(2),fr:r.fr};
     html+=`<b>${r.o.name}</b> ${ms.toFixed(1)} ms (map ${geo[i].ms.toFixed(1)}) · ${db.toFixed(1)} dB${inv_?" · <b>polarity inverted</b>":""}<br>`; });
   send({type:"measured",at,spk});
   say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.<br>`:"")

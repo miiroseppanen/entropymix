@@ -787,6 +787,8 @@ class Engine:
             for b, v in spk.items():          # timing unsteadiness within that speaker's recording, ms
                 if "jit" in v:
                     clean[str(int(b))]["jit"] = round(min(50.0, max(0.0, float(v["jit"]))), 2)
+                if isinstance(v.get("fr"), list):  # response in 1/3-octave bands from 100 Hz, dB
+                    clean[str(int(b))]["fr"] = [round(min(40.0, max(-40.0, float(x))), 1) for x in v["fr"][:24]]
         except (KeyError, TypeError, ValueError):
             return
         if not clean:
@@ -883,17 +885,7 @@ class Engine:
             send(f"/bus/{self.booth_bus}/mix/on", 1)
             if self.booth_hpf:
                 self._send_output_eq(f"/bus/{self.booth_bus}", self.booth_hpf, [])
-        done_lr = False
-        for sp in self.speakers:                     # kaiutinkohtainen EQ (vain jos määritelty)
-            if "hpf" not in sp and "eq" not in sp:
-                continue
-            if sp["bus"] in (X.MAIN_L, X.MAIN_R):
-                if done_lr:
-                    continue                         # Main L/R jakavat saman EQ:n
-                base, done_lr = "/lr", True
-            else:
-                base = f"/bus/{sp['bus']}"
-            self._send_output_eq(base, sp.get("hpf", 0), sp.get("eq", []))
+        self._send_speaker_eqs()
         if self.assign_lr:
             send("/lr/mix/on", 1)
         self._configuring = True
@@ -907,6 +899,50 @@ class Engine:
         self._layout_changed()
         log.info("XR18 configured (%s)", self.mixer_preset or "custom")
         return True
+
+    def _send_speaker_eqs(self, flat: tuple = ()):
+        """Per-speaker EQ: the model's bands, then the room correction from the measurements
+        (5 bands at most after the high-pass). Speakers with neither are left alone unless their
+        bus is in flat (a correction just taken off). Main L/R share one EQ."""
+        done_lr = False
+        for sp in self.speakers:
+            if "hpf" not in sp and "eq" not in sp and not sp.get("room_eq") and sp["bus"] not in flat:
+                continue
+            if sp["bus"] in (X.MAIN_L, X.MAIN_R):
+                if done_lr:
+                    continue
+                base, done_lr = "/lr", True
+            else:
+                base = f"/bus/{sp['bus']}"
+            self._send_output_eq(base, sp.get("hpf", 0), (list(sp.get("eq", [])) + list(sp.get("room_eq", [])))[:5])
+
+    ROOM_EQ_BANDS = 4
+
+    def set_room_eq(self, eqs: dict):
+        """Room correction from the phone's sweeps: per output bus a list of [hz, gain dB, q]
+        peaking bands (gains -12..+3 dB). An empty list takes that bus's correction off.
+        Main L/R share one EQ on the XR18, so a value for either one goes to both."""
+        changed = []
+        for b, bands in (eqs or {}).items():
+            try:
+                bus = int(b)
+                clean = [[X.EQ_PEQ, round(min(16000.0, max(40.0, float(hz))), 1),
+                          round(min(3.0, max(-12.0, float(g))), 1), round(min(8.0, max(0.4, float(q))), 2)]
+                         for hz, g, q in list(bands)[:self.ROOM_EQ_BANDS]]
+            except (TypeError, ValueError):
+                continue
+            pair = (X.MAIN_L, X.MAIN_R) if bus in (X.MAIN_L, X.MAIN_R) else (bus,)
+            for sp in self.speakers:
+                if sp["bus"] in pair:
+                    if clean:
+                        sp["room_eq"] = clean
+                    else:
+                        sp.pop("room_eq", None)
+                    changed.append(sp["bus"])
+        if changed:
+            if self.mixer_configured:
+                self._send_speaker_eqs(flat=tuple(changed))
+            self._layout_changed()
 
     def _send_output_eq(self, base: str, hpf: float, eq: list):
         """Väylän 6-kaistainen EQ: kaista 1 = ylipäästö (LCut), kaistat 2–6 annetusta
