@@ -599,7 +599,7 @@ body.xp .strip .eqblock{flex:1;justify-content:space-evenly;min-height:0}
    Sentence case and readable sizes instead of tiny tracked caps; orange only for
    live states (mute, cue, master mute, offline); a selection is a raised key with
    a lit line along its bottom edge, like the fader caps. Remove this block to revert. */
-:root, body.dark{--sel:#383733;--lit:inset 0 -2px 0 var(--acc)}
+:root, body.dark{--sel:#383733;--lit:inset 0 0 0 1.5px var(--acc)}
 body.light{--sel:#ffffff}
 .lbl,.hint,.small,.gh .t,.gh .sum,.phead .big,.phead .sub,.strip .num,.strip .nm,.knob .kl,#knobov .kl,
 .pop .ph,.pop .row .nm,.muted-badge,#mixstat .pill,#mixstat .who,.scrow .nm,header h1,header h1 small,
@@ -687,7 +687,7 @@ body.xp .strip.muted .state{font-weight:600}
 @media (max-width:380px) and (orientation:portrait){ header h1{font-size:14px;letter-spacing:0} }
 /* light theme: a chosen option is a dark key with light text (a white key read as "off"),
    unchosen keys get an edge so they read as buttons on the light panel */
-body.light{--sel:#1c1c1a;--lit:inset 0 -2px 0 var(--acc)}
+body.light{--sel:#1c1c1a;--lit:inset 0 0 0 1.5px var(--acc)}
 body.light :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,#dtabs button.on,.usbb.on){color:#f8f7f4}
 body.light.xp :is(#xpand,.chipbtn){color:#f8f7f4}
 body.light :is(.seg button.on,.chips button.on,button.led.on,#dtabs button.on,.gh .ghbtn.on,#xpand.on,.usbb.on) .ic,body.light.xp :is(#xpand,.chipbtn) .ic{color:#f8f7f4}
@@ -928,7 +928,8 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:30px;font-size:12px}
 :is(#cmp,#presetsView) .cseg.mode button{font-weight:600;min-height:32px}
 :is(#cmp,#presetsView) .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
-:is(#cmp,#presetsView) .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:inset 0 -3px 0 var(--c)}
+:is(#cmp,#presetsView) .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:none;
+  background-image:linear-gradient(var(--c),var(--c));background-repeat:no-repeat;background-size:calc(100% - 20px) 3px;background-position:center bottom 5px}
 :is(#cmp,#presetsView) .cdk{display:flex;gap:3px}
 :is(#cmp,#presetsView) .pst[data-st=deck]{position:relative;overflow:hidden}
 :is(#cmp,#presetsView) .cdone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--ink);opacity:0;pointer-events:none}
@@ -945,11 +946,11 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 @keyframes cdoneIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){:is(#cmp,#presetsView) .sent .cgo{animation:cfade .2s forwards}:is(#cmp,#presetsView) .sent .cdone{animation-duration:.01s}}
 :is(#cmp,#presetsView) .cdk .cdeck{flex:1;min-width:0}
-:is(#cmp,#presetsView) .cdeck button.on{background:var(--sel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--c),var(--lit)}
+:is(#cmp,#presetsView) .cdeck button.on{background-color:var(--sel);color:var(--ink);box-shadow:var(--lit)}
 :is(#cmp,#presetsView) .cgo{flex:none;width:68px;flex-direction:column;gap:4px;font-weight:600;background:var(--acc);color:#fff;box-shadow:none}
 :is(#cmp,#presetsView) .cgo .ic{width:16px;height:16px}
-:is(#cmp,#presetsView) .cdeck button.go{background:var(--sel);color:var(--ink)}
-:is(#cmp,#presetsView) .cdeck button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+:is(#cmp,#presetsView) .cdeck button.go{background-color:var(--sel);color:var(--ink)}
+:is(#cmp,#presetsView) .cdeck button i{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:2px;background:var(--ink);transform-origin:left;transform:scaleX(0)}
 :is(#cmp,#presetsView) .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
 /* sliders */
 :is(#cmp,#presetsView) .csl{display:grid;grid-template-columns:44px 1fr 46px;align-items:center;gap:8px}
