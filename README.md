@@ -332,9 +332,9 @@ column fits the screen; the sizes are kept per browser.
   (it would clutter the small map). Tap a sound to pick
   it, drag it to move it. A ring round a sound shows a running In / Out.
 - **Decks**: small = chips with a little upright meter; middle = rows with what each deck
-  is doing (blank when nothing) and a meter across the row; next = the picked deck opens
-  with its own **Vol** (its fader), **FX** send and **Width** sliders; largest = every deck
-  open (with several FX returns, the header picks which one the FX sliders feed). × ends a running In / Out at once. A speaker-off mark shows a muted deck (in the
+  is doing (blank when nothing) and a meter across the row; tap a row to open it
+  (tap again to close) with its own **Vol** (its fader), **FX** send and **Width** sliders,
+  all closed to begin with; large = every deck open (with several FX returns, the header picks which one the FX sliders feed). × ends a running In / Out at once. A speaker-off mark shows a muted deck (in the
   accent colour) or one whose fader is down (−60 dB or lower). The layers button in the Decks header opens
   the map's show / hide toggles (sources, speakers, background, motion, routing); closed
   by default.
