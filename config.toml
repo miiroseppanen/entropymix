@@ -4,7 +4,7 @@
 
 [mixer]
 model = "xr18"         # "xr18" (X Air, 6 aux), "x32" (X32/M32, 16), "wing" (WING, 16), "ui24r" / "ui16" / "ui12" (Soundcraft)
-ip = "auto"            # "auto" finds the mixer on the network; or a fixed address, e.g. "192.168.1.1"
+ip = "auto"            # "auto" finds the mixer on the network; or a fixed address, e.g. "192.168.1.1"; "demo" = simulated XR18, no hardware
 # port = 10024         # default from the model: XR18 10024, X32 10023
 
 [buses]

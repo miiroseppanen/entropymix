@@ -207,6 +207,8 @@ class XAir:
         self.meters = False          # True: tilataan /meters/1 (vain X Air)
         self.info: dict = {}         # /xinfo-vastaus: ip, nimi, malli, firmware
         self.found: dict[str, dict] = {}   # kaikki verkosta vastanneet mikserit (ip -> tiedot)
+        self.demo = None             # DemoMixer when ip = "demo": no network, simulated XR18
+        self._use_demo()
 
     @property
     def connected(self) -> bool:
@@ -273,6 +275,10 @@ class XAir:
             self._draining = False
 
     def _sendto(self, dgram: bytes):
+        if self.demo:
+            self.demo.receive(dgram)
+            self.sent_count += 1
+            return
         try:
             self.transport.sendto(dgram, (self.ip, self.port))
             self.sent_count += 1
@@ -284,7 +290,22 @@ class XAir:
         self.auto = not ip
         self.ip = ip or None
         self.last_rx, self.info = 0.0, {}
+        self._use_demo()
         log.info("Mixer selection: %s", ip or "auto")
+
+    def _use_demo(self):
+        """Start or stop the built-in demo mixer to match the selected address."""
+        from .demo import DemoMixer, DEMO_IP
+        if self.ip == DEMO_IP:
+            if not self.demo:
+                self.demo = DemoMixer(self._from_demo)
+        elif self.demo:
+            self.demo.stop()
+            self.demo = None
+
+    def _from_demo(self, dgram: bytes):
+        if self.demo:                            # a late reply after switching away is dropped
+            self._on_packet(dgram, (self.ip, self.port))
 
     def progress(self) -> tuple[int, int] | None:
         """(sent, total) of the burst still going out, None when nothing is waiting."""
@@ -299,8 +320,10 @@ class XAir:
 
     def mixers(self) -> list[dict]:
         """Verkosta löytyneet mikserit (vastannut 30 s sisällä)."""
+        from .demo import DEMO_IP, DEMO_INFO
         now = time.monotonic()
-        return [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30]
+        found = [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30 and k != DEMO_IP]
+        return found + [dict(DEMO_INFO, ip=DEMO_IP)]   # always offered, never picked by auto
 
     def _broadcast_info(self):
         try:

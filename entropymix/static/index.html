@@ -2213,7 +2213,7 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
   if(sel.dataset.o!==opts){ sel.dataset.o=opts; sel.innerHTML=opts; }
   if(document.activeElement!==sel) sel.value=cur;
   sel.onchange=()=>{ const ip=sel.value;
-    if(!confirm(ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
+    if(!confirm(ip==="demo"?"Use the demo mixer? No hardware: input and speaker levels are simulated, nothing is sent to a real mixer.":ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
     send({type:"mixer_select",ip}); }; }
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
@@ -2883,10 +2883,12 @@ function wizBody(key){
     lead:S.connected?"entropymix keeps the mixer in step from now on. Nothing to type.":"entropymix finds the mixer on the network by itself. If it doesn't show up in a few seconds:",
     art:illLink(S.connected),
     body:S.connected?`<div class="wstat"><span class="wdot ok"></span><b>${wesc(L.name||L.model||S.mixer)}</b><span class="dim">${wesc(L.ip||"")}${L.fw?" · fw "+wesc(L.fw):""}</span></div>
-        ${(S.mixers||[]).length>1?`<div class="wsec">${todo(1,"More than one mixer here – <b>tap the one with the speakers</b>")}<div class="wcards">${S.mixers.map(m=>card("mixer",m.ip,wesc(m.model||"Mixer")+(m.name&&m.name!==m.model?" · "+wesc(m.name):""),wesc(m.ip),L.ip===m.ip)).join("")}</div></div>`:""}`
+        ${L.ip==="demo"?`<div class="wsec">${todo(1,"This is the <b>demo mixer</b>: simulated levels, no sound. Pick a real mixer in Setup → Mixer when one is on the network.")}</div>`:""}
+        ${(S.mixers||[]).filter(m=>m.ip!=="demo").length>1?`<div class="wsec">${todo(1,"More than one mixer here – <b>tap the one with the speakers</b>")}<div class="wcards">${S.mixers.map(m=>card("mixer",m.ip,wesc(m.model||"Mixer")+(m.name&&m.name!==m.model?" · "+wesc(m.name):""),wesc(m.ip),L.ip===m.ip)).join("")}</div></div>`:""}`
       :`<div class="wsec">${todo(1,"XR18 in its own Wi-Fi mode: join this computer to the Wi-Fi called <b>XR18-…</b>")}
         ${todo(2,"Or plug the mixer and this computer into the same router")}
-        ${todo(3,`Then tap <button data-act="search" class="inl">${ic("search")}${S.searching?"Searching…":"Search again"}</button>`)}</div>`,
+        ${todo(3,`Then tap <button data-act="search" class="inl">${ic("search")}${S.searching?"Searching…":"Search again"}</button>`)}
+        ${(S.mixers||[]).some(m=>m.ip==="demo")?todo(4,`No mixer at hand? <button data-act="mixer" data-v="demo" class="inl">Try the demo mixer</button> – simulated levels, no sound`):""}</div>`,
     hint:S.connected?"":"You can also carry on and set up the rest – everything is sent to the mixer once it answers."};
   if(key==="speakers"){
     const xr=S.mixer==="XR18"&&(S.mixer_presets||[]).length, cur=wizPreset();

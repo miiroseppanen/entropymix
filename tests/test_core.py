@@ -397,7 +397,7 @@ def test_mixer_discovery_and_select():
     x._on_packet(info("STAGE-A"), ("10.0.0.5", 10024))
     x._on_packet(info("STAGE-B"), ("10.0.0.6", 10024))
     assert x.ip == "10.0.0.5"                          # auto: first one
-    assert [m["name"] for m in x.mixers()] == ["STAGE-A", "STAGE-B"]
+    assert [m["name"] for m in x.mixers()] == ["STAGE-A", "STAGE-B", "Demo mixer"]   # + the demo mixer
     x.select("10.0.0.6")
     assert x.ip == "10.0.0.6" and not x.auto and not x.connected
     x._on_packet(info("STAGE-A"), ("10.0.0.5", 10024))  # the other one keeps answering broadcasts
@@ -938,3 +938,43 @@ def test_transition_in_and_out():
     s.stop_transition()
     assert s.tr is None and s.tr_gain == 1.0
     assert not s.start_transition("sideways")
+
+
+def test_demo_mixer_answers_and_meters_follow_sends():
+    from entropymix.demo import DemoMixer, DEMO_IP
+    from pythonosc.osc_message import OscMessage
+    from pythonosc.osc_message_builder import OscMessageBuilder
+
+    def msg(addr, *args):
+        b = OscMessageBuilder(addr)
+        for a in args:
+            b.add_arg(a)
+        return b.build().dgram
+
+    got = []
+    d = DemoMixer(lambda dg: got.append(OscMessage(dg)))
+    d.receive(msg("/xinfo"))
+    d.receive(msg("/ch/01/mix/03/tap"))
+    d.receive(msg("/config/chlink/1-2"))
+    assert [(m.address, m.params[0]) for m in got] == [("/xinfo", DEMO_IP), ("/ch/01/mix/03/tap", 4),
+                                                        ("/config/chlink/1-2", 0)]
+    v = d.meters(1.0)
+    assert len(v) == 40 and all(-90 <= x <= 0 for x in v)
+    assert max(v[:16]) > -40                                     # the decks play
+    assert v[X.xair_meter_index(1)] == -90                       # nothing sent to bus 1 yet
+    d.receive(msg("/ch/01/mix/fader", 0.75))
+    d.receive(msg("/ch/01/mix/01/level", 0.75))
+    v = d.meters(1.0)
+    assert abs(v[X.xair_meter_index(1)] - v[0]) < 0.01          # 0 dB fader and send: bus = channel
+    d.receive(msg("/ch/01/mix/on", 0))
+    assert d.meters(1.0)[X.xair_meter_index(1)] == -90          # muted
+
+
+def test_demo_mixer_is_offered_but_never_picked_by_auto():
+    x = X.XAir("auto")
+    assert x.auto and x.ip is None and x.demo is None
+    assert [m["ip"] for m in x.mixers()] == ["demo"]
+    x.select("demo")
+    assert x.demo is not None and not x.auto
+    x.select(None)
+    assert x.demo is None and x.auto

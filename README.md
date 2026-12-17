@@ -491,6 +491,15 @@ delay fields, XR18 FX tests for outdoor gigs, and later a Live / Max for Live en
 
 ## Testing without a mixer
 
+The quickest way: pick **Demo mixer** in Setup → Mixer (or in the setup guide's mixer step,
+"Try the demo mixer"). It is an XR18 simulated inside EntropyMix, so nothing else needs to run:
+the decks "play" (a 124 BPM pulse, breakdowns, decks that fade in and out in turn) and the
+speaker, FX and Main meters follow what EntropyMix sends, so meters, the heatmap and the rays
+can be tried without hardware. No sound. Automatic search never picks it; it stays selected
+until you pick another mixer (or `ip = "demo"` in config.toml). See `entropymix/demo.py`.
+
+For the network side (OSC, other mixer models), the separate simulators:
+
 ```bash
 python tools/fake_xr18.py          # XR18 simulator on 127.0.0.1:10024 (also sends meters)
 python tools/fake_wing.py          # WING simulator (UDP 2222/2223)    – model = "wing"
@@ -535,7 +544,7 @@ entropymix/xtouch.py    X-Touch (Mackie Control)
 entropymix/ddj.py       Pioneer DDJ-SB next to Mixxx (faders, crossfader, deck switch)
 presets/                XR18 routing as .scn files for X-Air Edit
 local.example/          example of own presets (copy to local/, which git ignores)
-tools/fake_xr18.py      mixer simulator (also fake_wing.py, fake_ui.py)
+tools/fake_xr18.py      mixer simulator (also fake_wing.py, fake_ui.py); the built-in one is entropymix/demo.py
 start.sh                one-command install and start
 ROADMAP.md              what's next (measurement, Live/Max engine, decorrelation)
 ```
