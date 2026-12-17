@@ -1170,19 +1170,25 @@ body.graphic .strip .hd button, body.graphic header .icon, body.graphic #zreset{
 body.graphic #layers button[aria-pressed=false]{opacity:.5}
 body.graphic :is(#cmp,#presetsView) .crow.on, body.graphic #wiz .wcard.sel{box-shadow:inset 0 0 0 2px #fff!important}
 @media (max-width:899px), (max-height:500px){ body.graphic #tabbar{box-shadow:none} }
-/* graphic: the channel column is a white block with dark ink */
-body.graphic #mixwrap{background:#fff;border-radius:22px;padding:6px 0 8px;
-  --ink:#14090b;--dim:rgba(20,9,11,.6);--ol:#14090b;--ol2:#14090b;--sel-ink:#14090b;--line:rgba(20,9,11,.15);--faint:rgba(20,9,11,.18);color:#14090b}
-body.graphic #mixwrap .strip .num{color:#14090b}
-body.graphic #mixwrap :is(button,select):not(.on){box-shadow:none;color:#14090b}
-body.graphic #mixwrap .striphead{padding:0 8px}
-body.graphic #mixwrap :is(.vfader,.hfader)::before{background:rgba(20,9,11,.14)}
-body.graphic #mixwrap :is(.vfader,.hfader) .cap{background:#14090b;box-shadow:none}
-body.graphic #mixwrap .vu{background:rgba(20,9,11,.1)}
-body.graphic #mixwrap .vu i{background:linear-gradient(to top,#14090b 0%,#14090b 70%,#ff3d8b 87.5%)}
-body.graphic #mixwrap .hfader .vu i{background:linear-gradient(to right,#14090b 0%,#14090b 70%,#ff3d8b 87.5%)}
-body.graphic #mixwrap :is(button.cue.on,.strip button.cue.on,button.mute.on){background:#14090b!important;color:#fff!important}
-body.graphic #mixwrap :is(button.cue.on,button.mute.on) .ic{color:#fff}
+/* graphic: the right-hand panel (tabs + panel) is a clean white block – square corners throughout, dark ink */
+body.graphic.graphic.graphic :is(#dtabs,#panel,#scenesView,#presetsView){background:#fff!important;border-radius:0!important;
+  --ink:#14090b;--dim:rgba(20,9,11,.6);--ol:#14090b;--ol2:#14090b;--sel-ink:#14090b;--line:rgba(20,9,11,.14);--rule:rgba(20,9,11,.14);
+  --faint:rgba(20,9,11,.18);--key:transparent;--key2:rgba(20,9,11,.07);color:#14090b}
+body.graphic :is(#dtabs,#panel,#scenesView,#presetsView) *{border-radius:0!important}
+body.graphic #dtabs{padding:0;gap:0;box-shadow:inset 0 -1px 0 rgba(20,9,11,.14)}
+body.graphic #dtabs button{color:#14090b}
+body.graphic #dtabs button.on{box-shadow:inset 0 -3px 0 #14090b!important}
+body.graphic :is(#panel,#scenesView,#presetsView) .tabs button{box-shadow:none!important}
+body.graphic :is(#panel,#scenesView,#presetsView) .tabs button.on{box-shadow:inset 0 -2px 0 #14090b!important}
+body.graphic :is(#panel,#scenesView,#presetsView) .pchip{color:#14090b}
+body.graphic :is(#panel,#scenesView,#presetsView) .knob .va{stroke:#14090b}
+body.graphic :is(#panel,#scenesView,#presetsView) .knob .tr{stroke:rgba(20,9,11,.15)}
+body.graphic :is(#panel,#scenesView,#presetsView) .knob .body{fill:#fff;stroke:#14090b}
+body.graphic :is(#panel,#scenesView,#presetsView) .knob .ptr{stroke:#14090b;stroke-linecap:butt}
+body.graphic :is(#panel,#scenesView,#presetsView) .knob :is(.tr,.va){stroke-linecap:butt}
+body.graphic :is(#panel,#scenesView,#presetsView) :is(.vfader,.hfader)::before{background:rgba(20,9,11,.14)}
+body.graphic :is(#panel,#scenesView,#presetsView) :is(.vfader,.hfader) .cap{background:#14090b;box-shadow:none}
+body.graphic :is(#panel,#scenesView,#presetsView) #layers button, body.graphic :is(#panel,#scenesView,#presetsView) .prun{color:#14090b}
 /* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
 #presetsView .csz{display:none}
 .pgh:empty{display:none}
