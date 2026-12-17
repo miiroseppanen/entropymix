@@ -1,8 +1,8 @@
-"""XR18-simulaattori testaukseen ilman mikseriä.
+"""XR18 simulator for testing without a mixer.
 
-Käynnistä:  python tools/fake_xr18.py   ja aseta config.toml:iin ip = "127.0.0.1".
-Vastaa /xremote- ja kyselyviesteihin ja tulostaa muut viestit (paitsi
-lähetystasot, joita tulee paljon; ne näkyvät yhteenvetona sekunnin välein).
+Start:  python tools/fake_xr18.py   and set ip = "127.0.0.1" in config.toml.
+Answers /xremote and queries and prints the other messages (except send levels,
+which come in large numbers; they show as a summary once a second).
 """
 import asyncio
 import math
@@ -57,7 +57,7 @@ def f2db(f):
 
 
 async def _meters(self, addr):
-    """Simuloi /meters/1: kanavat soivat n. -18 dBFS, väylät lähetysten mukaan."""
+    """Simulates /meters/1: channels play at about -18 dBFS, buses follow the sends."""
     loop = asyncio.get_event_loop()
     while loop.time() < self.meter_until:
         t = loop.time()
@@ -83,11 +83,11 @@ P.meters = _meters
 async def main():
     loop = asyncio.get_running_loop()
     await loop.create_datagram_endpoint(P, local_addr=("0.0.0.0" if "--any" in sys.argv else "127.0.0.1", 10024), allow_broadcast=True)
-    print("Fake XR18 kuuntelee 127.0.0.1:10024")
+    print("Fake XR18 listening on 127.0.0.1:10024")
     while True:
         await asyncio.sleep(1)
         if counter["level"]:
-            print(f"  … {counter['level']} lähetystasoviestiä/s")
+            print(f"  … {counter['level']} send level messages/s")
             counter.clear()
 
 asyncio.run(main())

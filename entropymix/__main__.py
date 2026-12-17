@@ -1,4 +1,4 @@
-"""Käynnistys:  python -m entropymix [config.toml]"""
+"""Start:  python -m entropymix [config.toml]"""
 from __future__ import annotations
 
 import asyncio

@@ -1,4 +1,4 @@
-"""Selainnäkymä: HTTP + WebSocket. Avaa puhelimella http://<koneen-ip>:8080"""
+"""Browser UI: HTTP + WebSocket. On a phone open http://<computer-ip>:8080"""
 from __future__ import annotations
 
 import asyncio
@@ -66,7 +66,7 @@ class WebUI:
                                                          "Cache-Control": "no-cache"})
 
     async def scn(self, request):
-        """Nykyisen presetin reititys X-Air Editin .scn-tiedostona."""
+        """The current preset's routing as an X-Air Edit .scn file."""
         name = (self.engine.mixer_preset or "quad_sub")
         return web.Response(text=self.engine.preset_scn(), content_type="text/plain",
                             headers={"Content-Disposition": f'attachment; filename="entropymix-{name}.scn"'})
@@ -152,10 +152,10 @@ class WebUI:
                     try:
                         self.handle(json.loads(msg.data))
                     except Exception:
-                        log.exception("Virheellinen viesti: %s", msg.data[:200])
+                        log.exception("Bad message: %s", msg.data[:200])
         finally:
             self.clients.discard(ws)
-            if not self.clients and self.engine.test:   # kukaan ei kuuntele: testikohina pois
+            if not self.clients and self.engine.test:   # nobody is listening: test noise off
                 self.engine.set_test(None, None)
         return ws
 
@@ -297,7 +297,7 @@ class WebUI:
                          lan_ip(), self.https_port)
 
     def _ssl_context(self):
-        """Itse allekirjoitettu varmenne local/-kansioon (puhelimen mikrofoni vaatii https:n)."""
+        """A self-signed certificate in local/ (the phone's microphone needs https)."""
         cert, key = self.cert_dir / "cert.pem", self.cert_dir / "key.pem"
         if not (cert.exists() and key.exists()):
             if not shutil.which("openssl"):
@@ -319,7 +319,7 @@ class WebUI:
         _term_progress_line(tx)
 
     async def _broadcast(self):
-        """Lähettää tilan 20 kertaa sekunnissa, jos jokin on muuttunut."""
+        """Sends the state up to 20 times a second when something has changed."""
         seen, last_conn, mseen, tick, motseen, srcseen = -1, None, -1, 0, -1, -1
         tx_last, rate_t, rate_n, rate = None, time.monotonic(), self.engine.xair.sent_count, 0
         while True:
@@ -418,7 +418,7 @@ def _term_progress_line(tx: dict) -> None:
 
 
 def lan_ip() -> str:
-    """Koneen osoite lähiverkossa (puhelimen osoiteriville)."""
+    """This computer's address on the local network (for the phone's address bar)."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
             sk.connect(("10.255.255.255", 1))
