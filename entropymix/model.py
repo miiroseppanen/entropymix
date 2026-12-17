@@ -9,7 +9,7 @@ from .spatial import clamp, clamp_disk, stereo_points
 from .xair import db_to_fader
 
 MOTIONS = ("off", "orbit", "spin", "drift", "swing", "path")
-SYNCS = (0, 1, 2, 4, 8, 16, 32, 64, 128, 256)   # beats per motion cycle; 0 = free (Rate)
+SYNCS = (0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512)   # beats per motion cycle; 0 = free (Rate)
 # timed In / Out: where the sound comes from or goes to ("bloom" = grows / shrinks where it is)
 TR_STYLES = ("stage", "behind", "left", "right", "spiral", "bloom")
 TR_POINTS = {"stage": (0.0, 1.0), "behind": (0.0, -1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0)}

@@ -952,6 +952,13 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cpath i{display:block;height:3px;border-radius:2px;background:var(--key2)}
 #cmp .cpath .done i{background:var(--dim)}
 #cmp .cpath .on i{background:var(--acc)}
+#cmp .crun{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+#cmp .crun:empty{display:none}
+#cmp .crun div{display:grid;grid-template-columns:3px 20px 1fr 22px;align-items:center;gap:6px;min-height:22px;font-size:11px;color:var(--dim)}
+#cmp .crun div>i{align-self:stretch;background:var(--c);border-radius:2px}
+#cmp .crun b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+#cmp .crun span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#cmp .crun button{min-height:20px;padding:0;background:none;box-shadow:none;color:var(--dim)}
 #cmp .cpath span{font-size:10px;line-height:1;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;min-height:10px}
 #cmp .chint{font-size:11px;line-height:1.45;color:var(--dim);margin:0}
 body.light #cmp :is(.cgrid button.on,.cseg button.on,.cfxp button.on,.cdeck button.go,.crow.on){color:#f8f7f4}
@@ -1194,7 +1201,7 @@ const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
 const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["spin","Spin","rotate-cw"],["drift","Drift","wind"],["swing","Swing","move-horizontal"],["path","Path","spline"]];
-const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"]];   // beats per lap
+const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"],[512,"512"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false, cmpOn=false;
 const busy=new Set(), drag=new Map(), local={}, localSpk={}, pending=new Map();
@@ -3077,7 +3084,7 @@ const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(Mat
 const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit","Orbit","orbit"],
                 ["sway","Sway","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];
 const CMP_MOTION={still:"off",drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
-const CMP_PACE=[32,64,128,256];
+const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // level at the far end: off, far back, background, a bit down
 const CA={mode:"in",inS:"stage",outS:"stage",move:"drift",beats:128,size:0.75,floor:-90};
 try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
@@ -3132,11 +3139,11 @@ function buildCmp(){
       <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
       <div class="pst" data-st="move"><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
-      <div class="pst" data-st="pace"><div class="cgrid c4" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}"><b>${n}</b><span>beats</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}"><b>${n}</b><span>beats</span></button>`).join("")}</div></div>
       <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}"><b>${Math.round(v*100)}%</b><span>size</span></button>`).join("")}</div></div>
       <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}"><b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="deck"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div></div>
-      <div class="cpath" id="cPath"></div>`)}`;
+      <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`)}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
   box.querySelector("#cDry").onclick=()=>send({type:"dry"});
   box.querySelector("#cFull").onclick=()=>setCmp(false);
@@ -3200,7 +3207,17 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
     const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st span"); if(st.textContent!==t) st.textContent=t;
     r.querySelector(".chome").hidden=!x.tr; });
   document.querySelectorAll("#cdeck button").forEach(b=>{ const x=S.sources[+b.dataset.i]; if(!x) return;
-    b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>0?x.tr.u:1-x.tr.u):0})`; }); }
+    b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>0?x.tr.u:1-x.tr.u):0})`; });
+  cmpRun(); }
+// under the presets: what is running now (In / Out and motion per deck); × stops it
+function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
+  const run=S.sources.map((x,i)=>[x,i]).filter(([x])=>x.tr||(x.motion&&x.motion!=="off"&&!x.everywhere));
+  const sig=run.map(([x,i])=>i+(x.tr?"t":"m")).join(",");
+  if(box.dataset.sig!==sig){ box.dataset.sig=sig;
+    box.innerHTML=run.map(([x,i])=>`<div data-i="${i}" style="--c:${col(i)}"><i></i><b>${String(i+1).padStart(2,"0")}</b><span></span><button title="Stop" aria-label="Stop ${wesc(x.name)}">×</button></div>`).join("");
+    box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const i=+b.parentElement.dataset.i, x=S.sources[i]; if(!x) return;
+      if(x.tr) send({type:"transition",source:i,dir:"stop"}); else queue(i,"motion","off"); }); }
+  box.querySelectorAll("div").forEach(d=>{ const x=S.sources[+d.dataset.i]; if(!x) return; const t=cmpStatus(x), sp=d.querySelector("span"); if(sp.textContent!==t) sp.textContent=t; }); }
 function cmpTrBar(){}
 function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
   document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;

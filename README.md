@@ -283,7 +283,7 @@ moving reverb on FX 1.
   it is, DJ filters open and FX sends go silent. Press again and everything comes back.
   Nothing in the sources changes, so scenes and the live state are untouched.
 - **Tap** (shows the BPM): tap two or more times. A source's **Sync** (Source → Motion)
-  sets its motion to 1–64 beats per lap at that tempo; *Free* uses the Rate knob. Each
+  sets its motion to 1–512 beats per lap at that tempo; *Free* uses the Rate knob. Each
   tap also puts the beat clock on the beat.
 - **Path**: *Draw path* in Source → Motion, then draw on the field with one finger. The
   source follows it round and round (up to 24 points, a smooth closed loop).
@@ -339,11 +339,12 @@ column fits the screen; the sizes are kept per browser.
 - **Presets** go one tap per step, apart from the decks' own settings: *In*, *Out* or
   *Move* → where from / to (Stage, Behind, Left, Right, Spiral – 1.5 turns round the room –
   or Bloom, growing where it is) or which motion (Still, Drift, Orbit, Sway, Spin,
-  Figure 8) → pace (32–256 beats on the Tap tempo: the whole In / Out, or one lap) → size
+  Figure 8) → pace (16–512 beats on the Tap tempo: the whole In / Out, or one lap) → size
   (25–100 %: how far it travels, or how wide it moves) → for In / Out the level at the far
   end (Off, −24, −12, −6 dB: Out to −12 dB pushes a deck into the background) → the deck.
   Tapping the deck does it and the flow starts over. The short lines underneath show the
-  choices so far; tap one to go back to that step.
+  choices so far; tap one to go back to that step. Below them is what is running now:
+  each deck's In / Out (with its progress) or motion and pace, with × to stop it.
 
   In starts at the far end and arrives at the sound's place; Out goes there and stays out
   (OUT on the field) until In. In / Out only scales the sound's speaker sends: the channel
