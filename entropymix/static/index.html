@@ -2509,6 +2509,10 @@ function buildSpeakerPanel(){
       <div class="sprow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
       <div class="small" id="tsndhint"></div>
       <div class="small">Test sends the sound to one output at a time – tap a speaker on the field or a row below. The test source plays at 0 dB and unmuted during the test, whatever its own fader says.</div>
+      <div class="gh" style="margin-top:10px"><span class="t">Where you stand</span><span class="r lbl" id="tlpos"></span></div>
+      <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
+      <div class="small">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
+      <div id="tmlist"></div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button id="tarr" style="flex:1">${ic("crosshair")}Measure arrival</button><button id="tmclr" style="flex:0 0 130px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
@@ -2599,6 +2603,7 @@ const fromComputer=()=>testFrom==="computer" && !!(S.test_sound&&S.test_sound.av
 function testTo(bus){ send({type:"test",source:testSrc,bus,sound:fromComputer()?testKind:null}); }
 function testStop(){ if(S&&S.test) send({type:"test",source:null,bus:null}); }
 function bindTest(box){
+  bindListenMap(box);
   box.querySelectorAll("#tsnd button").forEach(b=>b.onclick=()=>{ testFrom=b.dataset.s; try{ localStorage.setItem("em-tsnd",testFrom); }catch(e){}
     if(S.test) testTo(S.test.bus); render(); });
   if(testSrc>=S.sources.length) testSrc=0;
@@ -2613,7 +2618,46 @@ function bindTest(box){
   box.querySelector("#tmclr").onclick=()=>{ if(confirm("Clear all measured points?")) send({type:"measured_clear"}); };
   box.querySelector("#tapply").onclick=applyTrims;
 }
+// ---- small map in Speaker test: set the Listen point where you stand (the phone has no field here)
+function tlFit(cv){ const pts=[...S.speakers.map(sp=>[sp.x,sp.y]),[-1,-1],[1,1]], L=localListen||S.listen; pts.push([L.x,L.y]);
+  const xs=pts.map(p=>p[0]*VF()), ys=pts.map(p=>p[1]*VF()), x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const d=cdpr(), W=cv.width, H=cv.height, pad=18*d, k=Math.min((W-2*pad)/Math.max(0.1,x1-x0),(H-2*pad)/Math.max(0.1,y1-y0));
+  const cx=W/2-(x0+x1)/2*k, cy=H/2+(y0+y1)/2*k;
+  return {k,to:(x,y)=>[cx+x*VF()*k,cy-y*VF()*k],from:(px,py)=>[(px-cx)/k*VF(),-(py-cy)/k*VF()]}; }
+function drawListenMap(){
+  const cv=document.getElementById("tlmap"); if(!cv||!S) return;
+  const d=cdpr(), W=Math.round(cv.clientWidth*d), H=Math.round(cv.clientHeight*d); if(!W||!H) return;
+  if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; }
+  const g=cv.getContext("2d"), f=cv._fit=tlFit(cv), MONO=uiFont(), L=localListen||S.listen;
+  g.clearRect(0,0,W,H);
+  const [ox,oy]=f.to(0,0); g.strokeStyle=hexA(theme.ink,0.12); g.lineWidth=1*d; g.beginPath(); g.arc(ox,oy,f.k,0,7); g.stroke();
+  g.font=`600 ${9*d}px ${MONO}`; g.textAlign="center";
+  (S.measured||[]).forEach((m,i)=>{ const [x,y]=f.to(m.at.x,m.at.y); g.strokeStyle=hexA(theme.ink,0.45); g.lineWidth=1*d; g.strokeRect(x-3*d,y-3*d,6*d,6*d);
+    g.fillStyle=theme.dim; g.textAlign="left"; g.fillText(String(i+1),x+6*d,y+3*d); g.textAlign="center"; });
+  const arr=arrivals(S.speakers,L);
+  S.speakers.forEach((sp,i)=>{ const [x,y]=f.to(sp.x,sp.y); g.fillStyle=theme.ink; g.beginPath(); g.arc(x,y,4*d,0,7); g.fill();
+    g.fillStyle=theme.dim; g.fillText(`${sp.name} ${arr[i].m.toFixed(1)} m`,x,y+(y<H/2?-8:15)*d); });
+  const [lx,ly]=f.to(L.x,L.y), c=theme["--vu-r"]||theme.ink;
+  g.strokeStyle=c; g.lineWidth=1.6*d; g.beginPath(); g.arc(lx,ly,7*d,0,7); g.moveTo(lx-11*d,ly); g.lineTo(lx+11*d,ly); g.moveTo(lx,ly-11*d); g.lineTo(lx,ly+11*d); g.stroke();
+  const pos=document.getElementById("tlpos"); if(pos) pos.textContent=`${(L.x*mpu()).toFixed(1)} m · ${(L.y*mpu()).toFixed(1)} m from the centre`;
+  // measured points, each with its own delete (a run that went wrong)
+  const list=document.getElementById("tmlist"), ms=S.measured||[];
+  const sig=JSON.stringify(ms.map(m=>[m.at,m.t,Object.keys(m.spk)]));
+  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig;
+    list.innerHTML=ms.map((m,i)=>{ const t=m.t?new Date(m.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
+      const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms${m.spk[s.bus].pol<0?" inv":""}`).join(" · ");
+      return `<div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>`; }).join("");
+    list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md})); } }
+function bindListenMap(box){
+  const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
+  const set=e=>{ drawListenMap(); const r=cv.getBoundingClientRect(), d=cdpr(), f=cv._fit;
+    let [x,y]=f.from((e.clientX-r.left)*d,(e.clientY-r.top)*d); x=Math.max(-1.2,Math.min(1.2,x)); y=Math.max(-1.2,Math.min(1.2,y));
+    x=snapM(x); y=snapM(y); localListen={x,y}; pending.set("listen",{type:"listen",x,y}); drawListenMap(); draw(); };
+  cv.onpointerdown=e=>{ down=true; cv.setPointerCapture(e.pointerId); set(e); };
+  cv.onpointermove=e=>{ if(down) set(e); };
+  cv.onpointerup=cv.onpointercancel=()=>{ if(!down) return; down=false; setTimeout(()=>{ localListen=null; drawListenMap(); draw(); },400); }; }
 function renderTest(box){
+  drawListenMap();
   { const ts=S.test_sound||{}, host=box.querySelector("#tsndhint"), src=S.sources[testSrc];
     box.querySelectorAll("#tsnd button").forEach(b=>{ b.classList.toggle("on",(b.dataset.s==="computer")===fromComputer()); if(b.dataset.s==="computer") b.disabled=!ts.available; });
     const chs=src?src.channels.join("–"):"", dev=ts.device, xr=dev&&/x\s?air|xr\s?1[268]|x18|behringer/i.test(dev);

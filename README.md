@@ -444,6 +444,11 @@ Gestures (touch first, no hover needed):
 
 ## Tuning the speakers (speaker test)
 
+**Where you stand**: Speaker test has a small map of the speakers (also on the phone, where
+the field is on its own tab). Tap or drag it to where you stand – that is the Listen point the
+measurements are made and saved at. Measured points are listed under it; × deletes one that
+went wrong.
+
 **Sound from this computer** (default on a Mac): entropymix plays the pink noise – and the
 sweep for Measure arrival – itself, with macOS's own `afplay`, into the test source's USB
 channels (USB n → channel n, as with Mixxx decks over USB). While it plays, the Mac's sound

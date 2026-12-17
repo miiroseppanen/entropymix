@@ -243,6 +243,8 @@ class WebUI:
             e.set_output_trim(m["bus"], m["db"])
         elif t == "measured":
             e.add_measurement(m.get("at", {}), m.get("spk", {}))
+        elif t == "measured_delete":
+            e.delete_measurement(m.get("index"))
         elif t == "measured_clear":
             e.clear_measurements()
         elif t == "listen":
