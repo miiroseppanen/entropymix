@@ -1344,3 +1344,15 @@ def test_reroute_speakers_moves_outputs_not_places(tmp_path):
     assert (b["name"], b["x"], b["bus"], b.get("trim")) == (r["name"], r["x"], l["bus"], -2.0)
     e.reroute_speakers([1, 2])                     # not this rig's outputs: ignored
     assert e.speakers[0]["bus"] == r["bus"]
+
+
+def test_meas_run_steps_reach_the_state(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    seen = []
+    e.listeners.append(lambda sid, p, v, o: seen.append(p))
+    e.meas_run({"phase": "start", "id": 7, "n": 3})
+    e.meas_run({"phase": "spk", "id": 7, "bus": 101})
+    e.meas_run({"phase": "bogus"})
+    assert e.run_step["phase"] == "spk" and e.run_step["bus"] == 101 and e.run_step["seq"] == 2
+    assert seen.count("meas_run") == 2
