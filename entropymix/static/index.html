@@ -865,13 +865,14 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cfield canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 /* layers */
 #cmp .clay{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
-#cmp [data-sec=layers].z2 .clay{grid-template-columns:repeat(2,1fr)}
+#cmp .clay{margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+#cmp .csh .cshow{width:24px;height:22px;min-height:0;padding:0;border-radius:5px;background:none;box-shadow:none;color:var(--faint);display:flex;align-items:center;justify-content:center}
+#cmp .csh .cshow .ic{width:14px;height:14px}
+#cmp .csh .cshow[aria-pressed=true]{color:var(--ink);background:var(--key)}
 #cmp .clay button{display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 8px;background:none;box-shadow:none;color:var(--faint);gap:8px;font-size:11px}
 #cmp .clay button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;flex:none}
 #cmp .clay button svg .f{fill:currentColor;stroke:none}
 #cmp .clay button span{display:none}
-#cmp [data-sec=layers].z2 .clay button{justify-content:flex-start}
-#cmp [data-sec=layers].z2 .clay button span{display:inline}
 #cmp .clay button[aria-pressed=true]{color:var(--ink);background:var(--key)}
 /* decks: chips (small), rows, rows with sliders (large); a small VU at the right edge of each */
 #cmp .clist{display:flex;flex-direction:column;gap:2px}
@@ -3063,7 +3064,9 @@ function applyCmp(){ const on=cmpWanted(); if(on===cmpOn && document.body.classL
 cmpAutoMQ.addEventListener("change",applyCmp);
 
 // section sizes: 0 = hidden … max
-const CMP_SECS={map:["Map",3,2],layers:["Show",2,1],list:["Decks",3,2],presets:["Presets",3,2]};
+const CMP_SECS={map:["Map",3,2],list:["Decks",3,2],presets:["Presets",3,2]};
+// the map's show / hide toggles sit in Decks behind a button, closed unless opened
+let cmpShow=false; try{ cmpShow=localStorage.getItem("em-cmp-show")==="1"; }catch(e){}
 const cmpZ={}; try{ Object.assign(cmpZ,JSON.parse(localStorage.getItem("em-cmp-z")||"{}")); }catch(e){}
 const zOf=k=>cmpZ[k]??CMP_SECS[k][2];
 function cmpZoom(k,dz){ cmpZ[k]=Math.max(0,Math.min(CMP_SECS[k][1],zOf(k)+dz));
@@ -3130,11 +3133,11 @@ function buildCmp(){
       <button id="cDry" title="Dry: motion holds, filters open, FX sends off – press again to bring it all back">Dry</button>
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
-    ${secHTML("layers",`<div class="clay" id="clay">${LAYERS.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div>`)}
-    ${secHTML("list",`<div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
+    ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
         <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span></span><button class="chome" title="Back home now, full level" aria-label="Back home now" hidden>×</button></span><span class="vu"><i></i></span>
         <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
-      slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")}
+      (slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")
+      +`<button class="cshow" id="cShowT" title="Show / hide things on the map" aria-label="Map layers">${ic("layers")}</button>`)}
     ${secHTML("presets",`
       <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
@@ -3150,6 +3153,7 @@ function buildCmp(){
   box.querySelectorAll(".csec[data-sec]").forEach(sec=>{ const k=sec.dataset.sec; cmpSecSize(sec,k);
     sec.querySelectorAll(".csz button").forEach(b=>b.onclick=()=>cmpZoom(k,+b.dataset.d)); });
   box.querySelectorAll("#clay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l]));
+  box.querySelector("#cShowT").onclick=()=>{ cmpShow=!cmpShow; try{ localStorage.setItem("em-cmp-show",cmpShow?"1":"0"); }catch(e){} renderCmp(); };
   box.querySelectorAll("#cfxp button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
   // decks: tap = pick (map highlight); sliders = that deck's own level, FX send and width
   box.querySelectorAll(".crow").forEach(r=>{ const i=+r.dataset.i;
@@ -3184,6 +3188,7 @@ function renderCmp(){
   box.querySelector("#cDry").classList.toggle("on",!!S.dry);
   box.querySelector("#cFront").textContent=viewDJ?"Front ↓":"Front ↑";
   box.querySelectorAll("#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l]));
+  box.querySelector("#clay").hidden=!cmpShow; box.querySelector("#cShowT").setAttribute("aria-pressed",cmpShow);
   box.querySelectorAll("#cfxp button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
   cmpRows();
   box.querySelectorAll(".crow").forEach(r=>{ const x=S.sources[+r.dataset.i]; if(!x) return;

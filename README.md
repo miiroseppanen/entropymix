@@ -325,17 +325,18 @@ the compact view by itself; the ▯ button in the header switches to it in any w
 the ⤢ button in the compact view goes back (the choice is remembered per browser).
 `http://localhost:8080/?compact` opens it directly.
 
-Map, Show, Decks and Presets each have − / + for their size (smallest = hidden), so the
+Map, Decks and Presets each have − / + for their size (smallest = hidden), so the
 column fits the screen; the sizes are kept per browser.
 
 - **Map**: the field in miniature with the same layers as the big one, minus the heatmap
   (it would clutter the small map). Tap a sound to pick
   it, drag it to move it. A ring round a sound shows a running In / Out.
-- **Show**: the layer toggles (sources, speakers, background, motion, routing).
 - **Decks**: small = chips with a little upright meter; middle = rows with what each deck
   is doing and a meter across the row; large = the same plus each deck's own **Vol**
   (its fader), **FX** send and **Width** sliders (with several FX returns, the header picks which one the FX sliders
-  feed). × ends a running In / Out at once.
+  feed). × ends a running In / Out at once. The layers button in the Decks header opens
+  the map's show / hide toggles (sources, speakers, background, motion, routing); closed
+  by default.
 - **Presets** go one tap per step, apart from the decks' own settings: *In*, *Out* or
   *Move* → where from / to (Stage, Behind, Left, Right, Spiral – 1.5 turns round the room –
   or Bloom, growing where it is) or which motion (Still, Drift, Orbit, Sway, Spin,
