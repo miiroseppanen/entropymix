@@ -319,6 +319,7 @@ button.led.on, button.cue.on, .strip button.cue.on{background:var(--acc);color:#
 .hfader .cap{top:3px;width:28px;height:40px;margin-left:-14px;border-radius:8px;background:var(--key);border:1.5px solid var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .hfader .cap::after{top:10px;bottom:10px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink)}
 .hfader.xf .mid{top:30px;height:7px;background:#4a4944}
+.hfader.xf.multi::before,.hfader.xf.multi .fill,.hfader.xf.multi .fillb{top:19px;height:8px;border-radius:1px}   /* room for the stacked colours */
 .master .vol{display:none;color:var(--dim)}
 .master .vol .ic{width:18px;height:18px}
 .master output{min-width:34px}
@@ -2634,10 +2635,14 @@ function renderXF(){
     btn.classList.toggle("live",side==="a"?S.xfade<0.5:S.xfade>0.5);
   });
   xfader.classList.toggle("idle",!S.sources.some(s=>s.xf!=="thru"));
-  // track lit in A's colour up to the handle and B's colour after it
-  const ca=S.sources.findIndex(s=>s.xf==="a"), cb=S.sources.findIndex(s=>s.xf==="b");
-  xfader.querySelector(".fill").style.background=ca>=0?col(ca):theme.faint;
-  xfader.querySelector(".fillb").style.background=cb>=0?col(cb):theme.faint;
+  // track lit up to the handle in the colours of every source on A, stacked as thin stripes, and B's after it
+  const stripes=side=>{ const c=S.sources.map((s,i)=>s.xf===side?col(i):null).filter(Boolean);
+    if(!c.length) return theme.faint; if(c.length===1) return c[0];
+    return `linear-gradient(to bottom,${c.map((x,k)=>`${x} ${(k*100/c.length).toFixed(2)}% ${((k+1)*100/c.length).toFixed(2)}%`).join(",")})`; };
+  const na=S.sources.filter(s=>s.xf==="a").length, nb=S.sources.filter(s=>s.xf==="b").length;
+  xfader.querySelector(".fill").style.background=stripes("a");
+  xfader.querySelector(".fillb").style.background=stripes("b");
+  xfader.classList.toggle("multi",Math.max(na,nb)>1);
   if(popSide) renderPop();
 }
 
