@@ -104,6 +104,8 @@ class Engine:
         self.presets = all_presets(scenes_path.parent / "local" / "presets.toml")
         self.mixer_preset: str | None = None
         self.mixer_configured: bool = False
+        self._configuring = False
+        self._foreign_muted: set = set()             # strips _clear_foreign muted: a source taking one over unmutes it
         self.layout_path = scenes_path.parent / "layout.json"
         self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
         self.listen = {"x": 0.0, "y": -0.35}   # yleisön keskimääräinen kuuntelupiste
@@ -247,6 +249,8 @@ class Engine:
             s.id = i
         for s in self.sources:
             self._send_identity(s)
+        if self.mixer_configured and self.xair.connected:
+            self._clear_foreign()                    # a channel no source uses any more is closed
         self._save_inputs()
         self.version += 1
         self._notify(None, "sources", None, "ui")
@@ -858,7 +862,11 @@ class Engine:
             self._send_output_eq(base, sp.get("hpf", 0), sp.get("eq", []))
         if self.assign_lr:
             send("/lr/mix/on", 1)
-        self._setup_mixer()                          # EQ:t, LR-assign, tasot uudelleen
+        self._configuring = True
+        try:
+            self._setup_mixer()                      # EQ:t, LR-assign, tasot uudelleen + vieraat kanavat kiinni
+        finally:
+            self._configuring = False
         self.mixer_configured = True
         self._repairs = 0
         self._schedule_verify(2.0)                   # check that every message arrived; lost ones are resent
@@ -1109,10 +1117,44 @@ class Engine:
             for k in range(1, self.MAX_FX + 1):
                 if k not in used:
                     self.xair.send(f"/rtn/{k}/mix/on", 0)
+        if self.mixer_configured or self._configuring:
+            self._clear_foreign()
         self._send_master()
         # in normal mode the send levels rely on post-fader sends: check what the mixer has
         self.tap_pre, self.linked = set(), set()
         self._verify_config()
+
+    def _clear_foreign(self):
+        """Full mixer state, not only our own strips: whatever the XR18's earlier scene left
+        must not reach the speakers. Channels, the aux input and FX returns that no source
+        uses are muted, taken off Main L/R and their bus and FX sends closed; our own strips
+        lose sends to buses that aren't speakers, sub or booth, and leave DCAs and mute
+        groups. Runs at Configure and on every reconnect once the mixer is configured."""
+        if not self.can_fx:
+            return
+        send = self.xair.send
+        ours = {self.addr(s, ch) for s in self.sources for ch in s.channels}
+        keep = {b for b in self.speaker_buses if 1 <= b <= self.max_buses} | \
+            {b for b in (self.sub_bus, self.booth_bus) if b}
+        strips = [f"/ch/{c:02d}" for c in range(1, self.max_channels + 1)] + \
+            ["/rtn/aux"] + [f"/rtn/{k}" for k in range(1, self.MAX_FX + 1)]
+        for p in strips:
+            if p in ours:
+                for bus in range(1, self.max_buses + 1):
+                    if bus not in keep:
+                        send(f"{p}/mix/{bus:02d}/level", 0.0)
+                        self._sent.pop(f"{p}/mix/{bus:02d}/level", None)
+                send(f"{p}/grp/dca", 0)
+                send(f"{p}/grp/mute", 0)
+                continue
+            send(f"{p}/mix/on", 0)
+            send(f"{p}/mix/lr", 0)
+            self._foreign_muted.add(p)
+            sends = range(1, self.max_buses + 1 + (self.MAX_FX if p.startswith("/ch/") else 0))
+            for bus in sends:
+                send(f"{p}/mix/{bus:02d}/level", 0.0)
+        for k in range(1, 5):                        # no mute group left engaged
+            send(f"/config/mute/{k}", 0)
 
     def _schedule_verify(self, delay: float = 1.5):
         try:
@@ -1164,6 +1206,9 @@ class Engine:
                     self.xair.send(f"{p}/eq/{band}/f", X.hz_to_eqf(hz))
                     self.xair.send(f"{p}/eq/{band}/q", X.q_to_float(0.7))
             self.xair.send(f"{p}/mix/lr", int(self.assign_lr or self.main_mode))
+            if p in self._foreign_muted:             # muted as a stray channel, now a source of ours
+                self._foreign_muted.discard(p)
+                self.xair.send(f"{p}/mix/on", 0 if s.mute else 1)
             if not self.main_mode:
                 # ask for the current fader and mute so the program takes over the mixer's state
                 # (in Main L/R mode the faders are the program's, restored from live.json)

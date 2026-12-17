@@ -187,6 +187,33 @@ def test_mixer_preset_configures_xr18(tmp_path):
     assert e2.sub_bus == 6 and e2.mixer_preset == "five_sub" and e2.mixer_configured
 
 
+def test_configure_closes_foreign_strips(tmp_path):
+    """Channels, aux in and FX returns no source uses are muted and their sends closed,
+    so nothing left from the mixer's earlier scene reaches the speakers or a sub on Main."""
+    import asyncio, types
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}, {"name": "M", "channels": [5]}]},
+               tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("quad_main")                     # sub fed from Main L/R
+    d = dict(sent)
+    for p in ("/ch/03", "/ch/09", "/ch/16", "/rtn/aux", "/rtn/3"):
+        assert d[f"{p}/mix/on"] == (0,) and d[f"{p}/mix/lr"] == (0,)
+        assert d[f"{p}/mix/03/level"] == (0.0,)
+    assert d["/ch/11/mix/09/level"] == (0.0,)             # FX send closed too
+    assert "/ch/01/mix/on" not in d or d["/ch/01/mix/on"] != (0,)
+    assert d["/ch/01/mix/lr"] == (1,)                     # ours stay on Main for the sub
+    assert d["/ch/01/mix/06/level"] == (0.0,)             # spare bus: no send from ours either
+    assert d["/ch/05/grp/dca"] == (0,) and d["/config/mute/2"] == (0,)
+    # a source that takes over a closed channel is unmuted
+    sent.clear()
+    e.edit_source(1, channels=[9])
+    d = dict(sent)
+    assert ("/ch/09/mix/on", (1,)) in sent and d["/ch/05/mix/on"] == (0,)
+
+
 def test_scn_matches_xair_syntax():
     from entropymix.presets import scn_text, MIXER_PRESETS
     t = scn_text(MIXER_PRESETS["quad_main"]).splitlines()

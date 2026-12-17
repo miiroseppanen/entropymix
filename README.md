@@ -511,6 +511,12 @@ X-Touch port name and default inputs. Settings changed in the browser are saved 
   each other's sends (a stereo source spreads to every speaker and send levels flicker);
   pre-fader sends ignore the faders. Either shows a notice; *Configure* fixes it, and
   after Configure anything that didn't arrive is sent again.
+- **Nothing left playing in the background:** *Configure XR18* sets the whole mixer, not
+  only the source channels. Channels 1–16, the aux input and FX returns that no source uses
+  are muted, taken off Main L/R and their bus and FX sends closed, so a cable left plugged
+  in can't leak into the speakers or a sub fed from Main. The source strips lose sends to
+  spare buses and leave DCAs and mute groups. Once configured, this runs again on every
+  reconnect and when the inputs change; a source moved onto a closed channel unmutes it.
 - **Pacing:** messages go out at most ~1000 per second (bursts of 40 at once), so a big
   burst such as Configure doesn't overflow the mixer.
 - **Lost packets:** OSC runs over UDP, which can drop packets on Wi-Fi. EntropyMix sends
