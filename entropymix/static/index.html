@@ -1540,6 +1540,7 @@ function drawNow(){
     ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
     drawStage(d); }
   if(LY.heat) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
+  if(LY.comb && !editMode) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
   ctx.textAlign="right";
@@ -1755,8 +1756,9 @@ const LAYERS=[
   ["spk","Speakers",'<circle cx="8" cy="8" r="5.5"/><circle class="f" cx="8" cy="8" r="1.6"/><path class="f" d="M8 .8l2.2 3.4H5.8z"/>',"Speakers"],
   ["bg","Background: grid, stage and listen point",'<path d="M1 5.5h14M1 10.5h14M5.5 1v14M10.5 1v14"/>',"Background"],
   ["motion","Motion: paths, rings and entry arrows",'<circle cx="8" cy="8" r="6" stroke-dasharray="1.6 2.3"/><circle class="f" cx="14" cy="8" r="1.8"/>',"Motion"],
-  ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"]];
-const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true};
+  ["rays","Routing: the selected source's sends to the speakers",'<path d="M3.5 12.5l8-8" stroke-dasharray="2.4 2.2"/><circle class="f" cx="3" cy="13" r="2"/><rect x="11" y="1.5" width="3.5" height="3.5" rx=".8"/>',"Routing"],
+  ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Yellow ring ≥ 6 dB notches, red ≥ 10 dB",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"]];
+const LY={heat:true,src:true,spk:true,bg:true,motion:true,rays:true,comb:false};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
 { const box=document.getElementById("layers");
   box.innerHTML=LAYERS.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
@@ -1805,6 +1807,33 @@ function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
     else if(lv===2){ const a=p*0.3; ctx.lineWidth=Math.max(1.2*d,p*0.11); for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]-a,b[n+1]); ctx.lineTo(b[n]+a,b[n+1]); ctx.moveTo(b[n],b[n+1]-a); ctx.lineTo(b[n],b[n+1]+a); } ctx.stroke(); }
     else { const r=p*0.32; for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]+r,b[n+1]); ctx.arc(b[n],b[n+1],r,0,7); } ctx.fill(); } });
   ctx.restore(); }
+
+// ---- comb risk: for each place, the comb-filter depth the selected source makes there
+// (all playing sources, worst one, when none is selected).
+// Per source (and per L/R point): the two strongest arrivals (send level, 1/r distance loss);
+// if they arrive more than 0.05 ms apart, depth = 20·log10((a1+a2)/(a1−a2)) peak to notch.
+// Same maths as spatial.comb_depth_db. Only ≥ 6 dB is drawn: yellow ring, ≥ 10 dB red.
+function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=16){
+  const one=S.sources[sel], srcs=one?(one.gains?[one]:[]):S.sources.filter(s=>s.gains&&!s.mute&&s.fader>-60&&(s.xf_gain??1)>0.05);
+  if(!srcs.length||spk.length<2) return;
+  const pm=SC/mpu(), k=Math.max(1,Math.round(pm/(pitch*d))), p=pm/k, M=mpu();
+  const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
+  const yel=[], red=[];
+  for(let i=i0;i<i1;i++) for(let j=j0;j<j1;j++){
+    const px=cx0+(i+0.5)*p, py=cy0-(j+0.5)*p; if(px<0||py<0||px>w||py>hgt) continue;
+    const fx=(px-cx0)/SC*VF(), fy=-(py-cy0)/SC*VF();
+    const dist=spk.map(sp=>Math.max(0.5,Math.hypot(fx-sp.x,fy-sp.y)*M));
+    let worst=0;
+    for(const s of srcs) for(const gl of s.gains){
+      let a1=0,t1=0,a2=0,t2=0;
+      for(let q=0;q<spk.length;q++){ const gq=gl[q]||0; if(gq<=0) continue; const a=gq/dist[q], t=dist[q]/0.343;
+        if(a>a1){ a2=a1; t2=t1; a1=a; t1=t; } else if(a>a2){ a2=a; t2=t; } }
+      if(a2>0 && Math.abs(t1-t2)>=0.05){ const r=Math.min(0.999,a2/a1); worst=Math.max(worst,20*Math.log10((1+r)/(1-r))); } }
+    if(worst>=10) red.push(px,py); else if(worst>=6) yel.push(px,py); }
+  const r=p*0.22; g.save(); g.lineWidth=Math.max(1*d,p*0.07);
+  [[yel,theme["--vu-y"]],[red,theme["--vu-r"]]].forEach(([b,c])=>{ if(!b.length) return; g.strokeStyle=c; g.beginPath();
+    for(let n=0;n<b.length;n+=2){ g.moveTo(b[n]+r,b[n+1]); g.arc(b[n],b[n+1],r,0,7); } g.stroke(); });
+  g.restore(); }
 
 const MONO_R=0.5;   // monolähteen pallo: säde = spread × 0.5 kenttäyksikköä
 function hexA(hex,a){ const h=hex.replace("#",""); if(h.length<6) return `rgba(200,200,200,${a})`; return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`; }
@@ -2187,7 +2216,7 @@ function buildSourcePanel(){
     <div class="prun" id="prun" hidden><span class="t"></span><button class="ghbtn" id="prunx" title="Stop it" aria-label="Stop the running preset">${ic("x")}Stop</button></div></div>
     <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
-    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
+    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><button id="pguard" class="ghbtn" title="Phase guard (Setup → Panning) limits how far this source spreads. Off = it spreads freely, e.g. for an FX return">${ic("crosshair")}Guard</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div>
     ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
       ${slots.length?`<div class="knobs" id="k-fx"></div>`:`<div class="small" style="margin:0">Add an FX return in Setup → Inputs. It becomes a source of its own: place the reverb or delay anywhere and let it move.</div>`}</div>`}
     <div class="group"><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
@@ -2228,6 +2257,7 @@ function buildSourcePanel(){
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
   { const hb=box.querySelector("#phandle"), src=S.sources[sel]; if(hb){ const st=src.channels.length===2; hb.style.display=st?"":"none";
       hb.classList.toggle("on",src.spread_lr!==false); hb.onclick=()=>queue(sel,"spread_lr",!(S.sources[sel].spread_lr!==false)); } }
+  { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",S.sources[sel].guard!==false); gb.onclick=()=>queue(sel,"guard",!(S.sources[sel].guard!==false)); } }
   box.querySelector("#pcenter").onclick=()=>queue(sel,"everywhere",!S.sources[sel].everywhere);
   box.querySelectorAll("#pxf button").forEach(b=>b.onclick=()=>queue(sel,"xf",b.dataset.x));
   box.querySelector("#peqflat").onclick=()=>{ ["eq_low","eq_mid","eq_high","filter"].forEach(p=>queue(sel,p,0)); };
@@ -2259,6 +2289,7 @@ function renderSourcePanel(){
   const sum=box.querySelector("#pchsum"); sum.textContent=parts.length?parts.join(" · "):"flat"; sum.classList.toggle("on",parts.length>0);
   const r=Math.hypot(s.eff[0],s.eff[1]), az=(Math.atan2(s.eff[0],s.eff[1])*180/Math.PI+360)%360;
   { const hb=box.querySelector("#phandle"); if(hb) hb.classList.toggle("on",s.spread_lr!==false); }
+  { const gb=box.querySelector("#pguard"); if(gb) gb.classList.toggle("on",s.guard!==false); }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>b.classList.toggle("on",b.dataset.m===s.motion));
   box.querySelectorAll("#psync button").forEach(b=>b.classList.toggle("on",(b.dataset.sync==="1")===!!s.sync));
@@ -2710,6 +2741,9 @@ function renderScenesView(){
         <div class="small">Follows SHIFT + KEY LOCK. If Mixxx shows other decks than these, tap the right ones.</div></div>`:""}
       <div class="group"><div class="gh"><span class="t">Panning</span><span class="r lbl" id="lalgo"></span></div>
         <div class="knobs" id="k-pan"></div>
+        <div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl">Off = no limit</span></div>
+        <div class="knobs" id="k-guard"></div>
+        <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (10–15 dB is a good start). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div>
         <div class="gh" style="margin-top:12px"><span class="t">Everywhere · stereo</span></div>
         <div class="seg" id="evst"><button data-e="side">Stereo</button><button data-e="wide">Wide</button><button data-e="mono">Mono</button></div>
         <div class="small" id="evhint"></div></div>
@@ -2722,6 +2756,10 @@ function renderScenesView(){
     const host=box.querySelector("#k-pan");
     [["rolloff","Rolloff",1,18,6,v=>v.toFixed(1)+"dB",0.5],["blur","Blur",0.01,1,0.2,f2,0.01]].forEach(([p,label,min,max,def,fmt,step])=>{
       const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:v})}); host.appendChild(k); liveKnobs[p]=k; });
+    const gh=box.querySelector("#k-guard"), off=f=>v=>Math.round(v)===0?"Off":f(v);
+    [["guard_focus","Focus",1,4,1,v=>v<1.05?"Off":"×"+v.toFixed(1),0.1],["guard_speakers","Speakers",0,8,0,off(v=>v.toFixed(0)),1],["guard_gap","Gap",0,30,0,off(v=>v.toFixed(0)+"dB"),1],
+     ["guard_max_send","Max send",-30,0,0,off(v=>v.toFixed(0)+"dB"),1],["guard_ev_rear","Ev rear",0,20,0,off(v=>"−"+v.toFixed(0)+"dB"),1]].forEach(([p,label,min,max,def,fmt,step])=>{
+      const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:p==="guard_focus"?+v.toFixed(1):Math.round(v)})}); gh.appendChild(k); liveKnobs[p]=k; });
     box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
     box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
     box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
@@ -2740,6 +2778,7 @@ function renderScenesView(){
   box.querySelector("#lalgo").textContent=dbap?"DBAP":"VBAP · Rolloff and Blur are DBAP only";
   box.querySelector("#k-pan").style.display=dbap?"":"none";
   if(liveKnobs.rolloff){ setKnob(liveKnobs.rolloff,S.pan.rolloff); setKnob(liveKnobs.blur,S.pan.blur); }
+  ["guard_focus","guard_speakers","guard_gap","guard_max_send","guard_ev_rear"].forEach(p=>{ if(liveKnobs[p]) setKnob(liveKnobs[p],S.pan[p]??(p==="guard_focus"?1:0)); });
   const ev=S.pan.ev_stereo||"side";
   box.querySelectorAll("#evst button").forEach(b=>b.classList.toggle("on",b.dataset.e===ev));
   box.querySelector("#evhint").textContent={side:"Left-side speakers play L, right-side R. Keeps the stereo image; each channel comes from half the speakers.",

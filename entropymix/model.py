@@ -30,7 +30,7 @@ PARAMS = {
     "glide": (0, 120),
     "fx1": (-90, 10), "fx2": (-90, 10), "fx3": (-90, 10), "fx4": (-90, 10),
 }
-BOOL_PARAMS = ("mute", "cue", "entry", "everywhere", "spread_lr")
+BOOL_PARAMS = ("mute", "cue", "entry", "everywhere", "spread_lr", "guard")
 GLIDED = ("x", "y", "width", "rotation", "spread")   # liukuvat Glide-ajassa (kohtaukset, Everywhere)
 DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
             "fader": -90.0, "trim": 0.0, "eq_low": 0.0, "eq_mid": 0.0,
@@ -71,6 +71,7 @@ class Source:
     # Everywhere: lähde soi koko alueella. Paikka säilyy, joten irrotus palaa siihen.
     everywhere: bool = False
     spread_lr: bool = True       # stereo: L and R apart by Width in the Rotate direction; off = one point
+    guard: bool = True           # phase guard (Setup → Panning) applies; off = free spread (FX etc.)
     glide: float = 3.0           # siirtymäaika sekunteina (Everywhere, kohtaukset, tuplanapautus)
     kind: str = "in"             # "in" = input channel(s), "fx" = FX return (channels = [slot 1-4])
     usb: bool = False            # input fed from the mixer's USB returns (same numbers as the channels)
@@ -348,7 +349,7 @@ class Source:
     SAVED = ("name", "x", "y", "width", "rotation", "spread", "fader", "mute",
              "trim", "eq_low", "eq_mid", "eq_high", "filter", "motion",
              "motion_speed", "motion_size", "entry", "entry_x", "entry_y", "bloom", "xf",
-             "everywhere", "glide", "spread_lr", "fx1", "fx2", "fx3", "fx4", "path", "sync")
+             "everywhere", "glide", "spread_lr", "guard", "fx1", "fx2", "fx3", "fx4", "path", "sync")
 
     def to_scene(self) -> dict:
         return {k: getattr(self, k) for k in self.SAVED}

@@ -91,7 +91,13 @@ class Engine:
         pc = cfg.get("panning", {})
         self.pan = {"algo": pc.get("algo", "dbap"), "rolloff": float(pc.get("rolloff_db", 6.0)),
                     "blur": float(pc.get("blur", 0.2)),
-                    "ev_stereo": pc.get("ev_stereo", "side")}
+                    "ev_stereo": pc.get("ev_stereo", "side"),
+                    # phase guard (0 = off): how far one source may spread, see spatial.phase_guard
+                    "guard_focus": float(pc.get("guard_focus", 1.0)),
+                    "guard_speakers": int(pc.get("guard_speakers", 0)),
+                    "guard_gap": float(pc.get("guard_gap_db", 0.0)),
+                    "guard_max_send": float(pc.get("guard_max_send_db", 0.0)),
+                    "guard_ev_rear": float(pc.get("guard_ev_rear_db", 0.0))}
         self.booth_bus: int | None = None
         self.booth_db: float = -6.0
         self.booth_hpf: float = 0.0
@@ -855,6 +861,16 @@ class Engine:
             self.pan["blur"] = min(1.0, max(0.01, float(value)))
         elif param == "ev_stereo" and value in spatial.EV_MODES:
             self.pan["ev_stereo"] = value
+        elif param == "guard_focus":          # 1 = off .. 4 = level differences ×4
+            self.pan["guard_focus"] = min(4.0, max(1.0, float(value)))
+        elif param == "guard_speakers":
+            self.pan["guard_speakers"] = int(min(16, max(0, int(value))))
+        elif param == "guard_gap":
+            self.pan["guard_gap"] = min(30.0, max(0.0, float(value)))
+        elif param == "guard_max_send":       # 0 = no cap, otherwise -30..0 dB
+            self.pan["guard_max_send"] = min(0.0, max(-30.0, float(value)))
+        elif param == "guard_ev_rear":        # Everywhere: rear speakers this many dB down
+            self.pan["guard_ev_rear"] = min(20.0, max(0.0, float(value)))
         else:
             return
         self._layout_changed()
@@ -866,6 +882,12 @@ class Engine:
         roll = self.pan["rolloff"] + self.point_focus_db * (1.0 - min(1.0, max(0.0, s.eff_spread)))
         placed = [spatial.gains(x, y, pts, self.pan["algo"], roll,
                                 self.pan["blur"], s.eff_spread) for x, y in s.points()]
+        if s.guard:
+            ms = self.pan.get("guard_max_send", 0.0)
+            placed = [spatial.phase_guard(g, self.pan.get("guard_speakers", 0),
+                                          self.pan.get("guard_gap", 0.0), ms if ms < 0 else None,
+                                          self.pan.get("guard_focus", 1.0))
+                      for g in placed]
         e = s.ev
         if e <= 0 or not pts:
             return placed
@@ -876,6 +898,17 @@ class Engine:
         for row, srow in zip(every, sub):
             for k, g in zip(use, srow):
                 row[k] = g
+        rear = self.pan.get("guard_ev_rear", 0.0) if s.guard else 0.0
+        if rear > 0:
+            # precedence: the front leads, the rear only fills in, so the two never
+            # arrive at the same level (less combing between front and rear)
+            k = 10 ** (-rear / 20)
+            for row in every:
+                p0 = sum(v * v for v in row)
+                row[:] = [v * (k if pts[i][1] < 0 else 1.0) for i, v in enumerate(row)]
+                p1 = sum(v * v for v in row)
+                if p1 > 1e-12:
+                    row[:] = [v * math.sqrt(p0 / p1) for v in row]
         # tasatehoinen sekoitus paikallaan soivan ja koko alueen välillä
         return [[math.sqrt((1 - e) * a * a + e * b * b) for a, b in zip(gp, ge)]
                 for gp, ge in zip(placed, every)]
@@ -1049,7 +1082,7 @@ class Engine:
         if param in STRIP_PARAMS:
             self._send_strip(s, param)
         if param in ("x", "y", "width", "rotation", "spread", "fader", "mute", "xf",
-                     "entry", "entry_x", "entry_y", "bloom", "everywhere", "spread_lr"):
+                     "entry", "entry_x", "entry_y", "bloom", "everywhere", "spread_lr", "guard"):
             self._kick(s)
         if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size", "spread_lr",
                      "fader", "entry", "entry_x", "entry_y", "bloom"):

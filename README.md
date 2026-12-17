@@ -316,6 +316,26 @@ The small symbols in the field's bottom-right corner show or hide the layers: he
 sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows) and
 routing (the selected source's sends). The choice is kept per device.
 
+### Phase guard and the Comb risk layer
+When one source plays from two speakers at similar levels, the copies reach a listener at
+different times and comb-filter (deep notches, a hollow or phasey sound). Outdoors there is no
+room reverb to hide it. Control → Panning → **Phase guard** limits how far one source spreads
+(all off by default):
+
+- **Focus** ×1–4: level differences between speakers are multiplied (×2: a speaker 5 dB down
+  goes 10 dB down). Smooth, so moves still glide. The main control; start at ×2.
+- **Speakers**: a source plays only from its N loudest speakers (1 = never two at once).
+- **Gap**: speakers after the main pair stay at least this many dB below the loudest.
+- **Max send**: caps one speaker's send from one source (lowers the level if it would go over).
+- **Ev rear**: Everywhere sources play the rear speakers (y < 0) this many dB lower than the
+  front, so the front leads (precedence).
+
+Total power is kept, except by Max send. A source can opt out with **Guard** in Source → Space
+(e.g. an FX return that should spread). The **Comb** map layer (off by default) shows, for the
+selected source, where its two strongest arrivals are close enough in level to make ≥ 6 dB
+(yellow ring) or ≥ 10 dB (red) notches, from the sends and the distances to the speakers.
+Rule of thumb: 10 dB apart ≈ 6 dB notches, 15 dB ≈ 3 dB, 20 dB ≈ 2 dB.
+
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the
 narrow column at the side. A browser window up to 560 px wide on a laptop/desktop opens in

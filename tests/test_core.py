@@ -1025,3 +1025,74 @@ def test_stopping_a_preset_leaves_the_sound_where_it_is():
     px, py = m.eff_x, m.eff_y
     m.freeze_motion(); m.set("motion", "off"); m.tick(0)
     assert abs(m.eff_x - px) < 1e-3 and abs(m.eff_y - py) < 1e-3     # motion off: stays where the orbit had it
+
+
+# --- phase guard -----------------------------------------------------------
+from entropymix.spatial import phase_guard, comb_depth_db
+
+
+def _db(g):
+    m = max(g)
+    return [20 * math.log10(v / m) if v > 0 else -999 for v in g]
+
+
+def test_phase_guard_off_is_identity():
+    g = gains(-0.5, 0.5, SQUARE, "dbap", 6, 0.2, 0.5)
+    assert phase_guard(g) == g
+
+
+def test_phase_guard_keeps_power_and_limits_speakers():
+    g = gains(-0.5, 0.5, SQUARE, "dbap", 6, 0.2, 0.5)
+    out = phase_guard(g, max_speakers=2)
+    assert sum(1 for v in out if v > 0) == 2
+    assert abs(sum(v * v for v in out) - 1) < 1e-9
+
+
+def test_phase_guard_gap_spares_top_pair():
+    g = gains(0, 0.5, SQUARE, "dbap", 6, 0.2, 0.5)      # between FL and FR, rear ~ -4 dB
+    out = phase_guard(g, min_gap_db=12)
+    d = _db(out)
+    assert abs(d[0] - d[1]) < 1e-6                        # phantom centre kept
+    assert d[2] <= -12 + 1e-6 and d[3] <= -12 + 1e-6
+    assert abs(sum(v * v for v in out) - 1) < 1e-9
+
+
+def test_phase_guard_focus_doubles_differences():
+    g = gains(-0.45, 0.3, SQUARE, "dbap", 6, 0.2, 0.5)
+    out = phase_guard(g, focus=2)
+    for a, b in zip(_db(g), _db(out)):
+        assert abs(2 * a - b) < 1e-6
+    assert abs(sum(v * v for v in out) - 1) < 1e-9
+    eq = phase_guard([0.7, 0.7, 0.1, 0.1], focus=3)       # equal pair stays equal
+    assert abs(eq[0] - eq[1]) < 1e-12
+
+
+def test_phase_guard_send_cap():
+    out = phase_guard([1.0, 0.0, 0.0, 0.0], max_send_db=-6)
+    assert abs(out[0] - 10 ** (-6 / 20)) < 1e-9
+
+
+def test_comb_depth():
+    # one speaker: clean; listener exactly between two equal speakers: same arrival, clean
+    assert comb_depth_db(0, 0.7, SQUARE, [1, 0, 0, 0]) == 0
+    assert comb_depth_db(0, 0.707, SQUARE, [1, 1, 0, 0]) == 0
+    # off-centre listener, equal levels: deep comb; gap of 15 dB at the speakers: shallow
+    deep = comb_depth_db(-0.3, 0.0, SQUARE, [1, 1, 0, 0])
+    g = 10 ** (-15 / 20)
+    shallow = comb_depth_db(-0.3, 0.0, SQUARE, [1, g, 0, 0])
+    assert deep > 10 and shallow < deep - 6
+
+
+def test_engine_guard_setting_and_source_override(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]},
+               tmp_path / "scenes.json")
+    s = e.sources[0]
+    s.set("x", -0.5); s.set("y", 0.5); s.set("spread", 0.5); s.tick(0)
+    before = e.source_gains(s)[0]
+    e.set_pan("guard_gap", 15)
+    after = e.source_gains(s)[0]
+    assert _db(after) != _db(before)
+    assert sorted(_db(after))[1] <= -15 + 1e-6            # 3rd/4th loudest ≥ 15 dB down
+    s.set("guard", False)
+    assert e.source_gains(s)[0] == before

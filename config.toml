@@ -48,6 +48,13 @@ algo = "dbap"          # "dbap" = by distance (audience inside the ring), "vbap"
 rolloff_db = 6.0       # DBAP: level drop per doubling of distance
 blur = 0.2             # DBAP: softens the sound right at a speaker
 point_focus_db = 12.0  # DBAP: extra rolloff for a point source (Spread 0) so it stays in its corner; 0 = off
+# Phase guard – keeps one source from playing at similar levels from many speakers, which
+# comb-filters (deep notches) for most of the audience. 0 = off. A source can opt out (Guard).
+guard_focus = 1.0      # level differences between speakers ×N (2 = 5 dB apart becomes 10); 1 = off
+guard_speakers = 0     # play each source from at most this many speakers (the loudest)
+guard_gap_db = 0.0     # speakers after the loudest two stay this far below the loudest (10–15 is good)
+guard_max_send_db = 0.0 # cap on one speaker's send from one source, e.g. -3; 0 = no cap
+guard_ev_rear_db = 0.0 # Everywhere: rear speakers (y < 0) this many dB below the front (precedence)
 main_pan_law = "power" # 8-speaker Main L/R mode only: the mixer's pan law – "power" (−3 dB centre),
                        # "linear" (−6 dB) or "balance" (0 dB). Check it: README → Checking a new mixer
 
