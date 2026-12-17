@@ -1020,3 +1020,16 @@ def test_go_without_ease_is_immediate(tmp_path):
     hits = []
     e.go(0, lambda: hits.append(1), {0})
     assert hits == [1] and e.sources[0].ease is None
+
+
+def test_transition_held_on_the_fader():
+    s = Source(id=0, name="A", channels=[1], x=0.0, y=0.0)
+    s.set("fader", -90); s.tick(0)
+    assert s.start_transition("fader", "left", reach=1.0)
+    s.tick(0)
+    assert s.eff_x < -0.9 and s.tr_gain == 1.0                  # fader down: far left, level left to the fader
+    s.set("fader", 0); s.tick(0)
+    assert abs(s.eff_x) < 1e-6 and s.tr                         # fader at the top (0 dB): home, and it stays held
+    assert not s.advance_transition(64)                          # no clock of its own
+    s.stop_transition()
+    assert s.tr is None

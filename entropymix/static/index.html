@@ -3154,6 +3154,7 @@ function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"swa
     return k>0 && P.every((p,j)=>near(p[0],FIG8[j][0]*k)&&near(p[1],FIG8[j][1]*k))?"fig8":"path"; }
   return ""; }
 function cmpStatus(s){
+  if(s.tr&&s.tr.fader) return `Fader · ${(CMP_TR.find(p=>p[0]===s.tr.style)||[])[1]||""}`;
   if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
   const mv=cmpMove(s), m=mv==="path"?"Drawn path":mv==="still"?"":((CMP_MOVE.find(p=>p[0]===mv)||[])[1]||"");   // doing nothing: no text
   return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
@@ -3166,7 +3167,7 @@ function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
     if(s.everywhere) set.everywhere=false;
     for(const [k,v] of Object.entries(set)) msgs.push({type:"set",source:i,param:k,value:v});
     if(s.tr && s.tr.dir>0) msgs.push({type:"transition",source:i,dir:"stop"}); }
-  else msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="in"?CA.inS:CA.outS,beats:CA.beats,reach:CA.size,floor:CA.floor});
+  else msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="out"?CA.outS:CA.inS,beats:CA.beats,reach:CA.size,floor:CA.floor});
   send({type:"go",ease:CA.start,msgs});   // starts now; eased in over the Start choice, landing on the bar
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
@@ -3186,11 +3187,12 @@ const glSize=v=>gl(`<circle cx="12" cy="8" r="7" opacity=".25"/><circle cx="12" 
 function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2 6h3l4-3v10l-4-3H2z"/>`;
   if(!n) return gl(cone+`<path d="M14 5l5 6M19 5l-5 6"/>`);
   return gl(cone+[0,1,2].slice(0,n).map(k=>`<path d="M${12+k*3.5} ${5-k*1.5}q${2+k} ${3+k*1.5} 0 ${6+k*3}"/>`).join("")); }
-function cmpSteps(){ if(CA.mode!=="move") return ["mode","style","pace","size","level","start","deck"];
+function cmpSteps(){ if(CA.mode==="fader") return ["mode","style","size","start","deck"];   // held on the line fader: no pace or far-end level
+  if(CA.mode!=="move") return ["mode","style","pace","size","level","start","deck"];
   const m=CA.move; return ["mode","move"].concat(m==="still"?[]:["pace"],m==="still"||m==="spin"?[]:["size"],["start","deck"]); }
 const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Motion",pace:"Pace",size:"Size",level:"Far end",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
-function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Move"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
+function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Move",fader:"Fader"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
   move:(CMP_MOVE.find(p=>p[0]===CA.move)||[])[1], pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
   level:CA.floor<=-89?"Off":CA.floor+" dB", start:(CMP_START.find(p=>p[0]===CA.start)||[])[1], deck:""}[k]||""; }
 function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+"|"+fxSlots().join(",")+curTheme(); }
@@ -3232,7 +3234,7 @@ function buildCmp(){
 // ---- the presets flow: shared by the compact view and the Presets tab of the full view
 function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   return `
-      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c4" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"],["fader","Fader","sliders-vertical"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="pgh"></div><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
       <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
       <div class="pst" data-st="pace"><div class="pgh"></div><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
@@ -3325,11 +3327,11 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
     cm.title=x.mute?"Muted":"Fader down ("+(x.fader<=-89?"off":fmtDb(x.fader))+")";
     r.querySelector(".chome").hidden=!x.tr; });
   document.querySelectorAll("#cdeck button").forEach(b=>{ const x=S.sources[+b.dataset.i]; if(!x) return;
-    b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>0?x.tr.u:1-x.tr.u):0})`; });
+    b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>=0?x.tr.u:1-x.tr.u):0})`; });
   cmpRun(); }
 // a finished Out stays parked (tr at 0) but is no longer running; a finished In clears tr itself
 const trLive=x=>!!x.tr&&!(x.tr.dir<0&&x.tr.u<=0);
-const runP=x=>trLive(x)?(x.tr.dir>0?x.tr.u:1-x.tr.u):(x.sync?((x.phase||0)%1):0);   // In / Out so far, or the current lap
+const runP=x=>trLive(x)?(x.tr.dir>=0?x.tr.u:1-x.tr.u):(x.sync?((x.phase||0)%1):0);   // In / Out so far, or the current lap
 // Source tab: the preset running on the picked deck, with its progress; Stop ends it
 function srcRun(){ const el=document.getElementById("prun"), x=S&&S.sources[sel]; if(!el||!x) return;
   const on=trLive(x), moving=x.motion&&x.motion!=="off"&&!x.everywhere;

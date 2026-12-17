@@ -349,6 +349,10 @@ column fits the screen; the sizes are kept per browser.
   starts (Now = at once; Bar, 4 bars, 8 bars = it starts moving at Go, gently, and is fully
   under way on that next bar line of the Tap tempo clock) → the deck.
   The Presets header names the step you are on.
+  *Fader* ties the In / Out path to the deck's line fader and stays until stopped: fader
+  down = at the far point (Stage, Behind, Left, Right, Spiral, Bloom), fader up (0 dB) = home, so
+  bringing the fader up flies the sound in (and the crossfader counts too). Steps: where
+  from → size → start → deck. The fader itself sets the level.
   Each choice carries a rough real-world value: seconds at the tapped tempo, metres in this
   room (from `size_m`), and how loud the far end feels (−10 dB ≈ half as loud).
   The picked deck is chosen already (tap another to change it); **Go** at the right does

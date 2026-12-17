@@ -227,6 +227,8 @@ class Source:
             width = width * t
             spread = max(spread, self.bloom) * t
         if self.tr:
+            if self.tr.get("fader"):
+                self.tr["u"] = self.fader_amount()
             x, y, width, spread = self._transition(x, y, width, spread)
         self.eff_x, self.eff_y = x, y
         self.eff_width, self.eff_spread = width, spread
@@ -239,12 +241,17 @@ class Source:
         point, fading to silence, and it stays out until an In. Reversing midway carries on
         from where it is. reach 0..1 = how far away the far point is (1 = the edge / the
         named side); floor_db = the level at the far end (-90 = silent, e.g. -12 = background)."""
-        if direction not in ("in", "out") or style not in TR_STYLES:
+        if direction not in ("in", "out", "fader") or style not in TR_STYLES:
             return False
         beats = min(1024.0, max(1.0, float(beats)))
         reach = min(1.0, max(0.1, float(reach)))
         floor_db = min(0.0, max(-90.0, float(floor_db)))
-        u = self.tr["u"] if self.tr else (1.0 if direction == "out" else 0.0)
+        if direction == "fader":   # held on the line fader: down = at the far point, up = home; stays until stopped
+            self.tr = {"dir": 0, "fader": True, "style": style, "beats": beats, "u": self.fader_amount(),
+                       "reach": round(reach, 3), "floor": -90.0}
+            self.tick(0)
+            return True
+        u = self.tr["u"] if self.tr and not self.tr.get("fader") else (1.0 if direction == "out" else 0.0)
         self.tr = {"dir": 1 if direction == "in" else -1, "style": style, "beats": beats, "u": u,
                    "reach": round(reach, 3), "floor": round(floor_db, 1)}
         self.tick(0)
@@ -259,7 +266,7 @@ class Source:
     def advance_transition(self, dbeats: float) -> bool:
         """Moves u on by dbeats. Returns True while it still changes."""
         tr = self.tr
-        if not tr:
+        if not tr or tr.get("fader"):
             return False
         ramp = tr.get("ramp")                                   # eased start: speed grows from 0 to full
         if ramp:
@@ -280,7 +287,7 @@ class Source:
         # level: full while it travels the last part, so the movement is heard; silent at the far end
         fl_db = tr.get("floor", -90.0)
         fl = 0.0 if fl_db <= -89 else 10 ** (fl_db / 20)
-        self.tr_gain = fl + (1 - fl) * math.sin(min(1.0, u * 1.6) * math.pi / 2)
+        self.tr_gain = 1.0 if tr.get("fader") else fl + (1 - fl) * math.sin(min(1.0, u * 1.6) * math.pi / 2)   # a held fader sets the level itself
         st, reach, v = tr["style"], tr.get("reach", 1.0), 1 - u    # v = how far away, 0..1
         if st == "spiral":                                        # 1.5 turns round the room, edge → place
             r, a = math.hypot(x, y), math.atan2(y, x)
@@ -298,6 +305,11 @@ class Source:
         Seuraa faderin fyysistä asentoa, joten liike tuntuu tasaiselta koko matkalla.
         Crossfader kertoo mukaan: pois häivytettävä lähde vetäytyy tulopisteeseensä."""
         return db_to_fader(self.fader) * self.xf_gain
+
+    def fader_amount(self) -> float:
+        """For a fader-held In / Out: 0 = fader down, 1 = at 0 dB or above (the DJ fader's top),
+        times the crossfader."""
+        return min(1.0, db_to_fader(self.fader) / db_to_fader(0.0)) * self.xf_gain
 
     def eff_state(self) -> tuple:
         return (round(self.eff_x, 4), round(self.eff_y, 4), round(self.eff_rot, 2),
