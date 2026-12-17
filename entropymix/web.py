@@ -283,7 +283,7 @@ class WebUI:
 
     async def _broadcast(self):
         """Lähettää tilan 20 kertaa sekunnissa, jos jokin on muuttunut."""
-        seen, last_conn, mseen, tick, motseen = -1, None, -1, 0, -1
+        seen, last_conn, mseen, tick, motseen, srcseen = -1, None, -1, 0, -1, -1
         tx_last, rate_t, rate_n, rate = None, time.monotonic(), self.engine.xair.sent_count, 0
         while True:
             await asyncio.sleep(0.05)
@@ -318,6 +318,16 @@ class WebUI:
                             self.clients.discard(ws)
             conn = self.engine.xair.connected
             if self.engine.version == seen and conn == last_conn:
+                if self.engine.src_seq != srcseen:     # only some sources' parameters changed
+                    srcseen = self.engine.src_seq
+                    sm = self.engine.take_src_changes()
+                    if sm and self.clients:
+                        data = json.dumps(sm, separators=(",", ":"))
+                        for ws in list(self.clients):
+                            try:
+                                await ws.send_str(data)
+                            except Exception:
+                                self.clients.discard(ws)
                 if self.engine.motion_seq != motseen and self.clients:   # only positions moved
                     motseen = self.engine.motion_seq
                     eng = self.engine
@@ -332,6 +342,8 @@ class WebUI:
                             self.clients.discard(ws)
                 continue
             seen, last_conn, motseen = self.engine.version, conn, self.engine.motion_seq
+            srcseen = self.engine.src_seq
+            self.engine.src_dirty.clear()            # the whole state carries them
             if not self.clients:
                 continue
             data = json.dumps(self.engine.state(), separators=(",", ":"))

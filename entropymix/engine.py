@@ -155,6 +155,8 @@ class Engine:
         self.scenes: dict[str, dict] = self._load_scenes()
         self._sent: dict[str, float] = {}
         self._was_connected = False
+        self.src_dirty: set[int] = set()            # sources changed since the last broadcast
+        self.src_seq = 0
         self.listeners: list[Callable[[int | None, str, object], None]] = []
         self.point_focus_db = float(cfg.get("panning", {}).get("point_focus_db", 12.0))
         law = str(cfg.get("panning", {}).get("main_pan_law", "power"))
@@ -1035,7 +1037,11 @@ class Engine:
         return None
 
     def _notify(self, sid, param, value, origin):
-        self.version += 1
+        if sid is None:
+            self.version += 1                       # something global: the UI gets the whole state
+        else:
+            self.src_dirty.add(sid)                 # one source's parameter: only that source is sent
+            self.src_seq += 1
         for fn in self.listeners:
             try:
                 fn(sid, param, value, origin)
@@ -1737,9 +1743,18 @@ class Engine:
                 "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
                 "bpm": self.bpm, "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
-                "sources": [dict(s.to_ui(), xf_gain=round(s.xf_gain, 3), gains=[[round(g, 3) for g in gl]
-                                                   for gl in self.source_gains(s)])
-                            for s in self.sources]}
+                "sources": [self.source_ui(s) for s in self.sources]}
+
+    def source_ui(self, s: Source) -> dict:
+        return dict(s.to_ui(), xf_gain=round(s.xf_gain, 3),
+                    gains=[[round(g, 3) for g in gl] for gl in self.source_gains(s)])
+
+    def take_src_changes(self) -> dict | None:
+        """The sources whose parameters changed since the last call, as a light "src" message
+        (a fader move then sends one source instead of the whole state)."""
+        ids, self.src_dirty = self.src_dirty, set()
+        out = {str(i): self.source_ui(self.sources[i]) for i in sorted(ids) if 0 <= i < len(self.sources)}
+        return {"type": "src", "sources": out} if out else None
 
 
 def preset_points(p: dict) -> list[list[float]]:

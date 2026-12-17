@@ -1148,3 +1148,17 @@ def test_guard_presets_and_scores(tmp_path):
     e.set_pan("guard_gap", 12)
     g = e.guard_scores()
     assert g["preset"] is None and 0 <= g["scores"]["now"] <= 1
+
+
+def test_source_param_change_is_a_light_message(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]},
+                                                         {"name": "B", "channels": [3, 4]}]}, tmp_path / "scenes.json")
+    v = e.version
+    e.set_param(1, "fader", -12.0)
+    assert e.version == v                                   # no full state for one fader
+    m = e.take_src_changes()
+    assert list(m["sources"]) == ["1"] and m["sources"]["1"]["fader"] == -12.0 and "gains" in m["sources"]["1"]
+    assert e.take_src_changes() is None                     # sent once
+    e.set_master(-3.0)
+    assert e.version > v                                    # global changes still send the whole state

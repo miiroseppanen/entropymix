@@ -1357,6 +1357,7 @@ function connect(){
   ws.onmessage=e=>{ const m=JSON.parse(e.data);
     if(m.type==="auth"){ askPin(); return; }
     if(m.type==="state"){ S=m; followDeck(); scheduleRender(); }
+    else if(m.type==="src"){ if(S){ for(const [i,d] of Object.entries(m.sources)) if(S.sources[i]) Object.assign(S.sources[i],d); scheduleRender(); } }
     else if(m.type==="motion"){ if(S) onMotion(m); }
     else if(m.type==="meters") onMeters(m);
     else if(m.type==="tx") onTx(m); };
@@ -1789,8 +1790,23 @@ function heatSpeakers(spk){
     pw*=Math.pow(10,(S.master_mute?-90:Math.min(S.master||0,10))/10);
     return pw>1e-9?{x:sp.x,y:sp.y,pw,aim:spkAim(sp),half:spkBeam(sp)*Math.PI/360}:null; }).filter(Boolean); }
 // g = canvas context, (cx0, cy0) = field centre in px, SC = px per field unit, pitch = glyph spacing in css px
+// The comb layer only changes with the speakers, gains and field geometry, not with the ray
+// animation: its small cell canvas is painted once and reused until its inputs change.
+const layerCache={};
+function cachedLayer(name,key,w,h,paint){
+  const c=layerCache[name]||(layerCache[name]={cv:document.createElement("canvas"),key:null});
+  if(c.key!==key||c.cv.width!==w||c.cv.height!==h){ c.cv.width=w; c.cv.height=h; paint(c.cv.getContext("2d")); c.key=key; }   // setting the size also clears it
+  return c.cv; }
+// heat: the glyphs are built once as Path2D shapes (one per level) and only stroked/filled per frame
+let heatCache={key:null,ops:[]};
 function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
-  const ctx=g, hs=heatSpeakers(spk); if(!hs.length) return;
+  const hs=heatSpeakers(spk); if(!hs.length) return;
+  const key=JSON.stringify([hs,cx0,cy0,SC,w,hgt,pitch,d,VF(),mpu(),theme.ink,theme["--vu-y"],theme["--vu-r"]]);
+  if(heatCache.key!==key) heatCache={key,ops:heatShapes(d,hs,cx0,cy0,SC,w,hgt,pitch)};
+  g.save(); g.lineCap="round";
+  for(const o of heatCache.ops){ g.fillStyle=g.strokeStyle=o.col; if(o.lw){ g.lineWidth=o.lw; g.stroke(o.path); } else g.fill(o.path); }
+  g.restore(); }
+function heatShapes(d,hs,cx0,cy0,SC,w,hgt,pitch){
   const pm=SC/mpu();
   const k=Math.max(1,Math.round(pm/(pitch*d))), p=pm/k, M=mpu(), r02=HEAT_R0*HEAT_R0;   // cells sit inside the 1 m grid
   const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
@@ -1806,13 +1822,14 @@ function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
       I+=s.pw*dir*r02/(dm2+r02); }
     const db=10*Math.log10(I+1e-12)-HEAT_REF; let lv=-1; for(let q=0;q<4;q++) if(db>=HEAT_STEPS[q]) lv=q;
     if(lv>=0) buckets[lv].push(px,py); }
-  ctx.save(); ctx.lineCap="round";
-  buckets.forEach((b,lv)=>{ if(!b.length) return; ctx.fillStyle=ctx.strokeStyle=cols[lv]; ctx.beginPath();
-    if(lv===0){ const r=Math.max(0.9*d,p*0.08); for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]+r,b[n+1]); ctx.arc(b[n],b[n+1],r,0,7); } ctx.fill(); }
-    else if(lv===1){ const a=p*0.3; ctx.lineWidth=Math.max(1*d,p*0.08); for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]-a,b[n+1]+a); ctx.lineTo(b[n]+a,b[n+1]-a); } ctx.stroke(); }
-    else if(lv===2){ const a=p*0.3; ctx.lineWidth=Math.max(1.2*d,p*0.11); for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]-a,b[n+1]); ctx.lineTo(b[n]+a,b[n+1]); ctx.moveTo(b[n],b[n+1]-a); ctx.lineTo(b[n],b[n+1]+a); } ctx.stroke(); }
-    else { const r=p*0.32; for(let n=0;n<b.length;n+=2){ ctx.moveTo(b[n]+r,b[n+1]); ctx.arc(b[n],b[n+1],r,0,7); } ctx.fill(); } });
-  ctx.restore(); }
+  const ops=[];
+  buckets.forEach((b,lv)=>{ if(!b.length) return; const P=new Path2D(); let lw=0;
+    if(lv===0){ const r=Math.max(0.9*d,p*0.08); for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]+r,b[n+1]); P.arc(b[n],b[n+1],r,0,7); } }
+    else if(lv===1){ const a=p*0.3; lw=Math.max(1*d,p*0.08); for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]-a,b[n+1]+a); P.lineTo(b[n]+a,b[n+1]-a); } }
+    else if(lv===2){ const a=p*0.3; lw=Math.max(1.2*d,p*0.11); for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]-a,b[n+1]); P.lineTo(b[n]+a,b[n+1]); P.moveTo(b[n],b[n+1]-a); P.lineTo(b[n],b[n+1]+a); } }
+    else { const r=p*0.32; for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]+r,b[n+1]); P.arc(b[n],b[n+1],r,0,7); } }
+    ops.push({col:cols[lv],lw,path:P}); });
+  return ops; }
 
 // ---- comb risk: for each place, the comb-filter depth the selected source makes there
 // (all playing sources, worst one, when none is selected).
@@ -1829,8 +1846,9 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
   const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
   const nx=i1-i0, ny=j1-j0; if(nx<=0||ny<=0) return;
   // one pixel per cell on a small canvas, then scaled up smoothly: soft tonal areas
-  const oc=drawComb.c||(drawComb.c=document.createElement("canvas")); oc.width=nx; oc.height=ny;
-  const oct=oc.getContext("2d"), img=oct.createImageData(nx,ny), px=img.data;
+  const key=JSON.stringify([srcs.map(x=>x.gains),spk.map(sp=>[sp.x,sp.y]),lat,i0,j0,nx,ny,p,SC,VF(),M,layout,theme["--vu-r"],isLight()]);
+  const oc=cachedLayer("comb",key,nx,ny,oct=>{
+  const img=oct.createImageData(nx,ny), px=img.data;
   const rgb=h=>{ const x=(h||"#888888").replace("#",""); return [0,2,4].map(o=>parseInt(x.slice(o,o+2),16)); };
   const Rd=rgb(theme["--vu-r"]), A=isLight()?0.36:0.42;
   for(let i=i0;i<i1;i++) for(let j=j0;j<j1;j++){
@@ -1850,7 +1868,7 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
     const t=Math.max(0,Math.min(1,(worst-3)/7)), o=((ny-1-(j-j0))*nx+(i-i0))*4;
     for(let c=0;c<3;c++) px[o+c]=Rd[c];
     px[o+3]=Math.round(255*A*t); }
-  oct.putImageData(img,0,0);
+  oct.putImageData(img,0,0); });
   g.save(); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
   g.drawImage(oc,cx0+i0*p,cy0-j1*p,nx*p,ny*p); g.restore(); }
 
