@@ -338,7 +338,7 @@ column fits the screen; the sizes are kept per browser.
   accent colour) or one whose fader is down (−60 dB or lower). The layers button in the Decks header opens
   the map's show / hide toggles (sources, speakers, background, motion, routing); closed
   by default.
-- **Presets** go one tap per step, apart from the decks' own settings: *In*, *Out* or
+- **Presets** (also a tab of its own in the full view, next to Source / Live / Setup) go one tap per step, apart from the decks' own settings: *In*, *Out* or
   *Move* → where from / to (Stage, Behind, Left, Right, Spiral – 1.5 turns round the room –
   or Bloom, growing where it is) or which motion (Still, Drift, Orbit, Sway, Spin,
   Figure 8) → pace (16–512 beats on the Tap tempo: the whole In / Out, or one lap) → size

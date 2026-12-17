@@ -159,7 +159,7 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
   .master .vfader-h{width:100px}
 }
 .dgrp{display:flex;gap:10px;align-items:center}
-#tabbar,#scenesView{display:none}
+#tabbar,#scenesView,#presetsView{display:none}
 .scrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin:6px 0}
 .scrow .nm{font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:0 4px}
 .hfader.big{width:100%}
@@ -177,7 +177,7 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
   .fcap{order:1;margin:0 4px}
   .fieldwrap{order:2;flex:0 0 auto;display:flex;justify-content:center}
   .fieldwrap .card{width:min(100%,46dvh)}
-  #mixwrap,#panel,#scenesView{order:3;flex:1;min-height:0;overflow:auto;margin:0;-webkit-overflow-scrolling:touch}
+  #mixwrap,#panel,#scenesView,#presetsView{order:3;flex:1;min-height:0;overflow:auto;margin:0;-webkit-overflow-scrolling:touch}
   #mixwrap{display:flex;flex-direction:column}
   .striphead{margin:2px 4px 0}
   #strips{align-items:stretch;padding-bottom:4px;flex:1;min-height:min-content}
@@ -185,8 +185,8 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
   .strip .vfader{height:auto;flex:1;min-height:90px}
   .hint{display:none}
   .panel{position:static}
-  .fcap,.fieldwrap,#mixwrap,#panel,#scenesView{width:100%;min-width:0;max-width:100%}
-  #panel,#scenesView{overflow-x:hidden}
+  .fcap,.fieldwrap,#mixwrap,#panel,#scenesView,#presetsView{width:100%;min-width:0;max-width:100%}
+  #panel,#scenesView,#presetsView{overflow-x:hidden}
   header h1 small{display:none}
   .strip{flex:1 1 0;min-width:46px;max-width:none;padding:8px 4px}
   .striphead{gap:6px;margin:4px 0 0}
@@ -198,8 +198,8 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
   .strips:not([data-n="1"]):not([data-n="2"]):not([data-n="3"]) .strip button.led::before{left:5px;width:5px;height:5px}
   body:not(.v-mix) .fieldwrap .card{width:min(100%,40dvh)}
   body:not(.v-mix) #mixwrap{display:none}
-  body.v-mix #panel, body.v-scenes #panel{display:none}
-  body.v-scenes #scenesView{display:block}
+  body.v-mix #panel, body.v-scenes #panel, body.v-presets #panel{display:none}
+  body.v-scenes #scenesView, body.v-presets #presetsView{display:block}
   #tabbar{display:flex;gap:2px;padding:6px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px);background:var(--bg)}
   #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:transparent;box-shadow:none;color:var(--dim);padding:8px 0 6px;font-size:10px}
   #tabbar button .ic{width:20px;height:20px;stroke-width:1.6;margin:0}
@@ -219,7 +219,7 @@ body.edit #field{background:repeating-linear-gradient(45deg,transparent 0 10px,c
   .fieldwrap,body:not(.v-mix) .fieldwrap{order:1;height:100%;width:auto;flex:0 0 auto}
   .fieldwrap .card,body:not(.v-mix) .fieldwrap .card{width:auto;height:100%;aspect-ratio:1}
   #field{height:100%;width:100%}
-  #mixwrap,#panel,#scenesView{order:2;flex:1;width:auto;min-width:0;height:100%}
+  #mixwrap,#panel,#scenesView,#presetsView{order:2;flex:1;width:auto;min-width:0;height:100%}
   header{padding-top:calc(env(safe-area-inset-top) + 4px);padding-bottom:4px}
   #tabbar{padding-top:2px}
   #tabbar button{flex-direction:row;justify-content:center;gap:6px;padding:6px 0;min-height:34px}
@@ -462,7 +462,7 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d4cc}
 @media (max-width:380px) and (orientation:portrait){ header h1{font-size:11px;letter-spacing:.1em} .master output{display:none} }
 /* phone: Map tab = the field alone, as big as the screen allows */
 @media (max-width:899px), (max-height:500px){
-  body.v-map #mixwrap,body.v-map #panel,body.v-map #scenesView,body.v-map #fieldmode{display:none!important}
+  body.v-map #mixwrap,body.v-map #panel,body.v-map #scenesView,body.v-map #presetsView,body.v-map #fieldmode{display:none!important}
   body.v-map .fieldwrap{display:flex!important;flex:1;align-items:center;justify-content:center;min-height:0}
 }
 @media (max-width:899px) and (orientation:portrait){
@@ -498,15 +498,16 @@ body.light .banner{background:#ffe1d6;color:#0d0d0d}
   #panel{grid-column:2;grid-row:2}
   #scenesView{grid-column:2;grid-row:2;padding:4px 16px 12px;align-self:start}
   #scenesView .mastergrp{display:none}
-  body.dv-scenes #panel{display:none}
-  body.dv-scenes #scenesView{display:block}
+  #presetsView{grid-column:2;grid-row:2;padding:4px 16px 12px;align-self:start}
+  body.dv-scenes #panel, body.dv-presets #panel{display:none}
+  body.dv-scenes #scenesView, body.dv-presets #presetsView{display:block}
 }
 @media (min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10){
   main{grid-template-rows:auto minmax(0,1fr)}
   .fieldwrap,#mixwrap{grid-row:1 / span 2}
   #dtabs{grid-column:3}
   #panel{grid-column:3;grid-row:2}
-  body.dv-scenes #scenesView{grid-column:3;grid-row:2;overflow:auto;align-self:stretch}
+  body.dv-scenes #scenesView, body.dv-presets #presetsView{grid-column:3;grid-row:2;overflow:auto;align-self:stretch}
 }
 
 /* meter colours: green to -18 dBFS, yellow to -6, red above */
@@ -841,156 +842,156 @@ header .master #tap .tl{display:inline}
 #cmp{display:none}
 body.cmp>header,body.cmp>main,body.cmp>#tabbar,body.cmp>#xfpop{display:none!important}
 body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;min-height:100vh;min-height:100dvh}
-#cmp .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
-#cmp .ch h1{font:600 14px/1 var(--display);margin:0;letter-spacing:-.005em;flex:1;display:flex;align-items:center;gap:7px;min-width:0}
-#cmp .ch h1 .dot{flex:0 0 7px;width:7px;height:7px}
-#cmp .ch h1 .dot.on{background:var(--vu-g)}
-#cmp .ch button{min-height:32px;padding:0 10px}
-#cmp .ch #cTap b{font-weight:600}
-#cmp .ch #cDry.on{background:var(--acc);color:#111;box-shadow:none}
-#cmp .csec{border-radius:10px;background:var(--panel)}
-#cmp .csh{display:flex;align-items:center;gap:6px;padding:2px 2px 0 10px;min-height:26px}
-#cmp .csh b{font:600 12px/1 var(--display);flex:1}
-#cmp .csh .cstn{margin-left:8px;font-weight:500;color:var(--dim)}
-#cmp .csh .cst{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cmp .csh .csz{display:flex;gap:2px}
-#cmp .csh .csz button{width:24px;height:22px;padding:0;border-radius:5px;font-size:14px;line-height:1;background:none;box-shadow:none;color:var(--dim)}
-#cmp .csh .csz button:hover{color:var(--ink);background:var(--key)}
-#cmp .csh .csz button:disabled{opacity:.25}
-#cmp .csec.z0 .csb{display:none}
-#cmp .csb{padding:0 6px 8px}
+:is(#cmp,#presetsView) .ch{display:flex;align-items:center;gap:6px;padding:2px 2px 2px}
+:is(#cmp,#presetsView) .ch h1{font:600 14px/1 var(--display);margin:0;letter-spacing:-.005em;flex:1;display:flex;align-items:center;gap:7px;min-width:0}
+:is(#cmp,#presetsView) .ch h1 .dot{flex:0 0 7px;width:7px;height:7px}
+:is(#cmp,#presetsView) .ch h1 .dot.on{background:var(--vu-g)}
+:is(#cmp,#presetsView) .ch button{min-height:32px;padding:0 10px}
+:is(#cmp,#presetsView) .ch #cTap b{font-weight:600}
+:is(#cmp,#presetsView) .ch #cDry.on{background:var(--acc);color:#111;box-shadow:none}
+:is(#cmp,#presetsView) .csec{border-radius:10px;background:var(--panel)}
+:is(#cmp,#presetsView) .csh{display:flex;align-items:center;gap:6px;padding:2px 2px 0 10px;min-height:26px}
+:is(#cmp,#presetsView) .csh b{font:600 12px/1 var(--display);flex:1}
+:is(#cmp,#presetsView) .csh .cstn{margin-left:8px;font-weight:500;color:var(--dim)}
+:is(#cmp,#presetsView) .csh .cst{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#cmp,#presetsView) .csh .csz{display:flex;gap:2px}
+:is(#cmp,#presetsView) .csh .csz button{width:24px;height:22px;padding:0;border-radius:5px;font-size:14px;line-height:1;background:none;box-shadow:none;color:var(--dim)}
+:is(#cmp,#presetsView) .csh .csz button:hover{color:var(--ink);background:var(--key)}
+:is(#cmp,#presetsView) .csh .csz button:disabled{opacity:.25}
+:is(#cmp,#presetsView) .csec.z0 .csb{display:none}
+:is(#cmp,#presetsView) .csb{padding:0 6px 8px}
 /* map */
-#cmp .cfield{position:relative;width:100%;aspect-ratio:1;touch-action:none}
-#cmp [data-sec=map].z1 .cfield{aspect-ratio:5/3}
-#cmp [data-sec=map].z3 .cfield{aspect-ratio:4/5}
-#cmp .cfield canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+:is(#cmp,#presetsView) .cfield{position:relative;width:100%;aspect-ratio:1;touch-action:none}
+:is(#cmp,#presetsView) [data-sec=map].z1 .cfield{aspect-ratio:5/3}
+:is(#cmp,#presetsView) [data-sec=map].z3 .cfield{aspect-ratio:4/5}
+:is(#cmp,#presetsView) .cfield canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 /* layers */
-#cmp .clay{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
-#cmp .clay{margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
-#cmp .csh .cshow{width:24px;height:22px;min-height:0;padding:0;border-radius:5px;background:none;box-shadow:none;color:var(--faint);display:flex;align-items:center;justify-content:center}
-#cmp .csh .cshow .ic{width:14px;height:14px}
-#cmp .csh .cshow[aria-pressed=true]{color:var(--ink);background:var(--key)}
-#cmp .clay button{display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 8px;background:none;box-shadow:none;color:var(--faint);gap:8px;font-size:11px}
-#cmp .clay button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;flex:none}
-#cmp .clay button svg .f{fill:currentColor;stroke:none}
-#cmp .clay button span{display:none}
-#cmp .clay button[aria-pressed=true]{color:var(--ink);background:var(--key)}
+:is(#cmp,#presetsView) .clay{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+:is(#cmp,#presetsView) .clay{margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+:is(#cmp,#presetsView) .csh .cshow{width:24px;height:22px;min-height:0;padding:0;border-radius:5px;background:none;box-shadow:none;color:var(--faint);display:flex;align-items:center;justify-content:center}
+:is(#cmp,#presetsView) .csh .cshow .ic{width:14px;height:14px}
+:is(#cmp,#presetsView) .csh .cshow[aria-pressed=true]{color:var(--ink);background:var(--key)}
+:is(#cmp,#presetsView) .clay button{display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 8px;background:none;box-shadow:none;color:var(--faint);gap:8px;font-size:11px}
+:is(#cmp,#presetsView) .clay button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;flex:none}
+:is(#cmp,#presetsView) .clay button svg .f{fill:currentColor;stroke:none}
+:is(#cmp,#presetsView) .clay button span{display:none}
+:is(#cmp,#presetsView) .clay button[aria-pressed=true]{color:var(--ink);background:var(--key)}
 /* decks: chips (small), rows, rows with sliders (large); a small VU at the right edge of each */
-#cmp .clist{display:flex;flex-direction:column;gap:2px}
-#cmp .crow{position:relative;display:grid;grid-template-columns:10px minmax(0,1fr) auto 6px;align-items:center;column-gap:8px;
+:is(#cmp,#presetsView) .clist{display:flex;flex-direction:column;gap:2px}
+:is(#cmp,#presetsView) .crow{position:relative;display:grid;grid-template-columns:10px minmax(0,1fr) auto 6px;align-items:center;column-gap:8px;
   width:100%;padding:7px 6px 7px 8px;border-radius:7px;background:var(--key);box-shadow:none;text-align:left;font:500 12px/1.1 var(--mono);cursor:pointer}
-#cmp .crow .sw{width:10px;height:10px;border-radius:3px;background:var(--c)}
-#cmp .crow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cmp .crow .nm i{font-style:normal;color:var(--dim);margin-right:6px}
-#cmp .crow .st{color:var(--dim);font-size:11px;white-space:nowrap;display:flex;align-items:center;gap:4px}
-#cmp .crow .st .cm{display:flex;color:var(--dim)}
-#cmp .crow .st .cm .ic{width:13px;height:13px}
-#cmp .crow .st .cm.mu{color:var(--acc)}
-#cmp .crow .st button{width:18px;height:16px;min-height:0;padding:0;border-radius:4px;background:var(--key2);box-shadow:none;font-size:12px;line-height:1}
-#cmp [hidden]{display:none!important}
-#cmp .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
-#cmp .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(calc((1 - var(--vu,0)) * 100%) 0 0 0)}
+:is(#cmp,#presetsView) .crow .sw{width:10px;height:10px;border-radius:3px;background:var(--c)}
+:is(#cmp,#presetsView) .crow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#cmp,#presetsView) .crow .nm i{font-style:normal;color:var(--dim);margin-right:6px}
+:is(#cmp,#presetsView) .crow .st{color:var(--dim);font-size:11px;white-space:nowrap;display:flex;align-items:center;gap:4px}
+:is(#cmp,#presetsView) .crow .st .cm{display:flex;color:var(--dim)}
+:is(#cmp,#presetsView) .crow .st .cm .ic{width:13px;height:13px}
+:is(#cmp,#presetsView) .crow .st .cm.mu{color:var(--acc)}
+:is(#cmp,#presetsView) .crow .st button{width:18px;height:16px;min-height:0;padding:0;border-radius:4px;background:var(--key2);box-shadow:none;font-size:12px;line-height:1}
+:is(#cmp,#presetsView) [hidden]{display:none!important}
+:is(#cmp,#presetsView) .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
+:is(#cmp,#presetsView) .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(calc((1 - var(--vu,0)) * 100%) 0 0 0)}
 /* middle and large size: the meter runs across the row, under the name */
-#cmp [data-sec=list]:is(.z2,.z3) .crow{grid-template-columns:10px minmax(0,1fr) auto;row-gap:6px}
-#cmp [data-sec=list]:is(.z2,.z3) .crow .vu{grid-column:2/-1;grid-row:2;align-self:auto;width:auto;min-height:0;height:4px}
-#cmp [data-sec=list]:is(.z2,.z3) .crow .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(0 calc((1 - var(--vu,0)) * 100%) 0 0)}
-#cmp .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
-#cmp .crow.off :is(.nm,.sw){opacity:.45}
-#cmp .crow .cs{grid-column:1/-1;display:none;margin-top:6px}
-#cmp [data-sec=list].z2 .crow.open .cs,#cmp [data-sec=list].z3 .crow .cs{display:block}   /* 2: tapped rows open, 3: all */
-#cmp [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
-#cmp [data-sec=list].z1 .crow{grid-template-columns:minmax(0,1fr) 5px;padding:8px 5px 8px 8px;column-gap:5px}
-#cmp [data-sec=list].z1 .crow :is(.sw,.st,.nm b){display:none}
-#cmp [data-sec=list].z1 .crow .nm{font-size:11px}
-#cmp [data-sec=list].z1 .crow .vu{width:5px}
-#cmp [data-sec=list].z1 .crow.on{box-shadow:inset 0 2px 0 var(--c)}
-#cmp .cfxp{display:flex;gap:2px}
-#cmp .cfxp button{min-height:22px;padding:0 7px;font-size:11px;box-shadow:none}
-#cmp .cfxp button.on{background:var(--sel);box-shadow:var(--lit)}
+:is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow{grid-template-columns:10px minmax(0,1fr) auto;row-gap:6px}
+:is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow .vu{grid-column:2/-1;grid-row:2;align-self:auto;width:auto;min-height:0;height:4px}
+:is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(0 calc((1 - var(--vu,0)) * 100%) 0 0)}
+:is(#cmp,#presetsView) .crow.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--c)}
+:is(#cmp,#presetsView) .crow.off :is(.nm,.sw){opacity:.45}
+:is(#cmp,#presetsView) .crow .cs{grid-column:1/-1;display:none;margin-top:6px}
+:is(#cmp,#presetsView) [data-sec=list].z2 .crow.open .cs,:is(#cmp,#presetsView) [data-sec=list].z3 .crow .cs{display:block}   /* 2: tapped rows open, 3: all */
+:is(#cmp,#presetsView) [data-sec=list].z1 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+:is(#cmp,#presetsView) [data-sec=list].z1 .crow{grid-template-columns:minmax(0,1fr) 5px;padding:8px 5px 8px 8px;column-gap:5px}
+:is(#cmp,#presetsView) [data-sec=list].z1 .crow :is(.sw,.st,.nm b){display:none}
+:is(#cmp,#presetsView) [data-sec=list].z1 .crow .nm{font-size:11px}
+:is(#cmp,#presetsView) [data-sec=list].z1 .crow .vu{width:5px}
+:is(#cmp,#presetsView) [data-sec=list].z1 .crow.on{box-shadow:inset 0 2px 0 var(--c)}
+:is(#cmp,#presetsView) .cfxp{display:flex;gap:2px}
+:is(#cmp,#presetsView) .cfxp button{min-height:22px;padding:0 7px;font-size:11px;box-shadow:none}
+:is(#cmp,#presetsView) .cfxp button.on{background:var(--sel);box-shadow:var(--lit)}
 /* presets: 1 what → 2 pace → 3 size & level → 4 which deck */
-#cmp .cstep{display:flex;align-items:baseline;gap:8px;margin:8px 2px 5px}
-#cmp .cstep:first-child{margin-top:2px}
-#cmp .cstep em{font:600 10px/1 var(--mono);font-style:normal;width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;background:var(--key2);color:var(--ink);flex:none;align-self:center}
-#cmp .cstep b{font:600 12px/1 var(--display)}
-#cmp .cstep span{font-size:11px;color:var(--dim);margin-left:auto;text-align:right}
-#cmp .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
-#cmp .cgrid button{flex-direction:column;gap:5px;min-height:46px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
-#cmp .cgrid button .ic{width:16px;height:16px}
-#cmp .cgrid button .gl{width:24px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-#cmp .cgrid button em{font-style:normal;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
-#cmp .cgrid button.on em{color:var(--ink)}
-#cmp [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
-#cmp [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
-#cmp [data-sec=presets].z1 :is(#cTrS,#cMvS) button span{display:none}
-#cmp .cgrid button.on,#cmp .cseg button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
-#cmp .cseg{display:flex;gap:2px;border-radius:6px;overflow:hidden}
-#cmp .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:30px;font-size:12px}
-#cmp .cseg.mode button{font-weight:600;min-height:32px}
-#cmp .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
-#cmp .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:inset 0 -3px 0 var(--c)}
-#cmp .cdk{display:flex;gap:3px}
-#cmp .pst[data-st=deck]{position:relative;overflow:hidden}
-#cmp .cdone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--ink);opacity:0;pointer-events:none}
-#cmp .cdone .ic{width:18px;height:18px;color:var(--acc)}
-#cmp .cdone span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
-#cmp .sent .cgo{animation:cgoOut .42s cubic-bezier(.5,0,.9,.4) forwards}
-#cmp .sent .cdeck button{transition:opacity .3s,transform .3s}
-#cmp .sent .cdeck button:not(.on){opacity:.12}
-#cmp .sent .cdeck{animation:cfade .3s .55s ease-in forwards}
-#cmp .sent .cdone{animation:cdoneIn .25s .6s ease-out forwards}
-#cmp .cpath.sent{opacity:.25;transition:opacity .4s}
+:is(#cmp,#presetsView) .cstep{display:flex;align-items:baseline;gap:8px;margin:8px 2px 5px}
+:is(#cmp,#presetsView) .cstep:first-child{margin-top:2px}
+:is(#cmp,#presetsView) .cstep em{font:600 10px/1 var(--mono);font-style:normal;width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;background:var(--key2);color:var(--ink);flex:none;align-self:center}
+:is(#cmp,#presetsView) .cstep b{font:600 12px/1 var(--display)}
+:is(#cmp,#presetsView) .cstep span{font-size:11px;color:var(--dim);margin-left:auto;text-align:right}
+:is(#cmp,#presetsView) .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:3px}
+:is(#cmp,#presetsView) .cgrid button{flex-direction:column;gap:5px;min-height:46px;padding:7px 2px;font-size:11px;line-height:1.1;background:var(--key)}
+:is(#cmp,#presetsView) .cgrid button .ic{width:16px;height:16px}
+:is(#cmp,#presetsView) .cgrid button .gl{width:24px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+:is(#cmp,#presetsView) .cgrid button em{font-style:normal;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
+:is(#cmp,#presetsView) .cgrid button.on em{color:var(--ink)}
+:is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
+:is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid button{min-height:34px;padding:0}
+:is(#cmp,#presetsView) [data-sec=presets].z1 :is(#cTrS,#cMvS) button span{display:none}
+:is(#cmp,#presetsView) .cgrid button.on,:is(#cmp,#presetsView) .cseg button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
+:is(#cmp,#presetsView) .cseg{display:flex;gap:2px;border-radius:6px;overflow:hidden}
+:is(#cmp,#presetsView) .cseg button{flex:1;border-radius:0;box-shadow:none;padding:0;min-height:30px;font-size:12px}
+:is(#cmp,#presetsView) .cseg.mode button{font-weight:600;min-height:32px}
+:is(#cmp,#presetsView) .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
+:is(#cmp,#presetsView) .cdeck button{position:relative;min-height:40px;padding:0;font-weight:600;box-shadow:inset 0 -3px 0 var(--c)}
+:is(#cmp,#presetsView) .cdk{display:flex;gap:3px}
+:is(#cmp,#presetsView) .pst[data-st=deck]{position:relative;overflow:hidden}
+:is(#cmp,#presetsView) .cdone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--ink);opacity:0;pointer-events:none}
+:is(#cmp,#presetsView) .cdone .ic{width:18px;height:18px;color:var(--acc)}
+:is(#cmp,#presetsView) .cdone span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+:is(#cmp,#presetsView) .sent .cgo{animation:cgoOut .42s cubic-bezier(.5,0,.9,.4) forwards}
+:is(#cmp,#presetsView) .sent .cdeck button{transition:opacity .3s,transform .3s}
+:is(#cmp,#presetsView) .sent .cdeck button:not(.on){opacity:.12}
+:is(#cmp,#presetsView) .sent .cdeck{animation:cfade .3s .55s ease-in forwards}
+:is(#cmp,#presetsView) .sent .cdone{animation:cdoneIn .25s .6s ease-out forwards}
+:is(#cmp,#presetsView) .cpath.sent{opacity:.25;transition:opacity .4s}
 @keyframes cgoOut{to{transform:translateX(130%);opacity:0}}
 @keyframes cfade{to{opacity:0}}
 @keyframes cdoneIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#cmp .sent .cgo{animation:cfade .2s forwards}#cmp .sent .cdone{animation-duration:.01s}}
-#cmp .cdk .cdeck{flex:1;min-width:0}
-#cmp .cdeck button.on{background:var(--sel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--c),var(--lit)}
-#cmp .cgo{flex:none;width:68px;flex-direction:column;gap:4px;font-weight:600;background:var(--acc);color:#fff;box-shadow:none}
-#cmp .cgo .ic{width:16px;height:16px}
-#cmp .cdeck button.go{background:var(--sel);color:var(--ink)}
-#cmp .cdeck button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
-#cmp .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
+@media (prefers-reduced-motion:reduce){:is(#cmp,#presetsView) .sent .cgo{animation:cfade .2s forwards}:is(#cmp,#presetsView) .sent .cdone{animation-duration:.01s}}
+:is(#cmp,#presetsView) .cdk .cdeck{flex:1;min-width:0}
+:is(#cmp,#presetsView) .cdeck button.on{background:var(--sel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--c),var(--lit)}
+:is(#cmp,#presetsView) .cgo{flex:none;width:68px;flex-direction:column;gap:4px;font-weight:600;background:var(--acc);color:#fff;box-shadow:none}
+:is(#cmp,#presetsView) .cgo .ic{width:16px;height:16px}
+:is(#cmp,#presetsView) .cdeck button.go{background:var(--sel);color:var(--ink)}
+:is(#cmp,#presetsView) .cdeck button i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--ink);transform-origin:left;transform:scaleX(0)}
+:is(#cmp,#presetsView) .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
 /* sliders */
-#cmp .csl{display:grid;grid-template-columns:44px 1fr 46px;align-items:center;gap:8px}
-#cmp .csl label{font:600 12px/1 var(--display)}
-#cmp .csl output{font-size:12px;text-align:right;color:var(--dim)}
-#cmp .csl input{width:100%;margin:0;height:28px;accent-color:var(--c);cursor:pointer;background:none;-webkit-appearance:none;appearance:none}
-#cmp .csl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) 0 var(--v,0%),var(--key2) var(--v,0%))}
-#cmp .csl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-10px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
-#cmp .csl input::-moz-range-track{height:4px;border-radius:2px;background:var(--key2)}
-#cmp .csl input::-moz-range-progress{height:4px;border-radius:2px;background:var(--c)}
-#cmp .csl input::-moz-range-thumb{width:14px;height:22px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
-#cmp .csl.off{opacity:.35;pointer-events:none}
-#cmp .cgrid.c3{grid-template-columns:repeat(3,1fr)}
-#cmp .cgrid.c4,#cmp [data-sec=presets].z1 .cgrid.c4{grid-template-columns:repeat(4,1fr)}
-#cmp [data-sec=presets].z1 .cgrid.c3{grid-template-columns:repeat(3,1fr)}
-#cmp :is(#cPace,#cSizeS,#cFloor) button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
-#cmp :is(#cPace,#cSizeS,#cFloor) button b{font:600 15px/1 var(--mono)}
-#cmp :is(#cPace,#cSizeS,#cFloor) button span{font-size:10px;color:var(--dim)}
-#cmp [data-sec=presets].z1 :is(#cPace,#cSizeS,#cFloor) button span{display:none}
-#cmp [data-sec=presets] .cgrid button{min-height:56px}
-#cmp [data-sec=presets].z1 .cgrid button{min-height:40px}
-#cmp .cdeck button{min-height:56px;font-size:15px}
+:is(#cmp,#presetsView) .csl{display:grid;grid-template-columns:44px 1fr 46px;align-items:center;gap:8px}
+:is(#cmp,#presetsView) .csl label{font:600 12px/1 var(--display)}
+:is(#cmp,#presetsView) .csl output{font-size:12px;text-align:right;color:var(--dim)}
+:is(#cmp,#presetsView) .csl input{width:100%;margin:0;height:28px;accent-color:var(--c);cursor:pointer;background:none;-webkit-appearance:none;appearance:none}
+:is(#cmp,#presetsView) .csl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--c) 0 var(--v,0%),var(--key2) var(--v,0%))}
+:is(#cmp,#presetsView) .csl input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:24px;margin-top:-10px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
+:is(#cmp,#presetsView) .csl input::-moz-range-track{height:4px;border-radius:2px;background:var(--key2)}
+:is(#cmp,#presetsView) .csl input::-moz-range-progress{height:4px;border-radius:2px;background:var(--c)}
+:is(#cmp,#presetsView) .csl input::-moz-range-thumb{width:14px;height:22px;border-radius:6px;background:var(--key);border:1.5px solid var(--ink)}
+:is(#cmp,#presetsView) .csl.off{opacity:.35;pointer-events:none}
+:is(#cmp,#presetsView) .cgrid.c3{grid-template-columns:repeat(3,1fr)}
+:is(#cmp,#presetsView) .cgrid.c4,:is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid.c4{grid-template-columns:repeat(4,1fr)}
+:is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid.c3{grid-template-columns:repeat(3,1fr)}
+:is(#cmp,#presetsView) :is(#cPace,#cSizeS,#cFloor) button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+:is(#cmp,#presetsView) :is(#cPace,#cSizeS,#cFloor) button b{font:600 15px/1 var(--mono)}
+:is(#cmp,#presetsView) :is(#cPace,#cSizeS,#cFloor) button span{font-size:10px;color:var(--dim)}
+:is(#cmp,#presetsView) [data-sec=presets].z1 :is(#cPace,#cSizeS,#cFloor) button span{display:none}
+:is(#cmp,#presetsView) [data-sec=presets] .cgrid button{min-height:56px}
+:is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid button{min-height:40px}
+:is(#cmp,#presetsView) .cdeck button{min-height:56px;font-size:15px}
 /* the path so far: short segments, the choice written under each */
-#cmp .cpath{display:flex;gap:4px;margin:8px 0 0}
-#cmp .cpath button{flex:1;min-width:0;min-height:22px;padding:0;background:none;box-shadow:none;display:flex;flex-direction:column;align-items:stretch;gap:4px}
-#cmp .cpath i{display:block;height:3px;border-radius:2px;background:var(--key2)}
-#cmp .cpath .done i{background:var(--dim)}
-#cmp .cpath .on i{background:var(--acc)}
-#cmp .crun{display:flex;flex-direction:column;gap:2px;margin-top:8px}
-#cmp .crun:empty{display:none}
-#cmp .crun div{display:grid;grid-template-columns:3px 20px 1fr 22px;align-items:center;gap:6px;min-height:24px;font-size:11px;color:var(--dim);border-radius:3px;
+:is(#cmp,#presetsView) .cpath{display:flex;gap:4px;margin:8px 0 0}
+:is(#cmp,#presetsView) .cpath button{flex:1;min-width:0;min-height:22px;padding:0;background:none;box-shadow:none;display:flex;flex-direction:column;align-items:stretch;gap:4px}
+:is(#cmp,#presetsView) .cpath i{display:block;height:3px;border-radius:2px;background:var(--key2)}
+:is(#cmp,#presetsView) .cpath .done i{background:var(--dim)}
+:is(#cmp,#presetsView) .cpath .on i{background:var(--acc)}
+:is(#cmp,#presetsView) .crun{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+:is(#cmp,#presetsView) .crun:empty{display:none}
+:is(#cmp,#presetsView) .crun div{display:grid;grid-template-columns:3px 20px 1fr 22px;align-items:center;gap:6px;min-height:24px;font-size:11px;color:var(--dim);border-radius:3px;
   background:linear-gradient(to right,var(--key2) var(--p,0%),transparent var(--p,0%))}
-#cmp .crun div>i{align-self:stretch;background:var(--c);border-radius:2px}
-#cmp .crun b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
-#cmp .crun span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-#cmp .crun button{min-height:20px;padding:0;background:none;box-shadow:none;color:var(--dim)}
-#cmp .cpath span{font-size:10px;line-height:1;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;min-height:10px}
-#cmp .chint{font-size:11px;line-height:1.45;color:var(--dim);margin:0}
-body.light #cmp :is(.cgrid button.on,.cseg button.on,.cfxp button.on,.cdeck button.go,.crow.on){color:#f8f7f4}
-body.light #cmp .crow.on :is(.nm i,.st){color:#b3aea3}
-body.light #cmp .clay button{color:#9a958a}
-body.light #cmp .clay button[aria-pressed=true]{color:#0d0d0d}
+:is(#cmp,#presetsView) .crun div>i{align-self:stretch;background:var(--c);border-radius:2px}
+:is(#cmp,#presetsView) .crun b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+:is(#cmp,#presetsView) .crun span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+:is(#cmp,#presetsView) .crun button{min-height:20px;padding:0;background:none;box-shadow:none;color:var(--dim)}
+:is(#cmp,#presetsView) .cpath span{font-size:10px;line-height:1;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;min-height:10px}
+:is(#cmp,#presetsView) .chint{font-size:11px;line-height:1.45;color:var(--dim);margin:0}
+body.light :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfxp button.on,.cdeck button.go,.crow.on){color:#f8f7f4}
+body.light :is(#cmp,#presetsView) .crow.on :is(.nm i,.st){color:#b3aea3}
+body.light :is(#cmp,#presetsView) .clay button{color:#9a958a}
+body.light :is(#cmp,#presetsView) .clay button[aria-pressed=true]{color:#0d0d0d}
 @media (pointer:coarse){#cmpbtn{display:none}}   /* compact view is for a mouse-driven side column */
 /* map layers: small symbol toggles in the field's corner */
 #layers{position:absolute;right:8px;bottom:8px;z-index:2;display:flex;gap:2px;padding:2px;border-radius:8px;background:color-mix(in srgb,var(--panel) 82%,transparent)}
@@ -1156,19 +1157,26 @@ body.swiss #wiz .wcard.sel{box-shadow:inset 0 0 0 2px var(--acc)}
 body.swiss #wiz .wnote{background:transparent;border-left:3px solid var(--acc);padding:4px 0 4px 14px}
 body.swiss #wiz .wart{background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
 /* compact side column and map layers */
-body.swiss #cmp .csec, body.swiss #cmp .crow, body.swiss #cmp .cseg, body.swiss #cmp .csh .csz button, body.swiss #cmp .clay button, body.swiss #cmp .cgrid button, body.swiss #cmp .cio button, body.swiss #cmp .cfx button, body.swiss #layers, body.swiss #layers button, body.swiss #cmp .crow .sw, body.swiss #cmp .crow .m{border-radius:0}
-body.swiss #cmp .csec{background:transparent;border-top:2px solid var(--rule2)}
-body.swiss #cmp .ch h1{font:700 18px/1 var(--display);letter-spacing:-.05em}
-body.swiss #cmp .csh b, body.swiss #cmp .cgh b, body.swiss #cmp .csl label{font:600 13px/1 var(--display);letter-spacing:-.02em}
-body.swiss #cmp .csh .cst, body.swiss #cmp .crow .st, body.swiss #cmp .cgh span, body.swiss #cmp .csl output, body.swiss #cmp .cseg span, body.swiss #cmp .chint{font-family:var(--micro);font-size:10px}
-body.swiss #cmp :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on), body.swiss #cmp .crow.on{background:var(--sel);color:var(--sel-ink)}
-body.swiss #cmp .crow.on :is(.nm i,.st){color:var(--sel-ink);opacity:.6}
-body.swiss #cmp #cDry.on{background:var(--acc);color:#0c0c0b}
-body.swiss #cmp .csl input::-webkit-slider-thumb{border-radius:0;background:var(--bg)}
-body.swiss #cmp .csl input::-moz-range-thumb{border-radius:0;background:var(--bg)}
-body.swiss #cmp .csl input::-webkit-slider-runnable-track{border-radius:0;height:2px}
-body.swiss #cmp .csl input::-webkit-slider-thumb{margin-top:-12px}
+body.swiss :is(#cmp,#presetsView) .csec, body.swiss :is(#cmp,#presetsView) .crow, body.swiss :is(#cmp,#presetsView) .cseg, body.swiss :is(#cmp,#presetsView) .csh .csz button, body.swiss :is(#cmp,#presetsView) .clay button, body.swiss :is(#cmp,#presetsView) .cgrid button, body.swiss :is(#cmp,#presetsView) .cio button, body.swiss :is(#cmp,#presetsView) .cfx button, body.swiss #layers, body.swiss #layers button, body.swiss :is(#cmp,#presetsView) .crow .sw, body.swiss :is(#cmp,#presetsView) .crow .m{border-radius:0}
+body.swiss :is(#cmp,#presetsView) .csec{background:transparent;border-top:2px solid var(--rule2)}
+body.swiss :is(#cmp,#presetsView) .ch h1{font:700 18px/1 var(--display);letter-spacing:-.05em}
+body.swiss :is(#cmp,#presetsView) .csh b, body.swiss :is(#cmp,#presetsView) .cgh b, body.swiss :is(#cmp,#presetsView) .csl label{font:600 13px/1 var(--display);letter-spacing:-.02em}
+body.swiss :is(#cmp,#presetsView) .csh .cst, body.swiss :is(#cmp,#presetsView) .crow .st, body.swiss :is(#cmp,#presetsView) .cgh span, body.swiss :is(#cmp,#presetsView) .csl output, body.swiss :is(#cmp,#presetsView) .cseg span, body.swiss :is(#cmp,#presetsView) .chint{font-family:var(--micro);font-size:10px}
+body.swiss :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on), body.swiss :is(#cmp,#presetsView) .crow.on{background:var(--sel);color:var(--sel-ink)}
+body.swiss :is(#cmp,#presetsView) .crow.on :is(.nm i,.st){color:var(--sel-ink);opacity:.6}
+body.swiss :is(#cmp,#presetsView) #cDry.on{background:var(--acc);color:#0c0c0b}
+body.swiss :is(#cmp,#presetsView) .csl input::-webkit-slider-thumb{border-radius:0;background:var(--bg)}
+body.swiss :is(#cmp,#presetsView) .csl input::-moz-range-thumb{border-radius:0;background:var(--bg)}
+body.swiss :is(#cmp,#presetsView) .csl input::-webkit-slider-runnable-track{border-radius:0;height:2px}
+body.swiss :is(#cmp,#presetsView) .csl input::-webkit-slider-thumb{margin-top:-12px}
 body.swiss #layers{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
+/* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
+#presetsView .csz{display:none}
+#presetsView .csec{background:none;padding:0}
+#presetsView .csh{padding-left:2px}
+#presetsView .csh b{font-size:14px}
+#presetsView [data-sec=presets] .cgrid button{min-height:64px;font-size:12px}
+#presetsView .crun div{font-size:12px;min-height:28px}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1204,9 +1212,10 @@ body.swiss #layers{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
       <div id="taprow"></div></div>
     <div class="hint" id="hint"></div>
   </section>
-  <nav id="dtabs" class="seg"><button data-dv="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button><button data-dv="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Live</button><button data-dv="setup"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button></nav>
+  <nav id="dtabs" class="seg"><button data-dv="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button><button data-dv="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Live</button><button data-dv="presets"><svg class="ic"><use href="#i-orbit"/></svg>Presets</button><button data-dv="setup"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button></nav>
   <section class="panel card" id="panel"></section>
   <section class="card" id="scenesView"></section>
+  <section class="card" id="presetsView" aria-label="Presets"></section>
 </main>
 <section id="cmp" aria-label="Compact view"></section>
 <div id="xfpop" class="pop"></div>
@@ -1216,6 +1225,7 @@ body.swiss #layers{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
   <button data-v="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg>Mix</button>
   <button data-v="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button>
   <button data-v="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Live</button>
+  <button data-v="presets"><svg class="ic"><use href="#i-orbit"/></svg>Presets</button>
   <button data-v="speakers"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
 </nav>
 <script>
@@ -2639,7 +2649,7 @@ addEventListener("resize",checkFold);
 const FM_NEXT={full:"half",half:"fold",fold:"full"};
 document.querySelectorAll("#fieldmode button").forEach(x=>x.onclick=()=>setFieldMode(FM_NEXT[fieldMode]||"full"));
 function setView(v){
-  view=v; ["mix","map","source","speakers","scenes"].forEach(k=>document.body.classList.toggle("v-"+k,k===v));
+  view=v; ["mix","map","source","speakers","scenes","presets"].forEach(k=>document.body.classList.toggle("v-"+k,k===v));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   if(isCompact()){ const em=v==="speakers"; if(em!==editMode){ if(!em){ testStop(); measuring=false; } editMode=em; document.body.classList.toggle("edit",em); editbtn.classList.toggle("on",em); builtFor=null; } }
   render(); checkFold(); requestAnimationFrame(size);
@@ -2732,7 +2742,7 @@ const editbtn=document.getElementById("editbtn");
 let deskView="source";
 function setDeskView(v){ deskView=v; const em=v==="setup";
   if(em!==editMode){ if(!em){ testStop(); measuring=false; } editMode=em; editbtn.classList.toggle("on",em); document.body.classList.toggle("edit",em); builtFor=null; }
-  document.body.classList.toggle("dv-scenes",v==="scenes");
+  document.body.classList.toggle("dv-scenes",v==="scenes"); document.body.classList.toggle("dv-presets",v==="presets");
   document.querySelectorAll("#dtabs button").forEach(b=>b.classList.toggle("on",b.dataset.dv===v)); render(); }
 document.querySelectorAll("#dtabs button").forEach(b=>b.onclick=()=>setDeskView(b.dataset.dv));
 editbtn.onclick=()=>{ if(isCompact()) return; if(editMode){ testStop(); measuring=false; } editMode=!editMode; editbtn.classList.toggle("on",editMode); document.body.classList.toggle("edit",editMode); builtFor=null; render(); };
@@ -2769,7 +2779,7 @@ function render(){
   renderStrips(); renderXF(); editMode?renderSpeakerPanel():renderSourcePanel();
   wizAuto(); if(wizStep>=0) renderWiz();
   if(isCompact() ? view==="scenes" : deskView==="scenes") renderScenesView();
-  if(cmpOn) renderCmp();
+  if(cmpOn) renderCmp(); else if(presetsShown()) renderPresetsView();
   draw();
 }
 
@@ -3084,7 +3094,8 @@ function setCmp(on){   // remember the choice only where it differs from what th
   try{ cmpPref?localStorage.setItem("em-layout",cmpPref):localStorage.removeItem("em-layout"); }catch(e){}
   applyCmp(); }
 function applyCmp(){ const on=cmpWanted(); if(on===cmpOn && document.body.classList.contains("cmp")===on) return;
-  cmpOn=on; document.body.classList.toggle("cmp",on); cmpBuilt=null;
+  cmpOn=on; document.body.classList.toggle("cmp",on); cmpBuilt=null; presetsBuilt=null;
+  document.getElementById(on?"presetsView":"cmp").innerHTML="";   // one copy of the presets at a time (shared ids)
   if(on) cmpSize(); else { builtFor=null; size(); } render(); }
 cmpAutoMQ.addEventListener("change",applyCmp);
 
@@ -3158,7 +3169,7 @@ function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2
 function cmpSteps(){ if(CA.mode!=="move") return ["mode","style","pace","size","level","start","deck"];
   const m=CA.move; return ["mode","move"].concat(m==="still"?[]:["pace"],m==="still"||m==="spin"?[]:["size"],["start","deck"]); }
 const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Motion",pace:"Pace",size:"Size",level:"Far end",start:"Start",deck:"Deck"})[k]||"";
-function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; renderCmp(); }
+function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
 function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Move"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
   move:(CMP_MOVE.find(p=>p[0]===CA.move)||[])[1], pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
   level:CA.floor<=-89?"Off":CA.floor+" dB", start:(CMP_START.find(p=>p[0]===CA.start)||[])[1], deck:""}[k]||""; }
@@ -3167,7 +3178,6 @@ const sliderHTML=(id,label,min,max,step,extra="")=>`<div class="csl"${extra}><la
 function buildCmp(){
   const box=document.getElementById("cmp"), slots=fxSlots();
   if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots[0]||[null])[0];
-  const choices=(list,cur)=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   box.innerHTML=`<div class="ch"><h1><span class="dot" id="cLink"></span>entropymix</h1>
       <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
       <button id="cDry" title="Dry: motion holds, filters open, FX sends off – press again to bring it all back">Dry</button>
@@ -3178,16 +3188,7 @@ function buildCmp(){
         <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
       (slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")
       +`<button class="cshow" id="cShowT" title="Show / hide things on the map" aria-label="Map layers">${ic("layers")}</button>`)}
-    ${secHTML("presets",`
-      <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
-      <div class="pst" data-st="style"><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
-      <div class="pst" data-st="move"><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
-      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
-      <div class="pst" data-st="start"><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
-      <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`)}`;
+    ${secHTML("presets",presetsHTML())}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
   box.querySelector("#cDry").onclick=()=>send({type:"dry"});
   box.querySelector("#cFull").onclick=()=>setCmp(false);
@@ -3205,6 +3206,22 @@ function buildCmp(){
       if(el.dataset.p==="vol"){ const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fader",db); return db<=-89?"Off":fmtDb(db); }
       if(el.dataset.p==="fx"){ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fx"+cmpFx,db); return db<=-89?"Off":fmtDb(db); }
       queue(i,s.channels.length===2?"width":"spread",v); return Math.round(v*100)+"%"; })); });
+  bindPresets(box);
+  cmpBindField(box.querySelector("#cfield"));
+  cmpBuilt=cmpSig(); cmpSize(); }
+// ---- the presets flow: shared by the compact view and the Presets tab of the full view
+function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
+  return `
+      <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="style"><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
+      <div class="pst" data-st="move"><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
+      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
+      <div class="pst" data-st="start"><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
+      <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`; }
+function bindPresets(box){
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
   const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{ fn(b.dataset.k); CAP.add(cmpStep); saveCA(); cmpAdvance(); });
   pick("#cMode",k=>{ CA.mode=k; });
@@ -3221,9 +3238,38 @@ function buildCmp(){
     const what=cmpSteps().filter(k=>k!=="deck").map(cmpLabel).filter(Boolean).join(" · ");
     box.querySelector("#cDone").innerHTML=`${ic("check")}<b style="color:${col(sel)}">${String(sel+1).padStart(2,"0")}</b><span>${wesc(what)}</span>`;
     cmpGo(sel); pst.classList.add("sent"); box.querySelector("#cPath").classList.add("sent");
-    setTimeout(()=>{ pst.classList.remove("sent"); box.querySelector("#cPath").classList.remove("sent"); cmpStep="mode"; CAP.clear(); renderCmp(); },1300); };
-  cmpBindField(box.querySelector("#cfield"));
-  cmpBuilt=cmpSig(); cmpSize(); }
+    setTimeout(()=>{ pst.classList.remove("sent"); box.querySelector("#cPath").classList.remove("sent"); cmpStep="mode"; CAP.clear(); rerenderPresets(); },1300); };
+}
+function renderPresets(box){
+  // presets: what's chosen
+  const mv=CA.mode==="move";
+  const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",CAP.has(st)&&b.dataset.k===String(v)));
+  mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
+  box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
+  // rough real-world values beside the choices: time at the tapped tempo, metres in this room
+  const bpm=S.bpm||120, secs=n=>{ const t=n*60/bpm; return t<90?`≈${Math.round(t)} s`:`≈${(t/60).toFixed(t<600?1:0)} min`; };
+  box.querySelectorAll("#cPace button").forEach(b=>{ const t=secs(+b.dataset.k), e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  const span=CA.mode!=="move"?1:{drift:0.6,orbit:0.9,sway:0.7,fig8:0.65}[CA.move]||1;   // field units per 100 %
+  box.querySelectorAll("#cSizeS button").forEach(b=>{ const m=+b.dataset.k*span*mpu(), t=`≈${m<10?m.toFixed(1):Math.round(m)} m`, e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`≤${secs(q).slice(1)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  mark("#cStart",CA.start,"start");
+  const hn=box.querySelector("#cStepN"), stn=cmpStepName(cmpStep); if(hn.textContent!==stn) hn.textContent=stn;
+  mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");
+  // the path so far: one short segment per step, the choice written on it; tap = back to that step
+  const st=cmpSteps(), cur=st.indexOf(cmpStep);
+  box.querySelectorAll(".pst").forEach(el=>el.hidden=el.dataset.st!==cmpStep);
+  box.querySelector("#cPath").innerHTML=st.map((k,n)=>`<button data-st="${k}" class="${n<cur?"done":n===cur?"on":""}" aria-label="${k}"><i></i><span>${n<cur?wesc(cmpLabel(k)):""}</span></button>`).join("");
+  box.querySelectorAll("#cPath button").forEach(b=>b.onclick=()=>{ cmpStep=b.dataset.st; rerenderPresets(); });
+}
+let presetsBuilt=null;
+const presetsShown=()=>!cmpOn && (isCompact()?view==="presets":deskView==="presets");
+function rerenderPresets(){ if(cmpOn) renderCmp(); else renderPresetsView(); }
+function renderPresetsView(){ const box=document.getElementById("presetsView"); if(!S||!box) return;
+  const sig=S.sources.map(x=>x.name).join("|");
+  if(presetsBuilt!==sig){ presetsBuilt=sig;
+    box.innerHTML=`<div class="csec z2" data-sec="presets"><div class="csh"><b>Presets<span class="cstn" id="cStepN"></span></b></div><div class="csb">${presetsHTML()}</div></div>`;
+    bindPresets(box); }
+  renderPresets(box); cmpRows(); }
 function cmpSlider(el,fn){ if(!el) return; el.addEventListener("pointerdown",()=>{ cmpSlide=el; });
   const end=()=>{ if(cmpSlide===el) cmpSlide=null; }; el.addEventListener("pointerup",end); el.addEventListener("change",end); el.addEventListener("blur",end);
   el.addEventListener("input",()=>{ el.style.setProperty("--v",(el.value-el.min)/(el.max-el.min)*100+"%"); const t=fn(+el.value); if(t!=null) el.parentElement.querySelector("output").textContent=t; }); }
@@ -3245,25 +3291,7 @@ function renderCmp(){
     cmpSetSlider(r.querySelector('input[data-p="vol"]'),x.fader<=-89?0:dbToPos(x.fader),x.fader<=-89?"Off":fmtDb(x.fader));
     const fx=r.querySelector('input[data-p="fx"]'); if(fx&&cmpFx!=null){ const db=x["fx"+cmpFx]; cmpSetSlider(fx,db<=-89?0:dbToPos(db),db<=-89?"Off":fmtDb(db)); }
     const w=r.querySelector('input[data-p="width"]'), v=x.channels.length===2?x.width:x.spread; cmpSetSlider(w,v,Math.round(v*100)+"%"); });
-  // presets: what's chosen
-  const mv=CA.mode==="move";
-  const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",CAP.has(st)&&b.dataset.k===String(v)));
-  mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
-  box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
-  // rough real-world values beside the choices: time at the tapped tempo, metres in this room
-  const bpm=S.bpm||120, secs=n=>{ const t=n*60/bpm; return t<90?`≈${Math.round(t)} s`:`≈${(t/60).toFixed(t<600?1:0)} min`; };
-  box.querySelectorAll("#cPace button").forEach(b=>{ const t=secs(+b.dataset.k), e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
-  const span=CA.mode!=="move"?1:{drift:0.6,orbit:0.9,sway:0.7,fig8:0.65}[CA.move]||1;   // field units per 100 %
-  box.querySelectorAll("#cSizeS button").forEach(b=>{ const m=+b.dataset.k*span*mpu(), t=`≈${m<10?m.toFixed(1):Math.round(m)} m`, e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
-  box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`≤${secs(q).slice(1)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
-  mark("#cStart",CA.start,"start");
-  const hn=box.querySelector("#cStepN"), stn=cmpStepName(cmpStep); if(hn.textContent!==stn) hn.textContent=stn;
-  mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");
-  // the path so far: one short segment per step, the choice written on it; tap = back to that step
-  const st=cmpSteps(), cur=st.indexOf(cmpStep);
-  box.querySelectorAll(".pst").forEach(el=>el.hidden=el.dataset.st!==cmpStep);
-  box.querySelector("#cPath").innerHTML=st.map((k,n)=>`<button data-st="${k}" class="${n<cur?"done":n===cur?"on":""}" aria-label="${k}"><i></i><span>${n<cur?wesc(cmpLabel(k)):""}</span></button>`).join("");
-  box.querySelectorAll("#cPath button").forEach(b=>b.onclick=()=>{ cmpStep=b.dataset.st; renderCmp(); });
+  renderPresets(box);
   cmpMeters(); draw(); }
 // light updates while sources move (motion messages): row texts and the In / Out progress
 function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, x=S.sources[i]; if(!x) return;
@@ -3301,7 +3329,7 @@ function cmpSize(){ const f=cfR(); if(!f) return; const r=f.c.getBoundingClientR
   f.c.width=Math.round(r.width*d); f.c.height=Math.round(r.height*d); draw(); }
 addEventListener("resize",()=>{ if(cmpOn) requestAnimationFrame(cmpSize); });
 function cmpDraw(){
-  if(cmpOn && S){ cmpRows(); const s=S.sources[sel]; if(s) cmpTrBar(s); }
+  if(S && (cmpOn||presetsShown())){ cmpRows(); const s=S.sources[sel]; if(s) cmpTrBar(s); }
   const f=cfR(); if(!S||!f||!f.W||zOf("map")===0) return; const g=f.c.getContext("2d"), d=cdpr(), {W,H,R}=f, [cx,cy]=[W/2,H/2];
   g.clearRect(0,0,W,H);
   if(LY.bg){ g.lineWidth=1*d; g.strokeStyle=hexA(theme.ink,0.12); g.beginPath(); g.arc(cx,cy,R,0,7); g.stroke();
