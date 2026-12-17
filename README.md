@@ -334,7 +334,8 @@ column fits the screen; the sizes are kept per browser.
 - **Decks**: small = chips with a little upright meter; middle = rows with what each deck
   is doing and a meter across the row; large = the same plus each deck's own **Vol**
   (its fader), **FX** send and **Width** sliders (with several FX returns, the header picks which one the FX sliders
-  feed). × ends a running In / Out at once. The layers button in the Decks header opens
+  feed). × ends a running In / Out at once. A speaker-off mark shows a muted deck (in the
+  accent colour) or one whose fader is down (−60 dB or lower). The layers button in the Decks header opens
   the map's show / hide toggles (sources, speakers, background, motion, routing); closed
   by default.
 - **Presets** go one tap per step, apart from the decks' own settings: *In*, *Out* or
@@ -345,7 +346,8 @@ column fits the screen; the sizes are kept per browser.
   end (Off, −24, −12, −6 dB: Out to −12 dB pushes a deck into the background) → the deck.
   Tapping the deck does it and the flow starts over. The short lines underneath show the
   choices so far; tap one to go back to that step. Below them is what is running now:
-  each deck's In / Out (with its progress) or motion and pace, with × to stop it.
+  each deck's In / Out or motion and pace, a grey bar behind the row filling with the
+  In / Out or the current lap, and × to stop it.
 
   In starts at the far end and arrives at the sound's place; Out goes there and stays out
   (OUT on the field) until In. In / Out only scales the sound's speaker sends: the channel

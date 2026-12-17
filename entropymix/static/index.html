@@ -882,6 +882,9 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .crow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cmp .crow .nm i{font-style:normal;color:var(--dim);margin-right:6px}
 #cmp .crow .st{color:var(--dim);font-size:11px;white-space:nowrap;display:flex;align-items:center;gap:4px}
+#cmp .crow .st .cm{display:flex;color:var(--dim)}
+#cmp .crow .st .cm .ic{width:13px;height:13px}
+#cmp .crow .st .cm.mu{color:var(--acc)}
 #cmp .crow .st button{width:18px;height:16px;min-height:0;padding:0;border-radius:4px;background:var(--key2);box-shadow:none;font-size:12px;line-height:1}
 #cmp [hidden]{display:none!important}
 #cmp .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
@@ -955,7 +958,8 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #cmp .cpath .on i{background:var(--acc)}
 #cmp .crun{display:flex;flex-direction:column;gap:2px;margin-top:8px}
 #cmp .crun:empty{display:none}
-#cmp .crun div{display:grid;grid-template-columns:3px 20px 1fr 22px;align-items:center;gap:6px;min-height:22px;font-size:11px;color:var(--dim)}
+#cmp .crun div{display:grid;grid-template-columns:3px 20px 1fr 22px;align-items:center;gap:6px;min-height:24px;font-size:11px;color:var(--dim);border-radius:3px;
+  background:linear-gradient(to right,var(--key2) var(--p,0%),transparent var(--p,0%))}
 #cmp .crun div>i{align-self:stretch;background:var(--c);border-radius:2px}
 #cmp .crun b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 #cmp .crun span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -3134,7 +3138,7 @@ function buildCmp(){
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
     ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
-        <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span></span><button class="chome" title="Back home now, full level" aria-label="Back home now" hidden>×</button></span><span class="vu"><i></i></span>
+        <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="chome" title="Back home now, full level" aria-label="Back home now" hidden>×</button></span><span class="vu"><i></i></span>
         <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
       (slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")
       +`<button class="cshow" id="cShowT" title="Show / hide things on the map" aria-label="Map layers">${ic("layers")}</button>`)}
@@ -3209,7 +3213,9 @@ function renderCmp(){
 // light updates while sources move (motion messages): row texts and the In / Out progress
 function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, x=S.sources[i]; if(!x) return;
     r.classList.toggle("on",i===sel); r.classList.toggle("off",x.mute||x.fader<=-89||(x.tr_gain??1)<0.02);
-    const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st span"); if(st.textContent!==t) st.textContent=t;
+    const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st .tx"); if(st.textContent!==t) st.textContent=t;
+    const cm=r.querySelector(".cm"), down=!x.mute&&x.fader<=-60; cm.hidden=!(x.mute||down); cm.classList.toggle("mu",!!x.mute);
+    cm.title=x.mute?"Muted":"Fader down ("+(x.fader<=-89?"off":fmtDb(x.fader))+")";
     r.querySelector(".chome").hidden=!x.tr; });
   document.querySelectorAll("#cdeck button").forEach(b=>{ const x=S.sources[+b.dataset.i]; if(!x) return;
     b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>0?x.tr.u:1-x.tr.u):0})`; });
@@ -3222,7 +3228,9 @@ function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
     box.innerHTML=run.map(([x,i])=>`<div data-i="${i}" style="--c:${col(i)}"><i></i><b>${String(i+1).padStart(2,"0")}</b><span></span><button title="Stop" aria-label="Stop ${wesc(x.name)}">×</button></div>`).join("");
     box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const i=+b.parentElement.dataset.i, x=S.sources[i]; if(!x) return;
       if(x.tr) send({type:"transition",source:i,dir:"stop"}); else queue(i,"motion","off"); }); }
-  box.querySelectorAll("div").forEach(d=>{ const x=S.sources[+d.dataset.i]; if(!x) return; const t=cmpStatus(x), sp=d.querySelector("span"); if(sp.textContent!==t) sp.textContent=t; }); }
+  box.querySelectorAll("div").forEach(d=>{ const x=S.sources[+d.dataset.i]; if(!x) return; const t=cmpStatus(x), sp=d.querySelector("span"); if(sp.textContent!==t) sp.textContent=t;
+    // progress across the whole row: In / Out so far, or where it is in the current lap
+    const p=x.tr?(x.tr.dir>0?x.tr.u:1-x.tr.u):(x.sync?((x.phase||0)%1):0); d.style.setProperty("--p",(p*100).toFixed(1)+"%"); }); }
 function cmpTrBar(){}
 function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
   document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;
