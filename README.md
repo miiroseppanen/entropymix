@@ -336,17 +336,14 @@ column fits the screen; the sizes are kept per browser.
   doing (× ends a running In / Out at once). Larger sizes add the deck's own **FX** send
   and **Width** sliders (the middle size for the picked deck only); with several FX returns,
   the header picks which one the FX sliders feed.
-- **Presets** run as a short flow, one step at a time, apart from the decks' own settings.
-  A tap on a choice moves on to the next step; the numbers 1–4 on top go back, and the
-  line at the bottom sums up what will happen:
-  1. **What**: *In* (from Stage, Behind, Left, Right, Spiral – 1.5 turns round the room – or
-     Bloom, growing where it is), *Out* (to the same places) or *Move* (Still, Drift, Orbit,
-     Sway, Spin, Figure 8).
-  2. **Pace**: 32–256 beats on the Tap tempo – the whole In / Out, or one lap of Move.
-  3. **Size and level**: how far it travels (In / Out) or how wide it moves (Move), and for
-     In / Out the level at the far end (Off, −24, −12 or −6 dB: Out to −12 dB pushes a deck
-     into the background instead of silence).
-  4. **Do it on**: tap a deck (or several, one after another).
+- **Presets** go one tap per step, apart from the decks' own settings: *In*, *Out* or
+  *Move* → where from / to (Stage, Behind, Left, Right, Spiral – 1.5 turns round the room –
+  or Bloom, growing where it is) or which motion (Still, Drift, Orbit, Sway, Spin,
+  Figure 8) → pace (32–256 beats on the Tap tempo: the whole In / Out, or one lap) → size
+  (25–100 %: how far it travels, or how wide it moves) → for In / Out the level at the far
+  end (Off, −24, −12, −6 dB: Out to −12 dB pushes a deck into the background) → the deck.
+  Tapping the deck does it and the flow starts over. The short lines underneath show the
+  choices so far; tap one to go back to that step.
 
   In starts at the far end and arrives at the sound's place; Out goes there and stays out
   (OUT on the field) until In. In / Out only scales the sound's speaker sends: the channel
