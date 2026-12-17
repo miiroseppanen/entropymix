@@ -3223,15 +3223,17 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
   cmpRun(); }
 // under the presets: what is running now (In / Out and motion per deck); × stops it
 function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
-  const run=S.sources.map((x,i)=>[x,i]).filter(([x])=>x.tr||(x.motion&&x.motion!=="off"&&!x.everywhere));
-  const sig=run.map(([x,i])=>i+(x.tr?"t":"m")).join(",");
+  // a finished Out stays parked (tr at 0) but is no longer running; a finished In clears tr itself
+  const live=x=>x.tr&&!(x.tr.dir<0&&x.tr.u<=0);
+  const run=S.sources.map((x,i)=>[x,i]).filter(([x])=>live(x)||(x.motion&&x.motion!=="off"&&!x.everywhere));
+  const sig=run.map(([x,i])=>i+(live(x)?"t":"m")).join(",");
   if(box.dataset.sig!==sig){ box.dataset.sig=sig;
     box.innerHTML=run.map(([x,i])=>`<div data-i="${i}" style="--c:${col(i)}"><i></i><b>${String(i+1).padStart(2,"0")}</b><span></span><button title="Stop" aria-label="Stop ${wesc(x.name)}">×</button></div>`).join("");
     box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const i=+b.parentElement.dataset.i, x=S.sources[i]; if(!x) return;
-      if(x.tr) send({type:"transition",source:i,dir:"stop"}); else queue(i,"motion","off"); }); }
-  box.querySelectorAll("div").forEach(d=>{ const x=S.sources[+d.dataset.i]; if(!x) return; const t=cmpStatus(x), sp=d.querySelector("span"); if(sp.textContent!==t) sp.textContent=t;
+      if(live(x)) send({type:"transition",source:i,dir:"stop"}); else queue(i,"motion","off"); }); }
+  box.querySelectorAll("div").forEach(d=>{ const x=S.sources[+d.dataset.i]; if(!x) return; const on=live(x), t=cmpStatus(on?x:{...x,tr:null}), sp=d.querySelector("span"); if(sp.textContent!==t) sp.textContent=t;
     // progress across the whole row: In / Out so far, or where it is in the current lap
-    const p=x.tr?(x.tr.dir>0?x.tr.u:1-x.tr.u):(x.sync?((x.phase||0)%1):0); d.style.setProperty("--p",(p*100).toFixed(1)+"%"); }); }
+    const p=on?(x.tr.dir>0?x.tr.u:1-x.tr.u):(x.sync?((x.phase||0)%1):0); d.style.setProperty("--p",(p*100).toFixed(1)+"%"); }); }
 function cmpTrBar(){}
 function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
   document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;
