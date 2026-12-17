@@ -3453,7 +3453,7 @@ function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
     for(const [k,v] of Object.entries(set)) msgs.push({type:"set",source:i,param:k,value:v});
     if(s.tr && s.tr.dir>0) msgs.push({type:"transition",source:i,dir:"stop"}); }
   else msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="out"?CA.outS:CA.inS,beats:CA.beats,reach:CA.size,floor:CA.floor});
-  send({type:"go",ease:CA.start,msgs});   // starts now; eased in over the Start choice, landing on the bar
+  send({type:"go",ease:CA.start,msgs});   // starts now; eased in over the whole Start length, landing on a bar line
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
 let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode";
@@ -3559,7 +3559,7 @@ function renderPresets(box){
   box.querySelectorAll("#cPace button").forEach(b=>{ const t=secs(+b.dataset.k), e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   const span=CA.mode!=="move"?1:{drift:0.6,orbit:0.9,sway:0.7,fig8:0.65}[CA.move]||1;   // field units per 100 %
   box.querySelectorAll("#cSizeS button").forEach(b=>{ const m=+b.dataset.k*span*mpu(), t=`≈${m<10?m.toFixed(1):Math.round(m)} m`, e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
-  box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`eases ≤${secs(q).slice(1)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
+  box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`eases ${secs(q)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   mark("#cStart",CA.start,"start");
   const hn=box.querySelector("#cStepN"), stn=box.id==="presetsView"?"":cmpStepName(cmpStep); if(hn.textContent!==stn) hn.textContent=stn;
   mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");

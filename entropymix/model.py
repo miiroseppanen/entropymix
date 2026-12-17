@@ -94,6 +94,7 @@ class Source:
     tr: dict | None = field(default=None, repr=False)
     tr_gain: float = field(default=1.0, repr=False)
     ease: dict | None = field(default=None, repr=False)   # eased start: from where it was to the new motion, until beat b1
+    _beat: float | None = field(default=None, repr=False)   # last tempo-clock beat seen (an in-between tick keeps the ease)
     _mpos: tuple | None = field(default=None, repr=False)   # where motion put it last (x, y, rot), before entry / In / Out
     # mixer settings EntropyMix has taken over (set by the user, a scene or the saved
     # live state). Trim/EQ/filter are only sent to the mixer once they are owned, so
@@ -212,9 +213,12 @@ class Source:
             x = x + r * math.sin(ph)
         elif self.motion == "path" and len(self.path) >= 2:   # oma piirretty rata (suljettu silmukka)
             x, y = path_point(self.path, self.phase)
-        if self.ease and beats is not None:          # a preset eases in: blend from where it was, landing on the bar
+        if beats is not None:
+            self._beat = beats
+        bt = beats if beats is not None else self._beat
+        if self.ease and bt is not None:             # a preset eases in: blend from where it was, landing on the bar
             e = self.ease
-            u = min(1.0, max(0.0, (beats - e["b0"]) / max(1e-6, e["b1"] - e["b0"])))
+            u = min(1.0, max(0.0, (bt - e["b0"]) / max(1e-6, e["b1"] - e["b0"])))
             w = u * u * (3 - 2 * u)
             x, y = e["x"] + (x - e["x"]) * w, e["y"] + (y - e["y"]) * w
             rot = e["rot"] + (((rot - e["rot"] + 180) % 360) - 180) * w

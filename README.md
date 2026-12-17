@@ -391,8 +391,8 @@ column fits the screen; the sizes are kept per browser.
   (25–100 %: how far it travels, or how wide it moves) → for In / Out the **Away level**,
   how loud the sound is while it is away – where an Out ends and an In starts (Off = silent,
   −24, −12, −6 dB: Out to −12 dB pushes a deck into the background) → how it
-  starts (Now = at once; Bar, 4 bars, 8 bars = it starts moving at Go, gently, and is fully
-  under way on that next bar line of the Tap tempo clock) → the deck.
+  starts (Now = at once; Bar, 4 bars, 8 bars = it starts moving at Go and eases in over that
+  whole length, fully under way on a bar line of the Tap tempo clock) → the deck.
   The Presets header names the step you are on.
   *Fader* ties the In / Out path to the deck's line fader and stays until stopped: fader
   down = at the far point (Stage, Behind, Left, Right, Spiral, Bloom), fader up (0 dB) = home, so

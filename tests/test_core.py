@@ -976,13 +976,17 @@ def test_preset_eases_in_and_lands_on_the_bar(tmp_path):
     x0, y0 = s.eff_x, s.eff_y
     e.beats = 5.2
     b1 = e.go(4, lambda: (s.set("motion", "orbit"), s.set("motion_size", 0.8), s.set("sync", 4)), {0})
-    assert b1 == 8                                                  # lands on the next bar line
+    assert b1 == 12                                                 # a whole bar of easing, landing on a bar line
     s.tick(0, beats=5.2)
     assert abs(s.eff_x - x0) < 1e-6 and abs(s.eff_y - y0) < 1e-6   # nothing jumps at Go
+    s.tick(0)                                                       # an in-between tick (a knob moved) keeps the ease
+    assert abs(s.eff_x - x0) < 1e-6 and abs(s.eff_y - y0) < 1e-6
     s.tick(0, beats=8.0)
+    assert 0.05 < math.hypot(s.eff_x, s.eff_y) < 0.75               # still on its way half way through
+    s.tick(0, beats=12.0)
     assert s.ease is None and abs(math.hypot(s.eff_x, s.eff_y) - 0.8) < 1e-6   # full orbit from the bar on
-    e.beats = 11.5                                                  # too close to the next bar: one more
-    assert e.go(4, lambda: s.start_transition("out", "stage", beats=16), {0}) == 16
+    e.beats = 31.9                                                  # 8 bars just before a bar line: still ~32 beats
+    assert e.go(32, lambda: s.start_transition("out", "stage", beats=16), {0}) == 64
     s.advance_transition(0.5)
     assert 0 < 1 - s.tr["u"] < 0.5 / 16                             # slow at first
 

@@ -1237,18 +1237,17 @@ class Engine:
 
     def go(self, ease_beats: float, fn, sids=()) -> float:
         """Starts a preset now (fn) and eases it in: the touched sources blend from where they
-        were and a new In / Out speeds up gently, landing on the next multiple of ease_beats
-        on the tempo clock (at least a beat away). 0 = a hard start. Returns the landing beat."""
+        were and a new In / Out speeds up gently over at least ease_beats (less half a beat),
+        landing on a bar line of the tempo clock. 0 = a hard start. Returns the landing beat."""
         if ease_beats <= 0:
             fn()
             return self.beats
         was = {i: (s.eff_x, s.eff_y, s.eff_rot) for i, s in enumerate(self.sources) if i in sids}
         fn()
-        b1 = (math.floor(self.beats / ease_beats + 1e-6) + 1) * ease_beats
-        if b1 - self.beats < 1.0:
-            b1 += ease_beats
+        b1 = math.ceil((self.beats + ease_beats - 0.5) / 4 - 1e-9) * 4
         for i, (x, y, rot) in was.items():
             s = self.sources[i]
+            s._beat = self.beats
             s.ease = {"b0": self.beats, "b1": b1, "x": x, "y": y, "rot": rot}
             if s.tr:
                 s.tr["ramp"] = [b1 - self.beats, b1 - self.beats]
