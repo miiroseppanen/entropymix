@@ -1937,13 +1937,14 @@ function measSummary(){
   if(bad&&!good){ if(spk.length===2){ swap=true;
       out.push({k:"bad",t:`In ${bad} of ${ms.length} points the speaker the map puts farther away was heard first and loudest: ${spk[0].name} and ${spk[1].name} look swapped. Swap the cables (Test plays ${spk[0].name} – it should come from the ${spk[0].x<spk[1].x?"left":"right"}), or swap them on the map.`}); }
     else out.push({k:"bad",t:`In ${bad} of ${ms.length} points a speaker the map puts farther away was heard first. Check with Test which speaker plays, and move it on the map.`}); }
+  else if(bad&&good) out.push({k:"bad",t:`The points disagree: ${good} match the map, ${bad} ${bad>1?"have":"has"} the sides the other way round. If you swapped cables or speakers on the map between runs, delete the older points and measure again.`});
   // a speaker late by the same amount everywhere = its own delay or DSP latency
   spk.forEach(sp=>{ const res=sure.map(r=>{ const i=r.spk.indexOf(sp); return i<0?null:r.v[i].ms-r.geo[i].ms; }).filter(x=>x!==null);
     if(res.length<2) return; const mu=res.reduce((a,b)=>a+b,0)/res.length, sd=Math.sqrt(res.reduce((a,b)=>a+(b-mu)**2,0)/res.length);
     if(mu>1&&sd<1) out.push({k:"warn",t:`${sp.name} is about ${mu.toFixed(1)} ms late in every point: a delay or DSP setting in that speaker. Set it to 0 there, or keep it – the Comb layer already counts it.`}); });
   const un=rd.filter(r=>r.unsure).length;
   if(un) out.push({k:"warn",t:`${un} of ${ms.length} points don't add up (marked below) – delete them and measure again. They are left out of the Comb layer.`});
-  if(!out.length&&sure.length) out.push({k:"ok",t:`${sure.length} point${sure.length>1?"s":""} match the map.`});
+  if(!out.length&&good) out.push({k:"ok",t:`${good} point${good>1?"s":""} match${good>1?"":"es"} the map.`});
   return {notes:out,swap}; }
 function swapTwoSpeakers(){ const [a,b]=S.speakers; if(!a||!b) return;
   send({type:"speaker_move",idx:0,x:b.x,y:b.y}); send({type:"speaker_move",idx:1,x:a.x,y:a.y}); }
@@ -2566,6 +2567,7 @@ function buildSpeakerPanel(){
       <div class="gh" style="margin-top:10px"><span class="t">Where you stand</span><span class="r lbl" id="tlpos"></span></div>
       <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
       <div class="small">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
+      <div class="small"><b>What the arrival points do:</b> they change nothing on the mixer. They show on the field (Measured layer), correct the Comb layer with the real delays and levels, and the notes below say what to fix by hand – cables, speaker places, room size, or the phase guard. Only <i>Apply trims</i> (after Measure with this phone) sets levels.</div>
       <div id="tmlist"></div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
