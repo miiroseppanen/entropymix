@@ -444,6 +444,13 @@ Gestures (touch first, no hover needed):
 
 ## Tuning the speakers (speaker test)
 
+**Sound from this computer** (default on a Mac): entropymix plays the pink noise – and the
+sweep for Measure arrival – itself, with macOS's own `afplay`, into the test source's USB
+channels (USB n → channel n, as with Mixxx decks over USB). Set the Mac's sound output to the
+XR18 (System Settings → Sound → Output; Mixxx keeps its own device setting). Speaker test shows
+the current output and warns when it is not the mixer. **A deck** is the old way: play
+`/pinknoise.wav` or `/sweep.wav` on the deck yourself.
+
 Setup has a **Speaker test** section at the top, and the field shows a **LISTEN** point: the average audience spot. Drag it to where most of the audience will stand.
 
 1. Play pink noise on one source (e.g. `http://<computer>:8080/pinknoise.wav` on a Mixxx deck, or a phone into its channel) and pick that source in Speaker test.

@@ -45,6 +45,7 @@ def read_json(path: Path):
 from .drivers import make_driver
 from .model import Source, FX_SENDS
 from . import spatial
+from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
 from .presets import all_presets, scn_text
 
@@ -115,6 +116,7 @@ class Engine:
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # kaiutintesti: {"source": id, "bus": n}
+        self.test_sound = TestSound()             # test noise / sweep from this computer (macOS)
         self.controls: dict = {}                 # learned controller buttons: {"tap": [ch, note], "master": [...]}
         self._knob_pos: dict = {}                # last position of each learned knob
         self._knob_picked = False                # the master knob has caught the master level
@@ -696,10 +698,11 @@ class Engine:
     def test_buses(self) -> list[int]:
         return self.speaker_buses + [b for b in (self.sub_bus, self.booth_bus) if b]
 
-    def set_test(self, source: int | None, bus: int | None):
+    def set_test(self, source: int | None, bus: int | None, sound: str | None = None):
         """Kaiutintesti: valittu lähde soi vain yhdestä lähdöstä, kaikki muut hiljaa.
-        Taso seuraa lähteen faderia. None lopettaa testin."""
-        old = self.test
+        Taso seuraa lähteen faderia. None lopettaa testin.
+        sound "noise" / "sweep": this computer plays it into the test source's channels."""
+        old, old_sound = self.test, self.test_sound.kind
         if source is None or bus is None or not self.source(int(source)) or int(bus) not in self.test_buses():
             self.test = None
         else:
@@ -712,7 +715,9 @@ class Engine:
                 for s, lr in ((was, 1), (now, 0)):
                     for ch in (s.channels if s else []):
                         self.xair.send(f"{self.addr(s, ch)}/mix/lr", lr)
-        if self.test != old:
+        src = self.source(self.test["source"]) if self.test else None
+        self.test_sound.play(sound if src and src.kind == "in" else None, src.channels if src else [])
+        if self.test != old or self.test_sound.kind != old_sound:
             log.info("Speaker test: %s", self.test or "off")
             self._kick(*self.sources)
             self._notify(None, "test", self.test, "ui")
@@ -1804,7 +1809,7 @@ class Engine:
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db,
-                "max_channels": self.max_channels, "test": self.test, "listen": self.listen, "measured": self.measured,
+                "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured,
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),

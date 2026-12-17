@@ -2506,11 +2506,13 @@ function buildSpeakerPanel(){
     <div class="group" data-pg="test"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">tune · trim</span></div>
       <div style="display:flex;gap:8px;align-items:center"><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select>
         <button id="tgo" style="flex:0 0 96px">Test</button></div>
-      <div class="small">entropymix makes no sound itself: play <a href="/pinknoise.wav" download style="color:inherit;text-decoration:underline">the pink noise</a> on this source (a Mixxx deck on loop, or a player on its input) with its fader up. Test sends it to one output at a time – tap a speaker on the field or a row below. Level follows the source fader.</div>
+      <div class="sprow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
+      <div class="small" id="tsndhint"></div>
+      <div class="small">Test sends the sound to one output at a time – tap a speaker on the field or a row below. Level follows the source fader.</div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button id="tarr" style="flex:1">${ic("crosshair")}Measure arrival</button><button id="tmclr" style="flex:0 0 130px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
-      <div class="small">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it. Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div>
+      <div class="small"><span id="tarrsrc">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.</span> Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div>
       <div class="meter"><i id="tmeter"></i></div>
       <div class="small" id="tmstat"></div></div>
     <div class="group" data-pg="ctl"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
@@ -2591,9 +2593,14 @@ function testOuts(){
   if(S.booth_bus) o.push({bus:S.booth_bus,name:"BOOTH",kind:busName(S.booth_bus),trim:S.booth_db,booth:true});
   return o;
 }
-function testTo(bus){ send({type:"test",source:testSrc,bus}); }
+// test sound: played by this computer (macOS afplay into the source's USB channels) or by a deck
+let testKind="noise", testFrom=localStorage.getItem("em-tsnd")||"computer";
+const fromComputer=()=>testFrom==="computer" && !!(S.test_sound&&S.test_sound.available);
+function testTo(bus){ send({type:"test",source:testSrc,bus,sound:fromComputer()?testKind:null}); }
 function testStop(){ if(S&&S.test) send({type:"test",source:null,bus:null}); }
 function bindTest(box){
+  box.querySelectorAll("#tsnd button").forEach(b=>b.onclick=()=>{ testFrom=b.dataset.s; try{ localStorage.setItem("em-tsnd",testFrom); }catch(e){}
+    if(S.test) testTo(S.test.bus); render(); });
   if(testSrc>=S.sources.length) testSrc=0;
   const ts=box.querySelector("#tsrc"); ts.value=testSrc;
   ts.onchange=()=>{ testSrc=+ts.value; if(S.test) testTo(S.test.bus); };
@@ -2607,6 +2614,17 @@ function bindTest(box){
   box.querySelector("#tapply").onclick=applyTrims;
 }
 function renderTest(box){
+  { const ts=S.test_sound||{}, host=box.querySelector("#tsndhint"), src=S.sources[testSrc];
+    box.querySelectorAll("#tsnd button").forEach(b=>{ b.classList.toggle("on",(b.dataset.s==="computer")===fromComputer()); if(b.dataset.s==="computer") b.disabled=!ts.available; });
+    const chs=src?src.channels.join("–"):"", dev=ts.device, xr=dev&&/x\s?air|xr\s?1[268]|x18|behringer/i.test(dev);
+    const noise='<a href="/pinknoise.wav" download style="color:inherit;text-decoration:underline">the pink noise</a>';
+    const h=!ts.available?`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input). Sound from this computer works when entropymix runs on a Mac.`
+      :fromComputer()?(dev&&!xr?`<b>The Mac's sound output is “${dev.replace(/</g,"")}”.</b> Set it to the XR18 (System Settings → Sound → Output), so the noise reaches the mixer on USB ${chs}. Mixxx keeps its own setting.`
+        :`The Mac plays the noise (or the sweep) into USB ${chs}${dev?" on "+dev.replace(/</g,""):""} – the channels of this source. Nothing to load.`)
+      :`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input), with its fader up.`;
+    if(host.innerHTML!==h) host.innerHTML=h;
+    const ah=fromComputer()?"Arrival: the computer plays a sweep instead of the noise.":`Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.`;
+    const ae=box.querySelector("#tarrsrc"); if(ae && ae.innerHTML!==ah) ae.innerHTML=ah; }
   const tg=box.querySelector("#tgo"); if(!tg) return;
   tg.innerHTML=S.test?ic("square")+"Stop":ic("volume-2")+"Test"; tg.classList.toggle("on",!!S.test);
   testOuts().forEach(o=>{ const row=box.querySelector(`.tout[data-b="${o.bus}"]`); if(!row) return;
@@ -2651,7 +2669,7 @@ function testReady(say,file){
   if(!window.isSecureContext||!navigator.mediaDevices){
     say(`<b>The microphone is off on this address (http).</b> Browsers only allow it over https: ${httpsLink()}, accept the certificate warning once (Safari: Show Details → visit this website) and measure there.`); return false; }
   if(s && (s.mute || s.fader<-60)){ say(`<b>${name} is ${s.mute?"muted":"faded down"}.</b> The test level follows its fader: unmute it and raise it to about −10 dB, then measure again.`); return false; }
-  const live=metersLive(), v=live&&meters.src?meters.src[testSrc]:null;
+  const live=metersLive()&&!fromComputer(), v=live&&meters.src?meters.src[testSrc]:null;
   if(live && (v==null||v<=-60)){ say(`<b>Nothing is playing on ${name}.</b> Load ${link} on that deck in Mixxx (or a player on its input), play it on loop, then measure again.`); return false; }
   return true; }
 async function measureAll(){
@@ -2716,13 +2734,15 @@ async function measureArrival(){
   try{ await micOpen(); micRecorder(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
   const outs=testOuts().filter(o=>o.spk); if(outs.length<2){ say("Needs at least two speakers."); return; }
   measuring="arrival"; render();
+  // the sweep starts fresh, so the whole run fits in one play of the computer's sweep file
+  testKind="sweep"; testStop(); await sleep(300);
   const sr=mic.ac.sampleRate, P=SWEEP.P*sr, inv=sweepInv(sr), at={...(localListen||S.listen)}, res=[];
   const wrap=v=>{ v%=P; if(v>P/2) v-=P; if(v<=-P/2) v+=P; return v; };
   for(const o of [...outs,outs[0]]){ if(!measuring) break;
     say(`${o.name}: sweep on…`); testTo(o.bus); await sleep(1200); if(!measuring) break;
     say(`${o.name}: listening…`); const rec=await micRecord(SWEEP.P*2+0.2); if(!measuring||!rec) break;
     res.push({o,...sweepPeak(rec,inv)}); }
-  testStop(); const done=measuring&&res.length===outs.length+1; measuring=false;
+  testStop(); testKind="noise"; const done=measuring&&res.length===outs.length+1; measuring=false;
   if(!done){ say("Stopped."); render(); return; }
   // drift: the first speaker again at the end; spread the change in its phase over the run
   const first=res[0], last=res[res.length-1], drift=wrap(last.at-first.at)/Math.max(1,last.at-first.at);
