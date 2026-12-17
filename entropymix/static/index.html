@@ -1172,6 +1172,10 @@ body.swiss :is(#cmp,#presetsView) .csl input::-webkit-slider-thumb{margin-top:-1
 body.swiss #layers{background:var(--bg);box-shadow:inset 0 0 0 1px var(--rule)}
 /* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
 #presetsView .csz{display:none}
+.pgh:empty{display:none}
+#presetsView .pgh{font:600 11px/1 var(--display);color:var(--dim);margin:14px 2px 6px}
+#presetsView .pst:first-child .pgh{margin-top:4px}
+#presetsView .crun{margin-top:14px}
 .prun{display:flex;align-items:center;gap:10px;margin:2px 16px 8px;padding:6px 6px 6px 12px;border-radius:6px;font-size:12px;color:var(--ink);
   box-shadow:inset 3px 0 0 var(--c);background:linear-gradient(to right,var(--key2) var(--p,0%),var(--key) var(--p,0%))}
 .prun[hidden]{display:none}
@@ -3221,18 +3225,19 @@ function buildCmp(){
 // ---- the presets flow: shared by the compact view and the Presets tab of the full view
 function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   return `
-      <div class="pst" data-st="mode"><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
-      <div class="pst" data-st="style"><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
-      <div class="pst" data-st="move"><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
-      <div class="pst" data-st="pace"><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="size"><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="level"><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
-      <div class="pst" data-st="start"><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="deck"><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
+      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c3" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Move","orbit"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="style"><div class="pgh"></div><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
+      <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid" id="cMvS">${choices(CMP_MOVE)}</div></div>
+      <div class="pst" data-st="pace"><div class="pgh"></div><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="size"><div class="pgh"></div><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="level"><div class="pgh"></div><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"far end":"dB far end"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
+      <div class="pst" data-st="start"><div class="pgh"></div><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
+      <div class="pst" data-st="deck"><div class="pgh"></div><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`; }
 function bindPresets(box){
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
-  const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{ fn(b.dataset.k); CAP.add(cmpStep); saveCA(); cmpAdvance(); });
+  const all=box.id==="presetsView";   // full view: every step at once, choices kept, Go when ready
+  const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{ fn(b.dataset.k); saveCA(); if(all) rerenderPresets(); else { CAP.add(cmpStep); cmpAdvance(); } });
   pick("#cMode",k=>{ CA.mode=k; });
   pick("#cTrS",k=>{ CA[CA.mode==="out"?"outS":"inS"]=k; });
   pick("#cMvS",k=>{ CA.move=k; });
@@ -3247,12 +3252,13 @@ function bindPresets(box){
     const what=cmpSteps().filter(k=>k!=="deck").map(cmpLabel).filter(Boolean).join(" · ");
     box.querySelector("#cDone").innerHTML=`${ic("check")}<b style="color:${col(sel)}">${String(sel+1).padStart(2,"0")}</b><span>${wesc(what)}</span>`;
     cmpGo(sel); pst.classList.add("sent"); box.querySelector("#cPath").classList.add("sent");
-    setTimeout(()=>{ pst.classList.remove("sent"); box.querySelector("#cPath").classList.remove("sent"); cmpStep="mode"; CAP.clear(); rerenderPresets(); },1300); };
+    setTimeout(()=>{ pst.classList.remove("sent"); box.querySelector("#cPath").classList.remove("sent"); if(!all){ cmpStep="mode"; CAP.clear(); } rerenderPresets(); },1300); };
 }
 function renderPresets(box){
   // presets: what's chosen
   const mv=CA.mode==="move";
-  const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",CAP.has(st)&&b.dataset.k===String(v)));
+  const all=box.id==="presetsView";
+  const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",(all||CAP.has(st))&&b.dataset.k===String(v)));
   mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
   box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   // rough real-world values beside the choices: time at the tapped tempo, metres in this room
@@ -3262,11 +3268,13 @@ function renderPresets(box){
   box.querySelectorAll("#cSizeS button").forEach(b=>{ const m=+b.dataset.k*span*mpu(), t=`≈${m<10?m.toFixed(1):Math.round(m)} m`, e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   box.querySelectorAll("#cStart button").forEach(b=>{ const q=+b.dataset.k, t=q?`eases ≤${secs(q).slice(1)}`:"at once", e=b.querySelector("em"); if(e.textContent!==t) e.textContent=t; });
   mark("#cStart",CA.start,"start");
-  const hn=box.querySelector("#cStepN"), stn=cmpStepName(cmpStep); if(hn.textContent!==stn) hn.textContent=stn;
+  const hn=box.querySelector("#cStepN"), stn=box.id==="presetsView"?"":cmpStepName(cmpStep); if(hn.textContent!==stn) hn.textContent=stn;
   mark("#cPace",CA.beats,"pace"); mark("#cSizeS",CA.size,"size"); mark("#cFloor",CA.floor,"level");
   // the path so far: one short segment per step, the choice written on it; tap = back to that step
   const st=cmpSteps(), cur=st.indexOf(cmpStep);
-  box.querySelectorAll(".pst").forEach(el=>el.hidden=el.dataset.st!==cmpStep);
+  box.querySelectorAll(".pst").forEach(el=>{ el.hidden=all?!st.includes(el.dataset.st):el.dataset.st!==cmpStep;
+    const h=el.querySelector(".pgh"), t=all?cmpStepName(el.dataset.st):""; if(h.textContent!==t) h.textContent=t; });
+  box.querySelector("#cPath").hidden=all;
   box.querySelector("#cPath").innerHTML=st.map((k,n)=>`<button data-st="${k}" class="${n<cur?"done":n===cur?"on":""}" aria-label="${k}"><i></i><span>${n<cur?wesc(cmpLabel(k)):""}</span></button>`).join("");
   box.querySelectorAll("#cPath button").forEach(b=>b.onclick=()=>{ cmpStep=b.dataset.st; rerenderPresets(); });
 }
