@@ -327,6 +327,10 @@ def test_speaker_test_mode_and_trims(tmp_path):
     e.set_listen(0.1, -0.4); e._save_layout()
     e2 = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
     assert e2.listen == {"x": 0.1, "y": -0.4} and e2.speakers[1]["trim"] == -2.5
+    # bus 0: every speaker at once (comb walk), sub and booth stay shut
+    e.set_test(0, 0)
+    t = e._targets(e.sources[0])[0]
+    assert all(t[b] == 1.0 for b in e.speaker_buses) and e._targets(e.sources[1])[0][3] == 0.0
     # stopping brings back normal panning
     e.set_test(None, None)
     assert e.test is None

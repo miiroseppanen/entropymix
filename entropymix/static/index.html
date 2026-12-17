@@ -2732,6 +2732,7 @@ function buildSpeakerPanel(){
       <div id="tmlist"></div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button id="twalk" style="flex:1">${ic("move")}Comb walk</button></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button id="tarr" style="flex:1">${ic("crosshair")}Measure arrival</button><button id="tmclr" style="flex:0 0 130px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
       <div class="small"><span id="tarrsrc">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.</span> Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div>
       <div class="meter"><i id="tmeter"></i></div>
@@ -2833,6 +2834,7 @@ function bindTest(box){
     row.querySelector("input").onchange=e=>send({type:"output_trim",bus:b,db:+e.target.value}); });
   box.querySelector("#tmeas").onclick=()=>measuring?(measuring=false):measureAll();
   box.querySelector("#tarr").onclick=()=>measuring?(measuring=false):measureArrival();
+  box.querySelector("#twalk").onclick=()=>measuring?(measuring=false):combWalk();
   box.querySelector("#tmclr").onclick=()=>{ if(confirm("Clear all measured points?")) send({type:"measured_clear"}); };
   box.querySelector("#tapply").onclick=applyTrims;
 }
@@ -2907,7 +2909,9 @@ function renderTest(box){
     const m=meas[o.bus]; row.querySelector(".lv").textContent=m===undefined?"":m.toFixed(1)+" dB"; });
   box.querySelector("#tmeas").innerHTML=measuring==="level"?ic("square")+"Stop measuring":ic("mic")+"Measure with this phone";
   box.querySelector("#tarr").innerHTML=measuring==="arrival"?ic("square")+"Stop measuring":ic("crosshair")+"Measure arrival";
-  box.querySelector("#tmeas").disabled=measuring==="arrival"; box.querySelector("#tarr").disabled=measuring==="level";
+  box.querySelector("#twalk").innerHTML=measuring==="walk"?ic("square")+"Stop the walk":ic("move")+"Comb walk";
+  box.querySelector("#tmeas").disabled=measuring==="arrival"||measuring==="walk"; box.querySelector("#tarr").disabled=measuring==="level"||measuring==="walk";
+  box.querySelector("#twalk").disabled=measuring==="level"||measuring==="arrival"||measuring==="helper";
   box.querySelector("#tmclr").disabled=measuring||!(S.measured||[]).length;
   { const hb=box.querySelector("#thelp"), ht=box.querySelector("#tlhint");
     hb.classList.toggle("on",helper); if(!hb.onclick) hb.onclick=()=>helperToggle(!helper);
@@ -3106,6 +3110,42 @@ async function helperStep(run){
 let lastRunSeq=null;
 function helperWatch(){ const r=S&&S.meas_run, seq=r?r.seq:0; if(seq===lastRunSeq) return;
   const first=lastRunSeq===null; lastRunSeq=seq; if(r&&!first) helperStep(r); }   // a step already there when the page opened is old
+// ---- comb walk: how bad the comb is over the listening area. First one speaker alone (the
+// room's own ripple), then every speaker at once with the same noise while you walk around with
+// the phone. Each second: a fine spectrum (Welch, 4096-point Hann frames), 1/12-octave bands
+// 400 Hz–5 kHz, and the ripple = the biggest dip-to-peak inside each half octave (median).
+// The comb is what the walk adds on top of the single speaker. Calibrated on pink noise: a copy
+// 1.5 ms late at the same level adds ~6 dB, at -6 dB ~5, at -12 dB ~2.
+function rippleDb(buf,sr){
+  const N=4096, hop=N/2, win=new Float64Array(N).map((_,i)=>0.5-0.5*Math.cos(2*Math.PI*i/N)), ps=new Float64Array(N/2); let segs=0;
+  for(let o=0;o+N<=buf.length;o+=hop){ const re=new Float64Array(N), im=new Float64Array(N);
+    for(let i=0;i<N;i++) re[i]=buf[o+i]*win[i]; fft(re,im,false); for(let i=0;i<N/2;i++) ps[i]+=re[i]*re[i]+im[i]*im[i]; segs++; }
+  if(!segs) return null;
+  const band=[]; for(let k=0;;k++){ const f=400*Math.pow(2,k/12); if(f>5000) break;
+    const lo=Math.max(1,Math.floor(f*Math.pow(2,-1/24)*N/sr)), hi=Math.max(lo,Math.ceil(f*Math.pow(2,1/24)*N/sr));
+    let p=0; for(let i=lo;i<=hi&&i<N/2;i++) p+=ps[i]; band.push(10*Math.log10(p/(hi-lo+1)+1e-30)); }
+  const rip=[]; for(let k=0;k+6<=band.length;k+=6){ const r=band.slice(k,k+6); rip.push(Math.max(...r)-Math.min(...r)); }
+  rip.sort((a,b)=>a-b); return rip[rip.length>>1]; }
+async function combWalk(){
+  const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
+  if(!testReady(say,"noise")) return;
+  try{ await micOpen(); micRecorder(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
+  const outs=testOuts().filter(o=>o.spk); if(outs.length<2){ say("Needs at least two speakers."); return; }
+  measuring="walk"; testKind="noise"; render(); const sr=mic.ac.sampleRate, one=[], all=[];
+  const take=async(arr,secs,label)=>{ for(let t=0;t<secs&&measuring;t++){ const rec=await micRecord(1.0); if(!measuring||!rec) return;
+      const r=rippleDb(rec.buf,sr); if(r!==null) arr.push(r); say(`${label} ${secs-t-1} s · ripple ${r===null?"–":r.toFixed(1)+" dB"}`); } };
+  say(`${outs[0].name} alone: walk slowly around the listening area…`); testTo(outs[0].bus); await sleep(1200);
+  await take(one,8,`<b>${outs[0].name} alone</b> – keep walking ·`);
+  if(measuring){ say("All speakers together: keep walking…"); testTo(0); await sleep(1200); await take(all,20,"<b>All speakers</b> – keep walking ·"); }
+  testStop(); const done=measuring&&one.length>=4&&all.length>=8; measuring=false;
+  if(!done){ say("Stopped."); render(); return; }
+  const med=a=>{ const b=[...a].sort((x,y)=>x-y); return b[b.length>>1]; }, base=med(one), extra=all.map(v=>v-base);
+  const strong=extra.filter(v=>v>4).length/extra.length, mid=med(extra), worst=Math.max(...extra);
+  const k=strong>0.4?"bad":strong>0.15||mid>2?"warn":"ok";
+  say(`<b>Comb walk</b>: ${outs[0].name} alone ripples ${base.toFixed(1)} dB (the room). All together: ${mid>0?"+":""}${mid.toFixed(1)} dB more in the middle of the walk, up to +${worst.toFixed(1)} dB; strong comb (over +4 dB – about a second speaker within 6 dB) in ${Math.round(strong*100)} % of it.`
+    +noteHTML({k,t:k==="ok"?"Little comb over the walk – the layout works for a sound played everywhere.":
+      "That is a sound played from every speaker at once (the worst case). Keep a source on one or two speakers (the phase guard), take any speaker's own delay off, and walk again to compare."}));
+  render(); }
 function applyTrims(){
   const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined); if(!outs.length) return;
   const low=Math.min(...outs.map(o=>meas[o.bus]));

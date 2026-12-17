@@ -734,9 +734,11 @@ class Engine:
     def set_test(self, source: int | None, bus: int | None, sound: str | None = None):
         """Speaker test: the chosen source plays from one output only, all others silent.
         The level follows the source's fader. None ends the test.
-        sound "noise" / "sweep": this computer plays it into the test source's channels."""
+        sound "noise" / "sweep": this computer plays it into the test source's channels.
+        bus 0 = every speaker at once, each at its solo level (the comb walk)."""
         old, old_sound = self.test, self.test_sound.kind
-        if source is None or bus is None or not self.source(int(source)) or int(bus) not in self.test_buses():
+        if source is None or bus is None or not self.source(int(source)) or \
+                (int(bus) not in self.test_buses() and not (int(bus) == 0 and len(self.speakers) > 1)):
             self.test = None
         else:
             self.test = {"source": int(source), "bus": int(bus)}
@@ -855,7 +857,8 @@ class Engine:
         included. In the speaker test only the tested output is open."""
         if self.test:
             on = s.id == self.test["source"]
-            return [{b: float(on and b == self.test["bus"]) for b in self.test_buses()}
+            tb = self.test["bus"]
+            return [{b: float(on and (b == tb or (tb == 0 and b in self.speaker_buses))) for b in self.test_buses()}
                     for _ in s.channels]
         xg = s.xf_gain * s.tr_gain
         out = []
