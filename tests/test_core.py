@@ -1273,7 +1273,6 @@ def test_set_test_with_sound_off_platform(tmp_path):
     e.set_test(None, None)
 
 
-def test_speaker_test_overrides_fader_and_mute(tmp_path):
     from entropymix.engine import Engine
     e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "scenes.json")
     sent = []
@@ -1356,3 +1355,14 @@ def test_meas_run_steps_reach_the_state(tmp_path):
     e.meas_run({"phase": "bogus"})
     assert e.run_step["phase"] == "spk" and e.run_step["bus"] == 101 and e.run_step["seq"] == 2
     assert seen.count("meas_run") == 2
+
+
+def test_page_icons_inline():
+    """iOS can't fetch the home-screen icon behind the self-signed certificate: it is in the page."""
+    import json as _json
+    from entropymix.web import page_html, manifest_json
+    html = page_html().decode()
+    assert 'rel="apple-touch-icon" href="data:image/png;base64,' in html
+    assert 'href="/icons/apple-touch-icon.png"' not in html
+    m = _json.loads(manifest_json())
+    assert m["icons"] and all(i["src"].startswith("data:image/png;base64,") for i in m["icons"])
