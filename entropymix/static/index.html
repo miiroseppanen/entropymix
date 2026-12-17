@@ -154,7 +154,8 @@ main>section{min-width:0}
   header button{padding:7px 8px;font-size:10px}header select{padding:7px 26px 7px 8px;font-size:10px}
 }
 .dgrp{display:flex;gap:10px;align-items:center}
-#tabbar,#scenesView,#presetsView,#moreseg,#mapbig{display:none}
+#tabbar,#scenesView,#presetsView,#moreseg{display:none}
+.phone-only{display:none!important}
 .scrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin:6px 0}
 .scrow .nm{padding:0 4px}
 .hfader.big{width:100%}
@@ -443,9 +444,9 @@ body.xp .strip.muted .eqline{background:#5a5953}
   body:is(.v-scenes,.v-speakers) #moreseg{display:flex;order:2;margin:4px 0 0}
   body:is(.v-scenes,.v-speakers) #moreseg{align-self:stretch;width:auto}
   #moreseg button{flex:1}
-  #mapbig{display:grid;place-items:center;position:absolute;left:8px;bottom:8px;z-index:2;width:34px;height:34px;padding:0;border-radius:8px;background:color-mix(in srgb,var(--panel) 82%,transparent);box-shadow:none;color:var(--dim)}
-  #mapbig .ic{width:16px;height:16px;margin:0}
-  body:not(.v-mix):not(.v-map) #mapbig{display:none}
+  .phone-only{display:inline-flex!important}
+  /* every tab but Map uses the whole height: the field only shows on the Map tab */
+  body:not(.v-map) .fieldwrap,body:not(.v-map) .fcap,body:not(.v-map) #hint{display:none!important}
   #layers button:not([data-l=src]):not([data-l=spk]):not([data-l=motion]){display:none}
 }
 .mlay{display:flex;flex-wrap:wrap;gap:4px}
@@ -1248,7 +1249,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 <main>
   <section class="left">
     <div class="fcap lbl"><span id="frontcap"><svg class="ic"><use href="#i-chevron-up"/></svg> Front</span><span id="algo-cap"></span></div>
-    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field" tabindex="0" role="img" aria-label="Field"></canvas><div id="layers" role="group" aria-label="Show on the map"></div><button id="mapbig" title="Map alone, as large as fits" aria-label="Map alone"><svg class="ic"><use href="#i-maximize-2"/></svg></button><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
+    <div class="fieldwrap"><div class="card" style="position:relative"><canvas id="field" tabindex="0" role="img" aria-label="Field"></canvas><div id="layers" role="group" aria-label="Show on the map"></div><button id="zreset" title="Reset zoom" aria-label="Reset zoom"><svg class="ic"><use href="#i-scan"/></svg></button><div id="knobov" aria-live="polite"><span class="kl"></span><b></b><i></i></div><div class="banner" id="banner"><span id="bannertxt"></span><button id="bannerbtn">Configure</button></div></div></div>
     <div id="mixwrap"><div class="strips" id="strips"></div>
       <div class="striphead">
         <button class="xfside" id="xfA" data-side="a"><b>A</b><span></span><i><svg class="ic"><use href="#i-chevron-down"/></svg></i></button>
@@ -1269,6 +1270,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 <div id="xfpop" class="pop"></div>
 <div id="txbar" role="progressbar" aria-label="Sending to the mixer"></div>
 <nav id="tabbar">
+  <button data-v="map"><svg class="ic"><use href="#i-locate-fixed"/></svg>Map</button>
   <button data-v="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg>Mix</button>
   <button data-v="presets"><svg class="ic"><use href="#i-orbit"/></svg>Presets</button>
   <button data-v="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button>
@@ -2492,7 +2494,7 @@ function buildSpeakerPanel(){
         <select aria-label="Speaker ${k+1} output">${[sp.bus,...S.free_buses].sort((a,b)=>a-b).map(opt).join("")}</select>
         <button class="evb${sp.ev===false?"":" on"}" title="Plays Everywhere sources">${ic("orbit")}</button>
         <button class="rm" title="Remove">${ic("x")}</button></div>`).join("")}</div>
-      <div style="margin-top:8px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button></div></div>
+      <div style="margin-top:8px;display:flex;gap:6px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button><button id="spkmap" class="phone-only">${ic("locate-fixed")}Place on the map</button></div></div>
     <div class="group" data-pg="space"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
       <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${[12,16,24,32,48].map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
@@ -2522,6 +2524,7 @@ function buildSpeakerPanel(){
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
     <div class="group" data-pg="device"><div class="gh"><span class="t">Display</span></div>
       <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div><div id="viewslot"></div></div>`;
+  box.querySelector("#spkmap").onclick=()=>setView("map");
   box.querySelector("#feelslot").appendChild(feelNode()); box.querySelector("#viewslot").appendChild(viewNode());
   buildSetupAcc(box);
   for(const k in knobEls) delete knobEls[k];
@@ -2892,8 +2895,8 @@ function checkFold(){
   requestAnimationFrame(size);
 }
 addEventListener("resize",checkFold);
-// phone tabs: Mix (the Map alone is a button on the field), Presets, Source, More (Control | Setup)
-const TAB_OF={map:"mix",scenes:"more",speakers:"more"};
+// phone tabs: Map (the field alone), Mix, Presets, Source, More (Control | Setup); only Map shows the field
+const TAB_OF={scenes:"more",speakers:"more"};
 let moreView="scenes"; try{ moreView=localStorage.getItem("em-more")==="speakers"?"speakers":"scenes"; }catch(e){}
 function setView(v){
   if(v==="more") v=moreView;
@@ -2901,13 +2904,11 @@ function setView(v){
   view=v; ["mix","map","source","speakers","scenes","presets"].forEach(k=>document.body.classList.toggle("v-"+k,k===v));
   document.querySelectorAll("#tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.v===(TAB_OF[v]||v)));
   document.querySelectorAll("#moreseg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
-  const mb=document.getElementById("mapbig"); mb.setAttribute("aria-pressed",v==="map"); mb.querySelector("use").setAttribute("href",v==="map"?"#i-minimize-2":"#i-maximize-2");
-  if(isCompact()){ const em=v==="speakers"; if(em!==editMode){ if(!em){ testStop(); measuring=false; } editMode=em; document.body.classList.toggle("edit",em); editbtn.classList.toggle("on",em); builtFor=null; } }
+  // Setup → Map keeps the field in setup mode, so speakers can be placed on the full-size map
+  if(isCompact()){ const em=v==="speakers"||(v==="map"&&editMode); if(em!==editMode){ if(!em){ testStop(); measuring=false; } editMode=em; document.body.classList.toggle("edit",em); editbtn.classList.toggle("on",em); builtFor=null; } }
   render(); checkFold(); requestAnimationFrame(size);
 }
 document.querySelectorAll("#tabbar button,#moreseg button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
-document.getElementById("mapbig").onclick=e=>{ e.stopPropagation(); setView(view==="map"?"mix":"map"); };
-["pointerdown","pointerup","dblclick"].forEach(ev=>document.getElementById("mapbig").addEventListener(ev,e=>e.stopPropagation()));
 compactMQ.addEventListener("change",()=>{ setView(view); if(!isCompact()) setDeskView(editMode?"setup":"source"); });
 
 let scenesSig=null;
