@@ -2058,3 +2058,21 @@ def test_measurement_history_and_restore_a_version(tmp_path):
     for i in range(15):
         e.add_meas_log({"kind": "fix", "text": str(i)})
     assert sum(1 for x in e.meas_log if "before" in x) == Engine.MAX_VERSIONS
+
+
+def test_spatial_test_goes_through_the_panning(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}, {"name": "B", "channels": [3, 4]}]}, tmp_path / "s.json")
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: None)
+    a, b = e.sources[0], e.sources[1]
+    a.xf_gain = 0.0                                          # crossfader away: the test still plays
+    e.set_test(a.id, Engine.SPATIAL)
+    assert e.test == {"source": a.id, "bus": -1}
+    want = [{bus: g for bus, g in zip(e.speaker_buses, gains)} for gains in e.source_gains(a)]
+    got = e._targets(a)
+    for w, g in zip(want, got):
+        assert all(abs(g[k] - v) < 1e-9 for k, v in w.items())
+    assert all(v == 0.0 for row in e._targets(b) for v in row.values())
+    e.set_test(None, None); assert e.test is None

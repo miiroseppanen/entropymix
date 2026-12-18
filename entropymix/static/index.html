@@ -1090,6 +1090,8 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .mrow .mt span{font-size:12px;color:var(--dim);line-height:1.35}
 .mrow .mt i{font-style:normal;color:var(--ink)}
 .mrow>button{flex:0 0 104px}
+.group.scope-quick .sc-guided,.group.scope-quick .sc-adv,.group.scope-quick .mdet,.group.scope-quick .mtrail-w,.group:not(.scope-adv) .sc-adv{display:none!important}
+.mrow .mwm{margin-top:4px}.mrow .mwm button{min-height:26px;padding:0 10px;font-size:11px}
 .mrow.next{box-shadow:inset 3px 0 0 var(--acc)}
 .mrow.next .mt b::after{content:"Next";margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--acc)}
 .tready{margin:6px 0 10px;padding:10px 12px;border-radius:8px;background:var(--key)}
@@ -1112,6 +1114,13 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .mtr b{color:var(--ink);font-weight:600}.mtr .mtt{font-variant-numeric:tabular-nums;white-space:nowrap}
 .mtr{grid-template-columns:62px 1fr auto}.mtr .mrst{min-height:26px;padding:0 8px;font-size:11px;align-self:center}
 .scrow.mpr{grid-template-columns:1fr auto auto}.mold{margin:0 0 4px 10px}
+.miss{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px}
+.mis{padding:8px 10px;border-radius:8px;background:var(--key)}
+.mis summary{display:flex;gap:8px;align-items:baseline;cursor:pointer;list-style:none;font-size:13px}.mis summary::-webkit-details-marker{display:none}
+.mis summary .lbl{margin-left:auto;text-align:right}.mis .small{margin-top:6px;line-height:1.5}
+.mis .pp{font-size:10px;font-weight:700;padding:1px 5px;border-radius:4px;background:var(--key2)}
+.mis.p0 .pp{background:var(--vu-r);color:#111}.mis.p1 .pp{background:var(--vu-y);color:#111}
+.mdet{margin-top:6px}
 .mtr.warn{border-left-color:var(--vu-y)}.mtr.bad{border-left-color:var(--vu-r)}.mtr.wait{border-left-color:var(--dim);border-left-style:dashed}
 .abbar{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--key)}
 .abbar .seg{margin:6px 0}
@@ -2348,9 +2357,24 @@ function walkTargets(){ const spk=S.speakers; if(spk.length<2) return [];
   t.push({x:t.reduce((a,p)=>a+p.x,0)/t.length,y:t.reduce((a,p)=>a+p.y,0)/t.length,name:"middle"});
   const good=(S.measured||[]).filter(m=>!measRead(m).unsure).filter(m=>!Object.values(m.spk).some(v=>(v.jit||0)>0.3)), r=Math.max(0.4/mu,D*0.35);
   return t.map(p=>({...p,done:good.some(m=>Math.hypot(m.at.x-p.x,m.at.y-p.y)<r)})); }
-function walkHTML(){ const t=walkTargets(); if(!t.length) return ""; const done=t.filter(p=>p.done).length, next=t.findIndex(p=>!p.done);
-  return noteHTML({k:done===t.length?"ok":"warn",t:done===t.length?`Guided round done: all ${t.length} spots measured.`
-    :`Guided round: ${done} of ${t.length} spots measured. Next: spot ${next+1} (${t[next].name}) – tap it on the small map, stand there and run Check positions.`}); }
+// where to measure next, and why: a point that went wrong first, then the guided spots, then near a
+// speaker whose place is still loose. In Quick check only the Listen point.
+// how far to go: Quick check (one point, levels), Guided (the default) or Advanced (everything open)
+const scope=()=>{ try{ const v=localStorage.getItem("em-scope"); return v==="quick"||v==="advanced"?v:"guided"; }catch(e){ return "guided"; } };
+function setScope(v){ try{ localStorage.setItem("em-scope",v); }catch(e){} const l=document.getElementById("tmlist"); if(l) l.dataset.sig=""; render(); }
+function nextSpot(){ const ms=S.measured||[];
+  if(scope()==="quick") return ms.length?null:{at:S.listen,why:"the Listen point"};
+  const bad=ms.findIndex(m=>measRead(m).unsure); if(bad>=0) return {at:ms[bad].at,why:`point ${bad+1} again – it didn't add up (unsteady timing or an impossible gap)`};
+  const ok=ms.filter(m=>!measRead(m).unsure);
+  for(const sp of S.speakers){ const fl=ok.filter(m=>m.spk[sp.bus]&&m.spk[sp.bus].pol<0);
+    if(fl.length===1) return {at:fl[0].at,why:`point ${ms.indexOf(fl[0])+1} again – ${sp.name} read inverted there once`}; }
+  const t=walkTargets(), n=t.findIndex(p=>!p.done); if(n>=0) return {at:t[n],why:`spot ${n+1}, ${t[n].name}`};
+  if(ms.length){ const rig=solveRig(S.speakers,ms,mpu()), c=rigCalls(rig).filter(r=>r.sPos>0.3).sort((a,b)=>b.sPos-a.sPos)[0];
+    if(c){ const i=S.speakers.findIndex(s=>s.bus===c.bus), tt=walkTargets()[i]; if(tt) return {at:tt,why:`near ${c.name} again – its place is still loose (±${c.sPos.toFixed(1)} m)`}; } }
+  return null; }
+function walkHTML(){ const t=walkTargets(); if(!t.length||scope()==="quick") return ""; const done=t.filter(p=>p.done).length, ns=nextSpot();
+  return noteHTML({k:!ns?"ok":"warn",t:!ns?`Guided round done: all ${t.length} spots measured, nothing to repeat.`
+    :`Guided round: ${done} of ${t.length} spots measured. Next: ${ns.why} – tap it on the small map, stand there and run Check positions.`}); }
 let fitGap=0;   // the real distance the user typed (metres), this page only
 function layoutFit(){ return fitLayout(S.speakers,S.measured||[],S.size_m||24,fitGap); }
 // is the map right? every output has to be the loudest in at least one good point, and nothing to fix
@@ -2956,9 +2980,10 @@ function renderMonitor(){ const box=document.getElementById("panel"), el=box&&bo
 // what was measured on each side of an A / B since it started (A also from just before it)
 let abCache={sig:"",html:""};
 function abMeasured(ab){ const t0=ab.t||0, log=S.meas_log||[], pts=S.measured||[];
-  const sig=JSON.stringify([ab.kind,t0,log.length,pts.map(m=>m.t)]); if(abCache.sig===sig) return abCache.html;
-  const side=(kind,sd)=>{ const after=log.filter(e=>e.kind===kind&&e.t>=t0&&e.ab===sd); if(after.length) return after[after.length-1];
-    if(sd==="a"){ const before=log.filter(e=>e.kind===kind&&e.t<=t0&&!e.ab); return before.length?before[before.length-1]:null; } return null; };
+  const sig=JSON.stringify([ab.kind,t0,log.length,pts.map(m=>m.t),walkMode]); if(abCache.sig===sig) return abCache.html;
+  const same=e=>e.kind!=="walk"||((e.v||{}).sp||0)===walkSp();
+  const side=(kind,sd)=>{ const after=log.filter(e=>e.kind===kind&&e.t>=t0&&e.ab===sd&&same(e)); if(after.length) return after[after.length-1];
+    if(sd==="a"){ const before=log.filter(e=>e.kind===kind&&e.t<=t0&&!e.ab&&same(e)); return before.length?before[before.length-1]:null; } return null; };
   const rows=[]; let better=[], worse=[];
   const row=(name,a,b,fmt,lowerIsBetter=true)=>{ rows.push([name,a==null?"–":fmt(a),b==null?"–":fmt(b)]);
     if(a!=null&&b!=null){ const d=b-a; if(lowerIsBetter?d<=-0.5:d>=0.5) better.push(`${name.toLowerCase()} ${fmt(a)} → ${fmt(b)}`); else if(lowerIsBetter?d>=0.5:d<=-0.5) worse.push(`${name.toLowerCase()} ${fmt(a)} → ${fmt(b)}`); } };
@@ -2967,7 +2992,7 @@ function abMeasured(ab){ const t0=ab.t||0, log=S.meas_log||[], pts=S.measured||[
   if(ab.kind==="guard"||wa||wb){ row("Comb on the walk",wa&&wa.v.mid,wb&&wb.v.mid,v=>(v>0?"+":"")+v.toFixed(1)+" dB"); row("Strong comb",wa&&wa.v.strong*100,wb&&wb.v.strong*100,v=>Math.round(v)+" %"); }
   if(ab.kind==="eq"){ const pb=pts.filter(m=>m.ab==="b"&&m.t>=t0), pa=pts.filter(m=>m.t<t0||m.ab==="a");
     row("Off the curve",pa.length>=2?eqRms(pa):null,pb.length>=2?eqRms(pb):null,v=>v.toFixed(1)+" dB"); }
-  const need={trims:"Balance levels",guard:"Walk & listen",eq:"Check positions at 2 spots"}[ab.kind]||"Measure";
+  const need={trims:"Balance levels",guard:"Walk & listen (Like a deck)",eq:"Check positions at 2 spots"}[ab.kind]||"Measure";
   const verdict=better.length&&!worse.length?{k:"ok",t:`Better at the measured positions: ${better.join(", ")}. Listen too – somewhere you didn't measure can differ.`}
     :worse.length&&!better.length?{k:"bad",t:`Worse at the measured positions: ${worse.join(", ")}. Restore A unless it sounds better.`}
     :better.length?{k:"warn",t:`Mixed: better ${better.join(", ")}; worse ${worse.join(", ")}. Trust your ears here.`}
@@ -2975,7 +3000,8 @@ function abMeasured(ab){ const t0=ab.t||0, log=S.meas_log||[], pts=S.measured||[
     :{k:"warn",t:`Not measured on B yet: ${need} while B is on, and the numbers show here next to A.`};
   const html=`<table class="abt"><tr><th>Measured</th><th>A · before</th><th>B</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>${noteHTML(verdict)}`;
   abCache={sig,html}; return html; }
-function abMeasure(kind){ const fn={trims:["level",measureAll],guard:["walk",combWalk],eq:["arrival",measureArrival]}[kind]; if(fn&&!measuring) poseOpen(fn[0],fn[1]); }
+function abMeasure(kind){ if(kind==="guard"&&walkMode!=="deck") setWalkMode("deck");   // the guard only acts through the panning
+  const fn={trims:["level",measureAll],guard:["walk",combWalk],eq:["arrival",measureArrival]}[kind]; if(fn&&!measuring) poseOpen(fn[0],fn[1]); }
 function renderAB(){ const el=document.getElementById("abbar"); if(!el) return; const ab=S.ab;
   const html=!ab?"":`<div class="abbar"><div class="lbl">Comparing · ${wesc(ab.label)}</div>
     <div class="seg"><button data-ab="a" class="${ab.side==="a"?"on":""}">A · before</button><button data-ab="b" class="${ab.side==="b"?"on":""}">B · suggestion</button></div>
@@ -2986,7 +3012,7 @@ function renderAB(){ const el=document.getElementById("abbar"); if(!el) return; 
     if(b.dataset.ab==="keep"&&ab&&ab.side==="b"){ const w=lastRun("walk");
       if(ab.kind==="eq") logFix("Kept the room EQ","arrival",{rms:eqRms(S.measured||[])});
       else if(ab.kind==="trims") logFix(trimTry?trimTry.text:"Kept the trims","levels",trimTry?{spread:trimTry.spread}:{});
-      else logFix(`Kept ${ab.label}`,"walk",w?{walk:w.v.mid}:{}); }
+      else { const ww=lastRun("walk",0,walkSp())||w; logFix(`Kept ${ab.label}`,"walk",ww?{walk:ww.v.mid,wsp:ww.v.sp||0}:{wsp:walkSp()}); } }
     send({type:"ab",do:b.dataset.ab}); });
     const mb=el.querySelector("[data-abm]"); if(mb) mb.onclick=()=>abMeasure(S.ab&&S.ab.kind); } }
 // Inputs: what plays at once, and from where
@@ -3152,6 +3178,8 @@ function buildSpeakerPanel(){
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="small" id="algohint"></div><div id="feelslot"></div></div>
     <div class="group" data-pg="test"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">measure · read · fix</span></div>
+      <div class="sprow"><span class="lbl">How far</span><span class="chips" id="tscope"><button data-sc="quick">Quick check · 1–2 min</button><button data-sc="guided">Guided · 5–10 min</button><button data-sc="advanced">Advanced</button></span></div>
+      <div class="small" id="tscopehint"></div>
       <div id="tready" class="tready"></div>
       <div class="msec"><div class="msh"><b>1</b><span>Measure</span><span class="r lbl">pick one · the marked one is next</span></div>
       <div class="sprow"><span class="lbl">Test on</span><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select></div>
@@ -3161,14 +3189,15 @@ function buildSpeakerPanel(){
       <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
       <div class="small" id="tlhint">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
       <div id="tguide"></div>
-      <div class="sprow"><span class="lbl">Second mic</span><span class="chips"><button id="thelp">This device listens too</button></span></div>
+      <div class="sprow sc-adv"><span class="lbl">Second mic</span><span class="chips"><button id="thelp">This device listens too</button></span></div>
       <div class="ppose" id="ppose">${poseSVG(false)}<div class="small">${POSE_TXT}</div></div>
       <div class="mlist">
         <div class="mrow" data-row="outputs"><div class="mt"><b>Check outputs</b><span>Does every speaker play, each on its own side? By ear: tap a speaker below or on the field.</span></div><button id="tgo">Test</button></div>
         <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
         <div class="mrow" data-row="positions"><div class="mt"><b>Check positions</b><span>Are the speakers where the map says, with the right names? A sweep from each one, a point per spot. <i id="test-arrival"></i></span></div><button id="tarr">Measure</button></div>
         <div class="mrow" data-row="levels"><div class="mt"><b>Balance levels</b><span>Is one speaker too loud? Noise from each in turn, phone at the Listen point. <i id="test-level"></i></span></div><button id="tmeas">Measure</button></div>
-        <div class="mrow" data-row="walk"><div class="mt"><b>Walk &amp; listen</b><span>Does it sound right everywhere? Walk around the area while all speakers play. A big area: add time while you walk. <i id="test-walk"></i></span></div><button id="twalk">Start</button></div>
+        <div class="mrow sc-guided" data-row="walk"><div class="mt"><b>Walk &amp; listen</b><span>Does it sound right everywhere? Walk around the area with the phone. A big area: add time while you walk. <i id="test-walk"></i></span>
+          <span class="chips mwm" id="twmode"><button data-wm="all">All at once</button><button data-wm="deck">Like a deck</button></span><span class="small" id="twhow"></span></div><button id="twalk">Start</button></div>
       </div>
       <div class="small" id="tarrsrc"></div>
       <div class="mrun" id="tmrun"><div class="meter"><i id="tmeter"></i></div>
@@ -3344,13 +3373,19 @@ function renderMeasure(){
   if(sum) res.push(`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`);
   if(fp) res.push(fp.res);
   if(lv) res.push(`<div class="lbl" style="margin:10px 0 2px">Levels</div>`+noteHTML({k:lv.spread<=1.5?"ok":"warn",t:lv.spread<=1.5?`Even: ${lv.spread.toFixed(1)} dB between the loudest and the quietest.`:`${lv.spread.toFixed(1)} dB between the loudest and the quietest – Try trims evens them out.`}));
-  if(lw) res.push(`<div class="lbl" style="margin:10px 0 2px">Comb walk</div>`+noteHTML({k:lw.v.k>=2?"bad":lw.v.k>=1?"warn":"ok",t:`All together ${walkTxt(lw.v.mid)}, up to +${(lw.v.worst||0).toFixed(1)} dB; strong comb in ${Math.round((lw.v.strong||0)*100)} % of the walk.`}));
+  if(lw) res.push(`<div class="lbl" style="margin:10px 0 2px">Walk & listen · ${lw.v.sp?"like a deck":"all at once"}</div>`+noteHTML({k:lw.v.k>=2?"bad":lw.v.k>=1?"warn":"ok",t:`All together ${walkTxt(lw.v.mid)}, up to +${(lw.v.worst||0).toFixed(1)} dB; strong comb in ${Math.round((lw.v.strong||0)*100)} % of the walk.`}));
   list.innerHTML=res.join("")||`<div class="small">Results show here after the first measurement.</div>`;
   // 4 What to do: the next step in one line, the fixes, then the trail of what was done and whether it held
   const tr=fixTrail(), open_=tr.filter(e=>e.k==="wait"), next=nextStep(fp,lv,open_);
-  const rd=document.getElementById("tready"); if(rd) rd.innerHTML=readiness(fp,lv,lw,rig,tr);
+  const iss=issues(fit,fp,rig,lv,eq).filter(it=>scope()!=="quick"||it.p<=1);   // Quick check: only clear faults
+  const rd=document.getElementById("tready"); if(rd) rd.innerHTML=readiness(fp,lv,lw,rig,tr,iss);
+  // the next step follows the list: a run that went wrong first, then the most important fix
+  if(!open_.length&&scope()!=="quick"&&ms.length&&!(fp&&fp.status.few)){ const ns=nextSpot();
+    if(ns&&/ again/.test(ns.why)) Object.assign(next,{k:"warn",row:"positions",t:`Check positions at ${ns.why}.`});
+    else if(iss.length) Object.assign(next,{k:iss[0].p<=1?"bad":"warn",row:null,t:`${iss[0].t} – ${iss[0].btn?iss[0].btn.label+" (below)":iss[0].does}`}); }
   document.querySelectorAll(".mrow[data-row]").forEach(r=>r.classList.toggle("next",r.dataset.row===next.row));
-  act.innerHTML=noteHTML({k:next.k,t:"Next: "+next.t})+(fp?fp.act:"")+(eq?eq.html:"")
+  act.innerHTML=noteHTML({k:next.k,t:"Next: "+next.t})+issuesHTML(iss)
+    +((fp&&fp.act)||eq?`<details class="fine mdet"${scope()==="advanced"?" open":""}><summary>${ic("chevron-down")}All details and options</summary>${fp?fp.act:""}${eq?eq.html:""}</details>`:"")
     +(tr.length?`<div class="gh" style="margin-top:14px"><span class="t">Done so far</span><span class="r lbl">each fix checked by measuring again</span></div>
       <div class="mtrail">${tr.map(e=>`<div class="mtr ${e.k}"><span class="mtt">${tm(e.t)}</span><span><b>${wesc(e.text)}</b><br>${wesc(e.st)}</span>${e.before?`<button class="ghbtn mrst" data-rst="${e.i}" title="Put back the settings from before this fix">${ic("arrow-left")}Restore</button>`:""}</div>`).join("")}</div>
       <button id="tmlogclr" class="ghbtn" style="margin-top:6px">${ic("x")}Clear the list</button>`:"");
@@ -3362,18 +3397,52 @@ function renderMeasure(){
   const qa=act.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"compare_eq",eq:e}); };
   const qo=act.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); logFix("Removed the room EQ",""); };
   const gi=act.querySelector("#tmgap"); if(gi) gi.onchange=()=>{ fitGap=Math.max(0,+gi.value||0); drawListenMap(); };
+  act.querySelectorAll("[data-iss]").forEach(b=>b.onclick=()=>{ const it=iss[+b.dataset.iss]; if(it&&it.btn) it.btn.fn(); });
   act.querySelectorAll("[data-rst]").forEach(b=>b.onclick=()=>{ const e=(S.meas_log||[])[+b.dataset.rst]; if(!e) return;
     if(confirm(`Put back the settings from before “${e.text}”? Trims, room EQ, the map, the outputs and the phase guard go back. A speaker you moved by hand stays where it is – the map then shows where it was.`)) send({type:"restore_version",index:+b.dataset.rst}); });
   const lc=act.querySelector("#tmlogclr"); if(lc) lc.onclick=()=>{ if(confirm("Clear the list of fixes? The measurements stay.")) send({type:"meas_log_clear"}); };
   const tt=document.getElementById("tmtrim"); if(tt){ const can=!measuring&&!S.ab&&trimPlan();
-    const h=can?`<button id="tapply" style="margin-top:10px">${ic("check")}Try trims · even the levels (A / B)</button>`:"";
+    const h="";   // Try trims sits in the list "In order of importance"
     if(tt.innerHTML!==h){ tt.innerHTML=h; const b=tt.querySelector("#tapply"); if(b) b.onclick=applyTrims; } } }
 // Repeat here / Next position: the Listen point goes to that spot, then the arrival run (the phone
 // shows the spot on its small map before Start)
 function goSpot(at){ localListen={x:at.x,y:at.y}; send({type:"listen",x:at.x,y:at.y}); drawListenMap(); draw(); setTimeout(()=>{ localListen=null; },1500); }
 function repeatAt(at){ goSpot(at); poseOpen("arrival",measureArrival); }
 const walkTxt=v=>v==null?"–":`${v>0?"+":""}${(+v).toFixed(1)} dB comb`;
-function lastRun(kind,after=0){ const l=(S.meas_log||[]).filter(e=>e.kind===kind&&e.t>after); return l.length?l[l.length-1]:null; }
+// ---- what to do, in order: P0 nothing plays right, P1 a clear fault, P2 the map / tone / comb,
+// P3 fine-tuning. Each says how sure it is, what it does, what it can cost and how it is checked.
+function issues(fit,fp,rig,lv,eq){
+  const out=[], few=!fp||fp.status.few, pts=(S.measured||[]).filter(m=>!measRead(m).unsure), n=pts.length;
+  const sure=k=>k>=3?"sure":k===2?"fairly sure":"not sure – one point";
+  if(fp&&!few&&fit.moved) out.push({p:0,t:"The outputs are swapped",conf:sure(fit.good.length)+` (${fit.good.length} points)`,
+    does:"Fix the routing swaps the outputs in entropymix; the map and names stay.",side:"None if the levels are right; swap the cables yourself instead if you prefer.",
+    check:"Check positions again at one spot.",btn:{label:"Fix the routing",fn:()=>applyRoute(fit)}});
+  const calls=few?[]:rigCalls(rig);
+  const flip=S.speakers.map(sp=>({sp,n:pts.filter(m=>m.spk[sp.bus]&&m.spk[sp.bus].pol<0).length})).filter(x=>x.n);
+  calls.filter(r=>r.inverted).forEach(r=>out.push({p:1,t:`${r.name} may play with inverted polarity`,conf:sure(rig.points),
+    does:"Nothing changes here: check that speaker's cable (+/−) or its polarity switch.",side:"A wrong fix makes the bass thin where both speakers meet.",check:"Check positions at 2 spots."}));
+  if(!calls.some(r=>r.inverted)) flip.forEach(x=>out.push({p:x.n>=2?1:3,t:`${x.sp.name} showed inverted polarity`,conf:x.n>=2?`seen in ${x.n} points`:"seen once – likely a reflection",
+    does:x.n>=2?"Check that speaker's cable (+/−) or polarity switch.":"Measure that spot again before touching anything.",side:"None.",check:"Repeat here at that point."}));
+  calls.filter(r=>r.late).forEach(r=>out.push({p:1,t:`${r.name} plays ${r.delay.toFixed(1)} ms late`,conf:r.delay>2*r.sDelay?"fairly sure":"not sure",
+    does:"Take the delay off in that speaker's own DSP (the XR18 has no output delay).",side:"None if the speaker really has a delay set.",check:"Check positions at 2 spots."}));
+  if(lv&&lv.spread>3) out.push({p:1,t:`Levels ${lv.spread.toFixed(1)} dB apart`,conf:"one level run",does:"Try trims lowers the louder speakers to the quietest, on B first.",
+    side:"A little less headroom on the quietest speaker.",check:"Balance levels again while on B.",btn:trimPlan()&&!S.ab?{label:"Try trims",fn:applyTrims}:null});
+  else if(lv&&lv.spread>1.5) out.push({p:3,t:`Levels ${lv.spread.toFixed(1)} dB apart`,conf:"one level run",does:"Try trims evens them out, on B first.",side:"Hardly audible as it is.",check:"Balance levels again on B.",btn:trimPlan()&&!S.ab?{label:"Try trims",fn:applyTrims}:null});
+  if(fp&&!few&&fp.status.fix&&!fit.moved) out.push({p:2,t:"The map doesn't match the room",conf:sure(fit.good.length)+` (${fit.good.length} points)`,
+    does:"Fix the map moves, renames or rescales the speakers on the map to what was measured.",side:"Only the map changes; Restore puts it back.",check:"Check positions again at the guided spots.",
+    btn:fit.any?{label:"Fix the map",fn:()=>applyFit(fit)}:calls.some(r=>r.moveIt)?{label:"Move to the measured places",fn:()=>applyRig(rig)}:null});
+  if(eq&&eq.fits&&!few&&!(fp&&fp.status.fix)){ const f=eq.fits.find(({f})=>f.bands&&f.bands.length);
+    if(f) out.push({p:2,t:"A peak or dip in the tone",conf:`from ${f.f.curves} responses`,does:`Try EQ: ${f.f.bands.length} band${f.f.bands.length>1?"s":""}, level-matched on B.`,
+      side:"Replaces an EQ set by hand on that output.",check:"Check positions at 2 spots while on B, and listen.",btn:!S.ab?{label:"Try EQ",fn:()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"compare_eq",eq:e}); }}:null}); }
+  const ga=fp&&!few&&!fp.status.fix?guardAdvice(fit,rig):null;
+  if(ga&&ga.pick!==ga.now) out.push({p:2,t:`Comb between the speakers – phase guard ${ga.pick}`,conf:"simulated on the map – walk to confirm",
+    does:"Keeps a source on fewer speakers where two would comb.",side:"Moving sources step more between speakers; Everywhere stays wide.",check:"Walk & listen (Like a deck) on A and on B.",
+    btn:!S.ab?{label:`Try ${ga.pick}`,fn:()=>send({type:"compare_guard",name:ga.pick})}:null});
+  return out.sort((a,b)=>a.p-b.p); }
+function issuesHTML(list){ if(!list.length) return (S.measured||[]).length?noteHTML({k:"ok",t:"No further changes recommended from these measurements."}):"";
+  return `<div class="gh" style="margin-top:10px"><span class="t">In order of importance</span><span class="r lbl">${list.length} found</span></div><div class="miss">${list.map((it,i)=>`<details class="mis p${it.p}"${i===0?" open":""}><summary><span class="pp">P${it.p}</span><b>${wesc(it.t)}</b><span class="lbl">${wesc(it.conf)}</span></summary>
+    <div class="small"><b>Does:</b> ${wesc(it.does)}<br><b>Can cost:</b> ${wesc(it.side)}<br><b>Checked by:</b> ${wesc(it.check)}</div>${it.btn?`<button data-iss="${i}" style="margin-top:6px">${ic("check")}${wesc(it.btn.label)}</button>`:""}</details>`).join("")}</div>`; }
+function lastRun(kind,after=0,sp=null){ const l=(S.meas_log||[]).filter(e=>e.kind===kind&&e.t>after&&(sp===null||((e.v||{}).sp||0)===sp)); return l.length?l[l.length-1]:null; }
 // the latest level run: this page's own numbers while they're fresh, else the logged one
 function levelsNow(){ const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined);
   if(outs.length>1){ const v=outs.map(o=>meas[o.bus]), hi=Math.max(...v);
@@ -3396,7 +3465,7 @@ function fixTrail(){ const log=S.meas_log||[], pts=S.measured||[];
     else if(e.check==="levels"){ const r=lastRun("levels",e.t);
       if(!r){ k="wait"; st=`Check: run Balance levels again. Before: ${(v.spread||0).toFixed(1)} dB spread.`; }
       else { k=r.v.spread<=1.5?"ok":"warn"; st=`Checked: spread ${(v.spread||0).toFixed(1)} → ${r.v.spread.toFixed(1)} dB.`; } }
-    else if(e.check==="walk"){ const r=lastRun("walk",e.t);
+    else if(e.check==="walk"){ const r=lastRun("walk",e.t,v.wsp!=null?v.wsp:null);
       if(!r){ k="wait"; st=`Check: run Walk & listen on the same path.${v.walk!=null?" Before: "+walkTxt(v.walk)+".":""}`; }
       else if(v.walk==null){ k="ok"; st=`Checked: ${walkTxt(r.v.mid)} (no walk before to compare).`; }
       else { const d=r.v.mid-v.walk; k=d<=-1?"ok":d<1?"warn":"bad"; st=`Checked: ${walkTxt(v.walk)} → ${walkTxt(r.v.mid)} – ${k==="ok"?"less comb":k==="warn"?"about the same":"more comb"}.`; } }
@@ -3404,6 +3473,12 @@ function fixTrail(){ const log=S.meas_log||[], pts=S.measured||[];
     return {...e,i,k,st}; }); }
 function nextStep(fp,lv,open_){
   const ROW={arrival:"positions",levels:"levels",walk:"walk"};
+  if(scope()==="quick"){ const ms=S.measured||[];
+    if(!ms.length) return {k:"warn",row:"positions",t:"Check positions at the Listen point."};
+    if(!lv) return {k:"warn",row:"levels",t:"Balance levels at the same spot."};
+    const sum=measSummary(), bad=sum&&sum.notes.some(n=>n.k==="bad");
+    if(!bad&&lv.spread>3) return {k:"warn",row:null,t:`Quick check: every speaker heard, but levels ${lv.spread.toFixed(1)} dB apart – Try trims below.`};
+    return {k:bad?"bad":"ok",row:null,t:bad?"Quick check found a problem (see Results). Guided checks it properly.":`Quick check done: every speaker heard, levels ${lv.spread.toFixed(1)} dB apart. Places, delays, EQ and the guard are not checked – Guided does that.`}; }
   if(open_.length){ const e=open_[open_.length-1]; return {k:"warn",row:ROW[e.check]||null,t:e.st.replace(/^Check: (run )?/,"")+` (to check: ${e.text}).`}; }
   if(!(S.measured||[]).length) return {k:"warn",row:"positions",t:"Check positions at the Listen point and the guided spots."};
   if(fp&&fp.status.few) return {k:"warn",row:"positions",t:"Check positions at one more spot (the guided round shows where)."};
@@ -3415,7 +3490,7 @@ function nextStep(fp,lv,open_){
   return {k:"ok",row:null,t:"Nothing left to check. Try a suggestion with A / B if you like, or play."}; }
 // ---- where calibration stands: the checks a setup needs before playing, and the optional ones.
 // No overall score: a number would claim more than the measurements can tell.
-function readiness(fp,lv,lw,rig,tr){
+function readiness(fp,lv,lw,rig,tr,iss=[]){
   const few=!fp||fp.status.few, calls=few?[]:rigCalls(rig), sw=fp&&!few&&(fp.status.fix&&layoutFit().moved);
   const pts=(S.measured||[]).filter(m=>!measRead(m).unsure), all=pts.some(m=>S.speakers.every(s=>m.spk[s.bus]));
   const R=[
@@ -3431,7 +3506,7 @@ function readiness(fp,lv,lw,rig,tr){
     ["EQ",eqOn?["ok","on"]:["opt","optional"]],
     ["Phase guard",!lw?["opt","walk to judge"]:ga&&ga.pick!==ga.now?["warn",`${ga.pick} suggested`]:["ok",lw.v.k?"as good as it gets":"little comb"]]];
   const need=R.filter(r=>r[1][0]==="ok").length, wait=tr.filter(e=>e.k==="wait").length;
-  const ready=need===R.length&&!wait, more=O.filter(r=>r[1][0]==="warn").length;
+  const ready=need===R.length&&!wait, more=Math.max(O.filter(r=>r[1][0]==="warn").length,iss.length);
   const head=ready?(more?`Ready to play · ${more} optional improvement${more>1?"s":""}`:"Ready to play · no further changes recommended")
     :`${need} of ${R.length} checks done${wait?` · ${wait} fix${wait>1?"es":""} to check`:""}`;
   const row=([n,[k,t]])=>`<div class="rdy ${k}"><i></i><span>${n}</span><span class="lbl">${t}</span></div>`;
@@ -3469,6 +3544,12 @@ function renderTest(box){
   box.querySelector("#tmeas").innerHTML=measuring==="level"?ic("square")+"Stop":ic("mic")+"Measure";
   box.querySelector("#tarr").innerHTML=measuring==="arrival"?ic("square")+"Stop":ic("crosshair")+"Measure";
   box.querySelector("#twalk").innerHTML=measuring==="walk"?ic("square")+"Stop":ic("move")+"Start";
+  { const sc=scope(), g=box.closest(".group")||box; const grp=box.querySelector('.group[data-pg="test"]'); if(grp){ grp.classList.toggle("scope-quick",sc==="quick"); grp.classList.toggle("scope-adv",sc==="advanced"); }
+    box.querySelectorAll("#tscope button").forEach(b=>{ b.classList.toggle("on",b.dataset.sc===sc); if(!b.onclick) b.onclick=()=>setScope(b.dataset.sc); });
+    const h={quick:"Check positions at the Listen point and Balance levels: are all speakers there, on the right sides, about as loud? Places, delays, EQ and the guard wait for Guided.",
+      guided:"The guided round: a few spots, then fixes one at a time, each checked by measuring again.",advanced:"Everything open: free spots, a second mic, all details and curves."}[sc], e=box.querySelector("#tscopehint"); if(e&&e.textContent!==h) e.textContent=h; }
+  box.querySelectorAll("#twmode button").forEach(b=>{ b.classList.toggle("on",b.dataset.wm===walkMode); if(!b.onclick) b.onclick=()=>setWalkMode(b.dataset.wm); });
+  { const h=walkHow(), e=box.querySelector("#twhow"); if(e&&e.innerHTML!==h) e.innerHTML=h; }
   ["level","arrival","walk"].forEach(k=>{ const e=document.getElementById("test-"+k), t="About "+fmtSec(mEst(k))+".";
     if(e&&e.textContent!==t) e.textContent=t; });
   box.querySelector("#tmeas").disabled=measuring==="arrival"||measuring==="walk"; box.querySelector("#tarr").disabled=measuring==="level"||measuring==="walk";
@@ -3529,6 +3610,7 @@ function poseMapSVG(){ const L=localListen||S.listen, tg=walkTargets(), f=VF();
   const P=(x,y)=>[cx+x*f*k,cy-y*f*k];
   let g=S.speakers.map(s=>{ const [x,y]=P(s.x,s.y); return `<rect x="${x-5}" y="${y-5}" width="10" height="10" rx="2" fill="none" stroke="${theme.dim}" stroke-width="1.5"/><text x="${x}" y="${y<H/2?y-8:y+16}" fill="${theme.dim}" font-size="9" text-anchor="middle" font-family="Inter,system-ui,sans-serif">${wesc(s.name)}</text>`; }).join("");
   g+=tg.map((p,i)=>{ const [x,y]=P(p.x,p.y); return `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${theme.dim}" stroke-width="1" ${p.done?"":'stroke-dasharray="2 2"'}/><text x="${x}" y="${y+3}" fill="${theme.dim}" font-size="8" text-anchor="middle" font-family="Inter,system-ui,sans-serif">${p.done?"✓":i+1}</text>`; }).join("");
+  const ns=nextSpot(); if(ns){ const [nx_,ny_]=P(ns.at.x,ns.at.y); g+=`<circle cx="${nx_}" cy="${ny_}" r="11" fill="none" stroke="${theme.acc}" stroke-width="1" stroke-dasharray="3 2"/>`; }
   const [lx,ly]=P(L.x,L.y);
   g+=`<circle cx="${lx}" cy="${ly}" r="9" fill="none" stroke="${theme.acc}" stroke-width="2.2"/><circle cx="${lx}" cy="${ly}" r="2.5" fill="${theme.acc}"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" class="mpmap" role="img" aria-label="Where to stand">${g}</svg>`; }
@@ -3554,9 +3636,9 @@ function poseOpen(kind,fn){ if(!isPhone()){ fn(); return; }
       if(me.cancel||!poseRun){ counting=null; go.querySelector("span").textContent="Start"; return; } }
     counting=null; go.querySelector("span").textContent="Stop"; go.classList.add("on"); go.classList.toggle("low",kind==="walk"); await fn();
     go.classList.remove("on","low"); go.hidden=true; end.hidden=false;
-    const nx=el.querySelector("#mpNext"); if(nx){ const t=walkTargets(), n=t.findIndex(p=>!p.done); nx.hidden=n<0;
-      if(n>=0){ nx.querySelector("span").textContent=`Next position: spot ${n+1}, ${t[n].name}`; nx.onclick=()=>{ goSpot(t[n]); end.hidden=true; go.hidden=false;
-        go.querySelector("span").textContent="Start"; const h=el.querySelector("#mpHint"); if(h) h.textContent=`Walk to spot ${n+1} (${t[n].name}), hold the phone the same way, then Start.`; poseMapUpd(); }; } }
+    const nx=el.querySelector("#mpNext"); if(nx){ const ns=nextSpot(); nx.hidden=!ns;
+      if(ns){ nx.querySelector("span").textContent=`Next position: ${ns.why.split(" – ")[0]}`; nx.onclick=()=>{ goSpot(ns.at); end.hidden=true; go.hidden=false;
+        go.querySelector("span").textContent="Start"; const h=el.querySelector("#mpHint"); if(h) h.textContent=`Go to ${ns.why}. Hold the phone the same way, then Start.`; poseMapUpd(); }; } }
     poseMapUpd(); };
   go.onclick=()=>{ if(counting){ counting.cancel=true; return; } if(measuring){ measuring=false; return; } run(); };
   el.querySelector("#mpAgain").onclick=run;
@@ -3769,6 +3851,15 @@ function rippleDb(buf,sr){
     let p=0; for(let i=lo;i<=hi&&i<N/2;i++) p+=ps[i]; band.push(10*Math.log10(p/(hi-lo+1)+1e-30)); }
   const rip=[]; for(let k=0;k+6<=band.length;k+=6){ const r=band.slice(k,k+6); rip.push(Math.max(...r)-Math.min(...r)); }
   rip.sort((a,b)=>a-b); return rip[rip.length>>1]; }
+// what plays while you walk: every speaker at once (the worst case) or the test source like a deck,
+// through its place, spread, guard and Everywhere (bus -1): that is how a phase guard is judged
+let walkMode=(()=>{ try{ return localStorage.getItem("em-walkmode")==="deck"?"deck":"all"; }catch(e){ return "all"; } })();
+function setWalkMode(m){ walkMode=m; try{ localStorage.setItem("em-walkmode",m); }catch(e){} render(); }
+const walkSp=()=>walkMode==="deck"?1:0;
+function walkHow(){ const s=S.sources[testSrc]; if(!s) return "";
+  if(walkMode!=="deck") return "Every speaker at once – the worst case for comb.";
+  const g=S.guard&&S.guard.preset!=="off", on=s.guard!==false;
+  return `${wesc(s.name)} through the panning, from its own place on the field${s.ev>0?" (and Everywhere)":""} – move it to test another place. ${g?(on?"Its phase guard is on.":"<b>Its Guard is off</b>, so the phase guard does nothing here – turn it on in Source."):"Phase guard off."}`; }
 async function combWalk(){
   const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
   if(!testReady(say,"noise")) return;
@@ -3782,15 +3873,17 @@ async function combWalk(){
       const r=rippleDb(rec.buf,sr); if(r!==null) arr.push(r); W.left--; W.got=arr.length; say(`${label} ${W.left} s · ripple ${r===null?"–":r.toFixed(1)+" dB"}`); } };
   say(`${outs[0].name} alone: walk slowly around the listening area…`); testTo(outs[0].bus); await sleep(1200);
   await take(one,`<b>${outs[0].name} alone</b> – keep walking ·`);
-  if(measuring){ say("All speakers together: keep walking…"); testTo(0); await sleep(1200); W.phase="all"; W.left=W.all; W.got=0; await take(all,"<b>All speakers</b> – keep walking ·"); }
+  const deck=walkMode==="deck", nm=deck?`${wesc((S.sources[testSrc]||{}).name||"The deck")} through the panning`:"All speakers";
+  if(measuring){ say(`${nm}: keep walking…`); testTo(deck?-1:0); await sleep(1200); W.phase="all"; W.left=W.all; W.got=0; await take(all,`<b>${nm}</b> – keep walking ·`); }
   testStop(); const done=measuring&&one.length>=4&&all.length>=8; measuring=false; walkCtl=null;
   if(!done){ say("Stopped."); render(); return; }
   const med=a=>{ const b=[...a].sort((x,y)=>x-y); return b[b.length>>1]; }, base=med(one), extra=all.map(v=>v-base);
   const strong=extra.filter(v=>v>4).length/extra.length, mid=med(extra), worst=Math.max(...extra);
   const k=strong>0.4?"bad":strong>0.15||mid>2?"warn":"ok";
-  logRun("walk",`${all.length} s with all speakers`,{mid,base,worst,strong,k:k==="bad"?2:k==="warn"?1:0});
+  logRun("walk",deck?`${all.length} s, ${(S.sources[testSrc]||{}).name||"deck"} through the panning (guard ${(S.guard||{}).preset||"off"})`:`${all.length} s with all speakers`,{mid,base,worst,strong,k:k==="bad"?2:k==="warn"?1:0,sp:deck?1:0});
   say(`<b>Comb walk</b>: ${outs[0].name} alone ripples ${base.toFixed(1)} dB (the room). All together: ${mid>0?"+":""}${mid.toFixed(1)} dB more in the middle of the walk, up to +${worst.toFixed(1)} dB; strong comb (over +4 dB – about a second speaker within 6 dB) in ${Math.round(strong*100)} % of it.`
-    +noteHTML({k,t:k==="ok"?"Little comb over the walk – the layout works for a sound played everywhere.":
+    +noteHTML({k,t:deck?(k==="ok"?"Little comb over the walk for this source where it is now.":"This source combs where it is now: try a stronger phase guard with A / B and walk again, or move it.")
+      :k==="ok"?"Little comb over the walk – the layout works for a sound played everywhere.":
       "That is a sound played from every speaker at once (the worst case). Keep a source on one or two speakers (the phase guard), take any speaker's own delay off, and walk again to compare."}));
   render(); }
 // the trims the last level run asks for: the louder speakers down to the quietest

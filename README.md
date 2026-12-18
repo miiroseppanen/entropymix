@@ -620,6 +620,15 @@ verdict (*Keep B*, *Restore A*, *Measure again*). Each of the last 10 fixes in D
 before it (a speaker moved by hand stays where it is). On the phone, Check positions ends
 with *Next position* (the next guided spot, on a small map), *Repeat here* and *Show details*.
 
+**How far**: *Quick check* (1–2 min: Check positions at the Listen point, Balance levels,
+only clear faults), *Guided* (the default: the guided round, fixes one at a time) or
+*Advanced* (everything open: second mic, all details). **In order of importance** lists what
+the measurements found, P0 (nothing plays right) to P3 (fine-tuning), each with how sure it
+is, what it does, what it can cost and what checks it; *Next* follows the list, after any
+point that needs measuring again. **Walk & listen – Like a deck** plays the test source
+through the spatial engine (its own place, spread, guard and Everywhere; test bus -1), so a
+phase guard A / B is judged the way a deck sounds; *All at once* is the worst case.
+
 **Done so far – checking each fix**: every fix (Fix the map / routing, Move to the measured
 places, Apply trims, Keep on an A / B of the guard or the EQ) is logged with the numbers
 before it and the measurement that checks it. Arrival points made after the fix decide the

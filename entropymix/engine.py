@@ -828,10 +828,13 @@ class Engine:
         """Speaker test: the chosen source plays from one output only, all others silent.
         The level follows the source's fader. None ends the test.
         sound "noise" / "sweep": this computer plays it into the test source's channels.
-        bus 0 = every speaker at once, each at its solo level (the comb walk)."""
+        bus 0 = every speaker at once, each at its solo level (the comb walk).
+        bus -1 (SPATIAL) = through the spatial engine, like a deck: the source's own place, spread,
+        guard and Everywhere decide the speakers (the crossfader and In / Out don't), so the phase
+        guard and the panning can be judged with the test sound."""
         old, old_sound = self.test, self.test_sound.kind
         if source is None or bus is None or not self.source(int(source)) or \
-                (int(bus) not in self.test_buses() and not (int(bus) == 0 and len(self.speakers) > 1)):
+                (int(bus) not in self.test_buses() and not (int(bus) in (0, self.SPATIAL) and len(self.speakers) > 1)):
             self.test = None
         else:
             self.test = {"source": int(source), "bus": int(bus)}
@@ -856,6 +859,7 @@ class Engine:
             self._kick(*self.sources)
             self._notify(None, "test", self.test, "ui")
 
+    SPATIAL = -1                        # test bus: through the spatial engine
     TEST_MAX_S = 300.0    # a test left on stops by itself (every new test step restarts the clock)
 
     def _test_timer(self):
@@ -1186,6 +1190,17 @@ class Engine:
     def _targets(self, s: Source) -> list[dict[int, float]]:
         """Linear gains per channel for every output (speakers, sub, booth), crossfader
         included. In the speaker test only the tested output is open."""
+        if self.test and self.test["bus"] == self.SPATIAL:
+            if s.id != self.test["source"]:
+                return [{b: 0.0 for b in self.test_buses()} for _ in s.channels]
+            out = []
+            for gains in self.source_gains(s):
+                d = {bus: g for bus, g in zip(self.speaker_buses, gains)}
+                for agg in (self.sub_bus, self.booth_bus):
+                    if agg:
+                        d[agg] = 0.0 if (s.kind == "fx" and agg == self.sub_bus) else 1.0
+                out.append(d)
+            return out
         if self.test:
             on = s.id == self.test["source"]
             tb = self.test["bus"]
