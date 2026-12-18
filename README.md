@@ -596,6 +596,22 @@ Gestures (touch first, no hover needed):
 
 ## Tuning the speakers (speaker test)
 
+**Four steps**: Speaker test reads top to bottom as *1 Measure* (what you can do: hear each
+speaker, Levels, Arrival, Comb walk, each with how long it takes), *2 Measurements* (what was
+measured, each point with its ×), *3 Results* (what the measurements say: is the map right,
+each speaker, levels, comb) and *4 What to do* (one "Next:" line, the fixes and suggestions,
+and **Done so far**). While a measurement runs it shows the time left; the Comb walk has
+*20 s more* (a big area; up to 270 s, the mixer's test stops itself at 300 s) and *Done*
+(ends the walk once it has 8 s with all speakers). On the phone the turned measuring screen
+ends with a big *Done · see the results*.
+
+**Done so far – checking each fix**: every fix (Fix the map / routing, Move to the measured
+places, Apply trims, Keep on an A / B of the guard or the EQ) is logged with the numbers
+before it and the measurement that checks it. Arrival points made after the fix decide the
+map and the EQ, the next Levels run decides the trims, the next Comb walk decides the guard.
+Each row says *Check: …* until then and *Checked: before → after* once measured again.
+The list (`meas_log`) is saved with the layout and goes along in an exported setup.
+
 **Where you stand**: Speaker test has a small map of the speakers (also on the phone, where
 the field is on its own tab). Tap or drag it to where you stand – that is the Listen point the
 measurements are made and saved at. Measured points are listed under it; × deletes one that

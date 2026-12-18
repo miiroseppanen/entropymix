@@ -1071,6 +1071,34 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #mpose .mpgo{min-height:120px;font-size:28px;font-weight:700;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:12px}
 #mpose .mpgo .ic{width:32px;height:32px}
 #mpose .mpgo.on{background:var(--acc);color:#111}
+#mpose .mpgo.low{min-height:64px;font-size:20px}
+#mpose .mpend{display:flex;flex-direction:column-reverse;gap:10px}
+#mpose .mpgo[hidden],#mpose .mpend[hidden],#mpose .mctl[hidden],.mleft[hidden],.mctl[hidden]{display:none}
+#mpose .mpend button{min-height:56px;font-size:18px}
+#mpose .mpend .mpdone{min-height:120px;font-size:26px;font-weight:700;border-radius:18px;background:var(--acc);color:#111}
+#mpose .mctl button{min-height:72px;font-size:20px;font-weight:600}
+.msec{margin:14px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
+.msec:first-of-type{border-top:0;padding-top:0;margin-top:6px}
+.msh{display:flex;align-items:baseline;gap:8px;margin-bottom:6px;font-size:14px;font-weight:700}
+.msh>b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:10px;background:var(--key2);font-size:11px}
+.msh .r{margin-left:auto;font-weight:500}
+.mlist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.mrow{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--key)}
+.mrow .mt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mrow .mt span{font-size:12px;color:var(--dim);line-height:1.35}
+.mrow .mt i{font-style:normal;color:var(--ink)}
+.mrow>button{flex:0 0 104px}
+.mrun{margin-top:8px}
+.mleft{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px;font-weight:600}
+.mleft .mbar{flex:1;height:6px;border-radius:3px;background:var(--key2);overflow:hidden}
+.mleft .mbar i{display:block;height:100%;width:0;background:var(--acc)}
+#mpose .mleft{font-size:20px}
+#mpose .mleft .mbar{height:10px;border-radius:5px}
+.mctl{display:flex;gap:8px;margin:6px 0}.mctl button{flex:1}
+.mtrail{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.mtr{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:12px;line-height:1.35;color:var(--dim);padding-left:10px;border-left:2px solid var(--vu-g)}
+.mtr b{color:var(--ink);font-weight:600}.mtr .mtt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mtr.warn{border-left-color:var(--vu-y)}.mtr.bad{border-left-color:var(--vu-r)}.mtr.wait{border-left-color:var(--dim);border-left-style:dashed}
 .abbar{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--key)}
 .abbar .seg{margin:6px 0}
 :is(#cmp,#presetsView) .cw{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin:0 0 6px}
@@ -2283,10 +2311,9 @@ function rigCalls(rig){ if(!rig) return [];
 function rigHTML(rig){ const c=rigCalls(rig); if(!c.length) return "";
   const rows=c.map(r=>{ const rec=[r.moveIt?"move it on the map":"",r.late?"check its DSP delay":"",r.inverted?"check its polarity":""].filter(Boolean);
     return `<div class="mnote ${rec.length?(r.late||r.moveIt?"bad":"warn"):"ok"}"><b>${r.name.replace(/</g,"&lt;")}</b> ${busName(r.bus)} · place ${r.err<0.05?"as on the map":`${r.err.toFixed(1)} m off`} (±${r.sPos.toFixed(1)}) · delay ${r.delay.toFixed(1)} ms (±${r.sDelay.toFixed(1)})${r.inverted?" · polarity inverted":""} – ${rec.length?rec.join(", "):"OK"}</div>`; }).join("");
-  const mv=c.some(r=>r.moveIt);
-  return `<div class="lbl" style="margin:10px 0 2px">Each speaker, from ${rig.points} point${rig.points>1?"s":""} (place and delay solved together)</div>${rows}
-    ${mv?`<button id="tmrig" style="margin-top:6px">${ic("move")}Move to the measured places</button>`:""}`; }
-function applyRig(rig){ rigCalls(rig).forEach(r=>{ if(!r.moveIt) return; const i=S.speakers.findIndex(s=>s.bus===r.bus);
+  return `<div class="lbl" style="margin:10px 0 2px">Each speaker, from ${rig.points} point${rig.points>1?"s":""} (place and delay solved together)</div>${rows}`; }
+function rigBtn(rig){ return rigCalls(rig).some(r=>r.moveIt)?`<button id="tmrig" style="margin-top:6px">${ic("move")}Move to the measured places</button>`:""; }
+function applyRig(rig){ logFix(`Moved ${rigCalls(rig).filter(r=>r.moveIt).map(r=>r.name).join(", ")} to the measured places`,"arrival"); rigCalls(rig).forEach(r=>{ if(!r.moveIt) return; const i=S.speakers.findIndex(s=>s.bus===r.bus);
   if(i>=0) send({type:"speaker_move",idx:i,x:Math.max(-1,Math.min(1,r.x)),y:Math.max(-1,Math.min(1,r.y))}); }); }
 // line the speakers up electrically: what to add to (or take off) each speaker's own delay setting
 function dspHTML(rig){ const c=rigCalls(rig); if(!c.some(r=>r.late)) return "";
@@ -2310,29 +2337,33 @@ function walkHTML(){ const t=walkTargets(); if(!t.length) return ""; const done=
     :`Guided round: ${done} of ${t.length} spots measured. Next: spot ${next+1} (${t[next].name}) – tap it on the small map, stand there and Measure arrival.`}); }
 let fitGap=0;   // the real distance the user typed (metres), this page only
 function layoutFit(){ return fitLayout(S.speakers,S.measured||[],S.size_m||24,fitGap); }
-function fitHTML(f,rig){
-  const spk=S.speakers; if(spk.length<2||!(S.measured||[]).length) return "";
-  const lines=[];
+// is the map right? every output has to be the loudest in at least one good point, and nothing to fix
+function mapStatus(f,rig,pts){ const spk=S.speakers;
+  const heard=new Set(f.good.map(i=>{ const m=pts[i]; let b=null,v=-1e9; spk.forEach(s=>{ const x=m.spk[s.bus]; if(x&&x.db>v){ v=x.db; b=s.bus; } }); return b; }));
+  const calls=f.moved?[]:rigCalls(rig), missing=spk.filter(s=>!heard.has(s.bus)), fix=!!(f.moved||f.renamed||f.out.length||f.size!==null||calls.some(r=>r.moveIt));
+  const scaleOk=(f.why==="gap"||fitGap>0)&&f.size===null;
+  const st=fix?{k:"bad",t:"The map doesn't match the room yet. Fix it (4 What to do), then measure again to confirm."}
+    :missing.length?{k:"warn",t:`Not confirmed yet: measure close to ${missing.map(s=>s.name).join(", ")} too – every speaker needs a point where it is the nearest.`}
+    :{k:"ok",t:`Confirmed by ${f.good.length} point${f.good.length>1?"s":""}: every output is where the map says, with the right name.${scaleOk?" Room size matches the distance you typed.":" Room size not checked yet – type the real distance in 4 What to do."}`};
+  return {...st,fix}; }
+// the map check in two parts: what the points say (Results) and what to do about it (What to do)
+function fitParts(f,rig){
+  const spk=S.speakers; if(spk.length<2||!(S.measured||[]).length) return null;
+  const lines=[], pts=S.measured||[];
   if(f.moved) lines.push(`Places: ${spk.map((s,a)=>f.perm[a]!==a?`${busName(s.bus)} goes where ${spk[f.perm[a]].name} is`:"").filter(Boolean).join(", ")} – the levels say so in ${f.good.length} point${f.good.length>1?"s":""}.`);
   if(f.renamed&&!f.moved) lines.push(`Names follow the places: ${spk.map((s,a)=>f.names[a]!==s.name?`${busName(s.bus)} → ${f.names[a]}`:"").filter(Boolean).join(", ")}.`);
   if(f.size!==null) lines.push(`Room size ${S.size_m} → ${f.size} m${f.why==="gap"?` (${spk[0].name}–${spk[1].name} ${fitGap} m)`:" (from the arrival times)"}.`);
   if(f.out.length) lines.push(`Throw away point${f.out.length>1?"s":""} ${f.out.map(i=>i+1).join(", ")}: lost samples, or levels no layout explains.`);
-  const md=Math.hypot(spk[0].x-spk[1].x,spk[0].y-spk[1].y)*mpu();
-  // is the map confirmed? every output has to be the loudest in at least one good point
-  const pts=S.measured||[], heard=new Set(f.good.map(i=>{ const m=pts[i]; let b=null,v=-1e9; spk.forEach(s=>{ const x=m.spk[s.bus]; if(x&&x.db>v){ v=x.db; b=s.bus; } }); return b; }));
-  const calls=f.moved?[]:rigCalls(rig), missing=spk.filter(s=>!heard.has(s.bus)), fix=f.moved||f.renamed||f.out.length||f.size!==null||calls.some(r=>r.moveIt);
-  const scaleOk=(f.why==="gap"||fitGap>0)&&f.size===null;
-  const status=fix?{k:"bad",t:"The map doesn't match the room yet. Fix it below, then measure again to confirm."}
-    :missing.length?{k:"warn",t:`Not confirmed yet: measure close to ${missing.map(s=>s.name).join(", ")} too – every speaker needs a point where it is the nearest.`}
-    :{k:"ok",t:`Confirmed by ${f.good.length} points: every output is where the map says, with the right name.${scaleOk?" Room size matches the distance you typed.":" Room size not checked yet – type the real distance below."}`};
-  return `<div class="mfit"><div class="gh" style="margin-top:4px"><span class="t">Is the map right?</span><span class="r lbl">${f.good.length} of ${pts.length} points usable</span></div>
-    ${noteHTML(status)}${walkHTML()}
-    ${lines.map(t=>`<div class="mnote warn">${t.replace(/</g,"&lt;")}</div>`).join("")}
+  const md=Math.hypot(spk[0].x-spk[1].x,spk[0].y-spk[1].y)*mpu(), status=mapStatus(f,rig,pts);
+  const res=`<div class="mfit"><div class="gh" style="margin-top:4px"><span class="t">Is the map right?</span><span class="r lbl">${f.good.length} of ${pts.length} points usable</span></div>
+    ${noteHTML(status)}${lines.map(t=>`<div class="mnote warn">${t.replace(/</g,"&lt;")}</div>`).join("")}${f.moved?"":rigHTML(rig)}</div>`;
+  const act=`<div class="mfit"><div class="gh" style="margin-top:4px"><span class="t">The map</span><span class="r lbl">${status.k==="ok"?"confirmed":status.fix?"to fix":"needs points"}</span></div>
     <div class="sprow"><span class="lbl" style="white-space:nowrap">${spk[0].name}–${spk[1].name}</span><input type="number" id="tmgap" step="0.1" min="0.3" max="100" placeholder="${md.toFixed(1)}" value="${fitGap||""}" style="width:80px" aria-label="Real distance between ${spk[0].name} and ${spk[1].name} in metres"><span class="lbl">m in the room (tape) – sets the room size</span></div>
     ${f.moved?`<div class="mnote warn">Three ways to fix it: <b>Fix the routing</b> keeps the map and the names and swaps the outputs in entropymix; <b>Fix the map</b> moves the speakers on the map to where the cables go; or swap the cables yourself – ${spk.map((s,a)=>f.perm[a]!==a?busName(s.bus):"").filter(Boolean).join(" ↔ ")} at the XR18 – and measure again.</div>
       <div style="display:flex;gap:8px;margin-top:6px"><button id="tmroute" style="flex:1">${ic("check")}Fix the routing</button><button id="tmfit" style="flex:1">${ic("move")}Fix the map</button></div>`
-      :f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Fix the map</button>`:""}${f.moved?"":rigHTML(rig)}</div>
-    <div class="mfit"><div class="gh" style="margin-top:14px"><span class="t">Suggestions</span><span class="r lbl">on a confirmed map</span></div>${fix?`<div class="mnote warn">Fix the map first – these follow it.</div>`:""}${f.moved?"":dspHTML(rig)}${guardHTML(f,rig)}</div>`; }
+      :f.any?`<button id="tmfit" style="margin-top:6px">${ic("check")}Fix the map</button>`:""}${f.moved?"":rigBtn(rig)}</div>
+    <div class="mfit"><div class="gh" style="margin-top:14px"><span class="t">Suggestions</span><span class="r lbl">on a confirmed map</span></div>${status.fix?`<div class="mnote warn">Fix the map first – these follow it.</div>`:""}${f.moved?"":dspHTML(rig)}${guardHTML(f,rig)}</div>`;
+  return {res,act,status}; }
 function guardHTML(f,rig){ const a=guardAdvice(f,rig); if(!a) return "";
   const pc=v=>Math.round((v||0)*100)+" %", name=g=>g[0].toUpperCase()+g.slice(1);
   const t=a.pick===a.now?`Phase guard: ${name(a.pick)} already – ${pc(a.score)} of the field clean.`
@@ -2354,11 +2385,13 @@ function guardAdvice(f,rig){ const sc=(S.guard||{}).scores; if(!sc) return null;
   const late=rigCalls(rig).some(r=>r.late);
   return {pick,now:S.guard.preset,score:sc[pick],cur:sc.now,late,sn}; }
 function applyRoute(f){            // the places and names stay, the outputs move to where the cables really go
+  logFix(`Fix the routing: ${S.speakers.map((s,a)=>f.perm[a]!==a?busName(s.bus):"").filter(Boolean).join(" ↔ ")} swapped in entropymix`,"arrival");
   const nb=[]; S.speakers.forEach((s,a)=>nb[f.perm[a]]=s.bus); send({type:"speaker_reroute",buses:nb});
   if(f.size!==null) send({type:"area",value:f.size});
   [...f.out].sort((a,b)=>b-a).forEach(i=>send({type:"measured_delete",index:i})); fitGap=0; }
 function applyFit(f){
   const spk=S.speakers.map(s=>({...s}));
+  logFix("Fix the map: "+[f.moved?"speakers moved to where the cables go":"",f.renamed&&!f.moved?"names follow the places":"",f.size!==null?`room ${S.size_m} → ${f.size} m`:"",f.out.length?`${f.out.length} bad point${f.out.length>1?"s":""} dropped`:""].filter(Boolean).join(", "),"arrival");
   spk.forEach((s,a)=>{ if(f.perm[a]!==a) send({type:"speaker_move",idx:a,x:f.place[a].x,y:f.place[a].y});
     if(f.names[a]!==s.name) send({type:"speaker_edit",idx:a,name:f.names[a]}); });
   if(f.size!==null) send({type:"area",value:f.size});
@@ -2906,7 +2939,11 @@ function renderAB(){ const el=document.getElementById("abbar"); if(!el) return; 
     <div class="seg"><button data-ab="a" class="${ab.side==="a"?"on":""}">A · before</button><button data-ab="b" class="${ab.side==="b"?"on":""}">B · suggestion</button></div>
     <div class="small">${ab.match?`Level-matched: while B plays, its outputs are about ${ab.match>0?"+":""}${ab.match.toFixed(1)} dB, so louder doesn't win by itself. Keep moves that into their trims.`:"Same loudness on both sides: the guard keeps each source's total level."} Switch while the music plays, then:</div>
     <div style="display:flex;gap:8px;margin-top:6px"><button data-ab="keep" style="flex:1">${ic("check")}Keep B</button><button data-ab="back" style="flex:1">${ic("arrow-left")}Back to previous</button></div></div>`;
-  if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html; el.querySelectorAll("[data-ab]").forEach(b=>b.onclick=()=>send({type:"ab",do:b.dataset.ab})); } }
+  if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html; el.querySelectorAll("[data-ab]").forEach(b=>b.onclick=()=>{ const ab=S.ab;
+    if(b.dataset.ab==="keep"&&ab&&ab.side==="b"){ const w=lastRun("walk");
+      if(ab.kind==="eq") logFix("Kept the room EQ","arrival",{rms:eqRms(S.measured||[])});
+      else logFix(`Kept ${ab.label}`,"walk",w?{walk:w.v.mid}:{}); }
+    send({type:"ab",do:b.dataset.ab}); }); } }
 // Inputs: what plays at once, and from where
 function renderInCheck(){ const el=document.getElementById("incheck"); if(!el) return;
   const ins=S.sources.filter(s=>s.kind!=="fx"), usb=ins.filter(s=>s.usb), an=ins.filter(s=>!s.usb), chs=l=>l.map(s=>s.channels.join("–")).join(", ");
@@ -3069,27 +3106,38 @@ function buildSpeakerPanel(){
     <div class="group" data-pg="pan"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="small" id="algohint"></div><div id="feelslot"></div></div>
-    <div class="group" data-pg="test"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">tune · trim</span></div>
-      <div style="display:flex;gap:8px;align-items:center"><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select>
-        <button id="tgo" style="flex:0 0 96px">Test</button></div>
+    <div class="group" data-pg="test"><div class="gh"><span class="t">Speaker test</span><span class="r lbl">measure · read · fix</span></div>
+      <div class="msec"><div class="msh"><b>1</b><span>Measure</span><span class="r lbl">pick one</span></div>
+      <div class="sprow"><span class="lbl">Test on</span><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select></div>
       <div class="sprow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
       <div class="small" id="tsndhint"></div>
-      <div class="small">Test sends the sound to one output at a time – tap a speaker on the field or a row below. The test source plays at 0 dB and unmuted during the test, whatever its own fader says.</div>
       <div class="gh" style="margin-top:10px"><span class="t">Where you stand</span><span class="r lbl" id="tlpos"></span></div>
       <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
       <div class="small" id="tlhint">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
+      <div id="tguide"></div>
       <div class="sprow"><span class="lbl">Second mic</span><span class="chips"><button id="thelp">This device listens too</button></span></div>
-      <div class="small"><b>What the arrival points do:</b> they change nothing on the mixer. They show on the field (Measured layer), correct the Comb layer with the real delays and levels, and the notes below say what to fix by hand – cables, speaker places, room size, or the phase guard. Only <i>Apply trims</i> (after Measure with this phone) sets levels.</div>
-      <div id="tmlist"></div><div id="abbar"></div>
-      <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div class="ppose" id="ppose">${poseSVG(false)}<div class="small">${POSE_TXT}</div></div>
-      <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
-      <details class="fine"><summary>${ic("chevron-down")}More measurements: comb walk, arrival</summary>
-      <div style="display:flex;gap:8px;margin-top:8px"><button id="twalk" style="flex:1">${ic("move")}Comb walk</button></div>
-      <div style="display:flex;gap:8px;margin-top:8px"><button id="tarr" style="flex:1">${ic("crosshair")}Measure arrival</button><button id="tmclr" style="flex:0 0 130px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
-      <div class="small"><span id="tarrsrc">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.</span> Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div></details>
-      <div class="meter"><i id="tmeter"></i></div>
-      <div class="small" id="tmstat"></div></div>
+      <div class="mlist">
+        <div class="mrow"><div class="mt"><b>Hear each speaker</b><span>By ear: is each one on, and on its own side? Tap a speaker below or on the field.</span></div><button id="tgo">Test</button></div>
+        <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
+        <div class="mrow"><div class="mt"><b>Levels</b><span>Noise from each speaker in turn, phone at the Listen point. Evens out the levels. <i id="test-level"></i></span></div><button id="tmeas">Measure</button></div>
+        <div class="mrow"><div class="mt"><b>Arrival</b><span>A sweep from each speaker: one point per spot. Places, names, delays, polarity, EQ. <i id="test-arrival"></i></span></div><button id="tarr">Measure</button></div>
+        <div class="mrow"><div class="mt"><b>Comb walk</b><span>Walk around the area: how much the speakers comb together. Extend it while you walk a big area. <i id="test-walk"></i></span></div><button id="twalk">Start</button></div>
+      </div>
+      <div class="small" id="tarrsrc"></div>
+      <div class="mrun" id="tmrun"><div class="meter"><i id="tmeter"></i></div>
+        <div class="mleft" hidden><span class="mlt"></span><span class="mbar"><i></i></span></div>
+        <div class="mctl" hidden><button data-mc="ext">${ic("plus")}20 s more</button><button data-mc="done">${ic("check")}Done</button></div>
+        <div class="small" id="tmstat"></div></div></div>
+      <div class="msec"><div class="msh"><b>2</b><span>Measurements</span><span class="r lbl" id="tmcount"></span></div>
+        <div id="tmpts"></div>
+        <div class="small">Measurements change nothing on the mixer. Delete a run that went wrong with its ×.</div>
+        <button id="tmclr" style="margin-top:6px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
+      <div class="msec" id="tmres"><div class="msh"><b>3</b><span>Results</span><span class="r lbl">what the measurements say</span></div>
+        <div id="tmlist"></div></div>
+      <div class="msec"><div class="msh"><b>4</b><span>What to do</span><span class="r lbl">from the results</span></div>
+        <div id="tmact"></div>
+        <div id="tmtrim"></div><div id="abbar"></div></div></div>
     <div class="group" data-pg="moments"><div class="gh"><span class="t">Deck favourites</span></div>
       <div id="mfavs"></div>
       <div class="small">Up to 3 Moments on every deck row. Add one: pick a Moment in Presets and tap ★.</div>
@@ -3195,7 +3243,6 @@ function bindTest(box){
   box.querySelector("#tarr").onclick=()=>measuring?(measuring=false):poseOpen("arrival",measureArrival);
   box.querySelector("#twalk").onclick=()=>measuring?(measuring=false):poseOpen("walk",combWalk);
   box.querySelector("#tmclr").onclick=()=>{ if(confirm("Clear all measured points?")) send({type:"measured_clear"}); };
-  box.querySelector("#tapply").onclick=applyTrims;
 }
 // ---- small map in Speaker test: set the Listen point where you stand (the phone has no field here)
 function tlFit(cv){ const pts=[...S.speakers.map(sp=>[sp.x,sp.y]),[-1,-1],[1,1]], L=localListen||S.listen; pts.push([L.x,L.y]);
@@ -3223,25 +3270,90 @@ function drawListenMap(){
   const [lx,ly]=f.to(L.x,L.y), c=theme["--vu-r"]||theme.ink;
   g.strokeStyle=c; g.lineWidth=1.6*d; g.beginPath(); g.arc(lx,ly,7*d,0,7); g.moveTo(lx-11*d,ly); g.lineTo(lx+11*d,ly); g.moveTo(lx,ly-11*d); g.lineTo(lx,ly+11*d); g.stroke();
   const pos=document.getElementById("tlpos"); if(pos) pos.textContent=`${(L.x*mpu()).toFixed(1)} m · ${(L.y*mpu()).toFixed(1)} m from the centre`;
-  // measured points, each with its own delete (a run that went wrong)
-  const list=document.getElementById("tmlist"), ms=S.measured||[];
-  const sig=JSON.stringify([ms,S.speakers.map(s=>[s.bus,s.x,s.y,s.name,s.trim,s.room_eq]),S.size_m,fitGap,S.guard]);
-  if(list && list.dataset.sig!==sig){ list.dataset.sig=sig; const rig=ms.length?solveRig(S.speakers,ms,mpu()):null;
-    rigDelay={}; rigCalls(rig).forEach(r=>{ if(r.late) rigDelay[r.bus]=r.delay; });   // before the notes: they judge without it
-    const sum=measSummary(), fit=ms.length?layoutFit():null;
-    const eq=ms.length?eqHTML():"";
-    list.innerHTML=(sum?`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`:"")+(fit?fitHTML(fit,rig):"")+(eq?eq.html:"")
-      +ms.map((m,i)=>{ const t=m.t?new Date(m.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
-      const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms · ${m.spk[s.bus].db.toFixed(0)} dB${m.spk[s.bus].pol<0?" inv":""}`).join(" / ");
-      return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${t} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("");
-    list.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
-    const ap=list.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
-    const ar=list.querySelector("#tmroute"); if(ar) ar.onclick=()=>applyRoute(fit);
-    const rg=list.querySelector("#tmrig"); if(rg) rg.onclick=()=>applyRig(rig);
-    const gb=list.querySelector("#tmguard"); if(gb) gb.onclick=()=>send({type:"compare_guard",name:gb.dataset.g});   // tried as B against now, Keep or Back
-    const qa=list.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"compare_eq",eq:e}); };
-    const qo=list.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); };
-    const gi=list.querySelector("#tmgap"); if(gi) gi.onchange=()=>{ fitGap=Math.max(0,+gi.value||0); drawListenMap(); }; } }
+  renderMeasure(); }
+// ---- Speaker test sections 2–4: the measurements, what they say, and what to do (with the trail
+// of fixes, each checked by measuring again)
+function renderMeasure(){
+  const pl=document.getElementById("tmpts"), list=document.getElementById("tmlist"), act=document.getElementById("tmact"), ms=S.measured||[], log=S.meas_log||[];
+  if(!pl||!list||!act) return;
+  const sig=JSON.stringify([ms,log,meas,!!measuring,S.speakers.map(s=>[s.bus,s.x,s.y,s.name,s.trim,s.room_eq]),S.size_m,fitGap,S.guard]);
+  if(list.dataset.sig===sig) return; list.dataset.sig=sig;
+  const rig=ms.length?solveRig(S.speakers,ms,mpu()):null;
+  rigDelay={}; rigCalls(rig).forEach(r=>{ if(r.late) rigDelay[r.bus]=r.delay; });   // before the notes: they judge without it
+  const sum=measSummary(), fit=ms.length?layoutFit():null, fp=fit?fitParts(fit,rig):null, eq=ms.length?eqHTML():"";
+  const lv=levelsNow(), lw=lastRun("walk"), tm=t=>t?new Date(t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):"";
+  // 2 Measurements: what was measured, each point with its own delete
+  const cnt=document.getElementById("tmcount"); if(cnt) cnt.textContent=[ms.length?`${ms.length} point${ms.length>1?"s":""}`:"",lv?"levels":"",lw?"comb walk":""].filter(Boolean).join(" · ")||"none yet";
+  pl.innerHTML=(lv?`<div class="mpt"><div class="scrow"><span class="nm"><b>Levels</b> ${lv.when} · ${lv.txt}</span></div></div>`:"")
+    +(lw?`<div class="mpt"><div class="scrow"><span class="nm"><b>Comb walk</b> ${tm(lw.t)} · alone ${(lw.v.base||0).toFixed(1)} dB ripple, all together ${walkTxt(lw.v.mid)}</span></div></div>`:"")
+    +ms.map((m,i)=>{ const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms · ${m.spk[s.bus].db.toFixed(0)} dB${m.spk[s.bus].pol<0?" inv":""}`).join(" / ");
+      return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${tm(m.t)} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("")
+    +(!ms.length&&!lv&&!lw?`<div class="small">Nothing measured yet. Start with Arrival at the Listen point.</div>`:"");
+  pl.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
+  // 3 Results
+  const res=[];
+  if(sum) res.push(`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`);
+  if(fp) res.push(fp.res);
+  if(lv) res.push(`<div class="lbl" style="margin:10px 0 2px">Levels</div>`+noteHTML({k:lv.spread<=1.5?"ok":"warn",t:lv.spread<=1.5?`Even: ${lv.spread.toFixed(1)} dB between the loudest and the quietest.`:`${lv.spread.toFixed(1)} dB between the loudest and the quietest – Apply trims evens them out.`}));
+  if(lw) res.push(`<div class="lbl" style="margin:10px 0 2px">Comb walk</div>`+noteHTML({k:lw.v.k>=2?"bad":lw.v.k>=1?"warn":"ok",t:`All together ${walkTxt(lw.v.mid)}, up to +${(lw.v.worst||0).toFixed(1)} dB; strong comb in ${Math.round((lw.v.strong||0)*100)} % of the walk.`}));
+  list.innerHTML=res.join("")||`<div class="small">Results show here after the first measurement.</div>`;
+  // 4 What to do: the next step in one line, the fixes, then the trail of what was done and whether it held
+  const tr=fixTrail(), open_=tr.filter(e=>e.k==="wait"), next=nextStep(fp,lv,open_);
+  act.innerHTML=noteHTML({k:next.k,t:"Next: "+next.t})+(fp?fp.act:"")+(eq?eq.html:"")
+    +(tr.length?`<div class="gh" style="margin-top:14px"><span class="t">Done so far</span><span class="r lbl">each fix checked by measuring again</span></div>
+      <div class="mtrail">${tr.map(e=>`<div class="mtr ${e.k}"><span class="mtt">${tm(e.t)}</span><span><b>${wesc(e.text)}</b><br>${wesc(e.st)}</span></div>`).join("")}</div>
+      <button id="tmlogclr" class="ghbtn" style="margin-top:6px">${ic("x")}Clear the list</button>`:"");
+  const tg=document.getElementById("tguide"); if(tg){ const h=walkHTML(); if(tg.innerHTML!==h) tg.innerHTML=h; }
+  const ap=act.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
+  const ar=act.querySelector("#tmroute"); if(ar) ar.onclick=()=>applyRoute(fit);
+  const rg=act.querySelector("#tmrig"); if(rg) rg.onclick=()=>applyRig(rig);
+  const gb=act.querySelector("#tmguard"); if(gb) gb.onclick=()=>send({type:"compare_guard",name:gb.dataset.g});   // tried as B against now, Keep or Back
+  const qa=act.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"compare_eq",eq:e}); };
+  const qo=act.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); logFix("Removed the room EQ",""); };
+  const gi=act.querySelector("#tmgap"); if(gi) gi.onchange=()=>{ fitGap=Math.max(0,+gi.value||0); drawListenMap(); };
+  const lc=act.querySelector("#tmlogclr"); if(lc) lc.onclick=()=>{ if(confirm("Clear the list of fixes? The measurements stay.")) send({type:"meas_log_clear"}); };
+  const tt=document.getElementById("tmtrim"); if(tt){ const can=!measuring&&testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
+    const h=can?`<button id="tapply" style="margin-top:10px">${ic("check")}Apply trims · even the levels</button>`:"";
+    if(tt.innerHTML!==h){ tt.innerHTML=h; const b=tt.querySelector("#tapply"); if(b) b.onclick=applyTrims; } } }
+const walkTxt=v=>v==null?"–":`${v>0?"+":""}${(+v).toFixed(1)} dB comb`;
+function lastRun(kind,after=0){ const l=(S.meas_log||[]).filter(e=>e.kind===kind&&e.t>after); return l.length?l[l.length-1]:null; }
+// the latest level run: this page's own numbers while they're fresh, else the logged one
+function levelsNow(){ const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined);
+  if(outs.length>1){ const v=outs.map(o=>meas[o.bus]), hi=Math.max(...v);
+    return {when:"now",spread:hi-Math.min(...v),txt:outs.map(o=>`${o.name} ${(meas[o.bus]-hi).toFixed(1)} dB`).join(" · ")}; }
+  const r=lastRun("levels"); return r?{when:new Date(r.t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),spread:r.v.spread||0,txt:r.text}:null; }
+// ---- the improvement trail: every fix is logged with what checks it and the numbers before it.
+// A check is the same kind of measurement made after the fix; the trail says whether it held.
+function logFix(text,check,v={}){ send({type:"meas_log",entry:{kind:"fix",text,check,v}}); }
+function logRun(kind,text,v){ send({type:"meas_log",entry:{kind,text,v}}); }
+function eqRms(pts){ const fs=eqGroups().map(g=>eqFit(g,pts)).filter(f=>f.bands); return fs.length?fs.reduce((a,f)=>a+f.rmsBefore,0)/fs.length:null; }
+function fixTrail(){ const log=S.meas_log||[], pts=S.measured||[];
+  return log.filter(e=>e.kind==="fix").map(e=>{ const v=e.v||{}; let k="ok", st="";
+    if(e.check==="arrival"){ const after=pts.filter(m=>(m.t||0)>e.t);
+      if(v.rms!=null){ const r=after.length>=2?eqRms(after):null;
+        if(r==null){ k="wait"; st=`Check: Measure arrival at 2 spots (${after.length} so far). Before: ${v.rms.toFixed(1)} dB off the curve.`; }
+        else { k=r<=v.rms-1?"ok":r<v.rms+1?"warn":"bad"; st=`Checked: ${v.rms.toFixed(1)} → ${r.toFixed(1)} dB off the curve – ${k==="ok"?"evener":k==="warn"?"about the same":"worse"}.`; } }
+      else if(!after.length){ k="wait"; st="Check: Measure arrival again – at the guided spots."; }
+      else { const f=fitLayout(S.speakers,after,S.size_m||24,fitGap), m=mapStatus(f,solveRig(S.speakers,after,mpu()),after);
+        k=m.k==="ok"?"ok":m.fix?"bad":"wait"; st=(m.k==="ok"?"Checked: ":m.fix?"Still off: ":"Checking: ")+m.t; } }
+    else if(e.check==="levels"){ const r=lastRun("levels",e.t);
+      if(!r){ k="wait"; st=`Check: Measure levels again. Before: ${(v.spread||0).toFixed(1)} dB spread.`; }
+      else { k=r.v.spread<=1.5?"ok":"warn"; st=`Checked: spread ${(v.spread||0).toFixed(1)} → ${r.v.spread.toFixed(1)} dB.`; } }
+    else if(e.check==="walk"){ const r=lastRun("walk",e.t);
+      if(!r){ k="wait"; st=`Check: a Comb walk on the same path.${v.walk!=null?" Before: "+walkTxt(v.walk)+".":""}`; }
+      else if(v.walk==null){ k="ok"; st=`Checked: ${walkTxt(r.v.mid)} (no walk before to compare).`; }
+      else { const d=r.v.mid-v.walk; k=d<=-1?"ok":d<1?"warn":"bad"; st=`Checked: ${walkTxt(v.walk)} → ${walkTxt(r.v.mid)} – ${k==="ok"?"less comb":k==="warn"?"about the same":"more comb"}.`; } }
+    else st="Nothing to check.";
+    return {...e,k,st}; }); }
+function nextStep(fp,lv,open_){
+  if(open_.length) return {k:"warn",t:open_[open_.length-1].st.replace(/^Check: /,"")+` (to check: ${open_[open_.length-1].text}).`};
+  if(!(S.measured||[]).length) return {k:"warn",t:"Measure arrival at the Listen point and the guided spots (1 Measure)."};
+  if(fp&&fp.status.fix) return {k:"bad",t:"Fix the map below, then measure again – the list under it shows whether the fix held."};
+  if(fp&&fp.status.k!=="ok") return {k:"warn",t:fp.status.t};
+  if(lv&&lv.spread>1.5) return {k:"warn",t:"Apply trims to even the levels, then Measure levels again."};
+  if(!lv) return {k:"warn",t:"Measure levels with the phone at the Listen point."};
+  if(!lastRun("walk")) return {k:"warn",t:"A Comb walk shows how much the speakers comb together; then try the suggested guard."};
+  return {k:"ok",t:"The map is confirmed and every fix has been checked. Try the suggestions with A / B, or stop here."}; }
 function bindListenMap(box){
   const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
   const set=e=>{ drawListenMap(); const r=cv.getBoundingClientRect(), d=cdpr(), f=cv._fit;
@@ -3264,7 +3376,7 @@ function renderTest(box){
         :`The Mac plays the noise (or the sweep) into USB ${chs} of ${dev.replace(/</g,"")} – this source's channels. The Mac's sound output switches to the mixer during the test and back after.${ts.error?" <b>"+ts.error.replace(/</g,"")+"</b>":""}`)
       :`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input), with its fader up.`;
     if(host.innerHTML!==h) host.innerHTML=h;
-    const ah=fromComputer()?"Arrival: the computer plays a sweep instead of the noise.":`Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.`;
+    const ah=fromComputer()?"":`Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.`;
     const ae=box.querySelector("#tarrsrc"); if(ae && ae.innerHTML!==ah) ae.innerHTML=ah; }
   const tg=box.querySelector("#tgo"); if(!tg) return;
   tg.innerHTML=S.test?ic("square")+"Stop":ic("volume-2")+"Test"; tg.classList.toggle("on",!!S.test);
@@ -3272,9 +3384,11 @@ function renderTest(box){
     row.querySelector("button").classList.toggle("on",!!S.test&&S.test.bus===o.bus);
     const inp=row.querySelector("input"); if(document.activeElement!==inp) inp.value=(+o.trim).toFixed(1);
     const m=meas[o.bus]; row.querySelector(".lv").textContent=m===undefined?"":m.toFixed(1)+" dB"; });
-  box.querySelector("#tmeas").innerHTML=measuring==="level"?ic("square")+"Stop measuring":ic("mic")+"Measure with this phone";
-  box.querySelector("#tarr").innerHTML=measuring==="arrival"?ic("square")+"Stop measuring":ic("crosshair")+"Measure arrival";
-  box.querySelector("#twalk").innerHTML=measuring==="walk"?ic("square")+"Stop the walk":ic("move")+"Comb walk";
+  box.querySelector("#tmeas").innerHTML=measuring==="level"?ic("square")+"Stop":ic("mic")+"Measure";
+  box.querySelector("#tarr").innerHTML=measuring==="arrival"?ic("square")+"Stop":ic("crosshair")+"Measure";
+  box.querySelector("#twalk").innerHTML=measuring==="walk"?ic("square")+"Stop":ic("move")+"Start";
+  ["level","arrival","walk"].forEach(k=>{ const e=document.getElementById("test-"+k), t="About "+fmtSec(mEst(k))+".";
+    if(e&&e.textContent!==t) e.textContent=t; });
   box.querySelector("#tmeas").disabled=measuring==="arrival"||measuring==="walk"; box.querySelector("#tarr").disabled=measuring==="level"||measuring==="walk";
   box.querySelector("#twalk").disabled=measuring==="level"||measuring==="arrival"||measuring==="helper";
   box.querySelector("#tmclr").disabled=measuring||!(S.measured||[]).length;
@@ -3283,7 +3397,6 @@ function renderTest(box){
     const t=helper?(helperAt()?"This device records every arrival run started on another device (the phone) and saves its own point where its box is on the map – tap to move it. Keep this page open.":"<b>Tap where this device stands</b> on the small map. It then records every arrival run started on another device and saves its own point.")
       :"Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.";
     if(ht.innerHTML!==t) ht.innerHTML=t; }
-  box.querySelector("#tapply").disabled=measuring||!testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
   const st=box.querySelector("#tmstat");
   if(!measuring && !st.dataset.msg) st.innerHTML=window.isSecureContext
     ?"Stand at the Listen point (drag it on the field), phone flat at ear height, bottom edge (mic) towards the speakers. Each output gets noise for ~4 s."
@@ -3306,21 +3419,49 @@ function poseSVG(big){ const ink=theme.ink, dim=theme.dim, acc=theme.acc;
     <circle cx="100" cy="63.5" r="2.6" fill="${acc}"/><text x="122" y="68" fill="${acc}" font-size="10" font-family="Inter,system-ui,sans-serif" font-weight="600">mic</text>
     <path d="M60 146 Q100 118 140 146" fill="none" stroke="${dim}" stroke-width="2"/><circle cx="100" cy="140" r="9" fill="none" stroke="${dim}" stroke-width="2"/>
     <text x="100" y="128" fill="${dim}" font-size="9" text-anchor="middle" font-family="Inter,system-ui,sans-serif">you</text></svg>`; }
+// ---- how long a measurement takes (the steps below, in seconds), and the time left while it runs
+const walkSecs=()=>Math.min(60,20+5*Math.max(0,testOuts().filter(o=>o.spk).length-2));   // more speakers, a bigger area
+function mEst(k){ const n=testOuts().filter(o=>o.spk).length;
+  return k==="level"?1.8+testOuts().filter(o=>!o.booth).length*3.8:k==="arrival"?0.3+(n+1)*5.4:10.4+walkSecs(); }
+const fmtSec=v=>v<60?Math.round(v)+" s":Math.floor(v/60)+" min "+String(Math.round(v%60)).padStart(2,"0")+" s";
+const WALK_MAX=270;   // the mixer's test stops by itself after 300 s
+let mrun=null, walkCtl=null;
+function mrunStart(k){ const t=performance.now(); mrun={k,t0:t,end:t+mEst(k)*1000}; }
+setInterval(()=>{ const on=!!measuring&&measuring!=="helper"&&!!mrun, t=performance.now();
+  const left=on?Math.max(0,(mrun.end-t)/1000):0, pc=on?Math.min(100,(t-mrun.t0)/Math.max(1,mrun.end-mrun.t0)*100):0;
+  document.querySelectorAll(".mleft").forEach(el=>{ el.hidden=!on; if(!on) return;
+    const tx=left>0.5?fmtSec(left)+" left":"almost done…", a=el.querySelector(".mlt"); if(a.textContent!==tx) a.textContent=tx;
+    el.querySelector(".mbar i").style.width=pc.toFixed(1)+"%"; });
+  const W=walkCtl;
+  document.querySelectorAll(".mctl").forEach(el=>{ el.hidden=measuring!=="walk"||!W;
+    const x=el.querySelector('[data-mc="ext"]'), d=el.querySelector('[data-mc="done"]');
+    if(x) x.disabled=!W||W.all+20>WALK_MAX; if(d) d.disabled=!W||W.phase!=="all"||W.got<8; }); },250);
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-mc]"); if(!b||b.disabled) return; const W=walkCtl; if(!W) return;
+  if(b.dataset.mc==="ext"){ if(W.all+20>WALK_MAX) return; W.all+=20; if(W.phase==="all") W.left+=20; if(mrun) mrun.end+=20000; }
+  else if(b.dataset.mc==="done") W.stop=true; });
 let poseRun=null;
 function poseOpen(kind,fn){ if(!isPhone()){ fn(); return; }
   poseRun={kind,fn}; let el=document.getElementById("mpose");
   if(!el){ el=document.createElement("div"); el.id="mpose"; document.body.appendChild(el); }
   const name={level:"Measure levels",arrival:"Measure arrival",walk:"Comb walk"}[kind];
-  el.innerHTML=`<div class="mpin"><div class="mph"><b>${name}</b><button class="icon" id="mpx" aria-label="Close">${ic("x")}</button></div>
-    ${poseSVG(true)}<div class="small">${kind==="walk"?"Hold it like this and walk slowly around the listening area while it runs.":"Turn the phone so this reads the right way up: its bottom edge now points to the speakers."}</div>
-    <div class="meter"><i id="mpMeter"></i></div><div class="small" id="mpStat"></div>
-    <button id="mpGo" class="mpgo">${ic("mic")}<span>Start</span></button></div>`;
+  el.innerHTML=`<div class="mpin"><div class="mph"><b>${name}</b><span class="lbl">about ${fmtSec(mEst(kind))}</span><button class="icon" id="mpx" aria-label="Close">${ic("x")}</button></div>
+    ${poseSVG(true)}<div class="small">${kind==="walk"?"Hold it like this and walk slowly around the listening area while it runs. A big area: tap 20 s more while you walk.":"Turn the phone so this reads the right way up: its bottom edge now points to the speakers."}</div>
+    <div class="meter"><i id="mpMeter"></i></div>
+    <div class="mleft" hidden><span class="mlt"></span><span class="mbar"><i></i></span></div>
+    <div class="small" id="mpStat"></div>
+    <div class="mctl" hidden><button data-mc="ext">${ic("plus")}20 s more</button><button data-mc="done">${ic("check")}Done</button></div>
+    <button id="mpGo" class="mpgo">${ic("mic")}<span>Start</span></button>
+    <div class="mpend" hidden><button id="mpAgain">${ic("refresh-cw")}Again</button><button id="mpDone" class="mpdone">${ic("check")}Done · see the results</button></div></div>`;
   el.hidden=false; document.body.classList.add("posing");
   el.querySelector("#mpx").onclick=poseClose;
-  el.querySelector("#mpGo").onclick=async()=>{ const b=el.querySelector("#mpGo");
-    if(measuring){ measuring=false; return; }
-    for(let n=3;n>0;n--){ b.querySelector("span").textContent=String(n); await sleep(600); }   // hands still before it listens
-    b.querySelector("span").textContent="Stop"; b.classList.add("on"); await fn(); b.classList.remove("on"); b.querySelector("span").textContent="Again"; };
+  const go=el.querySelector("#mpGo"), end=el.querySelector(".mpend");
+  const run=async()=>{ go.hidden=false; end.hidden=true;
+    for(let n=3;n>0;n--){ go.querySelector("span").textContent=String(n); await sleep(600); }   // hands still before it listens
+    go.querySelector("span").textContent="Stop"; go.classList.add("on"); go.classList.toggle("low",kind==="walk"); await fn();
+    go.classList.remove("on","low"); go.hidden=true; end.hidden=false; };
+  go.onclick=()=>{ if(measuring){ measuring=false; return; } run(); };
+  el.querySelector("#mpAgain").onclick=run;
+  el.querySelector("#mpDone").onclick=()=>{ poseClose(); const r=document.getElementById("tmres"); if(r) r.scrollIntoView({block:"start"}); };
   micOpen().catch(()=>{}); }
 function poseClose(){ const el=document.getElementById("mpose"); if(el) el.hidden=true; document.body.classList.remove("posing"); if(measuring) measuring=false; poseRun=null; }
 setInterval(()=>{ const a=document.getElementById("tmstat"), b=document.getElementById("mpStat");   // the result line follows on the turned screen
@@ -3360,7 +3501,7 @@ async function measureAll(){
   const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
   if(!testReady(say,"noise")) return;
   try{ await micOpen(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
-  measuring="level"; meas={}; render();
+  measuring="level"; meas={}; mrunStart("level"); render();
   const outs=testOuts().filter(o=>!o.booth);
   micBand(false);
   say("Measuring background noise…"); testStop(); await sleep(300);
@@ -3380,6 +3521,7 @@ async function measureAll(){
       +(fromComputer()&&!(S.test_sound||{}).device?"The XR18 is not connected to this Mac over USB. ":"")
       +"Check that the test sound plays (Test, then tap that speaker), that the speaker is on and its output is routed, then measure again."
     :`Done. Spread ${(Math.max(...sp)-low).toFixed(1)} dB. Apply trims lowers the louder speakers to match the quietest. The phone is not reliable below ~100 Hz, so set the sub by ear.`);
+  if(done&&!weak.length&&sp.length>1){ const hi=Math.max(...sp); logRun("levels",outs.filter(o=>o.spk&&meas[o.bus]!==undefined).map(o=>`${o.name} ${(meas[o.bus]-hi).toFixed(1)} dB`).join(" · "),{spread:hi-low}); }
   render();
 }
 // ---- arrival measurement: the deck loops a log sweep (web.py sweep_signal, same numbers),
@@ -3452,7 +3594,7 @@ async function measureArrival(){
   if(!testReady(say,"sweep")) return;
   try{ await micOpen(); micRecorder(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
   const outs=testOuts().filter(o=>o.spk); if(outs.length<2){ say("Needs at least two speakers."); return; }
-  measuring="arrival"; render();
+  measuring="arrival"; mrunStart("arrival"); render();
   // the sweep starts fresh, so the whole run fits in one play of the computer's sweep file
   testKind="sweep"; testStop(); await sleep(300);
   const sr=mic.ac.sampleRate, P=SWEEP.P*sr, inv=sweepInv(sr), at={...(localListen||S.listen)}, res=[], run=Date.now()%1e9;
@@ -3532,26 +3674,31 @@ async function combWalk(){
   if(!testReady(say,"noise")) return;
   try{ await micOpen(); micRecorder(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
   const outs=testOuts().filter(o=>o.spk); if(outs.length<2){ say("Needs at least two speakers."); return; }
-  measuring="walk"; testKind="noise"; render(); const sr=mic.ac.sampleRate, one=[], all=[];
-  const take=async(arr,secs,label)=>{ for(let t=0;t<secs&&measuring;t++){ const rec=await micRecord(1.0); if(!measuring||!rec) return;
-      const r=rippleDb(rec.buf,sr); if(r!==null) arr.push(r); say(`${label} ${secs-t-1} s · ripple ${r===null?"–":r.toFixed(1)+" dB"}`); } };
+  measuring="walk"; testKind="noise"; mrunStart("walk"); render(); const sr=mic.ac.sampleRate, one=[], all=[];
+  // the walk's length: 8 s one speaker, then all of them for walkSecs(); "20 s more" adds to the
+  // part with all speakers (a big area), "Done" ends it early once there is enough to judge
+  const W=walkCtl={phase:"one",left:8,all:walkSecs(),got:0,stop:false};
+  const take=async(arr,label)=>{ while(W.left>0&&measuring&&!W.stop){ const rec=await micRecord(1.0); if(!measuring||!rec) return;
+      const r=rippleDb(rec.buf,sr); if(r!==null) arr.push(r); W.left--; W.got=arr.length; say(`${label} ${W.left} s · ripple ${r===null?"–":r.toFixed(1)+" dB"}`); } };
   say(`${outs[0].name} alone: walk slowly around the listening area…`); testTo(outs[0].bus); await sleep(1200);
-  await take(one,8,`<b>${outs[0].name} alone</b> – keep walking ·`);
-  if(measuring){ say("All speakers together: keep walking…"); testTo(0); await sleep(1200); await take(all,20,"<b>All speakers</b> – keep walking ·"); }
-  testStop(); const done=measuring&&one.length>=4&&all.length>=8; measuring=false;
+  await take(one,`<b>${outs[0].name} alone</b> – keep walking ·`);
+  if(measuring){ say("All speakers together: keep walking…"); testTo(0); await sleep(1200); W.phase="all"; W.left=W.all; W.got=0; await take(all,"<b>All speakers</b> – keep walking ·"); }
+  testStop(); const done=measuring&&one.length>=4&&all.length>=8; measuring=false; walkCtl=null;
   if(!done){ say("Stopped."); render(); return; }
   const med=a=>{ const b=[...a].sort((x,y)=>x-y); return b[b.length>>1]; }, base=med(one), extra=all.map(v=>v-base);
   const strong=extra.filter(v=>v>4).length/extra.length, mid=med(extra), worst=Math.max(...extra);
   const k=strong>0.4?"bad":strong>0.15||mid>2?"warn":"ok";
+  logRun("walk",`${all.length} s with all speakers`,{mid,base,worst,strong,k:k==="bad"?2:k==="warn"?1:0});
   say(`<b>Comb walk</b>: ${outs[0].name} alone ripples ${base.toFixed(1)} dB (the room). All together: ${mid>0?"+":""}${mid.toFixed(1)} dB more in the middle of the walk, up to +${worst.toFixed(1)} dB; strong comb (over +4 dB – about a second speaker within 6 dB) in ${Math.round(strong*100)} % of it.`
     +noteHTML({k,t:k==="ok"?"Little comb over the walk – the layout works for a sound played everywhere.":
       "That is a sound played from every speaker at once (the worst case). Keep a source on one or two speakers (the phase guard), take any speaker's own delay off, and walk again to compare."}));
   render(); }
 function applyTrims(){
   const outs=testOuts().filter(o=>o.spk&&meas[o.bus]!==undefined); if(!outs.length) return;
-  const low=Math.min(...outs.map(o=>meas[o.bus]));
+  const low=Math.min(...outs.map(o=>meas[o.bus])), hi=Math.max(...outs.map(o=>meas[o.bus]));
+  logFix("Apply trims: "+outs.map(o=>`${o.name} ${(Math.max(-24,Math.min(6,Math.round((o.trim+low-meas[o.bus])*2)/2))).toFixed(1)} dB`).join(" · "),"levels",{spread:hi-low});
   outs.forEach(o=>{ const t=Math.max(-24,Math.min(6,Math.round((o.trim+low-meas[o.bus])*2)/2)); send({type:"output_trim",bus:o.bus,db:t}); });
-  meas={}; const st=document.getElementById("tmstat"); st.dataset.msg=1; st.textContent="Trims applied. Measure again to check.";
+  meas={}; const st=document.getElementById("tmstat"); st.dataset.msg=1; st.textContent="Trims applied. Measure levels again to check – 4 What to do keeps the before and after.";
 }
 // The most speakers this mixer can take (the sub's bus left out)
 function outCap(){ return S.routing?S.routing.cap:S.max_buses-(S.sub_bus?1:0)-(S.booth_bus?1:0)+(S.main_pair&&!S.assign_lr?2:0); }

@@ -1977,3 +1977,28 @@ def test_mixer_backup_restore_snapshot_and_channels_from_the_mixer(tmp_path):
         x.demo.stop()
 
     asyncio.run(run())
+
+
+def test_meas_log_keeps_the_fix_trail(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    cfg = {"source": [{"name": "A", "channels": [1, 2]}]}
+    e = Engine(cfg, tmp_path / "s.json")
+    e.add_meas_log({"kind": "fix", "text": "Apply trims", "check": "levels", "v": {"spread": 4.26, "bad": "x"}})
+    e.add_meas_log({"kind": "levels", "text": "L 0 · R -0.5", "v": {"spread": 0.5}})
+    e.add_meas_log({"kind": "fix", "text": "x", "check": "nonsense"})
+    e.add_meas_log({"kind": "hack"})                     # unknown kinds are dropped
+    e.add_meas_log("not a dict")
+    log = e.meas_log
+    assert [x["kind"] for x in log] == ["fix", "levels", "fix"]
+    assert log[0]["v"] == {"spread": 4.26} and log[0]["check"] == "levels" and log[2]["check"] == ""
+    assert "check" not in log[1] and isinstance(log[0]["t"], int)
+    for i in range(50):
+        e.add_meas_log({"kind": "walk", "v": {"mid": i}})
+    assert len(e.meas_log) == Engine.MAX_LOG and e.meas_log[-1]["v"]["mid"] == 49
+    e._save_layout()
+    e2 = Engine(cfg, tmp_path / "s.json")
+    assert len(e2.meas_log) == Engine.MAX_LOG and e2.export_setup()["layout"]["meas_log"][-1]["v"]["mid"] == 49
+    e2.clear_meas_log()
+    assert e2.meas_log == [] and e2.state()["meas_log"] == []

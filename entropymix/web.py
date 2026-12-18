@@ -308,6 +308,10 @@ class WebUI:
             e.delete_measurement(m.get("index"))
         elif t == "measured_clear":
             e.clear_measurements()
+        elif t == "meas_log":
+            e.add_meas_log(m.get("entry") or {})
+        elif t == "meas_log_clear":
+            e.clear_meas_log()
         elif t == "meas_run":
             e.meas_run(m)
         elif t == "room_eq":

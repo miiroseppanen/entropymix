@@ -121,6 +121,7 @@ class Engine:
         self.ab_trim: dict = {}                  # {bus: dB} on the speakers whose EQ is on trial, while B plays
         # phone arrival measurements: [{"at": {x, y}, "t": unix time, "spk": {bus: {ms, db, pol}}}]
         self.measured: list[dict] = []
+        self.meas_log: list[dict] = []    # fixes and measurement runs, in order: the improvement trail
         fc = cfg.get("field", {})
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
@@ -484,6 +485,7 @@ class Engine:
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
             self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
+            self.meas_log = [e for e in data.get("meas_log", []) if isinstance(e, dict) and "kind" in e][-self.MAX_LOG:]
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             self.size_m = float(data.get("size_m", self.size_m))
@@ -535,7 +537,7 @@ class Engine:
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset, "aux_routing": self.aux_routing,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
              "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "dj_inside": self.dj_inside,
-             "measured": self.measured,
+             "measured": self.measured, "meas_log": self.meas_log,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     # ------------------------------------------------------------- setup file
@@ -1039,6 +1041,34 @@ class Engine:
 
     def clear_measurements(self):
         self.measured = []
+        self._layout_changed()
+
+    MAX_LOG = 40
+    LOG_KINDS = ("fix", "levels", "walk")
+    LOG_CHECKS = ("", "arrival", "levels", "walk")
+
+    def add_meas_log(self, entry: dict):
+        """One step on the improvement trail: a fix that was applied ("fix", with the measurement
+        that checks it and the numbers before it) or a level / comb-walk run's result. Arrival
+        points carry their own time, so the page can tell which measurements came after a fix."""
+        try:
+            kind = str(entry["kind"])
+            if kind not in self.LOG_KINDS:
+                return
+            e = {"kind": kind, "t": int(time.time()), "text": str(entry.get("text", ""))[:200]}
+            check = str(entry.get("check", ""))
+            if kind == "fix":
+                e["check"] = check if check in self.LOG_CHECKS else ""
+            nums = entry.get("v") or {}
+            e["v"] = {str(k)[:16]: round(float(v), 2) for k, v in list(nums.items())[:8]
+                      if isinstance(v, (int, float)) and math.isfinite(float(v))}
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return
+        self.meas_log = (self.meas_log + [e])[-self.MAX_LOG:]
+        self._layout_changed()
+
+    def clear_meas_log(self):
+        self.meas_log = []
         self._layout_changed()
 
     def meas_run(self, msg: dict):
@@ -2663,7 +2693,7 @@ class Engine:
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db, "routing": self.routing_plan(),
                 "dj_inside": self.dj_inside, "ab": self.ab and {k: self.ab[k] for k in ("kind", "label", "match", "side")},
-                "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured,
+                "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured, "meas_log": self.meas_log,
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "risk": self.source_risk(),
