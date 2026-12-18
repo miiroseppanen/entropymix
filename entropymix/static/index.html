@@ -512,6 +512,12 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d2c9}
 body.light .banner{background:#ffe1d6;color:#0d0d0d}
 
 
+/* a row that opens a Setup section: name, current value, chevron */
+#panel .setlink,#scenesView .setlink{display:grid;justify-content:stretch;grid-template-columns:auto 1fr 16px;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 12px;text-align:left}
+.setlink .t{text-align:left;font-weight:600;color:var(--ink)}
+.setlink .v{color:var(--dim);font-size:12px;text-align:right}
+.setlink .ic{width:16px;height:16px;color:var(--faint);margin:0}
+
 /* desktop: Source / Setup / Scenes tabs at the top of the right column (like the phone's tab bar) */
 #dtabs{display:none}
 @media (min-width:900px) and (min-height:501px){
@@ -1263,11 +1269,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
   <button id="cmpbtn" class="icon desk" title="Compact view: a narrow column beside Mixxx" aria-label="Compact view"><svg class="ic"><use href="#i-panel-right"/></svg></button>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <span class="grow"></span>
-  <span class="desk dgrp"><select id="scenes" aria-label="Recall scene"><option value="">Scenes</option></select>
-  <button id="sload"><svg class="ic"><use href="#i-folder-open"/></svg>Recall</button>
-  <button id="ssave"><svg class="ic"><use href="#i-save"/></svg>Store</button>
-  <button id="sdel" class="icon" title="Delete scene"><svg class="ic"><use href="#i-x"/></svg></button>
-  <button id="theme" class="icon" title="Theme: dark / light / graphic"><svg class="ic"><use href="#i-contrast"/></svg></button></span>
+  <span class="desk dgrp"><button id="theme" class="icon" title="Theme: dark / light / graphic"><svg class="ic"><use href="#i-contrast"/></svg></button></span>
 </header>
 <main>
   <section class="left">
@@ -1828,12 +1830,14 @@ const LAYERS=[
 // the heatmap is off by default on a phone: it covers the small field and hides the sources
 const LY={heat:!matchMedia("(max-width: 899px)").matches,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,risk:false,meas:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
+Object.assign(LY,{src:true,spk:true,bg:true});   // always drawn: not a choice on the toolbar
+const LAYERS_T=LAYERS.filter(l=>!["src","spk","bg"].includes(l[0]));
 { const box=document.getElementById("layers");
-  box.innerHTML=LAYERS.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
+  box.innerHTML=LAYERS_T.map(([k,t,svg])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg></button>`).join("");
   box.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); setLayer(b.dataset.l,!LY[b.dataset.l]); });
   ["pointerdown","pointerup","dblclick"].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
   syncLayers(); }
-function syncLayers(){ document.querySelectorAll("#layers button,#clay button,#mlay button").forEach(b=>{ b.setAttribute("aria-pressed",!!LY[b.dataset.l]); if(b.closest("#mlay")) b.classList.toggle("on",!!LY[b.dataset.l]); }); }
+function syncLayers(){ document.querySelectorAll("#layers button,#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l])); }
 function setLayer(k,on){ LY[k]=on; syncLayers(); try{ localStorage.setItem("em-layers",JSON.stringify(LY)); }catch(e){} draw(); }
 
 // ---- heatmap: summed level by place, drawn as glyphs like a VU meter in 2D.
@@ -2655,7 +2659,7 @@ function buildSourcePanel(){
     <div class="phold" id="phold"><button id="phld" title="Hold: stop motion and In / Out where the sound is now. Level does not change">${ic("square")}Hold</button><button id="pret" title="Return: glide back home. Fader, mute, EQ and crossfader stay as they are">${ic("circle-dot")}Return</button><button class="ghbtn" id="phome" title="Make the place it has now its home for Return">${ic("locate-fixed")}Set home</button><span class="lbl" id="phomel"></span></div>
     <div class="prun" id="prun" hidden><span class="t"></span><button class="ghbtn" id="prunx" title="Hold it where it is" aria-label="Hold the running preset">${ic("square")}Hold</button></div></div>
     <div class="group" id="gmore"><div class="gh fold" id="ghmore"><span class="t">Motion and space</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pmoresum"></span></div><div class="gbody">
-    <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
+    <div class="group"><div class="gh"><span class="t">Motion</span><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
     <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><button id="pguard" class="ghbtn" title="Phase guard (Setup → Panning) limits how far this source spreads. Off = it spreads freely, e.g. for an FX return">${ic("crosshair")}Guard</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div></div></div>
     ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
@@ -2668,7 +2672,6 @@ function buildSourcePanel(){
       <div class="gbody"><div class="knobs" id="k-channel"></div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
     <div class="group" id="gbtns"><div class="btns" style="display:flex;gap:6px">
-      <button class="led cue" id="pcue" style="flex:1">${ic("headphones")}Cue</button>
       <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
     <div class="group small">Knobs: drag right/up for more, left/down for less · snaps at zero · double-tap = reset · Field: drag a source to move it – it glides there in its Glide time, a ghost shows where it is going (Glide OFF = follows the finger) · double-tap a source = everywhere on/off · drop it in the centre to send it everywhere</div>`;
   for(const k in knobEls) delete knobEls[k];
@@ -2687,17 +2690,14 @@ function buildSourcePanel(){
   }
   { const ev=document.createElement("button"); ev.id="pcenter"; ev.className="led kbtn"; ev.title="Everywhere: the source plays from all speakers";
     ev.innerHTML=`${ic("orbit")}<span>Everywhere</span>`; box.querySelector("#k-space").appendChild(ev); }
-  box.querySelector("#pcue").onclick=()=>queue(sel,"cue",!S.sources[sel].cue);
   box.querySelector("#phld").onclick=()=>send({type:"hold",source:sel});
   box.querySelector("#pret").onclick=()=>send({type:"return",source:sel});
   box.querySelector("#phome").onclick=()=>send({type:"home_set",source:sel});
-  if(isFx) box.querySelector("#pcue").style.display="none";
   // Free ↔ Sync without a jump in speed: the nearest beats-per-lap for the current rate, and back
   box.querySelectorAll("#psync button").forEach(b=>b.onclick=()=>{ const s=S.sources[sel]; if(!s) return; const bpm=S.bpm||120;
     if(b.dataset.sync==="1"){ if(s.sync) return; const lap=s.motion_speed>0.0005?1/s.motion_speed:16*60/bpm, beats=lap*bpm/60;
       const n=SYNC_STEPS.reduce((a,c)=>Math.abs(Math.log(c/beats))<Math.abs(Math.log(a/beats))?c:a); queue(sel,"sync",n); }
     else if(s.sync){ queue(sel,"motion_speed",+Math.min(RATE_MAX,bpm/60/s.sync).toFixed(5)); queue(sel,"sync",0); } });
-  box.querySelector("#pdraw").onclick=()=>{ drawPath=!drawPath; pickEntry=false; render(); draw(); };
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
   { const hb=box.querySelector("#phandle"), src=S.sources[sel]; if(hb){ const st=src.channels.length===2; hb.style.display=st?"":"none";
       hb.classList.toggle("on",src.spread_lr!==false); hb.onclick=()=>queue(sel,"spread_lr",!(S.sources[sel].spread_lr!==false)); } }
@@ -2709,7 +2709,9 @@ function buildSourcePanel(){
   const gmore=box.querySelector("#gmore"); gmore.classList.toggle("closed",!moreOpen());
   box.querySelector("#ghmore").onclick=()=>{ const o=!moreOpen(); try{ localStorage.setItem("em-srcmore",o?"1":"0"); }catch(e){} gmore.classList.toggle("closed",!o); };
   box.querySelector("#ghchan").onclick=()=>{ chanOpen=!chanOpen; gch.classList.toggle("closed",!chanOpen); try{ localStorage.setItem("em-chan",chanOpen?"1":"0"); }catch(e){} };
-  box.querySelectorAll("#pmotion button").forEach(b=>b.onclick=()=>queue(sel,"motion",b.dataset.m));
+  box.querySelectorAll("#pmotion button").forEach(b=>b.onclick=()=>{ const s=S.sources[sel], m=b.dataset.m;
+    if(m==="path"&&(s.motion==="path"||(s.path||[]).length<2)){ drawPath=!drawPath; pickEntry=false; render(); draw(); return; }   // draw (or redraw) the loop
+    drawPath=false; queue(sel,"motion",m); });
   box.querySelector("#pentry").onclick=()=>queue(sel,"entry",!S.sources[sel].entry);
   box.querySelector("#ppick").onclick=()=>{ pickEntry=!pickEntry; render(); };
   builtFor="src"+sel+":"+S.sources.map(x=>x.kind+x.name+x.channels).join("|");
@@ -2727,7 +2729,6 @@ function renderSourcePanel(){
     rb.disabled=!h; const t=!h?"No home yet":(h.everywhere?"Home: everywhere":"Home: "+homeWhere(h))+(h.pinned?" · set":"");
     if(hl.textContent!==t) hl.textContent=t;
     box.querySelector("#phld").disabled=!(trLive(s)||!!s.shot||(s.motion&&s.motion!=="off")); }
-  box.querySelector("#pcue").classList.toggle("on",s.cue);
   box.querySelector("#pcenter").classList.toggle("on",!!s.everywhere);
   box.querySelectorAll("#pxf button").forEach(b=>b.classList.toggle("on",b.dataset.x===s.xf));
   box.querySelector("#pmute").classList.toggle("on",s.mute);
@@ -2741,9 +2742,9 @@ function renderSourcePanel(){
   { const hb=box.querySelector("#phandle"); if(hb) hb.classList.toggle("on",s.spread_lr!==false); }
   { const gb=box.querySelector("#pguard"); if(gb) gb.classList.toggle("on",s.guard!==false); }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
-  box.querySelectorAll("#pmotion button").forEach(b=>b.classList.toggle("on",b.dataset.m===s.motion));
+  box.querySelectorAll("#pmotion button").forEach(b=>{ b.classList.toggle("on",drawPath?b.dataset.m==="path":b.dataset.m===s.motion);
+    if(b.dataset.m==="path") b.title=drawPath?"Drawing: one finger on the field, it loops":(s.path||[]).length>=2?"Follow the drawn path · tap again to draw a new one":"Draw a path on the field: the source follows it round and round"; });
   box.querySelectorAll("#psync button").forEach(b=>b.classList.toggle("on",(b.dataset.sync==="1")===!!s.sync));
-  box.querySelector("#pdraw").classList.toggle("on",drawPath);
   { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.querySelector(".kl").textContent=s.sync?`Lap · ${s.sync} beats`:"Rate"; }
   box.querySelector("#pentry").classList.toggle("on",s.entry);
   box.querySelector("#ppick").classList.toggle("on",pickEntry);
@@ -2907,9 +2908,9 @@ function buildSpeakerPanel(){
         <button id="simport" style="flex:1">${ic("folder-open")}Import</button><input type="file" id="sfile" accept=".json,application/json" hidden></div>
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
     <div class="group" data-pg="device"><div class="gh"><span class="t">Display</span></div>
-      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div><div id="viewslot"></div></div>`;
+      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div></div>`;
   box.querySelector("#spkmap").onclick=()=>setView("map");
-  box.querySelector("#feelslot").appendChild(feelNode()); box.querySelector("#viewslot").appendChild(viewNode());
+  box.querySelector("#feelslot").appendChild(feelNode());
   buildSetupAcc(box);
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
@@ -3532,7 +3533,7 @@ function renderGmode(){ const ad=S.pan.guard_mode==="adaptive", pr=S.pan.guard_p
   document.querySelectorAll(".gmhint").forEach(e=>e.textContent=ad
     ?"Adaptive: on top of the settings above, Focus rises by itself where the Source risk layer is red, only as much as really helps there (up to +×3 at 100 %), so a source in a risky place leans on its nearest speaker and stays free elsewhere. It changes smoothly while a source moves. The preset % are by hand. Right between two speakers stays risky (two equal speakers stay equal): move the source off that line or use Solo there."
     :"Manual: the settings above apply the same everywhere. Adaptive adds protection only where the Source risk layer is red."); }
-let feelEl=null, viewEl=null;
+let feelEl=null;
 function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createElement("div"); box.className="feel";
   box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">Feel</span><span class="r lbl" id="lalgo"></span></div>
         <div class="knobs" id="k-pan"></div>
@@ -3554,10 +3555,6 @@ function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createE
     const k=makeKnob({p,label,min,max,def,fmt,step,send:v=>pending.set("pan"+p,{type:"pan",param:p,value:p==="guard_focus"?+v.toFixed(1):Math.round(v)})}); gh.appendChild(k); liveKnobs[p]=k; });
   box.querySelectorAll("#evst button").forEach(b=>b.onclick=()=>send({type:"pan",param:"ev_stereo",value:b.dataset.e}));
   bindGpre(box); bindGmode(box,"guard_protect"); return box; }
-function viewNode(){ if(viewEl) return viewEl; const box=viewEl=document.createElement("div");
-  box.innerHTML=`<div class="sprow"><span class="lbl">On the map</span></div>
-        <div class="chips mlay" id="mlay">${LAYERS.map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}">${short}</button>`).join("")}</div>`;
-  box.querySelectorAll("#mlay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l])); syncLayers(); return box; }
 const bindGpre=box=>box.querySelectorAll(".gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
 function renderGuardPre(){ if(!S.guard) return; const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
   const au=S.guard.auto, nm=g=>g?g[0].toUpperCase()+g.slice(1):"";
@@ -3585,8 +3582,6 @@ function renderScenesView(){
   const sig=JSON.stringify([!!S.booth_bus,hasDecks]);
   if(liveSig!==sig){ liveSig=sig; scenesSig=null;
     box.innerHTML=`
-      <div class="group mastergrp"><div class="gh"><span class="t">Master</span><span class="r lbl" id="m2v"></span></div>
-        <div class="hfader big" id="master2"><div class="cap"></div></div></div>
       ${S.booth_bus?`<div class="group"><div class="gh"><span class="t">Booth</span><span class="r lbl">${busName(S.booth_bus)}</span></div>
         <div style="display:flex;gap:14px;align-items:center"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor: all sources summed, follows the crossfader, own level (not the master).</div></div></div>`:""}
       <div class="group"><div class="gh"><span class="t">Scenes</span><span class="r lbl">recall keeps fader levels</span></div>
@@ -3599,12 +3594,7 @@ function renderScenesView(){
       ${hasDecks?`<div class="group"><div class="gh"><span class="t">Decks</span><span class="r lbl">DDJ-SB</span></div>
         <div class="ctlrow"><span class="lbl">Left</span><span class="chips">${[1,3].map(n=>`<button data-side="0" data-deck="${n}">Deck ${n}</button>`).join("")}</span><span class="lbl">Right</span><span class="chips">${[2,4].map(n=>`<button data-side="1" data-deck="${n}">Deck ${n}</button>`).join("")}</span></div>
         <div class="small">Follows SHIFT + KEY LOCK. If Mixxx shows other decks than these, tap the right ones.</div></div>`:""}
-      <div class="group"><div class="gh"><span class="t">Phase guard</span><span class="r lbl gnow"></span></div>
-        ${GPRE_HTML}
-        ${GMODE_HTML}
-        <div class="small">% = share of the audience area that stays clean (comb notches under 6 dB) for a source anywhere on the field. Pick the lightest one that is clean enough: stronger keeps each source on fewer speakers. Solo plays each source from one speaker only – always clean, but a moving source jumps from speaker to speaker. The Setup field shows the same map.</div>
-        <div class="small">Fine-tune in Setup → Panning.</div></div>`;
-    makeFader(box.querySelector("#master2"),false,db=>{ box.querySelector("#m2v").textContent=fmtDb(db); send({type:"master",value:db}); },"Master level");
+      <div class="group"><button class="setlink" id="gopan"><span class="t">Phase guard</span><span class="v" id="gsum"></span>${ic("chevron-right")}</button></div>`;
     box.querySelectorAll("[data-part]").forEach(b=>b.onclick=()=>{ const k=b.dataset.part, on=scParts();
       const nx=on.includes(k)?on.filter(x=>x!==k):[...on,k]; if(!nx.length) return;   // at least one part
       try{ localStorage.setItem("em-scparts",nx.join(",")); }catch(e){} renderScParts(box); });
@@ -3612,7 +3602,7 @@ function renderScenesView(){
     box.querySelector("#scstore").onclick=()=>{ const n=box.querySelector("#scname").value.trim(); if(n){ send({type:"scene_save",name:n}); box.querySelector("#scname").value=""; } };
     delete liveKnobs.booth;
     const kb=box.querySelector("#k-booth"); if(kb){ const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); liveKnobs.booth=k; }
-    bindGpre(box); bindGmode(box,"guard_protect_c");
+    box.querySelector("#gopan").onclick=()=>openSetup("pan");
     box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
     box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
   }
@@ -3624,9 +3614,9 @@ function renderScenesView(){
       send(p.length===SC_PARTS.length?{type:"scene_load",name:S.scenes[+b.dataset.r],levels:false}:{type:"scene_load",name:S.scenes[+b.dataset.r],levels:false,parts:p}); });
     list.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ const n=S.scenes[+b.dataset.d]; if(confirm("Delete "+n+"?")) send({type:"scene_delete",name:n}); });
   }
-  setFader(box.querySelector("#master2"),S.master,false); box.querySelector("#m2v").textContent=fmtDb(S.master);
   if(liveKnobs.booth) setKnob(liveKnobs.booth,S.booth_db);
   renderGuardPre(); renderScParts(box);
+  { const g=box.querySelector("#gsum"), t=S.guard?(S.guard.preset?S.guard.preset[0].toUpperCase()+S.guard.preset.slice(1):"Custom"):"Off"; if(g&&g.textContent!==t) g.textContent=t; }
   box.querySelectorAll("[data-xc]").forEach(b=>b.classList.toggle("on",b.dataset.xc===S.xf_curve));
   box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
     b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
@@ -3644,12 +3634,11 @@ function sizeMaster(){ const t=document.getElementById("dtabs"); if(isCompact()|
   document.documentElement.style.setProperty("--mw",Math.round(t.getBoundingClientRect().width)+"px"); }
 addEventListener("resize",()=>requestAnimationFrame(sizeMaster)); new ResizeObserver(sizeMaster).observe(document.getElementById("dtabs"));
 DB_TICKS.forEach(db=>{ const t=document.createElement("div"); t.className="tk"; t.style.left=`calc(14px + (100% - 28px) * ${dbToPos(db)} - 0.5px)`; master.appendChild(t); });
-const scenesSel=document.getElementById("scenes");
-document.getElementById("ssave").onclick=()=>{ const n=prompt("Scene name:",scenesSel.value||""); if(n) send({type:"scene_save",name:n}); };
-document.getElementById("sload").onclick=()=>{ if(scenesSel.value) send({type:"scene_load",name:scenesSel.value,levels:false}); };
-document.getElementById("sdel").onclick=()=>{ if(scenesSel.value && confirm("Delete "+scenesSel.value+"?")) send({type:"scene_delete",name:scenesSel.value}); };
 document.getElementById("bannerbtn").onclick=()=>{ if(S.mixer_preset || S.mixer!=="XR18") send({type:"mixer_configure"}); else { if(isCompact()) setView("speakers"); else setDeskView("setup"); } };
 const editbtn=document.getElementById("editbtn");
+// open one Setup section from elsewhere (e.g. Control → Phase guard)
+function openSetup(k){ accOpen.add(k); if(isCompact()) setView("speakers"); else setDeskView("setup"); syncAcc();
+  requestAnimationFrame(()=>document.querySelector(`#sacc .acc[data-acc="${k}"]`)?.scrollIntoView({block:"start",behavior:"smooth"})); }
 let deskView="source";
 function setDeskView(v){ deskView=v; const em=v==="setup";
   if(em!==editMode){ if(!em){ testStop(); measuring=false; } editMode=em; editbtn.classList.toggle("on",em); document.body.classList.toggle("edit",em); builtFor=null; }
@@ -3681,9 +3670,6 @@ function render(){
   setFader(master,S.master,false); masterv.textContent=S.master_mute?"Mute":fmtDb(S.master);
   const mw=document.querySelector(".master"); mw.classList.toggle("muted",!!S.master_mute);
   document.querySelector("#mmute use").setAttribute("href",S.master_mute?"#i-volume-x":"#i-volume-2");
-  const names=S.scenes.join("|");
-  if(scenesSel.dataset.names!==names){ const cur=scenesSel.value; scenesSel.dataset.names=names;
-    scenesSel.innerHTML='<option value="">Scenes</option>'+S.scenes.map(n=>`<option>${n.replace(/</g,"&lt;")}</option>`).join(""); scenesSel.value=cur; }
   if(sel>=S.sources.length) sel=0;
   document.getElementById("hint").textContent=editMode
     ?(S.test?"Speaker test · tap a speaker to move the noise · drag Listen to the audience spot":"Setup · drag speakers and the Listen point on the field · Speaker test on the right")
@@ -4131,7 +4117,7 @@ function buildCmp(){
       <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
-    ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
+    ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS_T.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
         <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="cin" hidden>In</button><button class="chome" title="Hold: stop here, level stays" aria-label="Hold ${wesc(s.name)}" hidden>×</button></span><span class="vu"><i></i></span><div class="cfv"></div>
         <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
       (slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")
