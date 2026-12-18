@@ -237,6 +237,9 @@ class WebUI:
             parts = m.get("parts")
             e.load_scene(m.get("name", ""), bool(m.get("levels", False)),
                          [str(x) for x in parts] if isinstance(parts, list) else None)
+        elif t == "shot":                                # a one-shot gesture that comes back by itself
+            e.shot(int(m["source"]), str(m.get("kind", "arc")), float(m.get("beats", 16)),
+                   float(m.get("size", 0.8)), int(m.get("side", 0)))
         elif t == "hold":
             e.hold(int(m["source"]) if m.get("source") is not None else None)
         elif t == "return":

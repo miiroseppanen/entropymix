@@ -921,6 +921,9 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .crow .st .cm .ic{width:13px;height:13px}
 :is(#cmp,#presetsView) .crow .st .cm.mu{color:var(--acc)}
 :is(#cmp,#presetsView) .crow .st button{width:18px;height:16px;min-height:0;padding:0;border-radius:4px;background:var(--key2);box-shadow:none;font-size:12px;line-height:1}
+:is(#cmp,#presetsView) .crow .st :is(.carc,.cin){width:auto;padding:0 6px;font-size:11px;font-weight:600}
+:is(#cmp,#presetsView) .crow .st .carc.on{background:var(--c);color:#111}
+:is(#cmp,#presetsView) .crow .st .carc:disabled:not(.on){opacity:.35}
 :is(#cmp,#presetsView) [hidden]{display:none!important}
 :is(#cmp,#presetsView) .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
 :is(#cmp,#presetsView) .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(calc((1 - var(--vu,0)) * 100%) 0 0 0)}
@@ -2716,7 +2719,7 @@ function renderSourcePanel(){
   { const h=s.home, rb=box.querySelector("#pret"), hl=box.querySelector("#phomel");
     rb.disabled=!h; const t=!h?"No home yet":(h.everywhere?"Home: everywhere":"Home: "+homeWhere(h))+(h.pinned?" · set":"");
     if(hl.textContent!==t) hl.textContent=t;
-    box.querySelector("#phld").disabled=!(trLive(s)||(s.motion&&s.motion!=="off")); }
+    box.querySelector("#phld").disabled=!(trLive(s)||!!s.shot||(s.motion&&s.motion!=="off")); }
   box.querySelector("#pcue").classList.toggle("on",s.cue);
   box.querySelector("#pcenter").classList.toggle("on",!!s.everywhere);
   box.querySelectorAll("#pxf button").forEach(b=>b.classList.toggle("on",b.dataset.x===s.xf));
@@ -4020,7 +4023,13 @@ function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"swa
   if(s.motion==="path"){ const P=s.path||[], k=P.length===FIG8.length?P[3][0]/FIG8[3][0]:0;
     return k>0 && P.every((p,j)=>near(p[0],FIG8[j][0]*k)&&near(p[1],FIG8[j][1]*k))?"fig8":"path"; }
   return ""; }
+// one-shot gestures on the deck row: they come back by themselves; × holds them where they are
+const ARC_BEATS=16, ARC_SIZE=0.8, IN_BEATS=8;
+function arcWhy(x){ if(!x) return "No source"; if(x.shot) return "Arc running: × holds it where it is";
+  if(x.everywhere) return "Plays everywhere: pull it out first";
+  if(x.tr&&(trLive(x)||x.tr.fader)) return "In / Out is moving it: Hold first"; return ""; }
 function cmpStatus(s){
+  if(s.shot) return `Arc ${Math.round(s.shot.u*100)}%`;
   if(s.tr&&s.tr.fader) return `Fader · ${(CMP_TR.find(p=>p[0]===s.tr.style)||[])[1]||""}`;
   if(s.tr&&s.tr.held) return `Held ${Math.round(s.tr.u*100)}%`;   // stopped part way: stays there until an In / Out or ×
   if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
@@ -4034,7 +4043,7 @@ function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
     if(m==="fig8") set.path=FIG8.map(([x,y])=>[+(x*0.65*CA.size).toFixed(3),+(y*0.65*CA.size).toFixed(3)]);
     if(s.everywhere) set.everywhere=false;
     for(const [k,v] of Object.entries(set)) msgs.push({type:"set",source:i,param:k,value:v});
-    if(s.tr && s.tr.dir>0) msgs.push({type:"transition",source:i,dir:"stop"}); }
+    if(s.tr && s.tr.dir>0) msgs.push({type:"transition",source:i,dir:"hold"}); }   // stops where it is, level kept
   else msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="out"?CA.outS:CA.inS,beats:CA.beats,reach:CA.size,floor:CA.floor});
   send({type:"go",ease:CA.start,msgs});   // starts now; eased in over the whole Start length, landing on a bar line
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
@@ -4074,7 +4083,7 @@ function buildCmp(){
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
     ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
-        <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="chome" title="Back home now, full level" aria-label="Back home now" hidden>×</button></span><span class="vu"><i></i></span>
+        <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="carc">Arc</button><button class="cin" hidden>In</button><button class="chome" title="Hold: stop here, level stays" aria-label="Hold ${wesc(s.name)}" hidden>×</button></span><span class="vu"><i></i></span>
         <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
       (slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")
       +`<button class="cshow" id="cShowT" title="Show / hide things on the map" aria-label="Map layers">${ic("layers")}</button>`)}
@@ -4090,7 +4099,10 @@ function buildCmp(){
   box.querySelectorAll(".crow").forEach(r=>{ const i=+r.dataset.i;
     r.onclick=e=>{ if(e.target.closest(".cs,button")) return; sel=i; cmpOpen.has(i)?cmpOpen.delete(i):cmpOpen.add(i); r.classList.toggle("open",cmpOpen.has(i)); render(); };
     r.classList.toggle("open",cmpOpen.has(i));
-    r.querySelector(".chome").onclick=e=>{ e.stopPropagation(); send({type:"transition",source:i,dir:"stop"}); };
+    r.querySelector(".chome").onclick=e=>{ e.stopPropagation(); send({type:"hold",source:i}); };
+    r.querySelector(".carc").onclick=e=>{ e.stopPropagation(); if(!arcWhy(S.sources[i])) send({type:"shot",source:i,kind:"arc",beats:ARC_BEATS,size:ARC_SIZE}); };
+    r.querySelector(".cin").onclick=e=>{ e.stopPropagation(); const x=S.sources[i]; if(!x||!x.tr) return;
+      send({type:"transition",source:i,dir:"in",style:x.tr.style,beats:IN_BEATS,reach:x.tr.reach??1,floor:x.tr.floor??-90}); };
     r.querySelectorAll(".cs input").forEach(el=>cmpSlider(el,v=>{ const s=S.sources[i]; if(!s) return;
       if(el.dataset.p==="vol"){ const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fader",db); return db<=-89?"Off":fmtDb(db); }
       if(el.dataset.p==="fx"){ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fx"+cmpFx,db); return db<=-89?"Off":fmtDb(db); }
@@ -4191,7 +4203,12 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
     const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st .tx"); if(st.textContent!==t) st.textContent=t;
     const cm=r.querySelector(".cm"), down=!x.mute&&x.fader<=-60; cm.hidden=!(x.mute||down); cm.classList.toggle("mu",!!x.mute);
     cm.title=x.mute?"Muted":"Fader down ("+(x.fader<=-89?"off":fmtDb(x.fader))+")";
-    r.querySelector(".chome").hidden=!x.tr; });
+    const moving=trLive(x)||!!x.shot||(x.motion&&x.motion!=="off"&&!x.everywhere);
+    r.querySelector(".chome").hidden=!moving;
+    const cin=r.querySelector(".cin"), low=!!x.tr&&!trLive(x)&&!x.tr.fader&&(x.tr_gain??1)<0.98;   // held or parked part way down
+    cin.hidden=!low; if(low) cin.title=`In: back to full level over ${IN_BEATS} beats (now ${(x.tr_gain??1)<0.002?"off":fmtDb(20*Math.log10(x.tr_gain))})`;
+    const arc=r.querySelector(".carc"), why=arcWhy(x); arc.disabled=!!why; arc.classList.toggle("on",!!x.shot);
+    arc.title=why||`Arc: out to the side and back by itself, ${ARC_BEATS} beats ≈ ${(ARC_BEATS*60/(S.bpm||120)).toFixed(1)} s with the way back`; });
   document.querySelectorAll("#cdeck button").forEach(b=>{ const x=S.sources[+b.dataset.i]; if(!x) return;
     b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>=0?x.tr.u:1-x.tr.u):0})`; });
   cmpRun(); }
@@ -4216,7 +4233,7 @@ function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
   if(box.dataset.sig!==sig){ box.dataset.sig=sig;
     box.innerHTML=run.map(([x,i])=>`<div data-i="${i}" style="--c:${col(i)}"><i></i><b>${String(i+1).padStart(2,"0")}</b><span></span><button title="Stop" aria-label="Stop ${wesc(x.name)}">×</button></div>`).join("");
     box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const i=+b.parentElement.dataset.i, x=S.sources[i]; if(!x) return;
-      if(live(x)) send({type:"transition",source:i,dir:"hold"}); else queue(i,"motion","off"); }); }
+      send({type:"hold",source:i}); }); }
   box.querySelectorAll("div").forEach(d=>{ const x=S.sources[+d.dataset.i]; if(!x) return; const on=live(x), t=cmpStatus(on?x:{...x,tr:null}), sp=d.querySelector("span"); if(sp.textContent!==t) sp.textContent=t;
     // progress across the whole row: In / Out so far, or where it is in the current lap
     const p=runP(x); d.style.setProperty("--p",(p*100).toFixed(1)+"%"); }); }

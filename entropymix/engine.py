@@ -1639,6 +1639,11 @@ class Engine:
             s.freeze_motion()                      # stopped by hand: it stays where it is (a scene sets its own place)
         if s and param == "motion" and value != "off" and s.motion == "off" and origin != "scene":
             self._auto_home(s)                     # starts to move: where it was is home for Return
+        if s and s.shot and origin != "engine":     # something else takes the place over: the gesture ends
+            if param in ("x", "y", "rotation"):
+                s.drop_shot()                      # a drag / scene sets the place itself
+            elif param in ("motion", "everywhere"):
+                self._bake_shot(s, origin)         # carries on from where the sound is now
         if not s or not s.set(param, value, glide=glide):
             return
         if param in OWNABLE and origin != "xr18":
@@ -1686,6 +1691,7 @@ class Engine:
         elif direction == "hold":                  # stop it where it is: no jump in place or level
             s.hold_transition()
         else:
+            self._bake_shot(s, origin)             # an In / Out takes over from where the gesture is
             if not s.tr and s.motion == "off":
                 self._auto_home(s)
             if not s.start_transition(direction, style, beats, reach, floor_db):
@@ -1705,14 +1711,44 @@ class Engine:
         for s in ([self.source(sid)] if sid is not None else list(self.sources)):
             if not s:
                 continue
-            if s.motion != "off":
+            moving = s.motion != "off"
+            if moving:
                 s.freeze_motion()                  # stays where the motion had it (also from a scene)
+            self._bake_shot(s, origin)             # a gesture stops where it is and won't come back by itself
+            if moving:
                 self.set_param(s.id, "motion", "off", origin=origin)
             if s.tr and not s.tr.get("held"):
                 s.hold_transition()
             s.ease = None
             self._kick(s)
         self.motion_seq += 1
+
+    def _bake_shot(self, s: Source, origin: str):
+        if s.shot:
+            s.bake_shot()
+            self._notify(s.id, "x", s.x, origin)
+            self._notify(s.id, "y", s.y, origin)
+
+    # ------------------------------------------------------------- one-shot gestures
+    def shot(self, sid: int, kind: str = "arc", beats: float = 16, size: float = 0.8,
+             side: int = 0, origin: str = "ui") -> str | None:
+        """Starts a one-shot gesture that comes back to where it started by itself (beats include
+        the way back, at the tempo of this moment). Place, home, fader, mute, EQ and the In / Out
+        level are never touched. Returns why it can't start (None = started)."""
+        s = self.source(sid)
+        if not s:
+            return "no_source"
+        why = s.shot_refusal(kind)
+        if why:
+            return why
+        if not s.tr and s.motion == "off":
+            self._auto_home(s)                     # a later Return goes back to where it started
+        s.ease = None
+        if not s.start_shot(kind, beats, self.bpm / 60.0, size, side):
+            return "refused"
+        self._kick(s)
+        self.motion_seq += 1
+        return None
 
     def set_home(self, sid: int, origin: str = "ui"):
         """Pins the place the source has now as its home."""
@@ -2062,7 +2098,8 @@ class Engine:
                         s.tick(0)
                 if s.tr and s.advance_transition(dt * self.bpm / 60.0):
                     changed = True
-                if s.motion != "off" or s.entry or s.tr or s.ease or s.gliding():
+                shot = s.advance_shot(dt)               # its own locked tempo; the last step lands it home
+                if shot or s.motion != "off" or s.entry or s.tr or s.ease or s.gliding():
                     before = s.eff_state() + (s.tr_gain,)
                     s.tick(dt, beats=self.beats)
                     changed |= s.eff_state() + (s.tr_gain,) != before

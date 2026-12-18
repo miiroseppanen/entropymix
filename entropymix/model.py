@@ -17,6 +17,8 @@ KINDS = ("in", "fx")                  # input channel / FX return (XR18 /rtn/1-4
 FX_SENDS = ("fx1", "fx2", "fx3", "fx4")
 MAX_PATH = 24
 XF_ASSIGN = ("thru", "a", "b")
+# one-shot gestures: they start from where the sound is, and end there by themselves
+SHOTS = ("arc",)
 
 # Parameters the user interfaces may change, and their limits
 PARAMS = {
@@ -98,6 +100,10 @@ class Source:
     # dir +1 = coming in, -1 = going out; u moves 1/beats per beat. Out stays out until In.
     tr: dict | None = field(default=None, repr=False)
     tr_gain: float = field(default=1.0, repr=False)
+    # a one-shot gesture (runtime only): u 0..1 over its beats, the tempo locked at the start.
+    # It is an offset on top of the source's own place, so the place, home and level never change.
+    shot: dict | None = field(default=None, repr=False)
+    _shot_off: tuple = field(default=(0.0, 0.0), repr=False)
     ease: dict | None = field(default=None, repr=False)   # eased start: from where it was to the new motion, until beat b1
     _beat: float | None = field(default=None, repr=False)   # last tempo-clock beat seen (an in-between tick keeps the ease)
     _mpos: tuple | None = field(default=None, repr=False)   # where motion put it last (x, y, rot), before entry / In / Out
@@ -237,6 +243,12 @@ class Source:
                 self.ease = None
         x, y = clamp_disk(clamp(x), clamp(y))
         self._mpos = (x, y, rot)
+        if self.shot:
+            dx, dy = self._shot_offset()
+            x, y = clamp_disk(clamp(x + dx), clamp(y + dy))
+            self._shot_off = (x - self._mpos[0], y - self._mpos[1])
+        else:
+            self._shot_off = (0.0, 0.0)
         width, spread = (self.g("width") if self.spread_lr else 0.0), self.g("spread")
         if self.entry:
             t = self.entry_amount()
@@ -274,6 +286,70 @@ class Source:
                    "reach": round(reach, 3), "floor": round(floor_db, 1)}
         self.tick(0)
         return True
+
+    # --- one-shot gestures ----------------------------------------------------
+    def shot_refusal(self, kind: str = "arc") -> str | None:
+        """Why a gesture can't start now (None = it can). Never two drivers on one source."""
+        if kind not in SHOTS:
+            return "unknown"
+        if self.shot:
+            return "running"
+        if self.everywhere:
+            return "everywhere"       # it plays everywhere: moving its place would not be heard
+        if self.tr and not self.tr.get("held"):
+            return "in_out"           # a running or fader-held In / Out drives the place: Hold it first
+        return None
+
+    def start_shot(self, kind: str = "arc", beats: float = 16, bps: float = 2.0,
+                   size: float = 0.8, side: int = 0) -> bool:
+        """Arc: the sound swings out to one side along a curve and comes back to where it was.
+        beats includes the way back; bps = beats per second at the start (the tempo is locked).
+        side -1 left / +1 right / 0 = the side away from where it is now."""
+        if self.shot_refusal(kind):
+            return False
+        bx, by = self._mpos[:2] if self._mpos else (self.x, self.y)
+        size = min(1.0, max(0.2, float(size)))
+        side = (-1 if bx > 0.05 else 1) if not side else (1 if side > 0 else -1)
+        tx, ty = clamp_disk(side * size, by * (1 - size))          # out at the side, nearer the middle line
+        mx, my = (bx + tx) / 2, (by + ty) / 2
+        cx, cy = clamp_disk(mx, my + 0.35 * size)                  # bend the way out towards the front
+        self.shot = {"kind": kind, "beats": min(512.0, max(1.0, float(beats))), "bps": max(0.1, float(bps)),
+                     "u": 0.0, "b": [round(bx, 4), round(by, 4)], "c": [round(cx, 4), round(cy, 4)],
+                     "t": [round(tx, 4), round(ty, 4)], "side": side, "size": round(size, 3)}
+        self.tick(0)
+        return True
+
+    def _shot_offset(self) -> tuple[float, float]:
+        sh = self.shot
+        w = math.sin(math.pi * sh["u"]) ** 2                       # out and back, soft at both ends and at the turn
+        (bx, by), (cx, cy), (tx, ty) = sh["b"], sh["c"], sh["t"]
+        qx = (1 - w) ** 2 * bx + 2 * (1 - w) * w * cx + w * w * tx   # along the curve and back the same way
+        qy = (1 - w) ** 2 * by + 2 * (1 - w) * w * cy + w * w * ty
+        return qx - bx, qy - by
+
+    def advance_shot(self, dt: float) -> bool:
+        """Moves the gesture on by dt seconds. At the end it is gone: the sound is back where it was."""
+        sh = self.shot
+        if not sh:
+            return False
+        sh["u"] = min(1.0, sh["u"] + dt * sh["bps"] / sh["beats"])
+        if sh["u"] >= 1.0:
+            self.shot = None
+        return True
+
+    def drop_shot(self):
+        """Ends a gesture at once: back on its own place (used when something else takes over)."""
+        self.shot = None
+
+    def bake_shot(self):
+        """Hold: the place the gesture has now becomes the source's own; the way back is cancelled."""
+        if not self.shot:
+            return
+        dx, dy = self._shot_off
+        self.shot = None
+        self.x, self.y = (round(v, 4) for v in clamp_disk(clamp(self.x + dx), clamp(self.y + dy)))
+        for p in ("x", "y"):
+            self.cur.pop(p, None)
 
     def freeze_motion(self):
         """Before motion goes off: the place and angle the motion had become the source's own,
@@ -381,11 +457,13 @@ class Source:
                  eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3),
                  phase=round(self.phase % 1000, 4), seed=round(self._seed, 3), eff_rot=round(self.eff_rot, 1),
                  xf_gain=round(self.xf_gain, 3), tr_gain=round(self.tr_gain, 3),
-                 tr=dict(self.tr, u=round(self.tr["u"], 4)) if self.tr else None)
+                 tr=dict(self.tr, u=round(self.tr["u"], 4)) if self.tr else None,
+                 shot={"kind": self.shot["kind"], "u": round(self.shot["u"], 4), "beats": self.shot["beats"],
+                       "secs": round(self.shot["beats"] / self.shot["bps"], 2)} if self.shot else None)
         return d
 
     MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "eff_rot", "xf_gain",
-                   "tr_gain", "tr")
+                   "tr_gain", "tr", "shot")
     # web.py adds "gains" (per point, per speaker) so the speaker rays and dB labels follow motion
 
     def to_motion(self) -> dict:

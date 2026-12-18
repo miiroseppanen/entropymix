@@ -1521,3 +1521,72 @@ def test_partial_scene_recall(tmp_path):
     e.load_scene("s", parts=[])                      # nothing chosen: nothing happens
     e.load_scene("s", parts=["place"])               # a moving source holds before it is placed
     assert a.motion == "off"
+
+
+def _eng(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2], "fader": -3},
+                           {"name": "B", "channels": [3], "fader": 0}]}, tmp_path / "s.json")
+    for s in e.sources:
+        s.set("glide", 0)
+    return e
+
+
+def test_stop_buttons_hold_and_keep_level(tmp_path):
+    """Every × in the UI is Hold: a source faded to -12 dB by an In / Out stays at -12 dB."""
+    e = _eng(tmp_path)
+    a = e.sources[0]
+    e.transition(0, "out", "stage", 8, floor_db=-12)
+    a.advance_transition(8); a.tick(0)
+    assert abs(20 * math.log10(a.tr_gain) + 12) < 0.1
+    e.hold(0)                                        # what the deck row's × sends now
+    a.tick(0.5)
+    assert abs(20 * math.log10(a.tr_gain) + 12) < 0.1
+    e.set_param(0, "motion", "orbit"); a.tick(1.0); e.hold(0)   # Orbit stops where it is, level kept
+    assert a.motion == "off" and abs(20 * math.log10(a.tr_gain) + 12) < 0.1 and a.fader == -3
+    html = (Path(__file__).resolve().parents[1] / "entropymix/static/index.html").read_text(encoding="utf-8")
+    assert 'dir:"stop"' not in html                  # no button jumps a faded source back to full level
+
+
+def test_arc_goes_out_and_comes_back(tmp_path):
+    e = _eng(tmp_path)
+    a = e.sources[0]
+    e.set_param(0, "x", 0.3); e.set_param(0, "y", 0.2)
+    e.set_param(0, "fader", -6)
+    e.bpm = 120.0
+    assert e.shot(0, "arc", 16, 0.8) is None         # 16 beats at 120 BPM = 8 s, way back included
+    assert a.home["x"] == 0.3 and a.home["y"] == 0.2 # home = where it started
+    assert e.shot(0, "arc", 16) == "running"         # a second tap does nothing
+    e.bpm = 60.0                                     # the tempo is locked at the start
+    far, t = 0.0, 0.0
+    while a.shot and t < 20:
+        a.advance_shot(0.05); a.tick(0.05); t += 0.05
+        far = max(far, math.hypot(a.eff_x - 0.3, a.eff_y - 0.2))
+        assert a.fader == -6 and a.tr_gain == 1.0
+    assert abs(t - 8.0) < 0.1 and far > 0.5
+    assert a.eff_x < 0 or far > 0.5                   # it went to the other side
+    assert abs(a.eff_x - 0.3) < 1e-9 and abs(a.eff_y - 0.2) < 1e-9 and (a.x, a.y) == (0.3, 0.2)
+
+
+def test_arc_hold_return_and_takeover(tmp_path):
+    e = _eng(tmp_path)
+    a = e.sources[0]
+    e.set_param(0, "x", 0.3); e.set_param(0, "y", 0.2); e.set_home(0)
+    e.shot(0, "arc", 8)
+    a.advance_shot(1.0); a.tick(0)
+    mid = (a.eff_x, a.eff_y)
+    e.hold(0)                                        # stays where it is and won't come back by itself
+    assert a.shot is None and abs(a.x - mid[0]) < 1e-3 and abs(a.y - mid[1]) < 1e-3
+    assert a.home["x"] == 0.3 and a.home["pinned"]   # a gesture never overwrites home
+    e.return_home(0); a.tick(0.01)
+    assert (a.x, a.y) == (0.3, 0.2)
+    e.shot(0, "arc", 8); a.advance_shot(1.0)
+    e.set_param(0, "x", -0.5)                        # a drag takes over: the gesture is gone
+    assert a.shot is None and a.x == -0.5
+    # refused while something else drives the place
+    e.transition(1, "in", "stage", 16)
+    assert e.shot(1, "arc") == "in_out" and e.sources[1].shot is None
+    e.set_param(0, "everywhere", True)
+    assert e.shot(0, "arc") == "everywhere"
