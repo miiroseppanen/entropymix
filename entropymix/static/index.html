@@ -976,7 +976,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .cgrid button.on em{color:var(--ink)}
 :is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid{grid-template-columns:repeat(6,1fr)}
 :is(#cmp,#presetsView) [data-sec=presets].z1 .cgrid button{padding:0}
-:is(#cmp,#presetsView) [data-sec=presets].z1 :is(#cTrS,#cMvS) button span{display:none}
+:is(#cmp,#presetsView) [data-sec=presets].z1 :is(#cTrS,#cMvS,#cFlow,#cDir) button span{display:none}
 :is(#cmp,#presetsView) .cgrid button.on{background:var(--sel);color:var(--ink);box-shadow:var(--lit)}
 :is(#cmp,#presetsView) .cdeck{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:3px}
 :is(#cmp,#presetsView) .cdeck button{position:relative;padding:0;font-weight:600;box-shadow:none;
@@ -4070,14 +4070,18 @@ const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(Mat
 const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit","Orbit","orbit"],
                 ["sway","Sway","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];   // names of running motions (Source → Motion)
 // Moments: one-shots that come back where they started by themselves (Pace = the whole trip, way back included).
-// Continuous motion is a deliberate choice in Source → Motion, so nothing from a preset has to be switched off.
+// Flow: a continuous motion synced to the tempo (laps of Pace beats), running until Hold; also in Source → Motion.
+const CMP_FLOW=CMP_MOVE.filter(m=>m[0]!=="still");
+const CMP_MOTION={drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
 const CMP_MOMENT=[["arc","Arc","arc"],["orbit","Orbit","orbit"],["sweep","Sweep","move-horizontal"],["bloom","Bloom","expand"],["throw","Throw","wind"]];   // Throw: an FX return's echo flies off
 const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // Away level: how loud it is when away (out, or before an In): silent, far back, background, a bit down
 const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // ease in from Go, landing on the next … of the beat clock
-const CA={mode:"in",inS:"stage",outS:"stage",move:"arc",beats:128,size:0.75,floor:-90,start:0};
+const CA={mode:"move",io:"in",inS:"stage",outS:"stage",move:"arc",flow:"orbit",beats:128,size:0.75,floor:-90,start:0};
 try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
-if(!CMP_MOMENT.some(m=>m[0]===CA.move)) CA.move="arc";   // an old saved choice (Drift, Sway …) is no longer a preset
+if(!CMP_MOMENT.some(m=>m[0]===CA.move)) CA.move="arc";
+if(!CMP_FLOW.some(m=>m[0]===CA.flow)) CA.flow="orbit";
+const IO_MODES=["fader","in","out"], isIO=m=>IO_MODES.includes(m);   // an old saved choice (Drift, Sway …) is no longer a preset
 const saveCA=()=>{ try{ localStorage.setItem("em-cmp-act",JSON.stringify(CA)); }catch(e){} };
 const near=(a,b,e=0.02)=>Math.abs(a-b)<e;
 function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"sway",spin:"spin"}[s.motion];
@@ -4124,8 +4128,14 @@ function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
   if(CA.mode==="move"){ if(arcWhy(s,CA.move)) return;
     send({type:"shot",source:i,kind:CA.move,beats:CA.beats,size:CA.size});
     const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } return; }
-  msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="out"?CA.outS:CA.inS,beats:CA.beats,reach:CA.size,floor:CA.floor});
-  send({type:"go",ease:CA.start,msgs});   // starts now; eased in over the whole Start length, landing on a bar line
+  if(CA.mode==="flow"){ const m=CA.flow, set={motion:CMP_MOTION[m],sync:CA.beats};
+    if(m==="drift"||m==="orbit"||m==="sway") set.motion_size=+(CA.size*(m==="drift"?0.6:m==="orbit"?0.9:0.7)).toFixed(3);
+    if(m==="fig8") set.path=FIG8.map(([x,y])=>[+(x*0.65*CA.size).toFixed(3),+(y*0.65*CA.size).toFixed(3)]);
+    if(s.everywhere) set.everywhere=false;
+    for(const [k,v] of Object.entries(set)) msgs.push({type:"set",source:i,param:k,value:v});
+    if(s.tr && s.tr.dir>0) msgs.push({type:"transition",source:i,dir:"hold"}); }   // a running In/Out stops where it is, level kept
+  else msgs.push({type:"transition",source:i,dir:CA.mode,style:CA.mode==="out"?CA.outS:CA.inS,beats:CA.beats,reach:CA.size,floor:CA.floor});
+  send({type:"go",ease:CA.mode==="flow"?0:CA.start,msgs});   // starts now; eased in over the whole Start length, landing on a bar line
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
 let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode";
@@ -4146,14 +4156,16 @@ function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2
   return gl(cone+[0,1,2].slice(0,n).map(k=>`<path d="M${12+k*3.5} ${5-k*1.5}q${2+k} ${3+k*1.5} 0 ${6+k*3}"/>`).join("")); }
 // Size, Away level and Start have good defaults: they stay behind one Options row until it is opened
 let presetOpts=false;
-function cmpOptSteps(){ return CA.mode==="fader"?["size","start"]:CA.mode==="move"?["size"]:["size","level","start"]; }
-function cmpSteps(){ const main=CA.mode==="fader"?["mode","style"]   // held on the line fader: no pace or far-end level
-    :CA.mode==="move"?["mode","move","pace"]:["mode","style","pace"];   // a Moment starts on Go and comes back by itself
+function cmpOptSteps(){ return CA.mode==="fader"?["size","start"]:CA.mode==="move"||CA.mode==="flow"?["size"]:["size","level","start"]; }
+function cmpSteps(){ const main=CA.mode==="fader"?["mode","dir","style"]   // held on the line fader: no pace or far-end level
+    :CA.mode==="move"?["mode","move","pace"]   // a Moment starts on Go and comes back by itself
+    :CA.mode==="flow"?["mode","flow","pace"]:["mode","dir","style","pace"];
   return [...main,...(presetOpts?cmpOptSteps():[]),"deck"]; }
 function cmpOptSum(){ return cmpOptSteps().map(k=>k==="level"?(CA.floor<=-89?"silent away":CA.floor+" dB away"):cmpLabel(k)).filter(Boolean).join(" · "); }
-const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Moment",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
+const cmpStepName=k=>({mode:"What",dir:"How",flow:"Flow",style:CA.mode==="out"?"To":"From",move:"Moment",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
-function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Moment",fader:"Fader"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
+function cmpLabel(k){ return {mode:{in:"In / Out",out:"In / Out",move:"Moment",fader:"In / Out",flow:"Flow"}[CA.mode], dir:{in:"In",out:"Out",fader:"Fader"}[CA.mode],
+  flow:(CMP_FLOW.find(p=>p[0]===CA.flow)||[])[1], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
   move:momentName(CA.move), pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
   level:CA.floor<=-89?"Off":CA.floor+" dB", start:(CMP_START.find(p=>p[0]===CA.start)||[])[1], deck:""}[k]||""; }
 function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+"|"+fxSlots().join(",")+curTheme(); }
@@ -4196,7 +4208,9 @@ function buildCmp(){
 // ---- the presets flow: shared by the compact view and the Presets tab of the full view
 function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   return `
-      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c4" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Moment","arc"],["fader","Fader","sliders-vertical"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c3" id="cMode">${[["move","Moment","arc"],["flow","Flow","infinity"],["io","In / Out","arrow-down"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="dir"><div class="pgh"></div><div class="cgrid c3" id="cDir">${[["fader","Fader","sliders-vertical"],["in","In","arrow-down"],["out","Out","arrow-up"]].map(([k,t,i])=>`<button data-k="${k}" title="${{fader:"The line fader moves it along the path: you keep the level",in:"Comes in over Pace beats, level up",out:"Goes out over Pace beats, level down; stays out until In"}[k]}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="flow"><div class="pgh"></div><div class="cgrid" id="cFlow">${CMP_FLOW.map(([k,t,i])=>`<button data-k="${k}" title="${t}: keeps going, one lap per Pace beats, until Hold">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="pgh"></div><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
       <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid" id="cMvS">${choices(CMP_MOMENT)}</div></div>
       <div class="pst" data-st="pace"><div class="pgh"></div><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
@@ -4210,7 +4224,9 @@ function bindPresets(box){
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
   const all=box.id==="presetsView";   // full view: every step at once, choices kept, Go when ready
   const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{ fn(b.dataset.k); saveCA(); if(all) rerenderPresets(); else { CAP.add(cmpStep); cmpAdvance(); } });
-  pick("#cMode",k=>{ CA.mode=k; });
+  pick("#cMode",k=>{ CA.mode=k==="io"?(isIO(CA.io)?CA.io:"in"):k; });
+  pick("#cDir",k=>{ CA.mode=CA.io=k; });
+  pick("#cFlow",k=>{ CA.flow=k; });
   pick("#cTrS",k=>{ CA[CA.mode==="out"?"outS":"inS"]=k; });
   pick("#cMvS",k=>{ CA.move=k; });
   pick("#cPace",k=>{ CA.beats=+k; });
@@ -4235,7 +4251,7 @@ function renderPresets(box){
   const all=box.id==="presetsView";
   { const fb=box.querySelector("#cFav"); if(fb) fb.hidden=!mv; }
   const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",(all||CAP.has(st))&&b.dataset.k===String(v)));
-  mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
+  mark("#cMode",isIO(CA.mode)?"io":CA.mode,"mode"); mark("#cDir",CA.mode,"dir"); mark("#cFlow",CA.flow,"flow"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
   box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   // rough real-world values beside the choices: time at the tapped tempo, metres in this room
   const bpm=S.bpm||120, secs=n=>{ const t=n*60/bpm; return t<90?`≈${Math.round(t)} s`:`≈${(t/60).toFixed(t<600?1:0)} min`; };
