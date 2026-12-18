@@ -1326,7 +1326,7 @@ const ic=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
 const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F2EC","#D398E0"];   // Red Blue Lime Violet Sand Aqua Chalk Orchid
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
-const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["spin","Spin","rotate-cw"],["drift","Drift","wind"],["swing","Swing","move-horizontal"],["path","Path","spline"]];
+const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["drift","Drift","wind"],["swing","Swing","move-horizontal"],["spin","Spin","rotate-cw"],["path","Path","spline"]];   // same order and names as Presets → Flow
 const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"],[512,"512"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false, cmpOn=false;
@@ -4067,8 +4067,8 @@ const secHTML=(k,body,extra="")=>`<div class="csec" data-sec="${k}"><div class="
 const CMP_TR=[["stage","Stage","arrow-down"],["behind","Behind","arrow-up"],["left","Left","arrow-right"],
               ["right","Right","arrow-left"],["spiral","Spiral","orbit"],["bloom","Bloom","expand"]];
 const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(Math.sin(a)).toFixed(3),+(0.68*Math.sin(2*a)).toFixed(3)]; });
-const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit","Orbit","orbit"],
-                ["sway","Sway","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];   // names of running motions (Source → Motion)
+const CMP_MOVE=[["still","Still","circle-dot"],["orbit","Orbit","orbit"],["drift","Drift","wind"],
+                ["sway","Swing","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];   // names of running motions (Source → Motion)
 // Moments: one-shots that come back where they started by themselves (Pace = the whole trip, way back included).
 // Flow: a continuous motion synced to the tempo (laps of Pace beats), running until Hold; also in Source → Motion.
 const CMP_FLOW=CMP_MOVE.filter(m=>m[0]!=="still");
