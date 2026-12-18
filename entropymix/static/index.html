@@ -447,7 +447,7 @@ body.xp .strip.muted .eqline{background:#5a5953}
   #zreset{top:26px;right:2px}
 }
 
-/* phone: More = Control | Setup, switched under the field; the field keeps three layer buttons (all of them are in Control → View) */
+/* phone: More = Scenes | Setup, switched under the field; the field keeps three layer buttons (all of them are in Control → View) */
 @media (max-width:899px), (max-height:500px){
   body:is(.v-scenes,.v-speakers) #moreseg{display:flex;order:2;margin:4px 0 0}
   body:is(.v-scenes,.v-speakers) #moreseg{align-self:stretch;width:auto}
@@ -511,6 +511,13 @@ body.light .vfader .vu,body.light .hfader .vu{background:#d6d2c9}
 
 body.light .banner{background:#ffe1d6;color:#0d0d0d}
 
+
+/* folded extras inside a Setup section */
+details.fine{margin-top:10px}
+details.fine>summary{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;list-style:none;color:var(--dim);font-size:12px;font-weight:600}
+details.fine>summary::-webkit-details-marker{display:none}
+details.fine>summary .ic{width:14px;height:14px;margin:0;transition:transform .15s ease-out}
+details.fine:not([open])>summary .ic{transform:rotate(-90deg)}
 
 /* a row that opens a Setup section: name, current value, chevron */
 #panel .setlink,#scenesView .setlink{display:grid;justify-content:stretch;grid-template-columns:auto 1fr 16px;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 12px;text-align:left}
@@ -1244,6 +1251,13 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 #presetsView .pgh{font:600 11px/1 var(--display);color:var(--dim);margin:14px 2px 6px}
 #presetsView .pst:first-child .pgh{margin-top:4px}
 #presetsView .crun{margin-top:14px}
+/* Presets: the optional steps fold into one row */
+:is(#cmp,#presetsView) .copt{display:grid;grid-template-columns:auto 1fr 16px;align-items:center;gap:10px;width:100%;min-height:40px;margin:6px 0;padding:0 10px;text-align:left;justify-content:stretch;font-size:12px}
+:is(#cmp,#presetsView) .copt[hidden]{display:none}
+:is(#cmp,#presetsView) .copt .t{color:var(--ink);font-weight:600}
+:is(#cmp,#presetsView) .copt .v{color:var(--dim);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#cmp,#presetsView) .copt .ic{width:16px;height:16px;margin:0;color:var(--faint);transition:transform .15s ease-out}
+:is(#cmp,#presetsView) .copt:not(.open) .ic{transform:rotate(-90deg)}
 .prun{display:flex;align-items:center;gap:10px;margin:12px 16px 14px;padding:4px 4px 4px 14px;min-height:40px;border-radius:8px;font-size:12px;color:var(--ink);
   background:linear-gradient(var(--c),var(--c)) left 0 top 8px / 3px calc(100% - 16px) no-repeat,linear-gradient(to right,var(--key2) var(--p,0%),var(--key) var(--p,0%))}
 .prun[hidden]{display:none}
@@ -1285,8 +1299,8 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
       <div id="taprow"></div></div>
     <div class="hint" id="hint"></div>
   </section>
-  <nav id="moreseg" class="seg" aria-label="More"><button data-v="scenes">Control</button><button data-v="speakers">Setup</button></nav>
-  <nav id="dtabs" class="seg"><button data-dv="presets"><svg class="ic"><use href="#i-orbit"/></svg>Presets</button><button data-dv="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button><button data-dv="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Control</button><button data-dv="setup"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button></nav>
+  <nav id="moreseg" class="seg" aria-label="More"><button data-v="scenes">Scenes</button><button data-v="speakers">Setup</button></nav>
+  <nav id="dtabs" class="seg"><button data-dv="presets"><svg class="ic"><use href="#i-orbit"/></svg>Presets</button><button data-dv="source"><svg class="ic"><use href="#i-circle-dot"/></svg>Source</button><button data-dv="scenes"><svg class="ic"><use href="#i-sliders-horizontal"/></svg>Scenes</button><button data-dv="setup"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button></nav>
   <section class="panel card" id="panel"></section>
   <section class="card" id="scenesView"></section>
   <section class="card" id="presetsView" aria-label="Presets"></section>
@@ -2661,9 +2675,9 @@ function buildSourcePanel(){
     <div class="group" id="gmore"><div class="gh fold" id="ghmore"><span class="t">Motion and space</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pmoresum"></span></div><div class="gbody">
     <div class="group"><div class="gh"><span class="t">Motion</span><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
-    <div class="group"><div class="gh"><span class="t">Space</span><button id="phandle" class="ghbtn" title="Stereo spread: L and R apart in the Rotate direction (the ■ handle). Off = the source is one point">${ic("move")}L / R spread</button><button id="pguard" class="ghbtn" title="Phase guard (Setup → Panning) limits how far this source spreads. Off = it spreads freely, e.g. for an FX return">${ic("crosshair")}Guard</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div></div></div>
-    ${isFx?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
-      ${slots.length?`<div class="knobs" id="k-fx"></div>`:`<div class="small" style="margin:0">Add an FX return in Setup → Inputs. It becomes a source of its own: place the reverb or delay anywhere and let it move.</div>`}</div>`}
+    <div class="group"><div class="gh"><span class="t">Space</span><button id="pguard" class="ghbtn" title="Phase guard (Setup → Panning) limits how far this source spreads. Off = it spreads freely, e.g. for an FX return">${ic("crosshair")}Guard</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div></div></div>
+    ${isFx||!slots.length?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
+      <div class="knobs" id="k-fx"></div></div>`}
     <div class="group" hidden><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
       <div style="display:flex;gap:6px"><button class="led" id="pentry" style="flex:1">${ic("spline")}Autopan</button><button class="led" id="ppick" style="flex:1">${ic("locate-fixed")}Pick point</button></div>
       <div style="display:flex;gap:14px;align-items:center;margin-top:10px"><div class="knobs" id="k-entry" style="flex:0 0 80px"></div>
@@ -2672,8 +2686,7 @@ function buildSourcePanel(){
       <div class="gbody"><div class="knobs" id="k-channel"></div>
         <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
     <div class="group" id="gbtns"><div class="btns" style="display:flex;gap:6px">
-      <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>
-    <div class="group small">Knobs: drag right/up for more, left/down for less · snaps at zero · double-tap = reset · Field: drag a source to move it – it glides there in its Glide time, a ghost shows where it is going (Glide OFF = follows the finger) · double-tap a source = everywhere on/off · drop it in the centre to send it everywhere</div>`;
+      <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>`;
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   box.querySelector(".tabs button.on")?.scrollIntoView?.({inline:"nearest",block:"nearest"});
@@ -2685,6 +2698,7 @@ function buildSourcePanel(){
       const off=grp==="fx";                                    // FX send knob at the bottom = off (−∞)
       const k=makeKnob({p,label,min,max,def:off?min:def,fmt,bipolar,step:step||undefined,curve,send:v=>{ const s=S.sources[sel];
         if(p==="motion_speed"&&s&&s.sync){ const n=syncAt(v); if(n!==s.sync){ s.sync=n; queue(sel,"sync",n); } return; }
+        if(p==="width"&&s&&s.spread_lr===false) queue(sel,"spread_lr",true);   // turning L–R spreads a source that was one point
         queue(sel,p,off&&v<=min+0.5?-90:v); }}); host.appendChild(k); knobEls[grp][p]=k;
     });
   }
@@ -2699,8 +2713,6 @@ function buildSourcePanel(){
       const n=SYNC_STEPS.reduce((a,c)=>Math.abs(Math.log(c/beats))<Math.abs(Math.log(a/beats))?c:a); queue(sel,"sync",n); }
     else if(s.sync){ queue(sel,"motion_speed",+Math.min(RATE_MAX,bpm/60/s.sync).toFixed(5)); queue(sel,"sync",0); } });
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
-  { const hb=box.querySelector("#phandle"), src=S.sources[sel]; if(hb){ const st=src.channels.length===2; hb.style.display=st?"":"none";
-      hb.classList.toggle("on",src.spread_lr!==false); hb.onclick=()=>queue(sel,"spread_lr",!(S.sources[sel].spread_lr!==false)); } }
   { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",S.sources[sel].guard!==false); gb.onclick=()=>queue(sel,"guard",!(S.sources[sel].guard!==false)); } }
   box.querySelector("#pcenter").onclick=()=>queue(sel,"everywhere",!S.sources[sel].everywhere);
   box.querySelectorAll("#pxf button").forEach(b=>b.onclick=()=>queue(sel,"xf",b.dataset.x));
@@ -2739,8 +2751,7 @@ function renderSourcePanel(){
   if(s.mute) parts.unshift("Muted");
   const sum=box.querySelector("#pchsum"); sum.textContent=parts.length?parts.join(" · "):"flat"; sum.classList.toggle("on",parts.length>0);
   const r=Math.hypot(s.eff[0],s.eff[1]), az=(Math.atan2(s.eff[0],s.eff[1])*180/Math.PI+360)%360;
-  { const hb=box.querySelector("#phandle"); if(hb) hb.classList.toggle("on",s.spread_lr!==false); }
-  { const gb=box.querySelector("#pguard"); if(gb) gb.classList.toggle("on",s.guard!==false); }
+  { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",s.guard!==false); gb.hidden=!S.guard||S.guard.preset==="off"; } }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>{ b.classList.toggle("on",drawPath?b.dataset.m==="path":b.dataset.m===s.motion);
     if(b.dataset.m==="path") b.title=drawPath?"Drawing: one finger on the field, it loops":(s.path||[]).length>=2?"Follow the drawn path · tap again to draw a new one":"Draw a path on the field: the source follows it round and round"; });
@@ -2793,8 +2804,8 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
 // Setup = five groups under small headings; each section folds open in place (an accordion) and
 // shows how it stands now in its header. All closed when the page opens; what you open stays open until a reload.
 const SETUP_LIST=[["Connection",[["mixer","Mixer"],["phone","Phone"]]],["Room",[["speakers","Speakers"],["space","Space"]]],
-  ["Music",[["inputs","Inputs"],["moments","Moments"],["ctl","Controller"]]],["Sound",[["pan","Panning"]]],["Tuning",[["test","Speaker test"]]],
-  ["More",[["file","Setup file"],["device","This device"]]]];
+  ["Music",[["inputs","Inputs"],["moments","Deck favourites"],["ctl","Controller"]]],["Sound",[["pan","Panning"]]],["Tuning",[["test","Speaker test"]]],
+  ["More",[["file","File & display"]]]];
 const accOpen=new Set();   // every section starts closed when the page opens
 function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), dj=(S.ctl||{}).ddj, nfx=S.sources.filter(x=>x.kind==="fx").length;
   return {mixer:[S.mixer,S.connected?"Online":"Offline",mp?mp.label:""].filter(Boolean).join(" · "),
@@ -2802,11 +2813,11 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
     speakers:`${S.speakers.length} speakers`+(S.sub_bus?" + sub":S.assign_lr?" · sub on Main":""),
     space:`${S.size_m} m`+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):"")+(viewDJ?" · DJ view":""),
     inputs:`${nIn()} inputs`+(nfx?` · ${nfx} FX`:""),
-    moments:((S.profiles||[]).find(p=>p.id===S.profile)||{label:"Own"}).label+" · "+(S.favs||[]).map(f=>momentName(f.kind)).join(", "),
+    moments:(S.favs||[]).length?(S.favs||[]).map(f=>momentName(f.kind)).join(", "):"None",
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
     pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
     test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
-    file:"Export · import", device:THEME_NAMES[curTheme()]}[k]||""; }
+    file:"Export · import · "+THEME_NAMES[curTheme()]}[k]||""; }
 // move each section's groups into its accordion; a group heading that only repeats the section name is dropped
 function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   host.innerHTML=SETUP_LIST.map(([g,rows])=>`<div class="sgh">${g}</div>`+rows.map(([k,t])=>`<section class="acc" data-acc="${k}">
@@ -2821,12 +2832,14 @@ function setAcc(k,on){ on?accOpen.add(k):accOpen.delete(k); syncAcc();
   if(on&&k==="test") requestAnimationFrame(drawListenMap); }   // the small map can only size itself once it shows
 // Setup → Music → Moments: the style profile and the favourites on the deck rows
 function renderMoments(){ const pr=document.getElementById("mprof"), fv=document.getElementById("mfavs"); if(!pr||!fv) return;
-  pr.querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.p===S.profile); b.onclick=()=>send({type:"profile",name:b.dataset.p}); });
+  if(pr.value!==(S.profile||"custom")) pr.value=S.profile||"custom";
+  pr.onchange=()=>{ if(pr.value!=="custom") send({type:"profile",name:pr.value}); };
   const sig=JSON.stringify(S.favs||[]); if(fv.dataset.sig===sig) return; fv.dataset.sig=sig;
   fv.innerHTML=(S.favs||[]).length?(S.favs||[]).map((f,n)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px"><span class="lbl">${wesc(favLabel(f))} beats · size ${Math.round(f.size*100)} %${f.kind==="throw"?" · FX returns only":""}</span><button data-rm="${n}" class="icon" title="Remove from the deck rows">${ic("x")}</button></div>`).join("")
     :`<div class="small">No Moments on the deck rows.</div>`;
   fv.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>send({type:"fav_remove",index:+b.dataset.rm})); }
-function renderSetupList(){ document.querySelectorAll("#sacc .acc").forEach(sec=>{ const v=sec.querySelector(".v"), t=setupSum(sec.dataset.acc); if(v.textContent!==t) v.textContent=t; }); }
+function renderSetupList(){ document.querySelectorAll("#lxfc [data-xc]").forEach(b=>b.classList.toggle("on",b.dataset.xc===S.xf_curve));
+  document.querySelectorAll("#sacc .acc").forEach(sec=>{ const v=sec.querySelector(".v"), t=setupSum(sec.dataset.acc); if(v.textContent!==t) v.textContent=t; }); }
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
   box.style.setProperty("--c",theme.acc);
@@ -2855,6 +2868,8 @@ function buildSpeakerPanel(){
         ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${[1,2,3,4].map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
       ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
       <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
+    <div class="group" data-pg="inputs"><div class="gh"><span class="t">Crossfader</span><span class="r lbl">curve</span></div>
+      <div class="seg" id="lxfc">${["smooth","dipless","cut"].map(c=>`<button data-xc="${c}">${c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div></div>
     <div class="group" data-pg="speakers"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
@@ -2888,18 +2903,19 @@ function buildSpeakerPanel(){
       <div id="tmlist"></div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
+      <details class="fine"><summary>${ic("chevron-down")}More measurements: comb walk, arrival</summary>
       <div style="display:flex;gap:8px;margin-top:8px"><button id="twalk" style="flex:1">${ic("move")}Comb walk</button></div>
       <div style="display:flex;gap:8px;margin-top:8px"><button id="tarr" style="flex:1">${ic("crosshair")}Measure arrival</button><button id="tmclr" style="flex:0 0 130px"${(S.measured||[]).length?"":" disabled"}>${ic("x")}Clear points</button></div>
-      <div class="small"><span id="tarrsrc">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.</span> Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div>
+      <div class="small"><span id="tarrsrc">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.</span> Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div></details>
       <div class="meter"><i id="tmeter"></i></div>
       <div class="small" id="tmstat"></div></div>
-    <div class="group" data-pg="moments"><div class="gh"><span class="t">Moments</span></div>
-      <div class="chips" id="mprof">${(S.profiles||[]).map(p=>`<button data-p="${p.id}">${wesc(p.label)}</button>`).join("")}</div>
+    <div class="group" data-pg="moments"><div class="gh"><span class="t">Deck favourites</span></div>
       <div id="mfavs"></div>
-      <div class="small">A style fills the deck rows with up to 3 Moments. It never changes what is playing. Your own: pick a Moment in Presets and tap ★.</div></div>
+      <div class="small">Up to 3 Moments on every deck row. Add one: pick a Moment in Presets and tap ★.</div>
+      <div class="sprow"><span class="lbl">Fill from a style</span><select id="mprof" aria-label="Fill the favourites from a music style">${(S.profiles||[]).map(p=>`<option value="${p.id}">${wesc(p.label)}</option>`).join("")}<option value="custom" disabled>Own</option></select></div></div>
     <div class="group" data-pg="ctl"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
       <div id="ddjmap" class="ddjmap"></div>
-      <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Control → Decks.</div>
+      <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Scenes → Decks.</div>
       <div class="small" id="mxtempo"></div>
       ${["tap","master"].map(n=>`<div class="ctlrow" data-ctl="${n}"><span class="lbl">${{tap:"Tap tempo",master:"Master volume"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
       <div class="small">Learn, then press a controller button (Master volume: turn a knob). Mixxx reacts to it too, so pick one you don't need there. The master knob picks up: it acts once it passes the current level.</div></div>
@@ -2907,11 +2923,12 @@ function buildSpeakerPanel(){
       <div style="display:flex;gap:6px"><a href="/setup.json" download class="btnlink" style="flex:1"><button style="width:100%">${ic("download")}Export</button></a>
         <button id="simport" style="flex:1">${ic("folder-open")}Import</button><input type="file" id="sfile" accept=".json,application/json" hidden></div>
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
-    <div class="group" data-pg="device"><div class="gh"><span class="t">Display</span></div>
+    <div class="group" data-pg="file"><div class="gh"><span class="t">Display</span></div>
       <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div></div>`;
   box.querySelector("#spkmap").onclick=()=>setView("map");
   box.querySelector("#feelslot").appendChild(feelNode());
   buildSetupAcc(box);
+  box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
   box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
@@ -3535,13 +3552,15 @@ function renderGmode(){ const ad=S.pan.guard_mode==="adaptive", pr=S.pan.guard_p
     :"Manual: the settings above apply the same everywhere. Adaptive adds protection only where the Source risk layer is red."); }
 let feelEl=null;
 function feelNode(){ if(feelEl) return feelEl; const box=feelEl=document.createElement("div"); box.className="feel";
-  box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">Feel</span><span class="r lbl" id="lalgo"></span></div>
-        <div class="knobs" id="k-pan"></div>
-        <div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl gnow"></span></div>
+  box.innerHTML=`<div class="gh" style="margin-top:12px"><span class="t">Phase guard</span><span class="r lbl gnow"></span></div>
         ${GPRE_HTML}
         ${GMODE_HTML}
+        <details class="fine"><summary>${ic("chevron-down")}Fine-tune</summary>
+        <div class="gh" style="margin-top:12px"><span class="t">Feel</span><span class="r lbl" id="lalgo"></span></div>
+        <div class="knobs" id="k-pan"></div>
+        <div class="gh" style="margin-top:12px"><span class="t">Guard by hand</span></div>
         <div class="knobs" id="k-guard" style="margin-top:8px"></div>
-        <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (on its own it can move the problem next to the quieter speakers – watch the %). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div>
+        <div class="small">Keeps one source from playing at similar levels from many speakers, which cuts comb-filter notches for most of the audience. Focus = level differences between speakers ×N, so the nearest speaker clearly leads (smooth, moves still glide; start at ×2). Speakers = the loudest N only. Gap = the rest stay this far below the main pair (on its own it can move the problem next to the quieter speakers – watch the %). Max send caps one speaker's send. Ev rear = Everywhere plays the rear this much lower than the front. Check the result with the Comb risk map layer. A source can opt out with its Guard button.</div></details>
         <div class="gh" style="margin-top:12px"><span class="t">Everywhere · stereo</span></div>
         <div class="seg" id="evst"><button data-e="side">Stereo</button><button data-e="wide">Wide</button><button data-e="mono">Mono</button></div>
         <div class="small" id="evhint"></div>
@@ -3589,8 +3608,6 @@ function renderScenesView(){
         <div id="sclist"></div>
         <div class="scrow" style="grid-template-columns:1fr auto"><button id="retall" title="Every source glides back to its home. A guarded action: it asks first">${ic("circle-dot")}Return all</button><span></span></div>
         <div class="scrow" style="grid-template-columns:1fr auto"><input type="text" id="scname" placeholder="New scene" maxlength="32" aria-label="New scene name"><button id="scstore">Store</button></div></div>
-      <div class="group"><div class="gh"><span class="t">Crossfader</span><span class="r lbl">curve</span></div>
-        <div class="seg" id="lxfc">${["smooth","dipless","cut"].map(c=>`<button data-xc="${c}">${c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div></div>
       ${hasDecks?`<div class="group"><div class="gh"><span class="t">Decks</span><span class="r lbl">DDJ-SB</span></div>
         <div class="ctlrow"><span class="lbl">Left</span><span class="chips">${[1,3].map(n=>`<button data-side="0" data-deck="${n}">Deck ${n}</button>`).join("")}</span><span class="lbl">Right</span><span class="chips">${[2,4].map(n=>`<button data-side="1" data-deck="${n}">Deck ${n}</button>`).join("")}</span></div>
         <div class="small">Follows SHIFT + KEY LOCK. If Mixxx shows other decks than these, tap the right ones.</div></div>`:""}
@@ -3603,7 +3620,6 @@ function renderScenesView(){
     delete liveKnobs.booth;
     const kb=box.querySelector("#k-booth"); if(kb){ const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); liveKnobs.booth=k; }
     box.querySelector("#gopan").onclick=()=>openSetup("pan");
-    box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
     box.querySelectorAll("[data-deck]").forEach(b=>b.onclick=()=>send({type:"ddj_deck",side:+b.dataset.side,deck:+b.dataset.deck}));
   }
   const ssig=S.scenes.join("|");
@@ -3617,7 +3633,6 @@ function renderScenesView(){
   if(liveKnobs.booth) setKnob(liveKnobs.booth,S.booth_db);
   renderGuardPre(); renderScParts(box);
   { const g=box.querySelector("#gsum"), t=S.guard?(S.guard.preset?S.guard.preset[0].toUpperCase()+S.guard.preset.slice(1):"Custom"):"Off"; if(g&&g.textContent!==t) g.textContent=t; }
-  box.querySelectorAll("[data-xc]").forEach(b=>b.classList.toggle("on",b.dataset.xc===S.xf_curve));
   box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
     b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
 }
@@ -3636,7 +3651,7 @@ addEventListener("resize",()=>requestAnimationFrame(sizeMaster)); new ResizeObse
 DB_TICKS.forEach(db=>{ const t=document.createElement("div"); t.className="tk"; t.style.left=`calc(14px + (100% - 28px) * ${dbToPos(db)} - 0.5px)`; master.appendChild(t); });
 document.getElementById("bannerbtn").onclick=()=>{ if(S.mixer_preset || S.mixer!=="XR18") send({type:"mixer_configure"}); else { if(isCompact()) setView("speakers"); else setDeskView("setup"); } };
 const editbtn=document.getElementById("editbtn");
-// open one Setup section from elsewhere (e.g. Control → Phase guard)
+// open one Setup section from elsewhere (e.g. Scenes → Phase guard)
 function openSetup(k){ accOpen.add(k); if(isCompact()) setView("speakers"); else setDeskView("setup"); syncAcc();
   requestAnimationFrame(()=>document.querySelector(`#sacc .acc[data-acc="${k}"]`)?.scrollIntoView({block:"start",behavior:"smooth"})); }
 let deskView="source";
@@ -4099,9 +4114,13 @@ const glSize=v=>gl(`<circle cx="12" cy="8" r="7" opacity=".25"/><circle cx="12" 
 function glLevel(db){ const n=db<=-89?0:db<=-24?1:db<=-12?2:3, cone=`<path d="M2 6h3l4-3v10l-4-3H2z"/>`;
   if(!n) return gl(cone+`<path d="M14 5l5 6M19 5l-5 6"/>`);
   return gl(cone+[0,1,2].slice(0,n).map(k=>`<path d="M${12+k*3.5} ${5-k*1.5}q${2+k} ${3+k*1.5} 0 ${6+k*3}"/>`).join("")); }
-function cmpSteps(){ if(CA.mode==="fader") return ["mode","style","size","start","deck"];   // held on the line fader: no pace or far-end level
-  if(CA.mode!=="move") return ["mode","style","pace","size","level","start","deck"];
-  return ["mode","move","pace","size","deck"]; }   // a Moment starts on Go and comes back by itself
+// Size, Away level and Start have good defaults: they stay behind one Options row until it is opened
+let presetOpts=false;
+function cmpOptSteps(){ return CA.mode==="fader"?["size","start"]:CA.mode==="move"?["size"]:["size","level","start"]; }
+function cmpSteps(){ const main=CA.mode==="fader"?["mode","style"]   // held on the line fader: no pace or far-end level
+    :CA.mode==="move"?["mode","move","pace"]:["mode","style","pace"];   // a Moment starts on Go and comes back by itself
+  return [...main,...(presetOpts?cmpOptSteps():[]),"deck"]; }
+function cmpOptSum(){ return cmpOptSteps().map(k=>k==="level"?(CA.floor<=-89?"silent away":CA.floor+" dB away"):cmpLabel(k)).filter(Boolean).join(" · "); }
 const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Moment",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
 function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Moment",fader:"Fader"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
@@ -4151,6 +4170,7 @@ function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k=
       <div class="pst" data-st="style"><div class="pgh"></div><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
       <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid" id="cMvS">${choices(CMP_MOMENT)}</div></div>
       <div class="pst" data-st="pace"><div class="pgh"></div><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
+      <button class="copt" id="cOpt" aria-expanded="false"><span class="t">Options</span><span class="v"></span>${ic("chevron-down")}</button>
       <div class="pst" data-st="size"><div class="pgh"></div><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="level"><div class="pgh"></div><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"silent":"dB away"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
       <div class="pst" data-st="start"><div class="pgh"></div><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
@@ -4167,6 +4187,7 @@ function bindPresets(box){
   pick("#cSizeS",k=>{ CA.size=+k; });
   pick("#cFloor",k=>{ CA.floor=+k; });
   pick("#cStart",k=>{ CA.start=+k; });
+  box.querySelector("#cOpt").onclick=()=>{ presetOpts=!presetOpts; if(!all&&presetOpts) cmpStep=cmpOptSteps()[0]; rerenderPresets(); };
   // last step: the picked deck is already chosen; tap another to change it, Go does it and starts over
   box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   // Go: the button runs off to the right, the other decks fade, a short line says what started, then back to the start
@@ -4200,6 +4221,8 @@ function renderPresets(box){
   box.querySelectorAll(".pst").forEach(el=>{ el.hidden=all?!st.includes(el.dataset.st):el.dataset.st!==cmpStep;
     const h=el.querySelector(".pgh"), t=all?cmpStepName(el.dataset.st):""; if(h.textContent!==t) h.textContent=t; });
   box.querySelector("#cPath").hidden=all;
+  { const o=box.querySelector("#cOpt"), v=o.querySelector(".v"), t=cmpOptSum(); if(v.textContent!==t) v.textContent=t;
+    o.setAttribute("aria-expanded",presetOpts); o.classList.toggle("open",presetOpts); o.hidden=!all&&cmpStep!=="deck"&&!cmpOptSteps().includes(cmpStep); }
   box.querySelector("#cPath").innerHTML=st.map((k,n)=>`<button data-st="${k}" class="${n<cur?"done":n===cur?"on":""}" aria-label="${k}"><i></i><span>${n<cur?wesc(cmpLabel(k)):""}</span></button>`).join("");
   box.querySelectorAll("#cPath button").forEach(b=>b.onclick=()=>{ cmpStep=b.dataset.st; rerenderPresets(); });
 }
