@@ -4029,12 +4029,15 @@ function wizBody(key){
           :`Just looking? <button data-act="mixer" data-v="demo" class="inl">Try the demo mixer</button> – simulated levels, no sound`)}</div>
       <div class="wsec">${todo(2,"<b>What else do you have?</b> Tap what you'll use – each adds its own steps. Skip what you don't have")}
         <div class="wcards two">${GEAR_LIST.map(([k,t,sub])=>card("gear",k,t,sub,!!g[k],illGear(k,!!g[k]))).join("")}</div></div>`}; }
+  const real=(S.mixers||[]).filter(m=>m.ip!=="demo");   // mixers answering on the network (the demo is never one)
   if(key==="mixer") return {q:S.connected?`The ${wesc(L.model||S.mixer)} is connected`:"Find the mixer",
     lead:S.connected?"entropymix keeps the mixer in step from now on. Nothing to type.":"entropymix finds the mixer on the network by itself. If it doesn't show up in a few seconds:",
     art:illLink(S.connected),
     body:S.connected?`<div class="wstat"><span class="wdot ok"></span><b>${wesc(L.name||L.model||S.mixer)}</b><span class="dim">${wesc(L.ip||"")}${L.fw?" · fw "+wesc(L.fw):""}</span></div>
-        ${L.ip==="demo"?`<div class="wsec">${todo(1,"This is the <b>demo mixer</b>: simulated levels, no sound. Pick a real mixer in Setup → Mixer when one is on the network.")}</div>`:""}
-        ${(S.mixers||[]).filter(m=>m.ip!=="demo").length>1?`<div class="wsec">${todo(1,"More than one mixer here – <b>tap the one with the speakers</b>")}<div class="wcards">${S.mixers.map(m=>card("mixer",m.ip,wesc(m.model||"Mixer")+(m.name&&m.name!==m.model?" · "+wesc(m.name):""),wesc(m.ip),L.ip===m.ip)).join("")}</div></div>`:""}`
+        ${L.ip==="demo"?`<div class="wsec">${todo(1,"This is the <b>demo mixer</b>: simulated levels, no sound")}
+          ${real.length?`${todo(2,`${real.length>1?"Mixers":"A mixer"} on the network – <b>tap it</b> to use it instead`)}<div class="wcards">${real.map(m=>card("mixer",m.ip,wesc(m.model||"Mixer")+(m.name&&m.name!==m.model?" · "+wesc(m.name):""),wesc(m.ip),false)).join("")}</div>`
+            :todo(2,`A real mixer: join its Wi-Fi (<b>XR18-…</b>) or the same router, then <button data-act="mixer" data-v="" class="inl">${ic("search")}Find it on the network</button>`)}</div>`:""}
+        ${L.ip!=="demo"&&real.length>1?`<div class="wsec">${todo(1,"More than one mixer here – <b>tap the one with the speakers</b>")}<div class="wcards">${S.mixers.map(m=>card("mixer",m.ip,wesc(m.model||"Mixer")+(m.name&&m.name!==m.model?" · "+wesc(m.name):""),wesc(m.ip),L.ip===m.ip)).join("")}</div></div>`:""}`
       :`<div class="wsec">${todo(1,"XR18 in its own Wi-Fi mode: join this computer to the Wi-Fi called <b>XR18-…</b>")}
         ${todo(2,"Or plug the mixer and this computer into the same router")}
         ${todo(3,`Then tap <button data-act="search" class="inl">${ic("search")}${S.searching?"Searching…":"Search again"}</button>`)}
