@@ -1429,3 +1429,34 @@ def test_source_risk_map_and_adaptive_guard(tmp_path):
     e.set_pan("guard_protect", 1.0)
     sc = e.guard_scores()["scores"]
     assert sc["now"] > sc["manual"]                   # Adaptive is cleaner than the same settings by hand
+
+
+def test_beam_in_comb_and_scores(tmp_path):
+    import math
+    from entropymix.spatial import beam_gain, comb_depth_db
+    from entropymix.engine import Engine
+    assert beam_gain(0, 0, 0.0, math.radians(45), 1, 0.5) == 1.0          # inside the beam
+    assert abs(20 * math.log10(beam_gain(0, 0, 0.0, math.radians(45), -1, 0)) + 12) < 1e-9   # behind
+    assert beam_gain(0, 0, 0.0, 0.0, -1, 0) == 1.0                       # omni
+    spk = [(-0.5, 0.0), (0.5, 0.0)]
+    flat = comb_depth_db(0.1, 0.4, spk, [1, 1], 12)
+    # the right speaker turned away from the listener: its copy is weaker, the notches shallower
+    away = comb_depth_db(0.1, 0.4, spk, [1, 1], 12, dirs=[None, (0.0, math.radians(30))])
+    assert away < flat
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1]}]}, tmp_path / "scenes.json")
+    before = e.guard_scores()["scores"]["now"]
+    e.edit_speaker(0, aim=225)                                          # FL faces out, away from the audience
+    assert e.guard_scores()["scores"]["now"] != before                 # the scores see the aim
+
+
+def test_guard_auto(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1]}]}, tmp_path / "scenes.json")
+    au = e.guard_scores()["auto"]
+    sc = au["scenes"]
+    assert set(sc) == {"off", "light", "medium", "strong", "solo"}
+    assert sc["solo"]["motion"] < 0.2 < sc["strong"]["motion"] < sc["off"]["motion"]   # Solo jumps, Focus glides
+    assert sc["solo"]["point"] == 1.0
+    assert au["pick"] != "solo"                       # a jumping source costs more than it gains here
+    e.set_guard_preset("auto")
+    assert e.guard_scores()["preset"] == au["pick"]
