@@ -1753,3 +1753,57 @@ def test_mixer_link_state_is_truthful(tmp_path):
     assert e.mixer_link()[0] == "off"
     tx = e.tx_ui()
     assert tx["link"] == "off" and tx["rx"] >= 13 and tx["demo"] is False
+
+
+def test_output_budget_plan():
+    """8 mains + sub + booth on an XR18 (8 outputs) must report the clash and the nearest
+    splits that fit, never configure half of it."""
+    from entropymix import routing, xair as X
+    spk = [{"name": f"S{k + 1}", "bus": b} for k, b in enumerate([1, 2, 3, 4, 5, 6, X.MAIN_L, X.MAIN_R])]
+    r = routing.plan(max_buses=6, main_pair=True, speakers=spk, sub_bus=5, sub_on_main=False, booth_bus=6)
+    assert not r["ok"] and r["need"] == 10 and r["have"] == 8
+    assert {p["code"] for p in r["problems"]} == {"shared"}
+    labels = [f["label"] for f in r["fits"]]
+    assert labels[0] == "6 speakers + sub + booth" and "8 speakers" in labels
+    assert all(routing.capacity(6, True, f["sub"], f["booth"]) >= f["speakers"] for f in r["fits"])
+    # a fitting setup: ready, with the spare output named
+    r = routing.plan(max_buses=6, main_pair=True, speakers=spk[:4], sub_bus=5, sub_on_main=False, booth_bus=None)
+    assert r["ok"] and r["summary"] == "4 speakers on AUX 1–4 · sub on AUX 5 · AUX 6, Main L/R spare"
+    # Main L/R can't be speakers and the sub's feed at once
+    r = routing.plan(max_buses=6, main_pair=True, speakers=spk[6:], sub_bus=None, sub_on_main=True, booth_bus=None)
+    assert [p["code"] for p in r["problems"]] == ["main", "main"]
+    assert r["fits"][0] == dict(r["fits"][0], speakers=2, sub="main", gives_up="")   # same setup, reassigned
+    # a preset routing that leaves a bus without a jack
+    r = routing.plan(max_buses=6, main_pair=True, speakers=spk[:2], sub_bus=None, sub_on_main=False,
+                     booth_bus=None, aux=[("bus", 1)] + [("L", 1)] * 5)
+    assert [p["code"] for p in r["problems"]] == ["unrouted"]
+
+
+def test_configure_refuses_until_outputs_fit(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("octo_main")
+    assert e.mixer_configured
+    e.sub_bus, e.booth_bus = 5, 6                         # e.g. from a hand-edited layout
+    sent.clear()
+    assert not e.configure_mixer() and not sent
+    assert e.routing_plan()["need"] == 10
+    assert e.fit_outputs(6, "aux", True)
+    assert [sp["name"] for sp in e.speakers] == ["S1", "S2", "S3", "S4", "S5", "S6"]
+    assert sorted(e.speaker_buses + [e.sub_bus, e.booth_bus]) == [1, 2, 3, 4, 5, 6, X.MAIN_L, X.MAIN_R]
+    assert e.sub_bus == 5 and e.booth_bus == 6 and e.routing_plan()["ok"]
+    assert e.mixer_preset is None and e.aux_routing[5] == ("bus", 6)    # custom now, routing kept
+    assert e.configure_mixer() and e.mixer_configured
+    # sub on Main: Main L/R leave the speakers, a layout can't take them back
+    assert e.fit_outputs(4, "main", False) and not e.main_mode and e.assign_lr
+    assert e.routing_plan()["ok"] and e.routing_plan()["cap"] == 6
+    e.apply_preset("octagon")
+    assert len(e.speakers) == 6 and not e.main_mode and e.routing_plan()["ok"]
+    e._save_layout()
+    e2 = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    assert e2.aux_routing == e.aux_routing and e2.assign_lr and e2.routing_plan()["ok"]

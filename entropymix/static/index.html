@@ -182,6 +182,9 @@ main>section{min-width:0}
 .scparts{margin:4px 0 2px}
 .scrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin:6px 0}
 .mnote{font-size:12px;line-height:1.35;color:var(--dim);margin:2px 0 4px;padding-left:10px;border-left:2px solid currentColor}
+.outplan{margin:8px 0 4px}.outplan .ol{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.outplan .ol .ic{width:13px;height:13px;margin:0;flex:none}
+.outplan.bad .ol{color:var(--acc);font-weight:600}.outplan .op{font-size:12px;margin:4px 0 0 19px;color:var(--ink)}
 .mnote.ok{border-left-color:var(--vu-g)}.mnote.warn{border-left-color:var(--vu-y)}.mnote.bad{border-left-color:var(--vu-r);color:var(--ink)}
 .msum{margin:8px 0 10px}.mpt{margin-bottom:6px}
 .scrow .nm{padding:0 4px}
@@ -2902,6 +2905,7 @@ function buildSpeakerPanel(){
         <div class="small" id="pinmsg" aria-live="polite"></div></div></div></div>
     <div class="group" data-pg="mixer"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.mixer}</span></div>
       <div class="mixpick"><span class="lbl">Connected to</span><select id="mixsel" aria-label="Mixer to control"></select><button id="mixsearch" class="icon" title="Search the network for mixers" aria-label="Search for mixers">${ic("search")}</button></div>
+      <div class="outplan" id="outplan" aria-live="polite"></div>
       ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
       <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim);display:inline-flex;gap:5px;align-items:center">${ic("download")}.scn</a></div>
@@ -2919,7 +2923,7 @@ function buildSpeakerPanel(){
       <div class="seg" id="lxfc">${["smooth","dipless","cut"].map(c=>`<button data-xc="${c}">${c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div></div>
     <div class="group" data-pg="speakers"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
-      <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":""}${S.main_pair?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
+      <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":S.assign_lr?" (sub on Main L/R)":""}${S.main_pair&&!S.assign_lr?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
     <div class="group" data-pg="speakers"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · everywhere · drag on the field</span></div>
       <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?sp.model.toUpperCase():"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}" aria-label="Speaker ${k+1} name">
@@ -3384,7 +3388,20 @@ function applyTrims(){
   meas={}; const st=document.getElementById("tmstat"); st.dataset.msg=1; st.textContent="Trims applied. Measure again to check.";
 }
 // The most speakers this mixer can take (the sub's bus left out)
-function outCap(){ return S.max_buses-(S.sub_bus?1:0)-(S.booth_bus?1:0)+(S.main_pair?2:0); }
+function outCap(){ return S.routing?S.routing.cap:S.max_buses-(S.sub_bus?1:0)-(S.booth_bus?1:0)+(S.main_pair&&!S.assign_lr?2:0); }
+// Output budget: one quiet line while the outputs fit; the exact clash and the nearest splits that fit when not
+function renderOutPlan(box){
+  const el=box.querySelector("#outplan"), r=S.routing; if(!el||!r) return;
+  const sig=JSON.stringify(r); if(el.dataset.sig===sig) return; el.dataset.sig=sig;
+  el.classList.toggle("bad",!r.ok);
+  if(r.ok){ el.innerHTML=`<div class="ol">${ic("check")}<span>Outputs: ${wesc(r.summary)}</span></div>`; return; }
+  const over=r.need>r.have?` Needs ${r.need} outputs, the ${wesc(S.mixer)} has ${r.have}.`:"";
+  el.innerHTML=`<div class="ol">${ic("triangle-alert")}<span>Outputs don't fit – Configure waits.${over}</span></div>`
+    +r.problems.map(p=>`<div class="op">${wesc(p.text)}</div>`).join("")
+    +(r.fits.length?`<div class="small" style="margin:6px 0 4px">Nearest that fits:</div><div class="chips">${r.fits.map((f,k)=>`<button data-fit="${k}" title="${f.gives_up?"Gives up "+wesc(f.gives_up):"Same setup, outputs handed out again"}">${wesc(f.label)}${f.gives_up?"":" · reassign"}</button>`).join("")}</div>`:"");
+  el.querySelectorAll("[data-fit]").forEach(b=>b.onclick=()=>{ const f=r.fits[+b.dataset.fit], drop=S.speakers.slice(f.speakers).map(sp=>sp.name);
+    if(confirm(f.label+"?"+(f.gives_up?"\nGives up "+f.gives_up+(drop.length?" ("+drop.join(", ")+" removed from the map)":"")+".":"\nEvery output gets one job; places and names stay."))) send({type:"fit_outputs",speakers:f.speakers,sub:f.sub,booth:f.booth}); });
+}
 // bus name: 101/102 = Main L/R (the XR18's main pair used as speakers)
 const busWord=()=>S&&(S.mixer==="WING"||S.mixer==="X32")?"BUS ":"AUX ";   // what the mixer calls its send buses
 function busName(b){ return b===101?"MAIN L":b===102?"MAIN R":busWord()+b; }
@@ -3444,6 +3461,7 @@ function renderSpeakerPanel(){
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
   renderMixStat(); renderSpace(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
+  renderOutPlan(box);
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
     if(st) st.textContent=!dj?"off in config.toml":dj.missing?"needs python-rtmidi":dj.connected?"connected":"not connected";
     { const mp=box.querySelector("#ddjmap"), html=ddjSVG(dj); if(mp && mp.dataset.h!==html){ mp.innerHTML=html; mp.dataset.h=html; } }
@@ -3462,8 +3480,9 @@ function renderSpeakerPanel(){
   if(ab) ab.textContent=mp?mp.about:"Custom layout. Pick a preset to set up speakers, sub and routing in one go.";
   const ms=box.querySelector("#mconfstat"), mc=box.querySelector("#mconf");
   if(ms){ const x=S.mixer==="XR18";
-    ms.innerHTML=!S.connected?S.mixer+" offline – connect to configure.":(S.mixer_configured?`<span style="color:var(--acc)">✓ ${S.mixer} configured</span>`+(x?" – routing, post-fader sends, links off, bus names.":" – post-fader sends, bus names."):(x?"Not configured yet: sets AUX routing, post-fader sends, unlinks channels and names the buses.":"Not configured yet."));
-    mc.disabled=!S.connected; mc.innerHTML=ic("plug")+(S.mixer_configured?"Configure again":"Configure "+S.mixer); }
+    const fits=!S.routing||S.routing.ok;
+    ms.innerHTML=!fits?"Fix the outputs above first: Configure never sends half a layout.":!S.connected?S.mixer+" offline – connect to configure.":(S.mixer_configured?`<span style="color:var(--acc)">✓ ${S.mixer} configured</span>`+(x?" – routing, post-fader sends, links off, bus names.":" – post-fader sends, bus names."):(x?"Not configured yet: sets AUX routing, post-fader sends, unlinks channels and names the buses.":"Not configured yet."));
+    mc.disabled=!S.connected||!fits; mc.innerHTML=ic("plug")+(S.mixer_configured?"Configure again":"Configure "+S.mixer); }
   box.querySelectorAll("#algos button").forEach(b=>b.classList.toggle("on",b.dataset.a===S.pan.algo));
   box.querySelector("#algohint").textContent=dbap
     ?"Level from distance to each speaker. No sweet spot — best when the audience is inside the ring and moves around. Rolloff = dB per doubling of distance."

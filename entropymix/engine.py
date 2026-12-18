@@ -48,6 +48,7 @@ from . import spatial
 from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
 from .presets import all_presets, scn_text
+from . import routing
 
 log = logging.getLogger("engine")
 
@@ -107,6 +108,7 @@ class Engine:
         self.booth_hpf: float = 0.0
         self.presets = all_presets(scenes_path.parent / "local" / "presets.toml")
         self.mixer_preset: str | None = None
+        self.aux_routing: list | None = None         # AUX jack routing kept from a preset after the outputs were refitted
         self.mixer_configured: bool = False
         self._configuring = False
         self._foreign_muted: set = set()             # strips _clear_foreign muted: a source taking one over unmutes it
@@ -464,6 +466,8 @@ class Engine:
             self.booth_db = float(data.get("booth_db", self.booth_db))
             self.booth_hpf = float(data.get("booth_hpf", 0))
             self.mixer_preset = data.get("mixer_preset")
+            aux = data.get("aux_routing")
+            self.aux_routing = [(str(k), int(n)) for k, n in aux] if isinstance(aux, list) else None
             self.mixer_configured = bool(data.get("mixer_configured", False))
             if "mixer_ip" in data:                      # the mixer picked in Setup wins over config.toml
                 self.xair.select(str(data["mixer_ip"]) or None)
@@ -515,7 +519,7 @@ class Engine:
     def _layout_data(self) -> dict:
         return ({"speakers": self.speakers, "pan": self.pan, "sub": self.sub_bus or 0,
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
-             "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset,
+             "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset, "aux_routing": self.aux_routing,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
              "listen": self.listen, "size_m": self.size_m, "stage": self.stage,
              "measured": self.measured,
@@ -678,7 +682,8 @@ class Engine:
         preset = PRESETS.get(name)
         if not preset:
             return
-        allowed = buses or [b for b in self.all_outputs() if b not in (self.sub_bus, self.booth_bus)]
+        allowed = buses or [b for b in self.all_outputs() if b not in (self.sub_bus, self.booth_bus)
+                            and not (self.assign_lr and b in routing.MAIN)]
         if len(preset) > len(allowed):
             log.warning("Layout %s has %d speakers but only %d buses are free (sub on AUX %s). "
                         "The last ones are left out.", name, len(preset), len(allowed), self.sub_bus)
@@ -713,6 +718,7 @@ class Engine:
         self.booth_hpf = float(p.get("booth_hpf", 0))
         self.assign_lr = bool(p.get("assign_lr", False))
         self.mixer_preset = name
+        self.aux_routing = None
         self.mixer_configured = False
         self._sent.clear()
         if p.get("speakers"):
@@ -723,6 +729,66 @@ class Engine:
             self.apply_preset(p["layout"], p.get("buses"))
         if self.xair.connected:
             self.configure_mixer()
+
+    # ------------------------------------------------------------- output budget
+    def routing_plan(self) -> dict:
+        """Ready, or the exact conflicts and the nearest splits that fit (see routing.plan)."""
+        p = self.presets.get(self.mixer_preset or "") or ({"aux": self.aux_routing} if self.aux_routing else None)
+        p = p if self.profile["name"] == "XR18" else None
+        return routing.plan(max_buses=self.max_buses, main_pair=bool(self.profile.get("main_pair")),
+                            speakers=self.speakers, sub_bus=self.sub_bus, sub_on_main=self.assign_lr,
+                            booth_bus=self.booth_bus, aux=p.get("aux") if p else None,
+                            word="BUS" if self.profile["name"] in ("WING", "X32") else "AUX",
+                            mixer=self.profile["name"])
+
+    def fit_outputs(self, speakers: int, sub: str = "", booth: bool = False) -> bool:
+        """Applies one of routing_plan()'s splits: keeps the first N speakers (places, names,
+        trims), puts the sub on its own AUX or on Main L/R, keeps or drops the booth, and hands
+        out the outputs again – each speaker keeps its own output when it still can."""
+        main_pair = bool(self.profile.get("main_pair"))
+        sub = sub if sub in routing.SUB_MODES else ""
+        n = int(speakers)
+        if not 1 <= n <= len(self.speakers) or routing.capacity(self.max_buses, main_pair, sub, booth) < n:
+            return False
+        aux = list(range(1, self.max_buses + 1))
+        taken: set[int] = set()
+
+        def pick(prefer):                       # its own output if free, else the highest free AUX
+            if prefer in aux and prefer not in taken:
+                taken.add(prefer)
+                return prefer
+            b = max(b for b in aux if b not in taken)
+            taken.add(b)
+            return b
+        old = set(self.speaker_buses) | {b for b in (self.sub_bus, self.booth_bus) if b}
+        sub_bus = pick(self.sub_bus) if sub == "aux" else None
+        booth_bus = pick(self.booth_bus) if booth else None
+        outs = aux + (list(routing.MAIN) if main_pair and sub != "main" else [])
+        keep = self.speakers[:n]
+        for sp in keep:
+            if sp["bus"] in outs and sp["bus"] not in taken:
+                taken.add(sp["bus"])
+            else:
+                sp["bus"] = 0
+        for sp in keep:
+            if not sp["bus"]:
+                sp["bus"] = next(b for b in outs if b not in taken)
+                taken.add(sp["bus"])
+        self.speakers = keep
+        self.sub_bus, self.booth_bus, self.assign_lr = sub_bus, booth_bus, sub == "main"
+        p = self.presets.get(self.mixer_preset or "")
+        if p:                                   # no longer that preset, but its AUX jack routing stays
+            self.aux_routing, self.mixer_preset = [tuple(a) for a in p["aux"]], None
+        for b in old - taken:
+            if b <= self.max_buses:
+                self._silence_bus(b)
+        self.mixer_configured = False
+        self._sent.clear()
+        self._send_master()
+        self._kick(*self.sources)
+        self._layout_changed()
+        log.info("Outputs fitted: %s", self.routing_plan()["summary"])
+        return True
 
     # ------------------------------------------------------------- speaker test
     def test_buses(self) -> list[int]:
@@ -908,6 +974,10 @@ class Engine:
         tap point POST, channel and bus links off, and bus names."""
         if not self.xair.connected:
             return False
+        plan = self.routing_plan()
+        if not plan["ok"]:                            # never half a layout on the mixer
+            log.warning("Configure refused: %s", " ".join(pr["text"] for pr in plan["problems"]))
+            return False
         if hasattr(self.xair, "configure"):           # WING, Soundcraft Ui: the driver knows how
             self.xair.configure(self)
             self._setup_mixer()
@@ -917,7 +987,7 @@ class Engine:
             return True
         if self.profile["name"] != "XR18":
             return False
-        p = self.presets.get(self.mixer_preset or "", None)
+        p = self.presets.get(self.mixer_preset or "", None) or ({"aux": self.aux_routing} if self.aux_routing else None)
         send = self.xair.send
         for a in (1, 3, 5):
             send(f"/config/buslink/{a}-{a + 1}", 0)
@@ -2374,7 +2444,7 @@ class Engine:
                                    "local": bool(v.get("local")), "sub": bool(v.get("sub") or v.get("assign_lr")),
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}
                                   for k, v in self.presets.items()],
-                "booth_bus": self.booth_bus, "booth_db": self.booth_db,
+                "booth_bus": self.booth_bus, "booth_db": self.booth_db, "routing": self.routing_plan(),
                 "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured,
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),

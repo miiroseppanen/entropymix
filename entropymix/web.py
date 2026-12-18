@@ -278,6 +278,8 @@ class WebUI:
             e.apply_mixer_preset(m.get("name", ""))
         elif t == "booth":
             e.set_booth(m["value"])
+        elif t == "fit_outputs":
+            e.fit_outputs(int(m.get("speakers", 0)), str(m.get("sub", "")), bool(m.get("booth")))
         elif t == "mixer_configure":
             e.configure_mixer()
         elif t == "pan":

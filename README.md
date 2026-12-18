@@ -653,6 +653,13 @@ X-Touch port name and default inputs. Settings changed in the browser are saved 
   each other's sends (a stereo source spreads to every speaker and send levels flicker);
   pre-fader sends ignore the faders. Either shows a notice; *Configure* fixes it, and
   after Configure anything that didn't arrive is sent again.
+- **Output budget:** Setup → Mixer shows one line with where every output goes
+  (speakers, sub, booth, spare). When two jobs share an output, Main L/R are both speakers
+  and the sub's feed, or the preset's AUX routing leaves a speaker's bus without a jack,
+  it names the clash and *Configure* waits: it never sends half a layout. *Nearest that
+  fits* offers the closest setups this mixer can play (for example 8 speakers + sub +
+  booth on an XR18 → 6 speakers + sub + booth, 7 + sub, 7 + booth or 8 alone); picking one
+  keeps the first speakers' places and names and hands out the outputs again.
 - **Nothing left playing in the background:** *Configure XR18* sets the whole mixer, not
   only the source channels. Channels 1–16, the aux input and FX returns that no source uses
   are muted, taken off Main L/R and their bus and FX sends closed, so a cable left plugged
