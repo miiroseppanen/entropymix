@@ -1,0 +1,37 @@
+tapaus;menetelma;pisteet;lisapisteet;parivirheita;mediaani_ms;p90_ms;oikein;osittain;vaarin;pidattaytyy
+puhdas;map only;8;0;1200;0.314;0.873;20;0;0;0
+puhdas;mean;8;0;1200;0.337;0.862;20;0;0;0
+puhdas;median;8;0;1200;0.348;0.875;20;0;0;0
+puhdas;median + consistency rule;8;0;1200;0.348;0.875;20;0;0;0
+puhdas;hypotheses;8;0.0;1200;0.314;0.873;20;0;0;0
+puhdas;entropymix now;8;0;1200;0.702;2.398;4;0;16;0
+viive;map only;8;0;1200;0.571;3.986;0;0;20;0
+viive;mean;8;0;1200;0.337;0.862;20;0;0;0
+viive;median;8;0;1200;0.352;0.871;20;0;0;0
+viive;median + consistency rule;8;0;1200;0.352;0.871;20;0;0;0
+viive;hypotheses;8;0.0;1200;0.319;0.858;18;2;0;0
+viive;entropymix now;8;0;1200;0.777;2.292;4;0;16;0
+sijainti;map only;8;0;1200;0.571;4.957;0;0;20;0
+sijainti;mean;8;0;1200;0.461;1.975;0;0;0;20
+sijainti;median;8;0;1200;0.487;1.715;0;0;0;20
+sijainti;median + consistency rule;8;0;1200;0.487;1.715;0;0;0;20
+sijainti;hypotheses;8;0.0;1200;0.326;0.858;20;0;0;0
+sijainti;entropymix now;8;0;1200;0.811;2.281;4;0;16;0
+vaihto;map only;8;0;1200;1.359;26.871;0;0;20;0
+vaihto;mean;8;0;1200;1.931;29.632;0;0;0;20
+vaihto;median;8;0;1200;3.836;24.589;0;0;0;20
+vaihto;median + consistency rule;8;0;1200;1.359;26.871;0;0;0;20
+vaihto;hypotheses;8;0.0;1200;0.313;0.873;20;0;0;0
+vaihto;entropymix now;8;0;1200;1.011;2.613;0;0;20;0
+poikkeama;map only;8;0;1200;0.571;3.986;0;0;20;0
+poikkeama;mean;8;0;1200;0.572;1.788;0;0;0;20
+poikkeama;median;8;0;1200;0.352;0.871;20;0;0;0
+poikkeama;median + consistency rule;8;0;1200;0.352;0.871;20;0;0;0
+poikkeama;hypotheses;8;0.0;1200;0.319;0.86;18;2;0;0
+poikkeama;entropymix now;8;0;1200;1.004;2.981;4;0;16;0
+yhdistelma;map only;8;0;1200;0.475;1.318;0;0;20;0
+yhdistelma;mean;8;0;1200;0.461;1.975;0;0;20;0
+yhdistelma;median;8;0;1200;0.497;1.665;0;0;20;0
+yhdistelma;median + consistency rule;8;0;1200;0.497;1.665;0;0;20;0
+yhdistelma;hypotheses;8;0.0;1200;0.329;0.875;18;2;0;0
+yhdistelma;entropymix now;8;0;1200;0.796;2.193;5;0;15;0
