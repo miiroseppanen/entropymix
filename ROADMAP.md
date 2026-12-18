@@ -1,5 +1,32 @@
 # Roadmap
 
+## Principles
+Drawn from the Ambrio / Spat5 comparison (2026-12-18). Use them to decide what to build and how; when a feature breaks one, change the feature.
+
+### Product
+1. **Familiar gear, new venue.** The goal is to get known speakers playing well in an unfamiliar place, fast. The more the app learns about the same speakers, the less has to be redone at the next gig.
+2. **Music never depends on the app.** Measurements, the server link, the browser and automation are never a condition for the music to play. The mixer keeps its own audio path when anything else drops.
+3. **Every measurement leads to a decision.** Don't add a measurement unless it tells the user what to do next. Say what an observation is good enough for, and what it isn't.
+4. **Show, then suggest, then automate.** First show what a correction would do, then offer it as a suggestion the user accepts, and only automate once it has proved itself in listening. Automatic changes are soft, can always be overridden, and the previous state can always be restored.
+5. **Separate what belongs to the speaker from what belongs to the place.** Model, unit and venue are kept apart. A venue's EQ or delays never carry over to the next gig by themselves.
+6. **Fix the cause, not the symptom.** Wrong routing, polarity, map or speaker delay is sorted out before any EQ. Don't fill comb-filter notches with narrow boosts; one bad spot is not a reason to EQ the whole field.
+7. **Judge by the whole audience.** Optimise for the audience area (dance floor weighted most), and look at the weakest spot too, not one point. A change that only improves by turning the back down too much is rejected.
+8. **Prove it with people.** A feature is worth more when it shortens the time to first sound or cuts wrong actions in a test with a DJ, a first-timer or a helper. A missing feature in a competitor's public specs proves nothing.
+9. **Promise only what the hardware can do.** Count outputs and routes before offering a layout; don't promise 8.1 on eight outputs or a driver from a USB/MIDI mention.
+10. **One engine pans each signal.** When an external engine (Live, Spat5, Ambrio) is in use, decide which one pans; never sum two copies of the same dry signal.
+
+### UX
+1. **Mid-track, less is more.** During a show the essentials are always at hand: source, level, mute, position on the map and stopping motion at once. Everything else steps back.
+2. **Space lives on the channel.** A spatial move happens on the same strip as the level (compact view, DDJ, X-Touch). One move must not need a trip to the map or a menu.
+3. **Predictable return.** Hold and Return touch only what they say. Fader, mute, crossfader, EQ, speaker trims, booth and calibration stay put. No surprise jumps in level; show where a return goes before the tap.
+4. **Show by situation.** Role says the task, experience sets how much guidance, permission decides what may be done. Critical states (test sound playing, link lost, muted, clipping) come forward only while they are active. Switching task never changes the sound.
+5. **The truth about state.** A command the mixer didn't confirm looks unconfirmed. Browser↔server and server↔mixer links are shown separately. Demo is never mistaken for a real mixer. After a reconnect, old queued commands are not replayed.
+6. **Listen fairly.** A/B comparisons are level-matched, and the user can always go back to the previous state.
+7. **Name what you drag.** It is always clear whether the user is moving the listener, a source or a speaker, and which map they are looking at.
+8. **Plain words, details on request.** Show the selected source, direction and speed; hide method constants. Exact values open on demand. Stereo width and spread are named separately.
+9. **Guarded big actions.** Return all, master mute, writing routing (Configure) and test sound are separate, deliberate actions with a clear way to stop.
+10. **Tell people where they stand.** Ask whether the DJ is inside or outside the field, and say clearly when cue or booth is stereo only and doesn't follow the motion.
+
 ## Now: XR18 + computer/Raspberry Pi + phone or tablet
 The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the XR18 does all audio, and the UI runs on a phone, tablet or the X-Touch. Focus: a good user experience and solid basics.
 

@@ -10,6 +10,7 @@ Runs on a Mac or a Raspberry Pi. Main target: Behringer XR18; also X32, WING, So
 - The owner pushes to GitHub himself; commit, but don't push unless asked.
 - Mostly outdoor gigs (little room reverb). Rig: 4 speakers F/R/B/L on buses 1–4 + sub,
   XR18 on the network. See `layout.json`, `config.toml`.
+- Product and UX principles are at the top of `ROADMAP.md`; check new features against them.
 - Keep UI changes small and reversible; tag before big visual changes (e.g. `pre-viz2`).
 
 ## Run
