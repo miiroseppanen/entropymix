@@ -55,5 +55,6 @@ after `4f0d8d1` (origin/main) – link state, per-deck clock, motion names, cali
 | 19 | Setup guide from the laptop alone, optional gear (f0dfbce) | Clear the browser's site data, open the page | Only "This laptop" first; picked gear adds its steps | |
 | 20 | Compact view beside Mixxx on the laptop (e1e0d86) | Mixxx and entropymix side by side | Decks and presets usable without scrolling sideways | |
 | 21 | Phone: QR + PIN, Map tab, home-screen icon (4ccd944, 3cd567a, 23d7972) | Scan the QR on the phone, add to home screen | Opens with the PIN; icon is the logo, not a plain E | |
+| 26 | Phone measuring pose (9eed4ea): drawing of how to hold the phone (phone only), measuring screen turned 180° with a big Start and 3-2-1 | iPhone: Speaker test → Measure arrival, hold flat, bottom edge to the speakers, scratch the bottom edge (bar jumps), Start | Screen reads the right way up in that pose; Start easy to hit; result line shows on the turned screen. If the top edge makes the bar jump, note the phone model | |
 
 ## Notes
