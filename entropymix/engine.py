@@ -181,6 +181,8 @@ class Engine:
         # MIDI controllers (ddj.py): state for the UI, learnable buttons, learn mode
         self.ctl: dict = {"ddj": None, "mixxx": None}
         self.deck_bpm: list = []                 # per deck from Mixxx (mixxx.py); None = not known
+        self.deck_play: list = []
+        self.tempo_src = "tap"                   # "mixxx" while Mixxx gives a tempo: Tap is then hidden
         self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
         self.learning: str | None = None
         # Low latency: changes go out right away (batched, at most ~60 Hz)
@@ -1752,16 +1754,35 @@ class Engine:
         return None
 
     # ------------------------------------------------------------- tempo per deck
-    def set_deck_tempo(self, bpms: list):
-        """Mixxx's BPM per deck (None = not known); deck N is input source N, as with the DDJ-SB."""
-        self.deck_bpm = list(bpms)
+    def set_deck_tempo(self, bpms: list, play: list | None = None):
+        """Mixxx's BPM per deck (None = not known); deck N is input source N, as with the DDJ-SB.
+        While Mixxx knows a tempo it also runs the shared beat clock (synced motion, In / Out):
+        the loudest playing deck leads, so Tap isn't needed and is hidden."""
+        self.deck_bpm, self.deck_play = list(bpms), list(play or [])
+        ins = self.inputs()
+        known = [(i, b) for i, b in enumerate(self.deck_bpm) if b]
+        playing = [(i, b) for i, b in known if i < len(self.deck_play) and self.deck_play[i]]
+        lead = max(playing or known, default=None,
+                   key=lambda ib: self._heard_db(ins[ib[0]]) if ib[0] < len(ins) else -999.0)
+        src = "mixxx" if lead else "tap"
+        if lead:
+            self.set_bpm(lead[1], origin="mixxx")
+        if src != self.tempo_src:
+            self.tempo_src = src
+            self._notify(None, "tempo_src", src, "mixxx")
+
+    def _heard_db(self, s: Source) -> float:
+        """How loud a deck is in the room: its fader with the crossfader; muted = not heard."""
+        if s.mute:
+            return -999.0
+        return self.fader_db(s) + 20 * math.log10(max(1e-5, self.xf_gain(s)))
 
     def source_bpm(self, s: Source) -> tuple[float, str]:
         """The tempo a gesture on this source uses: its Mixxx deck's BPM when known, else Tap."""
         n = next((i for i, x in enumerate(self.inputs()) if x is s), -1)
         if 0 <= n < len(self.deck_bpm) and self.deck_bpm[n]:
             return float(self.deck_bpm[n]), "mixxx"
-        return float(self.bpm), "tap"
+        return float(self.bpm), ("lead" if self.tempo_src == "mixxx" else "tap")   # the shared clock
 
     def set_home(self, sid: int, origin: str = "ui"):
         """Pins the place the source has now as its home."""
@@ -1817,6 +1838,8 @@ class Engine:
     def tap_tempo(self, origin: str = "ui", now: float | None = None):
         """Tap tempo: the average of the last taps (a pause of over 2 s starts again).
         Each tap also puts the beat clock on the beat, so synced motion lines up with it."""
+        if self.tempo_src == "mixxx":
+            return                                  # Mixxx gives the tempo: a tap (e.g. a learned button) can't override it
         now = time.monotonic() if now is None else now
         if self._taps and now - self._taps[-1] > 2.0:
             self._taps = []
@@ -2297,7 +2320,7 @@ class Engine:
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim,
                 "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
-                "bpm": self.bpm, "learning": self.learning, "controls": self.controls,
+                "bpm": self.bpm, "tempo_src": self.tempo_src, "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
                 "sources": [self.source_ui(s) for s in self.sources]}
 

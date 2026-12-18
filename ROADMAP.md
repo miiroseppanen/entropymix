@@ -26,6 +26,7 @@ Drawn from the Ambrio / Spat5 comparison (2026-12-18). Use them to decide what t
 8. **Plain words, details on request.** Show the selected source, direction and speed; hide method constants. Exact values open on demand. Stereo width and spread are named separately.
 9. **Guarded big actions.** Return all, master mute, writing routing (Configure) and test sound are separate, deliberate actions with a clear way to stop.
 10. **Tell people where they stand.** Ask whether the DJ is inside or outside the field, and say clearly when cue or booth is stereo only and doesn't follow the motion.
+11. **Fallbacks only when the source is missing.** When exact data already comes from another program or device (Mixxx tempo, a controller, the mixer), use it and hide the manual way to enter it. Show the fallback (Tap, typing a value) only while that source is missing, and say which source is in use.
 
 ## Now: XR18 + computer/Raspberry Pi + phone or tablet
 The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the XR18 does all audio, and the UI runs on a phone, tablet or the X-Touch. Focus: a good user experience and solid basics.

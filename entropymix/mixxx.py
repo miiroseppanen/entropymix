@@ -99,7 +99,7 @@ class MixxxTempo:
 
     def _report(self):
         live = bool(self.seen)
-        self.engine.set_deck_tempo([b if live else None for b in self.bpm])
+        self.engine.set_deck_tempo([b if live else None for b in self.bpm], list(self.play))
         self.engine.set_ctl("mixxx", {"live": live, "port": self.port if self.inp else "",
                                       "bpm": [round(b, 1) if b else None for b in self.bpm],
                                       "play": list(self.play)})

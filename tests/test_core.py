@@ -1609,6 +1609,29 @@ def test_mixxx_deck_tempo_drives_gestures(tmp_path):
     e.shot(0, "arc", 16)                                  # 16 beats at deck 1's 128 BPM = 7.5 s
     assert abs(16 / a.shot["bps"] - 7.5) < 1e-6
     mx.handle(mido.Message("pitchwheel", channel=1, pitch=-8192), now=11.0)   # deck 2 not analysed
-    assert e.source_bpm(b) == (120.0, "tap")
+    assert e.source_bpm(b) == (128.0, "lead")             # not analysed: the leading deck's tempo
     mx.expire(now=11.0 + STALE_S + 0.1)                  # Mixxx closed: nothing stale is kept
-    assert e.source_bpm(a) == (120.0, "tap") and not e.ctl["mixxx"]["live"]
+    assert e.source_bpm(a)[1] == "tap" and not e.ctl["mixxx"]["live"]
+
+
+def test_mixxx_tempo_runs_the_clock_and_hides_tap(tmp_path):
+    """While Mixxx gives a tempo, the loudest playing deck leads the shared clock and Tap does nothing."""
+    import mido
+    from entropymix.mixxx import MixxxTempo, STALE_S
+    e = _eng(tmp_path)
+    e.bpm = 120.0
+    mx = MixxxTempo(e)
+    pw = lambda ch, bpm: mido.Message("pitchwheel", channel=ch, pitch=round(bpm * 50) - 8192)
+    mx.handle(pw(0, 126.0), now=1.0); mx.handle(pw(1, 140.0), now=1.0)
+    assert e.tempo_src == "mixxx" and e.bpm in (126.0, 140.0)          # loaded, nothing playing yet
+    e.set_param(0, "fader", -20); e.set_param(1, "fader", 0)
+    mx.handle(mido.Message("note_on", channel=0, note=1, velocity=127), now=1.5)
+    assert e.bpm == 126.0                                               # the only deck playing
+    mx.handle(mido.Message("note_on", channel=1, note=1, velocity=127), now=2.0)
+    assert e.bpm == 140.0                                               # both play: the louder one leads
+    e.tap_tempo(now=3.0); e.tap_tempo(now=3.5)
+    assert e.bpm == 140.0 and e.state()["tempo_src"] == "mixxx"          # Tap is hidden and ignored
+    mx.expire(now=2.0 + STALE_S + 0.1)
+    assert e.tempo_src == "tap"                                         # Mixxx gone: Tap is back
+    e.tap_tempo(now=10.0); e.tap_tempo(now=10.5)
+    assert e.bpm == 120.0

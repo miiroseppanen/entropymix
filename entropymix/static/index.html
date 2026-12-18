@@ -3636,6 +3636,7 @@ function render(){
   if(!S) return;
   helperWatch();
   document.getElementById("bpmv").textContent=Math.round(S.bpm||120);
+  document.getElementById("tap").style.display=S.tempo_src==="mixxx"?"none":"";   // Mixxx gives the tempo: no Tap
 
   document.getElementById("mixmodel").textContent=S.mixer||"";
   const preSends=S.connected && S.pre_fader_sends>0, links=S.connected?(S.linked||[]):[];
@@ -4028,7 +4029,8 @@ const ARC_BEATS=16, ARC_SIZE=0.8, IN_BEATS=8;
 // the tempo a gesture uses: the deck's BPM from Mixxx when it is known, else the tapped tempo
 function srcBpm(i){ const mx=(S.ctl||{}).mixxx, n=S.sources.filter(x=>x.kind!=="fx").indexOf(S.sources[i]);
   const b=mx&&mx.live&&mx.bpm&&n>=0?mx.bpm[n]:null;
-  return b?[b,`${b.toFixed(1)} BPM from Mixxx deck ${n+1}`]:[S.bpm||120,`tapped ${Math.round(S.bpm||120)} BPM: no tempo from Mixxx`]; }
+  const t=S.bpm||120;
+  return b?[b,`${b.toFixed(1)} BPM from Mixxx deck ${n+1}`]:S.tempo_src==="mixxx"?[t,`${t.toFixed(1)} BPM from the leading Mixxx deck`]:[t,`tapped ${Math.round(t)} BPM: no tempo from Mixxx`]; }
 function arcWhy(x){ if(!x) return "No source"; if(x.shot) return "Arc running: × holds it where it is";
   if(x.everywhere) return "Plays everywhere: pull it out first";
   if(x.tr&&(trLive(x)||x.tr.fader)) return "In / Out is moving it: Hold first"; return ""; }
@@ -4190,6 +4192,7 @@ function renderCmp(){
   box.querySelector("#cLink").classList.toggle("on",!!S.connected);
   box.querySelector("#cLink").title=S.connected?(S.mixer||"Mixer")+" connected":"No mixer";
   box.querySelector("#cBpm").textContent=Math.round(S.bpm||120);
+  box.querySelector("#cTap").style.display=S.tempo_src==="mixxx"?"none":"";
   box.querySelector("#cFront").textContent=viewDJ?"Front ↓":"Front ↑";
   box.querySelectorAll("#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l]));
   box.querySelector("#clay").hidden=!cmpShow; box.querySelector("#cShowT").setAttribute("aria-pressed",cmpShow);
