@@ -1590,3 +1590,25 @@ def test_arc_hold_return_and_takeover(tmp_path):
     assert e.shot(1, "arc") == "in_out" and e.sources[1].shot is None
     e.set_param(0, "everywhere", True)
     assert e.shot(0, "arc") == "everywhere"
+
+
+def test_mixxx_deck_tempo_drives_gestures(tmp_path):
+    """Each deck's BPM comes from Mixxx; when Mixxx goes quiet the tapped tempo takes over."""
+    import mido
+    from entropymix.mixxx import MixxxTempo, STALE_S
+    e = _eng(tmp_path)
+    e.bpm = 120.0
+    mx = MixxxTempo(e)
+    a, b = e.sources
+    assert e.source_bpm(a) == (120.0, "tap")
+    mx.handle(mido.Message("pitchwheel", channel=0, pitch=round(128.0 * 50) - 8192), now=10.0)
+    mx.handle(mido.Message("pitchwheel", channel=1, pitch=round(174.02 * 50) - 8192), now=10.0)
+    mx.handle(mido.Message("note_on", channel=0, note=1, velocity=127), now=10.0)
+    assert e.source_bpm(a) == (128.0, "mixxx") and e.source_bpm(b) == (174.02, "mixxx")
+    assert e.ctl["mixxx"]["play"][:2] == [True, False] and e.ctl["mixxx"]["live"]
+    e.shot(0, "arc", 16)                                  # 16 beats at deck 1's 128 BPM = 7.5 s
+    assert abs(16 / a.shot["bps"] - 7.5) < 1e-6
+    mx.handle(mido.Message("pitchwheel", channel=1, pitch=-8192), now=11.0)   # deck 2 not analysed
+    assert e.source_bpm(b) == (120.0, "tap")
+    mx.expire(now=11.0 + STALE_S + 0.1)                  # Mixxx closed: nothing stale is kept
+    assert e.source_bpm(a) == (120.0, "tap") and not e.ctl["mixxx"]["live"]

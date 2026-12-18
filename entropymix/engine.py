@@ -179,7 +179,8 @@ class Engine:
         self.version = 0  # grows with every global change (the UI gets the whole state again)
         # tempo clock for synced motion: beats since start, BPM from tap tempo or the UI
         # MIDI controllers (ddj.py): state for the UI, learnable buttons, learn mode
-        self.ctl: dict = {"ddj": None}
+        self.ctl: dict = {"ddj": None, "mixxx": None}
+        self.deck_bpm: list = []                 # per deck from Mixxx (mixxx.py); None = not known
         self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
         self.learning: str | None = None
         # Low latency: changes go out right away (batched, at most ~60 Hz)
@@ -1744,11 +1745,23 @@ class Engine:
         if not s.tr and s.motion == "off":
             self._auto_home(s)                     # a later Return goes back to where it started
         s.ease = None
-        if not s.start_shot(kind, beats, self.bpm / 60.0, size, side):
+        if not s.start_shot(kind, beats, self.source_bpm(s)[0] / 60.0, size, side):
             return "refused"
         self._kick(s)
         self.motion_seq += 1
         return None
+
+    # ------------------------------------------------------------- tempo per deck
+    def set_deck_tempo(self, bpms: list):
+        """Mixxx's BPM per deck (None = not known); deck N is input source N, as with the DDJ-SB."""
+        self.deck_bpm = list(bpms)
+
+    def source_bpm(self, s: Source) -> tuple[float, str]:
+        """The tempo a gesture on this source uses: its Mixxx deck's BPM when known, else Tap."""
+        n = next((i for i, x in enumerate(self.inputs()) if x is s), -1)
+        if 0 <= n < len(self.deck_bpm) and self.deck_bpm[n]:
+            return float(self.deck_bpm[n]), "mixxx"
+        return float(self.bpm), "tap"
 
     def set_home(self, sid: int, origin: str = "ui"):
         """Pins the place the source has now as its home."""

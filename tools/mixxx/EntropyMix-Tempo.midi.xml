@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MixxxControllerPreset mixxxVersion="2.3.0+" schemaVersion="1">
+  <info>
+    <name>EntropyMix tempo out</name>
+    <author>entropymix</author>
+    <description>Sends each deck's BPM and play state to EntropyMix over a virtual MIDI bus (macOS: IAC Driver). Load it for the IAC bus, next to your DJ controller's own mapping.</description>
+  </info>
+  <controller id="EntropyMix">
+    <scriptfiles>
+      <file filename="EntropyMix-Tempo.js" functionprefix="EntropyMixTempo"/>
+    </scriptfiles>
+    <controls/>
+    <outputs/>
+  </controller>
+</MixxxControllerPreset>

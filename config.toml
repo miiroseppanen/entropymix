@@ -77,6 +77,11 @@ port_match = "X-Touch" # part of the MIDI port name
 enabled = true
 port_match = "DDJ-SB"   # part of the MIDI port name
 
+[mixxx]
+# Deck BPM from Mixxx over a virtual MIDI bus (tools/mixxx/, see entropymix/mixxx.py)
+enabled = true
+port_match = "IAC"      # part of the MIDI port name (macOS IAC Driver)
+
 # Default inputs (Setup → Inputs replaces these). channels = mixer channels
 # (stereo: two, mono: one). headamp = true: Trim controls the mixer's preamp.
 [[source]]

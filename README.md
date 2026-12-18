@@ -280,6 +280,21 @@ bypass Mixxx's own channel faders and crossfader; its EQ and filters still work.
 Leave Mixxx's effect units off the decks, or its effects play along with the FX section.
 Turn it off with `[ddj] enabled = false`.
 
+### Deck tempo from Mixxx
+Gestures such as Arc count in beats. Mixxx can send each deck's BPM, so nobody has to tap it:
+
+1. macOS: open **Audio MIDI Setup → Window → Show MIDI Studio**, double-click **IAC Driver**
+   and tick **Device is online**.
+2. Copy `tools/mixxx/EntropyMix-Tempo.midi.xml` and `EntropyMix-Tempo.js` into Mixxx's
+   controller folder (Mixxx → Preferences → Controllers → *Open User Mapping Folder*).
+3. Restart Mixxx, pick **IAC Driver Bus 1** under Controllers, load **EntropyMix tempo out**
+   and enable it. The DDJ-SB keeps its own mapping.
+
+Deck N's BPM is used for source N (the same order as the DDJ-SB). A track Mixxx hasn't
+analysed, or Mixxx being closed, falls back to the tapped tempo; the Arc button's tooltip
+says which one is used. If Mixxx shows a doubled or halved BPM, fix the beatgrid there.
+`[mixxx] port_match` in `config.toml` sets the MIDI port (default "IAC").
+
 ## Setup files
 **Setup → Setup file → Export** saves the whole rig as one JSON file: speakers and mixer
 preset, inputs (USB, FX returns), every source's settings, master, crossfader, tempo,

@@ -4025,6 +4025,10 @@ function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"swa
   return ""; }
 // one-shot gestures on the deck row: they come back by themselves; × holds them where they are
 const ARC_BEATS=16, ARC_SIZE=0.8, IN_BEATS=8;
+// the tempo a gesture uses: the deck's BPM from Mixxx when it is known, else the tapped tempo
+function srcBpm(i){ const mx=(S.ctl||{}).mixxx, n=S.sources.filter(x=>x.kind!=="fx").indexOf(S.sources[i]);
+  const b=mx&&mx.live&&mx.bpm&&n>=0?mx.bpm[n]:null;
+  return b?[b,`${b.toFixed(1)} BPM from Mixxx deck ${n+1}`]:[S.bpm||120,`tapped ${Math.round(S.bpm||120)} BPM: no tempo from Mixxx`]; }
 function arcWhy(x){ if(!x) return "No source"; if(x.shot) return "Arc running: × holds it where it is";
   if(x.everywhere) return "Plays everywhere: pull it out first";
   if(x.tr&&(trLive(x)||x.tr.fader)) return "In / Out is moving it: Hold first"; return ""; }
@@ -4208,7 +4212,8 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
     const cin=r.querySelector(".cin"), low=!!x.tr&&!trLive(x)&&!x.tr.fader&&(x.tr_gain??1)<0.98;   // held or parked part way down
     cin.hidden=!low; if(low) cin.title=`In: back to full level over ${IN_BEATS} beats (now ${(x.tr_gain??1)<0.002?"off":fmtDb(20*Math.log10(x.tr_gain))})`;
     const arc=r.querySelector(".carc"), why=arcWhy(x); arc.disabled=!!why; arc.classList.toggle("on",!!x.shot);
-    arc.title=why||`Arc: out to the side and back by itself, ${ARC_BEATS} beats ≈ ${(ARC_BEATS*60/(S.bpm||120)).toFixed(1)} s with the way back`; });
+    const [bpm,from]=srcBpm(i);
+    arc.title=why||`Arc: out to the side and back by itself, ${ARC_BEATS} beats ≈ ${(ARC_BEATS*60/bpm).toFixed(1)} s with the way back (${from})`; });
   document.querySelectorAll("#cdeck button").forEach(b=>{ const x=S.sources[+b.dataset.i]; if(!x) return;
     b.querySelector("i").style.transform=`scaleX(${x.tr?(x.tr.dir>=0?x.tr.u:1-x.tr.u):0})`; });
   cmpRun(); }
