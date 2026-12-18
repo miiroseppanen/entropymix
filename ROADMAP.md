@@ -90,6 +90,7 @@ Ambrio SPM is the closest reference for the DJ workflow, IRCAM Spat5 for the pro
 - [ ] Listen & Learn: passive comparison with music at the same point (read-only experiment, no automatic writes).
 - [ ] Adaptive Guard only once Return is reliable; also measure the weakest audience area.
 - [ ] Speaker profiles in three layers – model, unit, venue – kept locally; venue settings never carry over automatically.
+- [ ] Field listener feedback (later): Miiro or an assistant listens to a real track in the audience area with the phone. One tap overall (Good / OK / Bad, plus better/same/worse than the centre), ~8 plain-word ticks with a too much / too little direction, read together with the point's measurement. A/B of a suggested fix may change the mixer during soundcheck, switching in under 2 s and reverting unless accepted. Audience feedback by QR code is a later extension. Research and proposal: project files entropymix-plans/kenttakuuntelija-palaute.md.
 
 **Experiments before building wide**
 1. Two decks: move A to the back, circle B's reverb, hold it, return A. Log eye shifts, wrong channels and menu switches; compare map vs X-Touch.
