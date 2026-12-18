@@ -183,6 +183,7 @@ class Engine:
         # MIDI controllers (ddj.py): state for the UI, learnable buttons, learn mode
         self.ctl: dict = {"ddj": None, "mixxx": None}
         self.deck_bpm: list = []                 # per deck from Mixxx (mixxx.py); None = not known
+        self._src_beats: dict = {}               # source id -> its own beat clock (its deck's tempo)
         self.deck_play: list = []
         self.tempo_src = "tap"                   # "mixxx" while Mixxx gives a tempo: Tap is then hidden
         self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
@@ -2154,23 +2155,36 @@ class Engine:
             if conn:
                 self._refresh_slice(dt)
             changed = False
+            ins = self.inputs()
             for s in self.sources:
+                bpm, sb = self._source_clock(s, dt, ins)
                 g = self.xf_gain(s)
                 if abs(g - s.xf_gain) > 1e-6:
                     s.xf_gain = g
                     changed = True
                     if s.entry:
                         s.tick(0)
-                if s.tr and s.advance_transition(dt * self.bpm / 60.0):
+                if s.tr and s.advance_transition(dt * bpm / 60.0):
                     changed = True
                 shot = s.advance_shot(dt)               # its own locked tempo; the last step lands it home
                 if shot or s.motion != "off" or s.entry or s.tr or s.ease or s.gliding():
                     before = s.eff_state() + (s.tr_gain,)
-                    s.tick(dt, beats=self.beats)
+                    s.tick(dt, beats=sb)
                     changed |= s.eff_state() + (s.tr_gain,) != before
                 self._send_spatial(s)
             if changed:
                 self.motion_seq += 1        # a light "motion" message for the UI, not the whole state
+
+    def _source_clock(self, s: Source, dt: float, ins: list) -> tuple[float, float]:
+        """Each deck runs on its own tempo: synced motion and In / Out follow that deck's BPM from
+        Mixxx, not the leading deck's. A source's clock starts at the shared one, so nothing jumps,
+        and it is integrated, so a tempo change never jumps the phase either. Call after self.beats
+        has advanced by dt."""
+        n = next((i for i, x in enumerate(ins) if x is s), -1)
+        bpm = self.deck_bpm[n] if 0 <= n < len(self.deck_bpm) and self.deck_bpm[n] else self.bpm
+        sb = self._src_beats.get(s.id, self.beats - dt * self.bpm / 60.0) + dt * bpm / 60.0
+        self._src_beats[s.id] = sb
+        return bpm, sb
 
     REFRESH_S = 2.0    # every cached send value is sent again within this time
 

@@ -1637,6 +1637,26 @@ def test_mixxx_tempo_runs_the_clock_and_hides_tap(tmp_path):
     assert e.bpm == 120.0
 
 
+def test_synced_motion_follows_its_own_deck_tempo(tmp_path):
+    """Two decks at different tempos: each synced motion laps on its own deck's beats, not the lead's."""
+    e = _eng(tmp_path)
+    e.bpm = 120.0
+    a, b = e.sources
+    e.set_deck_tempo([120.0, 150.0], [True, True])
+    e.bpm = 120.0                                    # the shared clock follows deck 1
+    ins, dt = e.inputs(), 0.05
+    for _ in range(int(60 / dt)):                    # one minute
+        e.beats += dt * e.bpm / 60.0
+        _, ba = e._source_clock(a, dt, ins)
+        _, bb = e._source_clock(b, dt, ins)
+    assert abs(ba - 120) < 0.5 and abs(bb - 150) < 0.5
+    e.set_deck_tempo([120.0, None], [True, False])   # deck 2 not known any more: back on the shared clock
+    before = bb
+    e.beats += dt * e.bpm / 60.0
+    _, bb = e._source_clock(b, dt, ins)
+    assert abs(bb - before - dt * 2) < 1e-6         # 120 BPM = 2 beats a second, no jump
+
+
 def test_mixxx_mapping_installs_itself(tmp_path):
     from entropymix.mixxx import install_mapping, MAPPING_FILES, MAPPING_DIR
     a, b = tmp_path / "Mixxx", tmp_path / "ro"
