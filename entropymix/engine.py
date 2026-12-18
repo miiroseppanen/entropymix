@@ -43,7 +43,7 @@ def read_json(path: Path):
         logging.getLogger(__name__).error("%s could not be read (%s) – moved to %s", path.name, e, bad.name)
         return None
 from .drivers import make_driver
-from .model import Source, FX_SENDS, HOME_KEYS
+from .model import Source, FX_SENDS, HOME_KEYS, PROFILES, MAX_FAVS, clean_fav
 from . import spatial
 from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
@@ -157,6 +157,8 @@ class Engine:
         self.lan_url = ""                        # set by the web server: address for phones
         self.pin_on = False                      # set by the web server: the control connection needs a PIN
         self._live_saved = None
+        self.favs: list = [clean_fav(f) for f in PROFILES["techno"]["favs"]]   # Moments on the deck rows
+        self.profile_name = "techno"             # where the favourites came from; "custom" once edited
         self._load_live()
         self.scenes_path = scenes_path
         self.scenes: dict[str, dict] = self._load_scenes()
@@ -1753,6 +1755,33 @@ class Engine:
         self.motion_seq += 1
         return None
 
+    # ------------------------------------------------------------- favourites and profiles
+    def set_profile(self, name: str):
+        """Fills the favourites from a music-style profile. Nothing that plays changes."""
+        p = PROFILES.get(name)
+        if not p:
+            return
+        self.favs = [f for f in (clean_fav(x) for x in p["favs"]) if f][:MAX_FAVS]
+        self.profile_name = name
+        self._notify(None, "favs", self.favs, "ui")
+
+    def add_fav(self, fav) -> bool:
+        """Keeps a Moment on the deck rows; a full list drops its oldest one."""
+        f = clean_fav(fav)
+        if not f:
+            return False
+        if f not in self.favs:
+            self.favs = (self.favs + [f])[-MAX_FAVS:]
+        self.profile_name = "custom"
+        self._notify(None, "favs", self.favs, "ui")
+        return True
+
+    def remove_fav(self, idx: int):
+        if 0 <= idx < len(self.favs):
+            self.favs = self.favs[:idx] + self.favs[idx + 1:]
+            self.profile_name = "custom"
+            self._notify(None, "favs", self.favs, "ui")
+
     # ------------------------------------------------------------- tempo per deck
     def set_deck_tempo(self, bpms: list, play: list | None = None):
         """Mixxx's BPM per deck (None = not known); deck N is input source N, as with the DDJ-SB.
@@ -2204,7 +2233,7 @@ class Engine:
     # live.json a moment after they change, restored at start.
     def _live_data(self) -> dict:
         return {"master": self.master, "xfade": self.xfade, "xf_curve": self.xf_curve, "bpm": self.bpm,
-                "setup_done": self.setup_done,
+                "setup_done": self.setup_done, "favs": self.favs, "profile": self.profile_name,
                 "sources": [dict(s.to_scene(), channels=s.channels, owned=sorted(s.owned))
                             for s in self.sources]}
 
@@ -2219,6 +2248,10 @@ class Engine:
                 self.xf_curve = data["xf_curve"]
             self.bpm = min(200.0, max(40.0, float(data.get("bpm", self.bpm))))
             self.setup_done = bool(data.get("setup_done", True))   # older installs: already set up
+            if isinstance(data.get("favs"), list):
+                self.favs = [f for f in (clean_fav(x) for x in data["favs"]) if f][:MAX_FAVS]
+            if data.get("profile") in PROFILES or data.get("profile") == "custom":
+                self.profile_name = data["profile"]
             for s, d in zip(self.sources, data.get("sources", [])):
                 if d.get("channels") != s.channels:   # inputs changed since: don't guess
                     continue
@@ -2320,7 +2353,9 @@ class Engine:
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim,
                 "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
-                "bpm": self.bpm, "tempo_src": self.tempo_src, "learning": self.learning, "controls": self.controls,
+                "bpm": self.bpm, "tempo_src": self.tempo_src, "favs": self.favs, "profile": self.profile_name,
+                "profiles": [{"id": k, "label": v["label"], "favs": [clean_fav(f) for f in v["favs"]]} for k, v in PROFILES.items()],
+                "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
                 "sources": [self.source_ui(s) for s in self.sources]}
 

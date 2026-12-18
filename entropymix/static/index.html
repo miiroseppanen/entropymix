@@ -923,6 +923,14 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .crow .st button{width:18px;height:16px;min-height:0;padding:0;border-radius:4px;background:var(--key2);box-shadow:none;font-size:12px;line-height:1}
 :is(#cmp,#presetsView) .crow .st .cin{width:auto;padding:0 6px;font-size:11px;font-weight:600}
 :is(#cmp,#presetsView) .cdeck button:disabled{opacity:.35}
+:is(#cmp,#presetsView) .crow .cfv{grid-column:2/-1;display:flex;gap:4px;margin-top:5px}
+:is(#cmp,#presetsView) .crow .cfv[hidden]{display:none}
+:is(#cmp,#presetsView) .crow .cfv button{flex:1;min-height:26px;padding:0 4px;font-size:11px;font-weight:600;box-shadow:none;background:var(--key2)}
+:is(#cmp,#presetsView) .crow .cfv button.on{background:var(--c);color:#111}
+:is(#cmp,#presetsView) .crow .cfv button:disabled{opacity:.35}
+:is(#cmp,#presetsView) [data-sec=list].z1 .crow .cfv{display:none}
+:is(#cmp,#presetsView) .cfavb{flex:none;width:44px;box-shadow:none}
+:is(#cmp,#presetsView) .cfavb.on{background:var(--acc);color:#fff}
 :is(#cmp,#presetsView) [hidden]{display:none!important}
 :is(#cmp,#presetsView) .crow .vu{align-self:stretch;width:6px;min-height:18px;border-radius:2px;background:var(--key2);overflow:hidden;position:relative}
 :is(#cmp,#presetsView) .crow .vu i{position:absolute;inset:0;background:linear-gradient(to top,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(calc((1 - var(--vu,0)) * 100%) 0 0 0)}
@@ -2784,7 +2792,7 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
 // Setup = five groups under small headings; each section folds open in place (an accordion) and
 // shows how it stands now in its header. All closed when the page opens; what you open stays open until a reload.
 const SETUP_LIST=[["Connection",[["mixer","Mixer"],["phone","Phone"]]],["Room",[["speakers","Speakers"],["space","Space"]]],
-  ["Music",[["inputs","Inputs"],["ctl","Controller"]]],["Sound",[["pan","Panning"]]],["Tuning",[["test","Speaker test"]]],
+  ["Music",[["inputs","Inputs"],["moments","Moments"],["ctl","Controller"]]],["Sound",[["pan","Panning"]]],["Tuning",[["test","Speaker test"]]],
   ["More",[["file","Setup file"],["device","This device"]]]];
 const accOpen=new Set();   // every section starts closed when the page opens
 function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), dj=(S.ctl||{}).ddj, nfx=S.sources.filter(x=>x.kind==="fx").length;
@@ -2793,6 +2801,7 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
     speakers:`${S.speakers.length} speakers`+(S.sub_bus?" + sub":S.assign_lr?" · sub on Main":""),
     space:`${S.size_m} m`+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):"")+(viewDJ?" · DJ view":""),
     inputs:`${nIn()} inputs`+(nfx?` · ${nfx} FX`:""),
+    moments:((S.profiles||[]).find(p=>p.id===S.profile)||{label:"Own"}).label+" · "+(S.favs||[]).map(f=>momentName(f.kind)).join(", "),
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
     pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
     test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
@@ -2809,6 +2818,13 @@ function syncAcc(){ document.querySelectorAll("#sacc .acc").forEach(sec=>{ const
   sec.classList.toggle("open",on); sec.querySelector(".acch").setAttribute("aria-expanded",on); }); }
 function setAcc(k,on){ on?accOpen.add(k):accOpen.delete(k); syncAcc();
   if(on&&k==="test") requestAnimationFrame(drawListenMap); }   // the small map can only size itself once it shows
+// Setup → Music → Moments: the style profile and the favourites on the deck rows
+function renderMoments(){ const pr=document.getElementById("mprof"), fv=document.getElementById("mfavs"); if(!pr||!fv) return;
+  pr.querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.p===S.profile); b.onclick=()=>send({type:"profile",name:b.dataset.p}); });
+  const sig=JSON.stringify(S.favs||[]); if(fv.dataset.sig===sig) return; fv.dataset.sig=sig;
+  fv.innerHTML=(S.favs||[]).length?(S.favs||[]).map((f,n)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px"><span class="lbl">${wesc(favLabel(f))} beats · size ${Math.round(f.size*100)} %${f.kind==="throw"?" · FX returns only":""}</span><button data-rm="${n}" class="icon" title="Remove from the deck rows">${ic("x")}</button></div>`).join("")
+    :`<div class="small">No Moments on the deck rows.</div>`;
+  fv.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>send({type:"fav_remove",index:+b.dataset.rm})); }
 function renderSetupList(){ document.querySelectorAll("#sacc .acc").forEach(sec=>{ const v=sec.querySelector(".v"), t=setupSum(sec.dataset.acc); if(v.textContent!==t) v.textContent=t; }); }
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
@@ -2876,6 +2892,10 @@ function buildSpeakerPanel(){
       <div class="small"><span id="tarrsrc">Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.</span> Stand where you want to know, drag Listen there, then Measure arrival. Each speaker's arrival time, level and polarity is kept as a point on the field (Measured layer) and corrects the Comb layer.</div>
       <div class="meter"><i id="tmeter"></i></div>
       <div class="small" id="tmstat"></div></div>
+    <div class="group" data-pg="moments"><div class="gh"><span class="t">Moments</span></div>
+      <div class="chips" id="mprof">${(S.profiles||[]).map(p=>`<button data-p="${p.id}">${wesc(p.label)}</button>`).join("")}</div>
+      <div id="mfavs"></div>
+      <div class="small">A style fills the deck rows with up to 3 Moments. It never changes what is playing. Your own: pick a Moment in Presets and tap ★.</div></div>
     <div class="group" data-pg="ctl"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
       <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Control → Decks.</div>
@@ -3357,7 +3377,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
-  renderMixStat(); renderSpace(); renderPhone(); renderSetupList(); renderFeel();
+  renderMixStat(); renderSpace(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
     if(st) st.textContent=!dj?"off in config.toml":dj.missing?"needs python-rtmidi":dj.connected?"connected":"not connected";
@@ -4020,7 +4040,7 @@ const CMP_MOVE=[["still","Still","circle-dot"],["drift","Drift","wind"],["orbit"
                 ["sway","Sway","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];   // names of running motions (Source → Motion)
 // Moments: one-shots that come back where they started by themselves (Pace = the whole trip, way back included).
 // Continuous motion is a deliberate choice in Source → Motion, so nothing from a preset has to be switched off.
-const CMP_MOMENT=[["arc","Arc","arc"],["orbit","Orbit","orbit"],["sweep","Sweep","move-horizontal"],["bloom","Bloom","expand"]];
+const CMP_MOMENT=[["arc","Arc","arc"],["orbit","Orbit","orbit"],["sweep","Sweep","move-horizontal"],["bloom","Bloom","expand"],["throw","Throw","wind"]];   // Throw: an FX return's echo flies off
 const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // Away level: how loud it is when away (out, or before an In): silent, far back, background, a bit down
 const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // ease in from Go, landing on the next … of the beat clock
@@ -4034,6 +4054,19 @@ function cmpMove(s){ const m={off:"still",drift:"drift",orbit:"orbit",swing:"swa
   if(s.motion==="path"){ const P=s.path||[], k=P.length===FIG8.length?P[3][0]/FIG8[3][0]:0;
     return k>0 && P.every((p,j)=>near(p[0],FIG8[j][0]*k)&&near(p[1],FIG8[j][1]*k))?"fig8":"path"; }
   return ""; }
+// favourite Moments on each deck row: one tap starts it, it comes back by itself
+const favLabel=f=>`${momentName(f.kind)} ${f.beats}`;
+function cmpFavs(r,i,x){ const box=r.querySelector(".cfv"); if(!box) return;
+  const favs=(S.favs||[]).map((f,n)=>[f,n]).filter(([f])=>f.kind!=="throw"||x.kind==="fx");   // Throw only where there's an echo to throw
+  const sig=favs.map(([f,n])=>n+favLabel(f)+f.size).join("|");
+  if(box.dataset.sig!==sig){ box.dataset.sig=sig;
+    box.innerHTML=favs.map(([f,n])=>`<button data-n="${n}">${wesc(favLabel(f))}</button>`).join("");
+    box.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=(S.favs||[])[+b.dataset.n], y=S.sources[i]; if(!f||!y||arcWhy(y,f.kind)) return;
+      send({type:"shot",source:i,kind:f.kind,beats:f.beats,size:f.size}); }); }
+  box.hidden=!favs.length;
+  box.querySelectorAll("button").forEach(b=>{ const f=(S.favs||[])[+b.dataset.n]; if(!f) return; const why=arcWhy(x,f.kind);
+    b.disabled=!!why; b.classList.toggle("on",!!x.shot&&x.shot.kind===f.kind&&x.shot.beats===f.beats);
+    b.title=why||`${momentName(f.kind)}: ${f.beats} beats ≈ ${(f.beats*60/srcBpm(i)[0]).toFixed(1)} s, size ${Math.round(f.size*100)} %, comes back by itself`; }); }
 // one-shot gestures on the deck row: they come back by themselves; × holds them where they are
 const IN_BEATS=8;
 // the tempo a gesture uses: the deck's BPM from Mixxx when it is known, else the tapped tempo
@@ -4045,6 +4078,7 @@ const momentName=k=>(CMP_MOMENT.find(m=>m[0]===k)||[])[1]||"Moment";
 function arcWhy(x,kind){ if(!x) return "No source"; if(x.shot) return momentName(x.shot.kind)+" running: × holds it where it is";
   if(x.everywhere) return "Plays everywhere: pull it out first";
   if(x.tr&&(trLive(x)||x.tr.fader)) return "In / Out is moving it: Hold first";
+  if(kind==="throw"&&x.kind!=="fx") return "Throw moves an FX return (the echo): pick one";
   if(kind==="bloom"&&x.spread>=0.9&&(x.channels.length<2||!x.spread_lr||x.width>=0.9)) return "Already as wide as Bloom opens";
   return ""; }
 function cmpStatus(s){
@@ -4084,7 +4118,7 @@ function cmpSteps(){ if(CA.mode==="fader") return ["mode","style","size","start"
   return ["mode","move","pace","size","deck"]; }   // a Moment starts on Go and comes back by itself
 const cmpStepName=k=>({mode:"What",style:CA.mode==="out"?"To":"From",move:"Moment",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
-function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Move",fader:"Fader"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
+function cmpLabel(k){ return {mode:{in:"In",out:"Out",move:"Moment",fader:"Fader"}[CA.mode], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
   move:momentName(CA.move), pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
   level:CA.floor<=-89?"Off":CA.floor+" dB", start:(CMP_START.find(p=>p[0]===CA.start)||[])[1], deck:""}[k]||""; }
 function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+"|"+fxSlots().join(",")+curTheme(); }
@@ -4098,7 +4132,7 @@ function buildCmp(){
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
     ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
-        <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="cin" hidden>In</button><button class="chome" title="Hold: stop here, level stays" aria-label="Hold ${wesc(s.name)}" hidden>×</button></span><span class="vu"><i></i></span>
+        <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="cin" hidden>In</button><button class="chome" title="Hold: stop here, level stays" aria-label="Hold ${wesc(s.name)}" hidden>×</button></span><span class="vu"><i></i></span><div class="cfv"></div>
         <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
       (slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")
       +`<button class="cshow" id="cShowT" title="Show / hide things on the map" aria-label="Map layers">${ic("layers")}</button>`)}
@@ -4129,12 +4163,12 @@ function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k=
   return `
       <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c4" id="cMode">${[["in","In","arrow-down"],["out","Out","arrow-up"],["move","Moment","arc"],["fader","Fader","sliders-vertical"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="pgh"></div><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
-      <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid c4" id="cMvS">${choices(CMP_MOMENT)}</div></div>
+      <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid" id="cMvS">${choices(CMP_MOMENT)}</div></div>
       <div class="pst" data-st="pace"><div class="pgh"></div><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="size"><div class="pgh"></div><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="level"><div class="pgh"></div><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"silent":"dB away"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
       <div class="pst" data-st="start"><div class="pgh"></div><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="deck"><div class="pgh"></div><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
+      <div class="pst" data-st="deck"><div class="pgh"></div><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button><button class="cfavb" id="cFav" title="Keep this Moment on the deck rows (up to 3)">${ic("star")}</button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`; }
 function bindPresets(box){
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
@@ -4150,6 +4184,8 @@ function bindPresets(box){
   // last step: the picked deck is already chosen; tap another to change it, Go does it and starts over
   box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   // Go: the button runs off to the right, the other decks fade, a short line says what started, then back to the start
+  box.querySelector("#cFav").onclick=()=>{ if(CA.mode!=="move") return; send({type:"fav_add",fav:{kind:CA.move,beats:CA.beats,size:CA.size}});
+    const b=box.querySelector("#cFav"); b.classList.add("on"); setTimeout(()=>b.classList.remove("on"),700); };
   box.querySelector("#cGo").onclick=()=>{ const pst=box.querySelector('.pst[data-st="deck"]'); if(pst.classList.contains("sent")) return;
     const what=cmpSteps().filter(k=>k!=="deck").map(cmpLabel).filter(Boolean).join(" · ");
     box.querySelector("#cDone").innerHTML=`${ic("check")}<b style="color:${col(sel)}">${String(sel+1).padStart(2,"0")}</b><span>${wesc(what)}</span>`;
@@ -4160,6 +4196,7 @@ function renderPresets(box){
   // presets: what's chosen
   const mv=CA.mode==="move";
   const all=box.id==="presetsView";
+  { const fb=box.querySelector("#cFav"); if(fb) fb.hidden=!mv; }
   const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",(all||CAP.has(st))&&b.dataset.k===String(v)));
   mark("#cMode",CA.mode,"mode"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
   box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
@@ -4218,6 +4255,7 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
     const t=x.mute?"Muted":cmpStatus(x), st=r.querySelector(".st .tx"); if(st.textContent!==t) st.textContent=t;
     const cm=r.querySelector(".cm"), down=!x.mute&&x.fader<=-60; cm.hidden=!(x.mute||down); cm.classList.toggle("mu",!!x.mute);
     cm.title=x.mute?"Muted":"Fader down ("+(x.fader<=-89?"off":fmtDb(x.fader))+")";
+    cmpFavs(r,i,x);
     const moving=trLive(x)||!!x.shot||(x.motion&&x.motion!=="off"&&!x.everywhere);
     r.querySelector(".chome").hidden=!moving;
     const cin=r.querySelector(".cin"), low=!!x.tr&&!trLive(x)&&!x.tr.fader&&(x.tr_gain??1)<0.98;   // held or parked part way down

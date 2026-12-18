@@ -240,6 +240,12 @@ class WebUI:
         elif t == "shot":                                # a one-shot gesture that comes back by itself
             e.shot(int(m["source"]), str(m.get("kind", "arc")), float(m.get("beats", 16)),
                    float(m.get("size", 0.8)), int(m.get("side", 0)))
+        elif t == "profile":                             # favourites from a music style (nothing that plays changes)
+            e.set_profile(str(m.get("name", "")))
+        elif t == "fav_add":
+            e.add_fav(m.get("fav"))
+        elif t == "fav_remove":
+            e.remove_fav(int(m.get("index", -1)))
         elif t == "hold":
             e.hold(int(m["source"]) if m.get("source") is not None else None)
         elif t == "return":

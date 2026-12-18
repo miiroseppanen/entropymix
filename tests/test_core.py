@@ -1675,3 +1675,39 @@ def test_moments_come_back_by_themselves(tmp_path):
     assert a.shot is None and abs(a.spread - wide) < 1e-3
     e.set_param(0, "spread", 1.0); e.set_param(0, "width", 1.0)
     assert e.shot(0, "bloom") == "already_wide"
+
+
+def test_throw_flies_off_and_drifts_home_only_on_fx(tmp_path):
+    e = _eng(tmp_path)
+    fx = e.add_fx() if hasattr(e, "add_fx") else None
+    rtn = next(s for s in e.sources if s.kind == "fx")
+    rtn.set("glide", 0)
+    assert e.shot(0, "throw") == "not_fx"                 # a dry deck: move its echo instead
+    e.set_param(rtn.id, "x", 0.0); e.set_param(rtn.id, "y", 0.5)
+    e.bpm = 120.0
+    assert e.shot(rtn.id, "throw", 16, 1.0) is None       # 8 s
+    ys, t = [], 0.0
+    while rtn.shot and t < 10:
+        rtn.advance_shot(0.05); rtn.tick(0.05); t += 0.05; ys.append(rtn.eff_y)
+    low = min(range(len(ys)), key=ys.__getitem__)
+    assert ys[low] < -0.8 and low * 0.05 < 2.0            # at the back within the first fifth
+    assert abs(rtn.eff_y - 0.5) < 1e-9
+
+
+def test_favourites_and_profiles(tmp_path):
+    e = _eng(tmp_path)
+    e.set_profile("ambient")
+    assert [f["kind"] for f in e.favs] == ["bloom", "orbit", "arc"] and e.profile_name == "ambient"
+    a = e.sources[0]
+    before = (a.x, a.y, a.width, a.fader, a.motion)
+    e.set_profile("techno")                               # nothing that plays changes
+    assert (a.x, a.y, a.width, a.fader, a.motion) == before and a.shot is None
+    e.add_fav({"kind": "orbit", "beats": 64, "size": 0.5})
+    assert len(e.favs) == 3 and e.favs[-1] == {"kind": "orbit", "beats": 64, "size": 0.5} and e.profile_name == "custom"
+    e.add_fav({"kind": "nope", "beats": 4, "size": 1})    # not a Moment: ignored
+    e.remove_fav(0)
+    assert len(e.favs) == 2
+    e._maybe_save_live() if hasattr(e, "_maybe_save_live") else None
+    data = e._live_data()
+    assert data["favs"] == e.favs and data["profile"] == "custom"
+    assert e.state()["favs"] == e.favs and any(p["id"] == "dub" for p in e.state()["profiles"])

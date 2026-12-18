@@ -18,7 +18,30 @@ FX_SENDS = ("fx1", "fx2", "fx3", "fx4")
 MAX_PATH = 24
 XF_ASSIGN = ("thru", "a", "b")
 # one-shot gestures: they start from where the sound is, and end there by themselves
-SHOTS = ("arc", "orbit", "sweep", "bloom")   # out and back / one lap / side to side once / open wide and back
+SHOTS = ("arc", "orbit", "sweep", "bloom", "throw")   # out and back / one lap / side to side once / open wide and back / echo flies off
+# Moments a DJ keeps on the deck rows (at most MAX_FAVS), and editable starting points per music style.
+# Choosing a profile only fills the favourites: it never changes what is playing, Guard, calibration or routing.
+MAX_FAVS = 3
+PROFILES = {
+    "techno":   {"label": "Techno",   "favs": [("arc", 16, 0.75), ("sweep", 16, 0.75), ("throw", 16, 1.0)]},
+    "house":    {"label": "House",    "favs": [("arc", 32, 0.75), ("bloom", 32, 0.75), ("orbit", 32, 0.75)]},
+    "psy":      {"label": "Psytrance", "favs": [("orbit", 16, 1.0), ("arc", 16, 1.0), ("sweep", 16, 0.75)]},
+    "dnb":      {"label": "Drum & bass", "favs": [("arc", 16, 0.75), ("sweep", 16, 0.5), ("throw", 16, 1.0)]},
+    "dub":      {"label": "Dub",      "favs": [("throw", 16, 1.0), ("throw", 32, 0.75), ("bloom", 32, 0.5)]},
+    "ambient":  {"label": "Ambient",  "favs": [("bloom", 64, 0.5), ("orbit", 128, 0.5), ("arc", 64, 0.5)]},
+    "folk":     {"label": "Folk / acoustic", "favs": [("throw", 32, 0.5), ("bloom", 64, 0.5)]},
+}
+
+
+def clean_fav(f) -> dict | None:
+    """A favourite Moment within limits, or None."""
+    try:
+        kind, beats, size = (f["kind"], f["beats"], f["size"]) if isinstance(f, dict) else f
+        if kind not in SHOTS:
+            return None
+        return {"kind": kind, "beats": int(min(512, max(1, float(beats)))), "size": round(min(1.0, max(0.2, float(size))), 2)}
+    except (TypeError, ValueError, KeyError):
+        return None
 
 # Parameters the user interfaces may change, and their limits
 PARAMS = {
@@ -306,6 +329,8 @@ class Source:
             return "everywhere"       # it plays everywhere: moving its place would not be heard
         if self.tr and not self.tr.get("held"):
             return "in_out"           # a running or fader-held In / Out drives the place: Hold it first
+        if kind == "throw" and self.kind != "fx":
+            return "not_fx"           # the echo flies: move an FX return (the dry sound stays where it is)
         if kind == "bloom" and self.g("spread") >= 0.9 and (not self.stereo or not self.spread_lr or self.g("width") >= 0.9):
             return "already_wide"     # nothing would be heard: don't pretend it works
         return None
@@ -324,6 +349,8 @@ class Source:
         tx, ty = clamp_disk(side * size, by * (1 - size))          # out at the side, nearer the middle line
         mx, my = (bx + tx) / 2, (by + ty) / 2
         cx, cy = clamp_disk(mx, my + 0.35 * size)                  # bend the way out towards the front
+        if kind == "throw":                                        # far end: the back edge (away from the stage)
+            tx, ty = clamp_disk(bx + (bx * 0.3 - bx) * size, by + (-0.95 - by) * size)
         a0 = math.atan2(by, bx) if math.hypot(bx, by) > 0.05 else math.pi / 2   # orbit starts where it is (front if centred)
         self.shot = {"kind": kind, "beats": min(512.0, max(1.0, float(beats))), "bps": max(0.1, float(bps)),
                      "a0": round(a0, 4), "dir": -side,
@@ -341,6 +368,11 @@ class Source:
         if k == "sweep":                                           # one full swing, soft start and end
             ss = u * u * (3 - 2 * u)
             return sh["side"] * 0.9 * size * math.sin(2 * math.pi * ss), 0.0
+        if k == "throw":                                           # flies off fast towards the back, drifts home slowly
+            tx, ty = sh["t"]
+            e = (lambda v: v * v * (3 - 2 * v))
+            w = e(u / 0.2) if u < 0.2 else 1 - e((u - 0.2) / 0.8)
+            return (tx - bx) * w, (ty - by) * w
         if k == "orbit":                                           # out to the ring, one lap, back in
             r0, a0 = math.hypot(bx, by), sh["a0"]
             r = r0 + (0.9 * size - r0) * math.sin(math.pi * u) ** 0.5
