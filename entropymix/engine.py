@@ -115,6 +115,9 @@ class Engine:
         self.layout_path = scenes_path.parent / "layout.json"
         self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
         self.listen = {"x": 0.0, "y": -0.35}   # the audience's average listening point
+        self.dj_inside: bool | None = None       # Setup asks: does the DJ stand inside the field (None = not answered)
+        self.ab: dict | None = None              # a suggestion on trial: before / after, level-matched (compare_*)
+        self.ab_trim: dict = {}                  # {bus: dB} on the speakers whose EQ is on trial, while B plays
         # phone arrival measurements: [{"at": {x, y}, "t": unix time, "spk": {bus: {ms, db, pol}}}]
         self.measured: list[dict] = []
         fc = cfg.get("field", {})
@@ -478,6 +481,8 @@ class Engine:
             self.size_m = float(data.get("size_m", self.size_m))
             self.controls = {k: [int(v[0]), int(v[1])] for k, v in data.get("controls", {}).items()
                              if k in self.LEARNABLE}
+            if data.get("dj_inside") is not None:
+                self.dj_inside = bool(data["dj_inside"])
             st = data.get("stage")
             self.stage = {"kind": str(st["kind"]), "x": float(st["x"]), "y": float(st["y"]),
                           "w": float(st["w"]), "h": float(st["h"])} if st else None
@@ -521,7 +526,7 @@ class Engine:
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset, "aux_routing": self.aux_routing,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
-             "listen": self.listen, "size_m": self.size_m, "stage": self.stage,
+             "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "dj_inside": self.dj_inside,
              "measured": self.measured,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
@@ -875,6 +880,106 @@ class Engine:
 
     def set_area(self, size_m: float):
         self.size_m = round(min(200.0, max(4.0, float(size_m))), 1)
+        self._layout_changed()
+
+    def set_dj_inside(self, inside):
+        """Setup's question: does the DJ hear the field from inside it, or from outside?"""
+        self.dj_inside = None if inside is None else bool(inside)
+        self._layout_changed()
+
+    # ------------------------------------------------------------- A/B of a suggestion
+    # A suggestion (phase guard, room EQ) is tried as B against the settings before it (A).
+    # The two are level-matched: B's average loudness change is taken back on the speaker
+    # buses while comparing, so "louder" never wins by itself. Keep folds that into the
+    # speakers' trims (nothing jumps); Back to previous restores A exactly.
+    GUARD_KEYS = ("guard_focus", "guard_speakers", "guard_gap", "guard_ev_rear")
+
+    @staticmethod
+    def eq_loudness_db(bands: list) -> float:
+        """Rough loudness change of peaking EQ bands over 20 Hz–20 kHz (dB, ~10 octaves):
+        each band moves about its gain over its bandwidth (≈ 1.4 / Q octaves)."""
+        tot = 0.0
+        for b in bands or []:
+            g, q = float(b[-2]), max(0.3, float(b[-1]))
+            tot += g * min(10.0, 1.4 / q)
+        return tot / 10.0
+
+    def _ab_apply(self, side: str):
+        ab = self.ab
+        if ab["kind"] == "guard":
+            self.pan.update(ab[side])
+            self._kick(*self.sources)
+        else:
+            self.set_room_eq(ab[side])
+        self.ab_trim = dict(ab["trims"]) if side == "b" else {}
+        self._kick(*self.sources)                    # the Main L/R trims are in the sends
+        ab["side"] = side
+        self._send_master()
+        self._layout_changed()
+
+    def compare_guard(self, name: str):
+        if name == "auto":
+            name = self.guard_scores()["auto"]["pick"]
+        p = self.GUARD_PRESETS.get(name)
+        if not p:
+            return
+        if self.ab:
+            self.ab_back()
+        self.ab = {"kind": "guard", "label": f"Phase guard {name.title()}", "match": 0.0, "trims": {},
+                   "a": {k: self.pan[k] for k in self.GUARD_KEYS}, "b": dict(p), "side": "b"}
+        self._ab_apply("b")                          # the guard keeps each source's total power: no level match needed
+
+    def compare_eq(self, eqs: dict):
+        if self.ab:
+            self.ab_back()
+        try:
+            buses = {int(b) for b in (eqs or {})}
+        except (TypeError, ValueError):
+            return
+        pair = lambda b: (X.MAIN_L, X.MAIN_R) if b in (X.MAIN_L, X.MAIN_R) else (b,)
+        before = {}
+        for b in buses:
+            sp = next((sp for sp in self.speakers if sp["bus"] in pair(b)), None)
+            if sp:
+                before[str(b)] = [[hz, g, q] for _t, hz, g, q in sp.get("room_eq", [])]
+        after = {str(b): v for b, v in (eqs or {}).items()}
+        trims = {}                                   # each output's loudness change, taken back on that output
+        for k in after:
+            d = -(self.eq_loudness_db(after.get(k, [])) - self.eq_loudness_db(before.get(k, [])))
+            d = round(min(6.0, max(-6.0, d)), 1)
+            for b in pair(int(k)):
+                if any(sp["bus"] == b for sp in self.speakers):
+                    trims[b] = d
+        match = round(sum(trims.values()) / len(trims), 1) if trims else 0.0
+        self.ab = {"kind": "eq", "label": "Room EQ", "match": match, "trims": trims,
+                   "a": before, "b": after, "side": "b"}
+        self._ab_apply("b")
+
+    def ab_side(self, side: str):
+        if self.ab and side in ("a", "b"):
+            self._ab_apply(side)
+
+    def ab_keep(self):
+        """B stays. Its level match goes into the speakers' trims, so nothing jumps."""
+        if not self.ab:
+            return
+        if self.ab["side"] != "b":
+            self._ab_apply("b")
+        tr, self.ab, self.ab_trim = self.ab_trim, None, {}
+        for sp in self.speakers:
+            if sp["bus"] in tr:
+                sp["trim"] = round(min(6.0, max(-24.0, float(sp.get("trim", 0.0)) + tr[sp["bus"]])), 1)
+        self._kick(*self.sources)
+        self._send_master()
+        self._layout_changed()
+
+    def ab_back(self):
+        """Back to previous: A exactly as it was."""
+        if not self.ab:
+            return
+        self._ab_apply("a")
+        self.ab, self.ab_trim = None, {}
+        self._send_master()
         self._layout_changed()
 
     def set_stage(self, kind: str | None, x: float | None = None, y: float | None = None):
@@ -2139,10 +2244,11 @@ class Engine:
 
     def _send_master(self):
         live = 0 if self.master_mute else 1      # master mute: the buses' mix/on, the faders stay where they are
+        master = self.master
         for sp in self.speakers:
-            db = self.master + float(sp.get("trim", 0.0))
+            db = master + float(sp.get("trim", 0.0)) + self.ab_trim.get(sp["bus"], 0.0)   # A/B: level-matched
             if sp["bus"] in (X.MAIN_L, X.MAIN_R):    # the L/R trims are in the sends (_send_spatial_main)
-                self.xair.send("/lr/mix/fader", X.db_to_fader(self.master))
+                self.xair.send("/lr/mix/fader", X.db_to_fader(master))
                 self.xair.send("/lr/mix/on", live)
                 continue
             self.xair.send(f"{self.bus_addr(sp['bus'])}/mix/fader", X.db_to_fader(db))
@@ -2151,8 +2257,11 @@ class Engine:
             self.xair.send(f"{self.bus_addr(self.booth_bus)}/mix/fader", X.db_to_fader(self.booth_db))
         if self.sub_bus:
             self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/fader",
-                           X.db_to_fader(self.master + self.sub_trim))
+                           X.db_to_fader(master + self.sub_trim))
             self.xair.send(f"{self.bus_addr(self.sub_bus)}/mix/on", live)
+        elif self.assign_lr and not self.main_mode:   # sub fed from Main L/R: the master and master mute reach it too
+            self.xair.send("/lr/mix/fader", X.db_to_fader(master + self.sub_trim))
+            self.xair.send("/lr/mix/on", live)
 
     def _send_strip(self, s: Source, param: str, force: bool = False):
         if s.kind == "fx":
@@ -2358,7 +2467,7 @@ class Engine:
         trims are worked in here, because the pair has only one shared fader."""
         fd = self.fader_db(s)
         k = 0.0 if self.muted(s) else 10 ** (fd / 20) if fd > -89 else 0.0
-        trim = {sp["bus"]: 10 ** (float(sp.get("trim", 0.0)) / 20) for sp in self.speakers}
+        trim = {sp["bus"]: 10 ** ((float(sp.get("trim", 0.0)) + self.ab_trim.get(sp["bus"], 0.0)) / 20) for sp in self.speakers}
         for ch, tg in zip(s.channels, self._targets(s)):
             gl = gr = 0.0
             for bus, g in tg.items():
@@ -2489,6 +2598,7 @@ class Engine:
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db, "routing": self.routing_plan(),
+                "dj_inside": self.dj_inside, "ab": self.ab and {k: self.ab[k] for k in ("kind", "label", "match", "side")},
                 "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured,
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),

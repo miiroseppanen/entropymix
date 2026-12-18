@@ -230,6 +230,17 @@ crossfader, trims and booth stay as they are, and a held In / Out keeps its leve
 Home is taken automatically each time the source starts to move, or pinned with
 **Set home**. **Return all** (Control → Scenes) does every source and asks first.
 
+**Monitoring** (Setup → Room) asks where the DJ stands, inside or outside the field, and
+says in plain words what the DJ hears: the booth (every source summed, follows the
+crossfader, not the motion, its own level), the cue (the mixer's phones / solo, stereo only,
+never follows the motion) and what master mute silences (the speakers and the sub, also a
+sub fed from Main L/R; never the booth, the cue or the headphones).
+
+**Try, compare, keep:** the speaker test's suggestions (phase guard, room EQ) are tried as B
+against the settings before them (A). Switch A / B while the music plays; the EQ'd outputs
+are level-matched while B plays so louder doesn't win by itself. **Keep B** moves the match
+into those speakers' trims (nothing jumps); **Back to previous** restores A exactly.
+
 In the compact view an open deck row says where the sound is and how it moves in words
 ("Front-left, 3.2 m from the audience · Drift, 1 lap / 32 beats ≈ 16 s"), has **Dir**
 (direction around the audience, distance kept) and **Speed** (beats per lap when synced,

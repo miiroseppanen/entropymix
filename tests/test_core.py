@@ -1850,3 +1850,52 @@ def test_learned_hold_return_and_rotate_knob(tmp_path):
     assert a.x > x0 + 0.2
     e.controller_knob(6, 0x03, 0.0)                                     # a jump: ignored
     assert a.x > x0 + 0.2
+
+
+def test_master_mute_reaches_a_sub_on_main(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("quad_main")                     # sub fed from Main L/R
+    sent.clear(); e.set_master_mute(True); d = dict(sent)
+    assert d["/lr/mix/on"] == (0,) and d["/bus/1/mix/on"] == (0,)
+    e.set_master_mute(False); e.sub_trim = -3.0
+    sent.clear(); e.set_master(-6.0); d = dict(sent)
+    assert abs(X.fader_to_db(d["/lr/mix/fader"][0]) + 9.0) < 0.3 and d["/lr/mix/on"] == (1,)
+    e.set_dj_inside(False); e._save_layout()
+    assert Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json").dj_inside is False
+
+
+def test_ab_compare_level_matched(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("quad_sub")
+    # room EQ that mostly cuts: B is level-matched upwards while comparing
+    e.compare_eq({"1": [[250, -6.0, 0.7], [3000, -3.0, 2.0]], "2": [[250, -6.0, 0.7]]})
+    assert e.ab["side"] == "b" and e.ab["match"] > 0.5 and e.speakers[0]["room_eq"]
+    sent.clear(); e.ab_side("a"); d = dict(sent)
+    assert e.ab_trim == {} and not e.speakers[0].get("room_eq")
+    assert abs(X.fader_to_db(d["/bus/1/mix/fader"][0]) - e.master) < 0.3
+    e.ab_side("b"); g = dict(e.ab_trim)
+    assert set(g) == {1, 2} and g[1] > g[2] > 0                         # each output its own match; 3 and 4 untouched
+    sent.clear(); e._send_master(); d = dict(sent)
+    assert abs(X.fader_to_db(d["/bus/1/mix/fader"][0]) - (e.master + g[1])) < 0.3
+    e.ab_keep()                                           # the match goes into the trims: nothing jumps
+    assert e.ab is None and e.ab_trim == {} and abs(e.speakers[0]["trim"] - g[1]) < 0.05
+    assert e.speakers[2].get("trim", 0.0) == 0.0
+    assert e.speakers[1]["room_eq"]
+    # phase guard: Back to previous restores the hand settings exactly
+    e.pan.update({"guard_focus": 1.7, "guard_speakers": 3, "guard_gap": 4.0, "guard_ev_rear": 2.0})
+    e.compare_guard("medium")
+    assert e.pan["guard_focus"] == 3.0 and e.ab["match"] == 0.0
+    e.ab_back()
+    assert e.ab is None and (e.pan["guard_focus"], e.pan["guard_speakers"], e.pan["guard_gap"]) == (1.7, 3, 4.0)

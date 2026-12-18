@@ -1026,6 +1026,8 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .cdeck button i{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:2px;background:var(--ink);transform-origin:left;transform:scaleX(0)}
 :is(#cmp,#presetsView) .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
 /* sliders */
+.abbar{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--key)}
+.abbar .seg{margin:6px 0}
 :is(#cmp,#presetsView) .cw{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin:0 0 6px}
 :is(#cmp,#presetsView) .cw span{flex:1;min-width:0}
 :is(#cmp,#presetsView) .cw .cret{min-height:24px;padding:0 8px;font-size:11px;font-weight:600;box-shadow:none;background:var(--key2)}
@@ -2177,7 +2179,7 @@ function eqHTML(){ const pts=(S.measured||[]).filter(m=>!measRead(m).unsure||tru
     html+=eqCurveSVG(f)+`<div class="mnote ${f.bands.length?"warn":"ok"}">${f.bands.length?f.bands.map(([hz,g_,q])=>`${hz<1000?hz+" Hz":(hz/1000).toFixed(1)+" kHz"} ${g_>0?"+":""}${g_} dB Q${q}`).join(" · ")+` – off the curve ${f.rmsBefore.toFixed(1)} → ${f.rmsAfter.toFixed(1)} dB (from ${f.curves} responses).`:`Already within 2 dB of the curve – no EQ needed.`}</div>`; });
   const any=fits.some(({f})=>f.bands&&f.bands.length);
   html+=`<div class="small">Dashed: measured, averaged over the points. Solid: with the EQ. EQ evens out the tone; it can't take out comb notches, which move with every step – those need the delay, the layout and the phase guard. Apply writes all 6 bands of that output's EQ on the XR18 (an EQ set there by hand is replaced); Remove sets them flat.</div>`;
-  html+=`<div style="display:flex;gap:8px;margin-top:6px">${any?`<button id="tmeq" style="flex:1">${ic("check")}Apply EQ</button>`:""}${have?`<button id="tmeqoff" style="flex:1">${ic("x")}Remove EQ</button>`:""}</div></div>`;
+  html+=`<div style="display:flex;gap:8px;margin-top:6px">${any?`<button id="tmeq" style="flex:1">${ic("check")}Try EQ</button>`:""}${have?`<button id="tmeqoff" style="flex:1">${ic("x")}Remove EQ</button>`:""}</div></div>`;
   return {html,fits}; }
 // ---- where each speaker really is and how late it plays, solved together from the arrival
 // points: t = distance/c + own delay + (a per-point unknown clock offset), and level = -20 log r
@@ -2292,7 +2294,7 @@ function guardHTML(f,rig){ const a=guardAdvice(f,rig); if(!a) return "";
     ${a.late?`<div class="mnote bad">A speaker plays late (see Speaker delays): take its delay off in the speaker first – the guard can't cancel a delay, and these numbers assume none.</div>`:""}
     <div class="mnote ${a.pick===a.now?"ok":"warn"}">${t}</div>
     ${a.sn?`<div class="small">Guard Auto weighed: point source ${pc(a.sn.point)}, blurred ${pc(a.sn.blur)}, stereo ${pc(a.sn.wide)}, Everywhere ${pc(a.sn.everywhere)} clean; moves ${a.sn.motion>0.7?"glide":a.sn.motion>0.3?"get steeper":"jump"}.</div>`:""}
-    ${a.pick!==a.now?`<button id="tmguard" data-g="${a.pick}" style="margin-top:6px">${ic("check")}Use ${name(a.pick)}</button>`:""}`; }
+    ${a.pick!==a.now?`<button id="tmguard" data-g="${a.pick}" style="margin-top:6px">${ic("check")}Try ${name(a.pick)}</button>`:""}`; }
 // the phase guard to use: the lightest preset that gets close to the best clean share without
 // Solo (Solo is always clean, but a moving source jumps from speaker to speaker)
 const GUARD_ORDER=["off","light","medium","strong"];
@@ -2837,6 +2839,35 @@ function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S)
   if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html;
     el.querySelectorAll("[data-beam]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,beam:+x.dataset.beam}));
     el.querySelectorAll("[data-aim]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,aim:"auto"})); } }
+// Monitoring: where the DJ stands, and in plain words what the booth, cue and master mute do
+function renderMonitor(){ const box=document.getElementById("panel"), el=box&&box.querySelector("#monlist"); if(!el) return;
+  box.querySelectorAll("#djin button").forEach(b=>{ b.classList.toggle("on",S.dj_inside!=null&&(b.dataset.in==="1")===S.dj_inside);
+    b.onclick=()=>send({type:"dj_inside",value:b.dataset.in==="1"}); });
+  const xr=S.mixer==="XR18", n=[];
+  const subTxt=S.sub_bus?"the sub":S.assign_lr?"the sub (fed from Main L/R)":"";
+  if(S.dj_inside==null) n.push(["warn","Pick where the DJ stands: it decides whether a booth monitor is needed."]);
+  else if(S.dj_inside) n.push(["ok","Inside the field the DJ hears the room like the audience, motion included. A booth is optional."]);
+  else n.push([S.booth_bus?"ok":"warn",S.booth_bus?"Outside the field the DJ hears the speakers from the edge; the booth fills in.":"Outside the field the DJ hears the speakers from the edge, and there is no booth. Use headphones, or a mixer preset with a booth output (local/presets.toml)."]);
+  if(S.booth_bus) n.push(["ok",`Booth on ${busName(S.booth_bus)}: every source summed, follows the crossfader, not the motion. Its own level (Control → Booth), not the master.`]);
+  n.push(["warn",xr?(S.main_mode?"Cue: the XR18's phones output plays Main L/R here, and a Cue takes it over – cue in Mixxx (DDJ-SB headphones) instead. Stereo only, it never follows the motion."
+      :"Cue: the XR18's phones output (solo), stereo only – it never follows the motion. Cue in Mixxx with the DDJ-SB headphones if you want to hear the next track only."):`Cue: the ${S.mixer}'s solo bus, stereo only – it never follows the motion.`]);
+  n.push(["ok",`Master mute silences the speakers${subTxt?" and "+subTxt:""}. It doesn't touch the ${S.booth_bus?"booth, the ":""}cue or the headphones, so you can still prepare the next track.`]);
+  const html=n.map(([k,t])=>`<div class="mnote ${k}">${wesc(t)}</div>`).join(""); if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html; } }
+// A/B of a suggestion: B is level-matched against A while comparing; Keep or Back to previous
+function renderAB(){ const el=document.getElementById("abbar"); if(!el) return; const ab=S.ab;
+  const html=!ab?"":`<div class="abbar"><div class="lbl">Comparing · ${wesc(ab.label)}</div>
+    <div class="seg"><button data-ab="a" class="${ab.side==="a"?"on":""}">A · before</button><button data-ab="b" class="${ab.side==="b"?"on":""}">B · suggestion</button></div>
+    <div class="small">${ab.match?`Level-matched: while B plays, its outputs are about ${ab.match>0?"+":""}${ab.match.toFixed(1)} dB, so louder doesn't win by itself. Keep moves that into their trims.`:"Same loudness on both sides: the guard keeps each source's total level."} Switch while the music plays, then:</div>
+    <div style="display:flex;gap:8px;margin-top:6px"><button data-ab="keep" style="flex:1">${ic("check")}Keep B</button><button data-ab="back" style="flex:1">${ic("arrow-left")}Back to previous</button></div></div>`;
+  if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html; el.querySelectorAll("[data-ab]").forEach(b=>b.onclick=()=>send({type:"ab",do:b.dataset.ab})); } }
+// Inputs: what plays at once, and from where
+function renderInCheck(){ const el=document.getElementById("incheck"); if(!el) return;
+  const ins=S.sources.filter(s=>s.kind!=="fx"), usb=ins.filter(s=>s.usb), an=ins.filter(s=>!s.usb), chs=l=>l.map(s=>s.channels.join("–")).join(", ");
+  const t=`All ${ins.length} inputs can play at once: ${ins.reduce((a,s)=>a+s.channels.length,0)} of the ${S.max_channels||16} channels.`
+    +(usb.length?` From the computer (USB): ${chs(usb)}.`:"")+(an.length?` Analog: ${chs(an)}.`:"")
+    +" A channel plays either its analog input or its USB return, never both."
+    +(an.length?" A turntable needs a phono preamp first (the mixer's inputs are mic/line): use a DJ mixer's line out or a phono stage.":"");
+  if(el.textContent!==t) el.textContent=t; }
 function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!S) return;
   const L=S.link||{}, esc=t=>String(t||"").replace(/[<>&]/g,"");
   const who=esc(L.model||S.mixer)+(L.name&&L.name!==L.model?" · "+esc(L.name):"");
@@ -2859,7 +2890,7 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
     send({type:"mixer_select",ip}); }; }
 // Setup = five groups under small headings; each section folds open in place (an accordion) and
 // shows how it stands now in its header. All closed when the page opens; what you open stays open until a reload.
-const SETUP_LIST=[["Connection",[["mixer","Mixer"],["phone","Phone"]]],["Room",[["speakers","Speakers"],["space","Space"]]],
+const SETUP_LIST=[["Connection",[["mixer","Mixer"],["phone","Phone"]]],["Room",[["speakers","Speakers"],["space","Space"],["monitor","Monitoring"]]],
   ["Music",[["inputs","Inputs"],["moments","Deck favourites"],["ctl","Controller"]]],["Sound",[["pan","Panning"]]],["Tuning",[["test","Speaker test"]]],
   ["More",[["file","File & display"]]]];
 const accOpen=new Set();   // every section starts closed when the page opens
@@ -2868,6 +2899,7 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
     phone:S.pin_on?"PIN on":"No PIN",
     speakers:`${S.speakers.length} speakers`+(S.sub_bus?" + sub":S.assign_lr?" · sub on Main":""),
     space:`${S.size_m} m`+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):"")+(viewDJ?" · DJ view":""),
+    monitor:(S.dj_inside==null?"Not set":S.dj_inside?"DJ inside":"DJ outside")+(S.booth_bus?" · booth":""),
     inputs:`${nIn()} inputs`+(nfx?` · ${nfx} FX`:""),
     moments:(S.favs||[]).length?(S.favs||[]).map(f=>momentName(f.kind)).join(", "):"None",
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
@@ -2924,6 +2956,7 @@ function buildSpeakerPanel(){
         <input type="text" maxlength="16" value="${s.name.replace(/"/g,"")}" aria-label="Input ${k+1} name">
         ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${[1,2,3,4].map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
       ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
+      <div class="small" id="incheck"></div>
       <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
     <div class="group" data-pg="inputs"><div class="gh"><span class="t">Crossfader</span><span class="r lbl">curve</span></div>
       <div class="seg" id="lxfc">${["smooth","dipless","cut"].map(c=>`<button data-xc="${c}">${c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div></div>
@@ -2942,6 +2975,9 @@ function buildSpeakerPanel(){
       <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">View from</span><span class="chips" id="vfrom" title="This device only: which way up the map is"><button data-view="audience">Audience</button><button data-view="dj">DJ / stage</button></span></div>
       </div>
+    <div class="group" data-pg="monitor"><div class="gh"><span class="t">Monitoring</span><span class="r lbl">what the DJ hears</span></div>
+      <div class="sprow"><span class="lbl">The DJ stands</span><span class="chips" id="djin"><button data-in="0">Outside the field</button><button data-in="1">Inside the field</button></span></div>
+      <div id="monlist"></div></div>
     <div class="group" data-pg="speakers" id="gspkdet"><div id="spkdet"></div></div>
     <div class="group" data-pg="pan"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
@@ -2957,7 +2993,7 @@ function buildSpeakerPanel(){
       <div class="small" id="tlhint">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
       <div class="sprow"><span class="lbl">Second mic</span><span class="chips"><button id="thelp">This device listens too</button></span></div>
       <div class="small"><b>What the arrival points do:</b> they change nothing on the mixer. They show on the field (Measured layer), correct the Comb layer with the real delays and levels, and the notes below say what to fix by hand – cables, speaker places, room size, or the phase guard. Only <i>Apply trims</i> (after Measure with this phone) sets levels.</div>
-      <div id="tmlist"></div>
+      <div id="tmlist"></div><div id="abbar"></div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
       <details class="fine"><summary>${ic("chevron-down")}More measurements: comb walk, arrival</summary>
@@ -3114,8 +3150,8 @@ function drawListenMap(){
     const ap=list.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
     const ar=list.querySelector("#tmroute"); if(ar) ar.onclick=()=>applyRoute(fit);
     const rg=list.querySelector("#tmrig"); if(rg) rg.onclick=()=>applyRig(rig);
-    const gb=list.querySelector("#tmguard"); if(gb) gb.onclick=()=>send({type:"guard_preset",name:gb.dataset.g});
-    const qa=list.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"room_eq",eq:e}); };
+    const gb=list.querySelector("#tmguard"); if(gb) gb.onclick=()=>send({type:"compare_guard",name:gb.dataset.g});   // tried as B against now, Keep or Back
+    const qa=list.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"compare_eq",eq:e}); };
     const qo=list.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); };
     const gi=list.querySelector("#tmgap"); if(gi) gi.onchange=()=>{ fitGap=Math.max(0,+gi.value||0); drawListenMap(); }; } }
 function bindListenMap(box){
@@ -3465,7 +3501,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
-  renderMixStat(); renderSpace(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
+  renderMixStat(); renderSpace(); renderMonitor(); renderAB(); renderInCheck(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   renderOutPlan(box);
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");

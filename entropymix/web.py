@@ -286,6 +286,15 @@ class WebUI:
             e.configure_mixer()
         elif t == "pan":
             e.set_pan(m["param"], m["value"])
+        elif t == "dj_inside":
+            e.set_dj_inside(m.get("value"))
+        elif t == "compare_guard":
+            e.compare_guard(str(m.get("name", "")))
+        elif t == "compare_eq":
+            e.compare_eq(m.get("eq", {}))
+        elif t == "ab":
+            {"a": lambda: e.ab_side("a"), "b": lambda: e.ab_side("b"), "keep": e.ab_keep,
+             "back": e.ab_back}.get(str(m.get("do")), lambda: None)()
         elif t == "guard_preset":
             e.set_guard_preset(str(m.get("name", "")))
         elif t == "test":
