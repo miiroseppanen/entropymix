@@ -310,6 +310,8 @@ class WebUI:
             e.clear_measurements()
         elif t == "compare_trims":
             e.compare_trims(m.get("trims") or {})
+        elif t == "restore_version":
+            e.restore_version(m.get("index"))
         elif t == "meas_log":
             e.add_meas_log(m.get("entry") or {})
         elif t == "meas_log_clear":

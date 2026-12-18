@@ -122,6 +122,7 @@ class Engine:
         # phone arrival measurements: [{"at": {x, y}, "t": unix time, "spk": {bus: {ms, db, pol}}}]
         self.measured: list[dict] = []
         self.meas_log: list[dict] = []    # fixes and measurement runs, in order: the improvement trail
+        self.measured_old: list[dict] = []    # points a newer run at the same spot replaced: the history
         fc = cfg.get("field", {})
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
@@ -486,6 +487,7 @@ class Engine:
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
             self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
             self.meas_log = [e for e in data.get("meas_log", []) if isinstance(e, dict) and "kind" in e][-self.MAX_LOG:]
+            self.measured_old = [m for m in data.get("measured_old", []) if isinstance(m, dict) and "at" in m][-self.MAX_OLD:]
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             self.size_m = float(data.get("size_m", self.size_m))
@@ -537,7 +539,7 @@ class Engine:
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset, "aux_routing": self.aux_routing,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
              "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "dj_inside": self.dj_inside,
-             "measured": self.measured, "meas_log": self.meas_log,
+             "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     # ------------------------------------------------------------- setup file
@@ -936,7 +938,7 @@ class Engine:
             return
         if self.ab:
             self.ab_back()
-        self.ab = {"kind": "guard", "label": f"Phase guard {name.title()}", "match": 0.0, "trims": {},
+        self.ab = {"kind": "guard", "label": f"Phase guard {name.title()}", "match": 0.0, "trims": {}, "t": int(time.time()),
                    "a": {k: self.pan[k] for k in self.GUARD_KEYS}, "b": dict(p), "side": "b"}
         self._ab_apply("b")                          # the guard keeps each source's total power: no level match needed
 
@@ -962,7 +964,7 @@ class Engine:
                 if any(sp["bus"] == b for sp in self.speakers):
                     trims[b] = d
         match = round(sum(trims.values()) / len(trims), 1) if trims else 0.0
-        self.ab = {"kind": "eq", "label": "Room EQ", "match": match, "trims": trims,
+        self.ab = {"kind": "eq", "label": "Room EQ", "match": match, "trims": trims, "t": int(time.time()),
                    "a": before, "b": after, "side": "b"}
         self._ab_apply("b")
 
@@ -983,7 +985,7 @@ class Engine:
         d = {b: v for b, v in d.items() if v}
         if not d:
             return
-        self.ab = {"kind": "trims", "label": "Trims from the level measurement", "match": 0.0, "trims": d,
+        self.ab = {"kind": "trims", "label": "Trims from the level measurement", "match": 0.0, "trims": d, "t": int(time.time()),
                    "a": {}, "b": {}, "side": "b"}
         self._ab_apply("b")
 
@@ -1026,6 +1028,7 @@ class Engine:
         self._layout_changed()
 
     MAX_MEASURED = 12
+    MAX_OLD = 24
 
     def add_measurement(self, at: dict, spk: dict):
         """One phone arrival measurement at a place on the field: per speaker bus the arrival
@@ -1047,9 +1050,15 @@ class Engine:
             return
         if not clean:
             return
-        self.measured = [m for m in self.measured
-                         if math.hypot(m["at"]["x"] - x, m["at"]["y"] - y) > 0.05][-(self.MAX_MEASURED - 1):]
-        self.measured.append({"at": {"x": round(x, 3), "y": round(y, 3)}, "t": int(time.time()), "spk": clean})
+        here = lambda m: math.hypot(m["at"]["x"] - x, m["at"]["y"] - y) <= 0.05
+        keep = [m for m in self.measured if not here(m)]
+        gone = [m for m in self.measured if here(m)] + keep[:-(self.MAX_MEASURED - 1)]
+        self.measured_old = (self.measured_old + gone)[-self.MAX_OLD:]     # kept for the history, not used
+        self.measured = keep[-(self.MAX_MEASURED - 1):]
+        new = {"at": {"x": round(x, 3), "y": round(y, 3)}, "t": int(time.time()), "spk": clean}
+        if self.ab:                                   # measured while comparing: which side was on
+            new["ab"] = self.ab["side"]
+        self.measured.append(new)
         self._layout_changed()
 
     def delete_measurement(self, index: int):
@@ -1061,6 +1070,7 @@ class Engine:
         self._layout_changed()
 
     def clear_measurements(self):
+        self.measured_old = (self.measured_old + self.measured)[-self.MAX_OLD:]
         self.measured = []
         self._layout_changed()
 
@@ -1080,13 +1090,75 @@ class Engine:
             check = str(entry.get("check", ""))
             if kind == "fix":
                 e["check"] = check if check in self.LOG_CHECKS else ""
+            if self.ab and kind != "fix":
+                e["ab"] = self.ab["side"]
             nums = entry.get("v") or {}
             e["v"] = {str(k)[:16]: round(float(v), 2) for k, v in list(nums.items())[:8]
                       if isinstance(v, (int, float)) and math.isfinite(float(v))}
         except (KeyError, TypeError, ValueError, AttributeError):
             return
+        if kind == "fix":
+            e["before"] = self._snapshot()
         self.meas_log = (self.meas_log + [e])[-self.MAX_LOG:]
+        for old in [x for x in self.meas_log if "before" in x][:-self.MAX_VERSIONS]:
+            old.pop("before", None)                   # only the latest fixes can be restored
         self._layout_changed()
+
+    MAX_VERSIONS = 10
+    SNAP_KEYS = ("name", "bus", "x", "y", "trim", "room_eq", "ev", "aim", "beam", "model")
+
+    def _snapshot(self) -> dict:
+        """The settings a calibration fix can change, as they are before it: speakers (place,
+        name, output, trim, room EQ), the phase guard and the room size. While an A / B is on,
+        side A is what was there before."""
+        spk = [{k: copy.deepcopy(sp[k]) for k in self.SNAP_KEYS if k in sp} for sp in self.speakers]
+        guard = {k: self.pan.get(k) for k in self.GUARD_KEYS}
+        ab = self.ab
+        if ab and ab["kind"] == "guard":
+            guard = dict(ab["a"])
+        if ab and ab["kind"] == "eq":
+            pair = lambda b: (X.MAIN_L, X.MAIN_R) if b in (X.MAIN_L, X.MAIN_R) else (b,)
+            for k, bands in ab["a"].items():
+                for sp in spk:
+                    if sp["bus"] in pair(int(k)):
+                        if bands:
+                            sp["room_eq"] = [[X.EQ_PEQ, *b] for b in bands]
+                        else:
+                            sp.pop("room_eq", None)
+        return {"speakers": spk, "guard": guard, "size_m": self.size_m}
+
+    def restore_version(self, index: int):
+        """Back to the settings from before fix number index (an entry of meas_log). Speakers
+        moved by hand can't be put back from here; the map shows where they were."""
+        try:
+            e = self.meas_log[int(index)]
+            snap = e["before"]
+        except (IndexError, KeyError, TypeError, ValueError):
+            return False
+        if sorted(sp["bus"] for sp in snap["speakers"]) != sorted(sp["bus"] for sp in self.speakers):
+            return False                              # the outputs changed since: not the same setup
+        if self.ab:
+            self.ab_back()
+        flat = tuple(sp["bus"] for sp in self.speakers if sp.get("room_eq"))
+        by_bus = {sp["bus"]: sp for sp in self.speakers}
+        new = []
+        for s in snap["speakers"]:
+            sp = by_bus[s["bus"]]
+            for k in self.SNAP_KEYS:
+                sp.pop(k, None)
+            sp.update(copy.deepcopy(s))
+            new.append(sp)
+        self.speakers = new
+        self.pan.update({k: v for k, v in (snap.get("guard") or {}).items() if k in self.GUARD_KEYS and v is not None})
+        self.size_m = float(snap.get("size_m", self.size_m))
+        if self.mixer_configured:
+            self._send_speaker_eqs(flat=flat)
+        self._kick(*self.sources)
+        self._send_master()
+        t = time.strftime("%H:%M", time.localtime(e["t"]))
+        self.add_meas_log({"kind": "fix", "text": f"Restored as before {e.get('text', 'a fix')} ({t})",
+                           "check": e.get("check", ""), "v": {}})
+        return True
 
     def clear_meas_log(self):
         self.meas_log = []
@@ -2713,8 +2785,8 @@ class Engine:
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db, "routing": self.routing_plan(),
-                "dj_inside": self.dj_inside, "ab": self.ab and {k: self.ab[k] for k in ("kind", "label", "match", "side")},
-                "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured, "meas_log": self.meas_log,
+                "dj_inside": self.dj_inside, "ab": self.ab and {k: self.ab.get(k) for k in ("kind", "label", "match", "side", "t")},
+                "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "risk": self.source_risk(),

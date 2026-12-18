@@ -2020,3 +2020,41 @@ def test_trims_compared_before_they_are_kept(tmp_path):
     e.compare_trims({b0: -4.0}); e.ab_keep()
     assert e.ab is None and e.ab_trim == {} and e.speakers[0]["trim"] == -4.0
     e.compare_trims({b0: -4.0}); assert e.ab is None   # nothing to change: no comparison
+
+
+def test_measurement_history_and_restore_a_version(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: None)
+    b0 = e.speakers[0]["bus"]
+    pt = {str(sp["bus"]): {"ms": 0, "db": 0, "pol": 1} for sp in e.speakers}
+    e.add_measurement({"x": 0, "y": 0}, pt)
+    e.add_measurement({"x": 0.01, "y": 0}, pt)                 # the same spot again: the old one goes to the history
+    assert len(e.measured) == 1 and len(e.measured_old) == 1
+    e.compare_trims({b0: -3.0})
+    e.add_measurement({"x": 0.5, "y": 0}, pt)
+    assert e.measured[-1]["ab"] == "b"                         # measured while B was on
+    e.add_meas_log({"kind": "levels", "v": {"spread": 0.4}})
+    assert e.meas_log[-1]["ab"] == "b"
+    x0, y0, size0 = e.speakers[0]["x"], e.speakers[0]["y"], e.size_m
+    e.add_meas_log({"kind": "fix", "text": "Kept the trims", "check": "levels"})
+    e.ab_keep()
+    e.add_meas_log({"kind": "fix", "text": "Fix the map", "check": "arrival"})
+    e.move_speaker(0, 0.9, 0.9)
+    e.set_area(40)
+    assert e.speakers[0]["trim"] == -3.0
+    fix_map = len(e.meas_log) - 1
+    assert e.restore_version(fix_map)
+    assert (e.speakers[0]["x"], e.speakers[0]["y"], e.size_m) == (x0, y0, size0) and e.speakers[0]["trim"] == -3.0
+    assert e.meas_log[-1]["text"].startswith("Restored as before Fix the map")
+    keep_trims = [i for i, x in enumerate(e.meas_log) if x.get("text") == "Kept the trims"][0]
+    assert e.restore_version(keep_trims) and e.speakers[0].get("trim", 0.0) == 0.0
+    assert not e.restore_version(99)
+    e.compare_guard("strong")
+    e.add_meas_log({"kind": "fix", "text": "Kept guard", "check": "walk"})
+    assert e.meas_log[-1]["before"]["guard"] == e.ab["a"]      # side A is the before, not B
+    for i in range(15):
+        e.add_meas_log({"kind": "fix", "text": str(i)})
+    assert sum(1 for x in e.meas_log if "before" in x) == Engine.MAX_VERSIONS

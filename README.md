@@ -612,6 +612,14 @@ nothing optional is worth trying. No overall score. Fixes and suggestions wait f
 arrival points, so one odd measurement can't move anything. *Try trims* puts the measured
 trims on B of an A / B: Balance levels again while on B, then Keep (writes them) or Back.
 
+**History and versions**: a new point at the same spot keeps the old one as *Earlier here*
+(the last 24, not used in the results); ⟳ on a point is *Repeat here*. While an A / B is on,
+every measurement is tagged with its side, and the A / B card shows A against B with a
+verdict (*Keep B*, *Restore A*, *Measure again*). Each of the last 10 fixes in Done so far has
+*Restore*: trims, room EQ, the map, the outputs and the phase guard go back as they were
+before it (a speaker moved by hand stays where it is). On the phone, Check positions ends
+with *Next position* (the next guided spot, on a small map), *Repeat here* and *Show details*.
+
 **Done so far – checking each fix**: every fix (Fix the map / routing, Move to the measured
 places, Apply trims, Keep on an A / B of the guard or the EQ) is logged with the numbers
 before it and the measurement that checks it. Arrival points made after the fix decide the

@@ -1067,7 +1067,9 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 #mpose[hidden]{display:none}
 #mpose .mpin{transform:rotate(180deg);width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}   /* reads right with the phone's bottom edge away from you */
 #mpose .mph{display:flex;align-items:center;justify-content:space-between;font-size:18px}
-#mpose .posesvg{width:70%;margin:0 auto;height:auto}
+#mpose .posesvg{width:46%;margin:0 auto;height:auto}
+#mpose #mpNext[hidden]{display:none}
+#mpose .mpmap{width:100%;height:auto;max-height:22vh}
 #mpose .mpgo{min-height:120px;font-size:28px;font-weight:700;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:12px}
 #mpose .mpgo .ic{width:32px;height:32px}
 #mpose .mpgo.on{background:var(--acc);color:#111}
@@ -1108,9 +1110,13 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .mtrail{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .mtr{display:grid;grid-template-columns:62px 1fr;gap:8px;font-size:12px;line-height:1.35;color:var(--dim);padding-left:10px;border-left:2px solid var(--vu-g)}
 .mtr b{color:var(--ink);font-weight:600}.mtr .mtt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mtr{grid-template-columns:62px 1fr auto}.mtr .mrst{min-height:26px;padding:0 8px;font-size:11px;align-self:center}
+.scrow.mpr{grid-template-columns:1fr auto auto}.mold{margin:0 0 4px 10px}
 .mtr.warn{border-left-color:var(--vu-y)}.mtr.bad{border-left-color:var(--vu-r)}.mtr.wait{border-left-color:var(--dim);border-left-style:dashed}
 .abbar{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--key)}
 .abbar .seg{margin:6px 0}
+.abt{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0 6px}.abt th{text-align:left;font-weight:500;color:var(--dim);padding:2px 0}
+.abt td{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.abt td:first-child{color:var(--dim)}
 :is(#cmp,#presetsView) .cw{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin:0 0 6px}
 :is(#cmp,#presetsView) .cw span{flex:1;min-width:0}
 :is(#cmp,#presetsView) .cw .cret{min-height:24px;padding:0 8px;font-size:11px;font-weight:600;box-shadow:none;background:var(--key2)}
@@ -2947,17 +2953,42 @@ function renderMonitor(){ const box=document.getElementById("panel"), el=box&&bo
   n.push(["ok",`Master mute silences the speakers${subTxt?" and "+subTxt:""}. It doesn't touch the ${S.booth_bus?"booth, the ":""}cue or the headphones, so you can still prepare the next track.`]);
   const html=n.map(([k,t])=>`<div class="mnote ${k}">${wesc(t)}</div>`).join(""); if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html; } }
 // A/B of a suggestion: B is level-matched against A while comparing; Keep or Back to previous
+// what was measured on each side of an A / B since it started (A also from just before it)
+let abCache={sig:"",html:""};
+function abMeasured(ab){ const t0=ab.t||0, log=S.meas_log||[], pts=S.measured||[];
+  const sig=JSON.stringify([ab.kind,t0,log.length,pts.map(m=>m.t)]); if(abCache.sig===sig) return abCache.html;
+  const side=(kind,sd)=>{ const after=log.filter(e=>e.kind===kind&&e.t>=t0&&e.ab===sd); if(after.length) return after[after.length-1];
+    if(sd==="a"){ const before=log.filter(e=>e.kind===kind&&e.t<=t0&&!e.ab); return before.length?before[before.length-1]:null; } return null; };
+  const rows=[]; let better=[], worse=[];
+  const row=(name,a,b,fmt,lowerIsBetter=true)=>{ rows.push([name,a==null?"–":fmt(a),b==null?"–":fmt(b)]);
+    if(a!=null&&b!=null){ const d=b-a; if(lowerIsBetter?d<=-0.5:d>=0.5) better.push(`${name.toLowerCase()} ${fmt(a)} → ${fmt(b)}`); else if(lowerIsBetter?d>=0.5:d<=-0.5) worse.push(`${name.toLowerCase()} ${fmt(a)} → ${fmt(b)}`); } };
+  const la=side("levels","a"), lb=side("levels","b"), wa=side("walk","a"), wb=side("walk","b");
+  if(ab.kind==="trims"||la||lb) row("Level spread",la&&la.v.spread,lb&&lb.v.spread,v=>v.toFixed(1)+" dB");
+  if(ab.kind==="guard"||wa||wb){ row("Comb on the walk",wa&&wa.v.mid,wb&&wb.v.mid,v=>(v>0?"+":"")+v.toFixed(1)+" dB"); row("Strong comb",wa&&wa.v.strong*100,wb&&wb.v.strong*100,v=>Math.round(v)+" %"); }
+  if(ab.kind==="eq"){ const pb=pts.filter(m=>m.ab==="b"&&m.t>=t0), pa=pts.filter(m=>m.t<t0||m.ab==="a");
+    row("Off the curve",pa.length>=2?eqRms(pa):null,pb.length>=2?eqRms(pb):null,v=>v.toFixed(1)+" dB"); }
+  const need={trims:"Balance levels",guard:"Walk & listen",eq:"Check positions at 2 spots"}[ab.kind]||"Measure";
+  const verdict=better.length&&!worse.length?{k:"ok",t:`Better at the measured positions: ${better.join(", ")}. Listen too – somewhere you didn't measure can differ.`}
+    :worse.length&&!better.length?{k:"bad",t:`Worse at the measured positions: ${worse.join(", ")}. Restore A unless it sounds better.`}
+    :better.length?{k:"warn",t:`Mixed: better ${better.join(", ")}; worse ${worse.join(", ")}. Trust your ears here.`}
+    :rows.some(r=>r[2]!=="–")?{k:"warn",t:`Nothing on A to compare with: tap A, ${need}, then B again – or decide by ear.`}
+    :{k:"warn",t:`Not measured on B yet: ${need} while B is on, and the numbers show here next to A.`};
+  const html=`<table class="abt"><tr><th>Measured</th><th>A · before</th><th>B</th></tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>${noteHTML(verdict)}`;
+  abCache={sig,html}; return html; }
+function abMeasure(kind){ const fn={trims:["level",measureAll],guard:["walk",combWalk],eq:["arrival",measureArrival]}[kind]; if(fn&&!measuring) poseOpen(fn[0],fn[1]); }
 function renderAB(){ const el=document.getElementById("abbar"); if(!el) return; const ab=S.ab;
   const html=!ab?"":`<div class="abbar"><div class="lbl">Comparing · ${wesc(ab.label)}</div>
     <div class="seg"><button data-ab="a" class="${ab.side==="a"?"on":""}">A · before</button><button data-ab="b" class="${ab.side==="b"?"on":""}">B · suggestion</button></div>
     <div class="small">${ab.kind==="trims"?"B plays the trims the level measurement asks for. Balance levels while on B measures them; Keep writes them, Back leaves the trims as they were.":ab.match?`Level-matched: while B plays, its outputs are about ${ab.match>0?"+":""}${ab.match.toFixed(1)} dB, so louder doesn't win by itself. Keep moves that into their trims.`:"Same loudness on both sides: the guard keeps each source's total level."} Switch while the music plays, then:</div>
-    <div style="display:flex;gap:8px;margin-top:6px"><button data-ab="keep" style="flex:1">${ic("check")}Keep B</button><button data-ab="back" style="flex:1">${ic("arrow-left")}Back to previous</button></div></div>`;
+    ${abMeasured(ab)}
+    <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-ab="keep" style="flex:1">${ic("check")}Keep B</button><button data-ab="back" style="flex:1">${ic("arrow-left")}Restore A</button><button data-abm="1" style="flex:1"${measuring?" disabled":""}>${ic("mic")}Measure again</button></div></div>`;
   if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html; el.querySelectorAll("[data-ab]").forEach(b=>b.onclick=()=>{ const ab=S.ab;
     if(b.dataset.ab==="keep"&&ab&&ab.side==="b"){ const w=lastRun("walk");
       if(ab.kind==="eq") logFix("Kept the room EQ","arrival",{rms:eqRms(S.measured||[])});
       else if(ab.kind==="trims") logFix(trimTry?trimTry.text:"Kept the trims","levels",trimTry?{spread:trimTry.spread}:{});
       else logFix(`Kept ${ab.label}`,"walk",w?{walk:w.v.mid}:{}); }
-    send({type:"ab",do:b.dataset.ab}); }); } }
+    send({type:"ab",do:b.dataset.ab}); });
+    const mb=el.querySelector("[data-abm]"); if(mb) mb.onclick=()=>abMeasure(S.ab&&S.ab.kind); } }
 // Inputs: what plays at once, and from where
 function renderInCheck(){ const el=document.getElementById("incheck"); if(!el) return;
   const ins=S.sources.filter(s=>s.kind!=="fx"), usb=ins.filter(s=>s.usb), an=ins.filter(s=>!s.usb), chs=l=>l.map(s=>s.channels.join("–")).join(", ");
@@ -3302,9 +3333,12 @@ function renderMeasure(){
   pl.innerHTML=(lv?`<div class="mpt"><div class="scrow"><span class="nm"><b>Levels</b> ${lv.when} · ${lv.txt}</span></div></div>`:"")
     +(lw?`<div class="mpt"><div class="scrow"><span class="nm"><b>Comb walk</b> ${tm(lw.t)} · alone ${(lw.v.base||0).toFixed(1)} dB ripple, all together ${walkTxt(lw.v.mid)}</span></div></div>`:"")
     +ms.map((m,i)=>{ const sp=S.speakers.filter(s=>m.spk[s.bus]).map(s=>`${s.name} ${m.spk[s.bus].ms.toFixed(1)} ms · ${m.spk[s.bus].db.toFixed(0)} dB${m.spk[s.bus].pol<0?" inv":""}`).join(" / ");
-      return `<div class="mpt"><div class="scrow"><span class="nm"><b>${i+1}</b> ${tm(m.t)} · ${sp}</span><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("")
+      const old=(S.measured_old||[]).filter(o=>Math.hypot(o.at.x-m.at.x,o.at.y-m.at.y)<=0.05);
+      const oldTxt=old.length?`<div class="small mold">Earlier here: ${old.slice(-3).reverse().map(o=>`${tm(o.t)} ${S.speakers.filter(s=>o.spk[s.bus]).map(s=>`${s.name} ${o.spk[s.bus].ms.toFixed(1)} ms · ${o.spk[s.bus].db.toFixed(0)} dB${o.spk[s.bus].pol<0?" inv":""}`).join(" / ")}`).join("; ")}${old.length>3?` (+${old.length-3} more)`:""}</div>`:"";
+      return `<div class="mpt"><div class="scrow mpr"><span class="nm"><b>${i+1}</b> ${tm(m.t)}${m.ab?` <span class="lbl">on ${m.ab.toUpperCase()}</span>`:""} · ${sp}</span><button class="icon" data-mr="${i}" aria-label="Measure point ${i+1} again" title="Repeat here: stand at this spot and measure again">${ic("refresh-cw")}</button><button class="icon" data-md="${i}" aria-label="Delete point ${i+1}" title="Delete this point">${ic("x")}</button></div>${oldTxt}${measNotes(m).filter(n=>n.k!=="ok"||!measRead(m).unsure).map(noteHTML).join("")}</div>`; }).join("")
     +(!ms.length&&!lv&&!lw?`<div class="small">Nothing measured yet. Start with Arrival at the Listen point.</div>`:"");
   pl.querySelectorAll("[data-md]").forEach(b=>b.onclick=()=>send({type:"measured_delete",index:+b.dataset.md}));
+  pl.querySelectorAll("[data-mr]").forEach(b=>b.onclick=()=>{ const m=ms[+b.dataset.mr]; if(m&&!measuring) repeatAt(m.at); });
   // 3 Results
   const res=[];
   if(sum) res.push(`<div class="msum">${sum.notes.map(noteHTML).join("")}</div>`);
@@ -3318,7 +3352,7 @@ function renderMeasure(){
   document.querySelectorAll(".mrow[data-row]").forEach(r=>r.classList.toggle("next",r.dataset.row===next.row));
   act.innerHTML=noteHTML({k:next.k,t:"Next: "+next.t})+(fp?fp.act:"")+(eq?eq.html:"")
     +(tr.length?`<div class="gh" style="margin-top:14px"><span class="t">Done so far</span><span class="r lbl">each fix checked by measuring again</span></div>
-      <div class="mtrail">${tr.map(e=>`<div class="mtr ${e.k}"><span class="mtt">${tm(e.t)}</span><span><b>${wesc(e.text)}</b><br>${wesc(e.st)}</span></div>`).join("")}</div>
+      <div class="mtrail">${tr.map(e=>`<div class="mtr ${e.k}"><span class="mtt">${tm(e.t)}</span><span><b>${wesc(e.text)}</b><br>${wesc(e.st)}</span>${e.before?`<button class="ghbtn mrst" data-rst="${e.i}" title="Put back the settings from before this fix">${ic("arrow-left")}Restore</button>`:""}</div>`).join("")}</div>
       <button id="tmlogclr" class="ghbtn" style="margin-top:6px">${ic("x")}Clear the list</button>`:"");
   const tg=document.getElementById("tguide"); if(tg){ const h=walkHTML(); if(tg.innerHTML!==h) tg.innerHTML=h; }
   const ap=act.querySelector("#tmfit"); if(ap) ap.onclick=()=>applyFit(fit);
@@ -3328,10 +3362,16 @@ function renderMeasure(){
   const qa=act.querySelector("#tmeq"); if(qa) qa.onclick=()=>{ const e={}; eq.fits.forEach(({g,f})=>{ if(f.bands) e[g.key]=f.bands; }); send({type:"compare_eq",eq:e}); };
   const qo=act.querySelector("#tmeqoff"); if(qo) qo.onclick=()=>{ const e={}; S.speakers.forEach(s=>{ if(s.room_eq) e[s.bus]=[]; }); send({type:"room_eq",eq:e}); logFix("Removed the room EQ",""); };
   const gi=act.querySelector("#tmgap"); if(gi) gi.onchange=()=>{ fitGap=Math.max(0,+gi.value||0); drawListenMap(); };
+  act.querySelectorAll("[data-rst]").forEach(b=>b.onclick=()=>{ const e=(S.meas_log||[])[+b.dataset.rst]; if(!e) return;
+    if(confirm(`Put back the settings from before “${e.text}”? Trims, room EQ, the map, the outputs and the phase guard go back. A speaker you moved by hand stays where it is – the map then shows where it was.`)) send({type:"restore_version",index:+b.dataset.rst}); });
   const lc=act.querySelector("#tmlogclr"); if(lc) lc.onclick=()=>{ if(confirm("Clear the list of fixes? The measurements stay.")) send({type:"meas_log_clear"}); };
   const tt=document.getElementById("tmtrim"); if(tt){ const can=!measuring&&!S.ab&&trimPlan();
     const h=can?`<button id="tapply" style="margin-top:10px">${ic("check")}Try trims · even the levels (A / B)</button>`:"";
     if(tt.innerHTML!==h){ tt.innerHTML=h; const b=tt.querySelector("#tapply"); if(b) b.onclick=applyTrims; } } }
+// Repeat here / Next position: the Listen point goes to that spot, then the arrival run (the phone
+// shows the spot on its small map before Start)
+function goSpot(at){ localListen={x:at.x,y:at.y}; send({type:"listen",x:at.x,y:at.y}); drawListenMap(); draw(); setTimeout(()=>{ localListen=null; },1500); }
+function repeatAt(at){ goSpot(at); poseOpen("arrival",measureArrival); }
 const walkTxt=v=>v==null?"–":`${v>0?"+":""}${(+v).toFixed(1)} dB comb`;
 function lastRun(kind,after=0){ const l=(S.meas_log||[]).filter(e=>e.kind===kind&&e.t>after); return l.length?l[l.length-1]:null; }
 // the latest level run: this page's own numbers while they're fresh, else the logged one
@@ -3345,7 +3385,7 @@ function logFix(text,check,v={}){ send({type:"meas_log",entry:{kind:"fix",text,c
 function logRun(kind,text,v){ send({type:"meas_log",entry:{kind,text,v}}); }
 function eqRms(pts){ const fs=eqGroups().map(g=>eqFit(g,pts)).filter(f=>f.bands); return fs.length?fs.reduce((a,f)=>a+f.rmsBefore,0)/fs.length:null; }
 function fixTrail(){ const log=S.meas_log||[], pts=S.measured||[];
-  return log.filter(e=>e.kind==="fix").map(e=>{ const v=e.v||{}; let k="ok", st="";
+  return log.map((e,i)=>[e,i]).filter(([e])=>e.kind==="fix").map(([e,i])=>{ const v=e.v||{}; let k="ok", st="";
     if(e.check==="arrival"){ const after=pts.filter(m=>(m.t||0)>e.t);
       if(v.rms!=null){ const r=after.length>=2?eqRms(after):null;
         if(r==null){ k="wait"; st=`Check: run Check positions at 2 spots (${after.length} so far). Before: ${v.rms.toFixed(1)} dB off the curve.`; }
@@ -3361,7 +3401,7 @@ function fixTrail(){ const log=S.meas_log||[], pts=S.measured||[];
       else if(v.walk==null){ k="ok"; st=`Checked: ${walkTxt(r.v.mid)} (no walk before to compare).`; }
       else { const d=r.v.mid-v.walk; k=d<=-1?"ok":d<1?"warn":"bad"; st=`Checked: ${walkTxt(v.walk)} → ${walkTxt(r.v.mid)} – ${k==="ok"?"less comb":k==="warn"?"about the same":"more comb"}.`; } }
     else st="Nothing to check.";
-    return {...e,k,st}; }); }
+    return {...e,i,k,st}; }); }
 function nextStep(fp,lv,open_){
   const ROW={arrival:"positions",levels:"levels",walk:"walk"};
   if(open_.length){ const e=open_[open_.length-1]; return {k:"warn",row:ROW[e.check]||null,t:e.st.replace(/^Check: (run )?/,"")+` (to check: ${e.text}).`}; }
@@ -3481,19 +3521,30 @@ setInterval(()=>{ const on=!!measuring&&measuring!=="helper"&&!!mrun, t=performa
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-mc]"); if(!b||b.disabled) return; const W=walkCtl; if(!W) return;
   if(b.dataset.mc==="ext"){ if(W.all+20>WALK_MAX) return; W.all+=20; if(W.phase==="all") W.left+=20; if(mrun) mrun.end+=20000; }
   else if(b.dataset.mc==="done") W.stop=true; });
+// the spot to measure, on a small map of the speakers (the turned screen's own copy)
+function poseMapSVG(){ const L=localListen||S.listen, tg=walkTargets(), f=VF();
+  const pts=[...S.speakers.map(s=>[s.x,s.y]),[L.x,L.y],...tg.map(p=>[p.x,p.y])].map(([x,y])=>[x*f,y*f]);
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]), x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const W=240, H=120, pad=18, k=Math.min((W-2*pad)/Math.max(0.2,x1-x0),(H-2*pad)/Math.max(0.2,y1-y0)), cx=W/2-(x0+x1)/2*k, cy=H/2+(y0+y1)/2*k;
+  const P=(x,y)=>[cx+x*f*k,cy-y*f*k];
+  let g=S.speakers.map(s=>{ const [x,y]=P(s.x,s.y); return `<rect x="${x-5}" y="${y-5}" width="10" height="10" rx="2" fill="none" stroke="${theme.dim}" stroke-width="1.5"/><text x="${x}" y="${y<H/2?y-8:y+16}" fill="${theme.dim}" font-size="9" text-anchor="middle" font-family="Inter,system-ui,sans-serif">${wesc(s.name)}</text>`; }).join("");
+  g+=tg.map((p,i)=>{ const [x,y]=P(p.x,p.y); return `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="${theme.dim}" stroke-width="1" ${p.done?"":'stroke-dasharray="2 2"'}/><text x="${x}" y="${y+3}" fill="${theme.dim}" font-size="8" text-anchor="middle" font-family="Inter,system-ui,sans-serif">${p.done?"✓":i+1}</text>`; }).join("");
+  const [lx,ly]=P(L.x,L.y);
+  g+=`<circle cx="${lx}" cy="${ly}" r="9" fill="none" stroke="${theme.acc}" stroke-width="2.2"/><circle cx="${lx}" cy="${ly}" r="2.5" fill="${theme.acc}"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="mpmap" role="img" aria-label="Where to stand">${g}</svg>`; }
 let poseRun=null;
 function poseOpen(kind,fn){ if(!isPhone()){ fn(); return; }
   poseRun={kind,fn}; let el=document.getElementById("mpose");
   if(!el){ el=document.createElement("div"); el.id="mpose"; document.body.appendChild(el); }
   const name={level:"Measure levels",arrival:"Measure arrival",walk:"Comb walk"}[kind];
   el.innerHTML=`<div class="mpin"><div class="mph"><b>${name}</b><span class="lbl">about ${fmtSec(mEst(kind))}</span><button class="icon" id="mpx" aria-label="Close">${ic("x")}</button></div>
-    ${poseSVG(true)}<div class="small">${kind==="walk"?"Hold it like this and walk slowly around the listening area while it runs. A big area: tap 20 s more while you walk.":"Turn the phone so this reads the right way up: its bottom edge now points to the speakers."}</div>
+    <div class="mpmapw">${kind==="walk"?"":poseMapSVG()}</div>${poseSVG(true)}<div class="small" id="mpHint">${kind==="walk"?"Hold it like this and walk slowly around the listening area while it runs. A big area: tap 20 s more while you walk.":"Turn the phone so this reads the right way up: its bottom edge now points to the speakers."}</div>
     <div class="meter"><i id="mpMeter"></i></div>
     <div class="mleft" hidden><span class="mlt"></span><span class="mbar"><i></i></span></div>
     <div class="small" id="mpStat"></div>
     <div class="mctl" hidden><button data-mc="ext">${ic("plus")}20 s more</button><button data-mc="done">${ic("check")}Done</button></div>
     <button id="mpGo" class="mpgo">${ic("mic")}<span>Start</span></button>
-    <div class="mpend" hidden><button id="mpAgain">${ic("refresh-cw")}Again</button><button id="mpDone" class="mpdone">${ic("check")}Done · see the results</button></div></div>`;
+    <div class="mpend" hidden>${kind==="arrival"?`<button id="mpNext" hidden>${ic("arrow-right")}<span>Next position</span></button>`:""}<button id="mpAgain">${ic("refresh-cw")}${kind==="arrival"?"Repeat here":"Again"}</button><button id="mpDone" class="mpdone">${ic("check")}${kind==="arrival"?"Show details":"Done · see the results"}</button></div></div>`;
   el.hidden=false; document.body.classList.add("posing");
   el.querySelector("#mpx").onclick=poseClose;
   const go=el.querySelector("#mpGo"), end=el.querySelector(".mpend");
@@ -3502,11 +3553,16 @@ function poseOpen(kind,fn){ if(!isPhone()){ fn(); return; }
     for(let n=3;n>0;n--){ go.querySelector("span").textContent=String(n); await sleep(600);   // hands still before it listens
       if(me.cancel||!poseRun){ counting=null; go.querySelector("span").textContent="Start"; return; } }
     counting=null; go.querySelector("span").textContent="Stop"; go.classList.add("on"); go.classList.toggle("low",kind==="walk"); await fn();
-    go.classList.remove("on","low"); go.hidden=true; end.hidden=false; };
+    go.classList.remove("on","low"); go.hidden=true; end.hidden=false;
+    const nx=el.querySelector("#mpNext"); if(nx){ const t=walkTargets(), n=t.findIndex(p=>!p.done); nx.hidden=n<0;
+      if(n>=0){ nx.querySelector("span").textContent=`Next position: spot ${n+1}, ${t[n].name}`; nx.onclick=()=>{ goSpot(t[n]); end.hidden=true; go.hidden=false;
+        go.querySelector("span").textContent="Start"; const h=el.querySelector("#mpHint"); if(h) h.textContent=`Walk to spot ${n+1} (${t[n].name}), hold the phone the same way, then Start.`; poseMapUpd(); }; } }
+    poseMapUpd(); };
   go.onclick=()=>{ if(counting){ counting.cancel=true; return; } if(measuring){ measuring=false; return; } run(); };
   el.querySelector("#mpAgain").onclick=run;
   el.querySelector("#mpDone").onclick=()=>{ poseClose(); const r=document.getElementById("tmres"); if(r) r.scrollIntoView({block:"start"}); };
   micOpen().catch(()=>{}); }
+function poseMapUpd(){ const w=document.querySelector("#mpose .mpmapw"); if(w&&poseRun&&poseRun.kind!=="walk") setTimeout(()=>{ w.innerHTML=poseMapSVG(); },300); }
 function poseClose(){ const el=document.getElementById("mpose"); if(el) el.hidden=true; document.body.classList.remove("posing"); if(measuring) measuring=false; poseRun=null; }
 setInterval(()=>{ const a=document.getElementById("tmstat"), b=document.getElementById("mpStat");   // the result line follows on the turned screen
   if(a&&b&&b.innerHTML!==a.innerHTML) b.innerHTML=a.innerHTML; },300);
