@@ -24,6 +24,46 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 - [ ] Measure the XR18 Main L/R pan law (README → Checking a new mixer)
 - [ ] First gig test: pan law on Main L/R, message rate, X-Touch colours
 
+## Next: DJ live control and calibration (Ambrio / Spat5 comparison, 2026-12-18)
+Ambrio SPM is the closest reference for the DJ workflow, IRCAM Spat5 for the processing. Our edge: a standalone mixer plus phone-guided calibration for a different venue every time. Rule: measurements, the server link and automation must never be a condition for the music to play. Source material: project files `entropymix-plans/ambrio-spat5-2026-12-18/`.
+
+**P0 – control you can trust mid-track**
+- [ ] **Hold** per source: freeze the selected source's motion where it is, level unchanged. One consistent button for drawn paths, Orbit/Drift/Swing and presets (stopping a preset already holds place and level).
+- [ ] **Return** per source: soft glide back to a pre-listened home position, target shown before the tap. Keeps fader, mute, crossfader, EQ, speaker trims and booth; never sums all speakers to mono. If the motion was also moving level, keep the current effective level until the user accepts a change. "Return all" is a separate guarded action; master mute stays separate.
+- [ ] **Link loss:** show browser↔server and server↔mixer links separately; a command the mixer didn't confirm shows as unconfirmed; after reconnect don't replay queued motion, come back in a controlled state.
+- [ ] **Test-sound timeout:** test playback stops within a set time if the phone drops off the network.
+- [ ] **Output budget** before Configure writes routing: count the outputs a preset needs, tell an independent sub from a pass-through sub, include the booth. XR18 with 8 mains uses 6 AUX + Main L/R, so there is no 9th output for a separate sub – say so before writing and offer a smaller working split (e.g. 6 AUX speakers + sub on Main, no separate booth). The DJ only sees "missing route" or "ready".
+
+**P1 – space on the channel**
+- [ ] Space controls on the deck strip next to the level (direction, spread, motion speed) in the compact view, DDJ and X-Touch, so one move doesn't need the map. Show the selected source, direction and speed; hide method constants.
+- [ ] A simple audience-anchored rotate knob next to the free-form map.
+- [ ] Setup asks whether the DJ is inside or outside the field. Show what the booth/cue is made of, whether it follows the motion and what master mute silences; flag clearly when the cue is stereo only.
+- [ ] Partial scene recall: only motion, position or sound; routing, device view and levels stay.
+- [ ] Per-source input check: which physical inputs can really play at once (connector count ≠ simultaneous channels; vinyl needs a phono preamp).
+
+**P2 – later**
+- [ ] Moving reverb return: dry source in front, reverb circling. Pre-listen the return change without moving the dry source; give the DJ one tried favourite.
+- [ ] Recording check: the stereo recording mix is separate from the field. Don't assume Main L/R holds everything when it feeds two speakers; make sure a circling source doesn't drop out of the recording.
+- [ ] Soft k-nearest-speakers switching, compared with the current speaker limit. Don't auto-centre a spread DBAP field.
+- [ ] Clarity knob that maps to Width/Blur/Focus, exact values when opened; name stereo width and spread separately.
+- [ ] Role-based views (first-timer, DJ, sound designer, field assistant, tech): 58-function priority matrix in the source material. Server checks write rights also for direct WebSocket messages.
+
+**Calibration track** (each measurement should lead to a decision)
+- [ ] Audience area with weighting (dance floor counts most, empty areas left out); placement map for a source next to the listener comb map; show risk-area share and the level of the weakest tenth.
+- [ ] Map from measured points: fit positions and relative delays (t = distance/c + speaker delay + recording offset), leave-one-out stability, ask for the next point where candidates disagree most, a separate verification point, c from temperature.
+- [ ] Fast output identification: one multichannel file with its own time window per output.
+- [ ] Listen & Learn: passive comparison with music at the same point (read-only experiment, no automatic writes).
+- [ ] Adaptive Guard only once Return is reliable; also measure the weakest audience area.
+- [ ] Speaker profiles in three layers – model, unit, venue – kept locally; venue settings never carry over automatically.
+
+**Experiments before building wide**
+1. Two decks: move A to the back, circle B's reverb, hold it, return A. Log eye shifts, wrong channels and menu switches; compare map vs X-Touch.
+2. XR18 with 8 mains + separate sub + booth: the tool must report the conflict before writing and offer a smaller split.
+3. Listen to a motion in the field and in a stereo booth; check the recording; cut only the browser link, then only server→mixer, and confirm a controlled return.
+4. Automatic Guard only after the Return test passes.
+
+**Ambrio integration:** no driver promised from USB/MIDI mentions. Needs a published control spec, feedback, channel map and a hands-on test. If both are used, decide first which one pans; a stereo recording can't give back separate sources.
+
 ## Later: research
 - **Live / Max for Live engine.** EntropyMix stays the controller (UI, X-Touch, scenes) and sends positions over OSC to a Max for Live device that does the panning; the 8 speaker feeds return to the XR18 over USB. XR18-direct stays as the fail-safe engine.
 - **Decorrelation filters (Live engine).** All-pass filters with a different phase response per speaker, for Everywhere sources only. Keeps the timbre but breaks up comb filtering. The main fix for outdoor gigs, where there is no room reverb to smear the combs. Needs per-source × per-speaker processing, which the XR18 cannot do.
