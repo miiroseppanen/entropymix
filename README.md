@@ -328,7 +328,12 @@ audience area (inside the ring) that stays clean – comb notches under 6 dB –
 the field, Blur 0 and 0.5, with your speakers. Pick the lightest one that is clean enough.
 Light/Medium/Strong raise Focus (×2/×3/×4) with Speakers 2 and lower the Everywhere rear
 (3/6/9 dB); Solo plays each source from one speaker only (always clean, but moves jump from
-speaker to speaker). The knobs fine-tune it:
+speaker to speaker). **Auto** (shows "→ Medium" etc.) picks for you: every preset is scored
+over a point source, a half-blurred source and a stereo pair (Width 0.5) anywhere on the field and
+an Everywhere source (weights 35/25/25/15 %), and that clean share is cut by up to 40 % when a
+source orbiting the field jumps from speaker to speaker instead of gliding (so Solo rarely wins).
+The lightest preset within 2 points of the best is picked; Setup → Speaker test → Suggestions shows
+the breakdown. The knobs fine-tune it:
 
 - **Focus** ×1–4: level differences between speakers are multiplied (×2: a speaker 5 dB down
   goes 10 dB down). Smooth, so moves still glide. The main control; start at ×2.
@@ -350,6 +355,12 @@ heatmap: the comb depth averaged over a point source placed anywhere on the fiel
 phase guard), so moving a speaker or changing the guard shows at once where the audience hears
 the cleanest sound.
 Rule of thumb: 10 dB apart ≈ 6 dB notches, 15 dB ≈ 3 dB, 20 dB ≈ 2 dB.
+
+Speaker **Aim** and **Beam** (Setup → Space) count in all of this: a listener outside a speaker's
+beam hears it quieter, down to −12 dB straight behind it (the heatmap's model), so its copy cuts
+shallower notches there. The Comb layer, the Setup phase map, the clean %, the Risk layer,
+Adaptive, Guard Auto and the arrival-point checks (Is the map right?, speaker places and delays)
+all use it. Beam Omni (a sub) plays the same in every direction.
 
 **Adaptive** (next to the presets): **Manual** applies the guard the same everywhere.
 **Adaptive** also raises Focus by itself where a source would comb for much of the audience,

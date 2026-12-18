@@ -1062,6 +1062,8 @@ class Engine:
     CLEAN_DB = 6.0       # "clean" = notches shallower than this
 
     def set_guard_preset(self, name: str):
+        if name == "auto":                           # the preset Guard Auto picks for this layout
+            name = self.guard_scores()["auto"]["pick"]
         p = self.GUARD_PRESETS.get(name)
         if p:
             self.pan.update(p)
@@ -1074,17 +1076,114 @@ class Engine:
                 return name
         return None
 
+    def _spk_dirs(self) -> list[tuple[float, float] | None]:
+        """Each speaker's (aim, half beam) in radians, None for omni (Beam 0, a sub). Aim
+        defaults to the centre, Beam to 90°, as on the map."""
+        out = []
+        for sp in self.speakers:
+            beam = float(sp.get("beam", 90))
+            if beam <= 0:
+                out.append(None)
+                continue
+            if sp.get("aim") is not None:
+                aim = math.radians(float(sp["aim"]))
+            elif math.hypot(sp["x"], sp["y"]) < 1e-3:
+                aim = math.pi / 2
+            else:
+                aim = math.atan2(-sp["y"], -sp["x"])
+            out.append((aim, math.radians(beam) / 2))
+        return out
+
+    def _ear_table(self, step: int) -> list[list[tuple[float, float]]]:
+        """For listener places on a 1/step grid inside the ring: (distance m, distance ÷ beam
+        level) from each speaker. Amplitude = send / the second, timing from the first."""
+        m, dirs = self.size_m / 2, self._spk_dirs()
+        out = []
+        for x in range(-step, step + 1):
+            for y in range(-step, step + 1):
+                if x * x + y * y > step * step:
+                    continue
+                ex, ey, row = x / step, y / step, []
+                for sp, dr in zip(self.speakers, dirs):
+                    d = max(0.5, math.hypot(ex - sp["x"], ey - sp["y"]) * m)
+                    b = spatial.beam_gain(sp["x"], sp["y"], dr[0], dr[1], ex, ey) if dr else 1.0
+                    row.append((d, d / b))
+                out.append(row)
+        return out
+
     def _clean_share(self) -> float:
         """Share (0..1) of listener places inside the ring × source places where a point source
         stays clean (comb notches < CLEAN_DB) with the current settings."""
-        pts = [(sp["x"], sp["y"]) for sp in self.speakers]
-        if len(pts) < 2:
+        if len(self.speakers) < 2:
             return 1.0
         probe = self.probe_gains()["gains"]
-        ears = [(x / 5, y / 5) for x in range(-5, 6) for y in range(-5, 6) if x * x + y * y <= 25]
-        clean = sum(spatial.comb_depth_db(x, y, pts, g, self.size_m) < self.CLEAN_DB
-                    for x, y in ears for g in probe)
-        return clean / (len(ears) * len(probe))
+        ears = self._ear_table(5)
+        return 1.0 - sum(self._risk_of(g, ears) for g in probe) / len(probe)
+
+    # Guard Auto: one preset judged over the kinds of sources a set has, not one clean %
+    AUTO_WEIGHTS = {"point": 0.35, "blur": 0.25, "wide": 0.25, "everywhere": 0.15}
+    AUTO_ORDER = ("off", "light", "medium", "strong", "solo")
+
+    def _scene_scores(self) -> dict:
+        """With the guard as set now: clean share (0..1) for a point source, a half-blurred
+        one and a stereo pair (Width 0.5) anywhere on the field, an Everywhere source, and
+        "motion" = how smoothly a source orbiting at radius 0.6 changes speakers (1 = glides,
+        0 = jumps from speaker to speaker, as with Solo)."""
+        if len(self.speakers) < 2:
+            return {k: 1.0 for k in (*self.AUTO_WEIGHTS, "motion")}
+        ears = self._ear_table(3)
+        pts = [(x / 3, y / 3) for x in range(-3, 4) for y in range(-3, 4) if x * x + y * y <= 9]
+        def clean(src) -> float:
+            rows = []
+            for x, y in pts:
+                src.x, src.y = x, y
+                src.tick(0)
+                rows += self.source_gains(src)
+            return 1.0 - sum(self._risk_of(g, ears) for g in rows) / len(rows)
+        out = {}
+        mono = Source(id=-1, name="auto", channels=[0])
+        mono.spread = 0.0
+        out["point"] = clean(mono)
+        mono.spread = 0.5
+        out["blur"] = clean(mono)
+        wide = Source(id=-1, name="auto", channels=[0, 1])
+        wide.spread, wide.width = 0.0, 0.5
+        out["wide"] = clean(wide)
+        ev = Source(id=-1, name="auto", channels=[0, 1])
+        ev.glide, ev.everywhere = 0.0, True
+        ev.tick(0)
+        rows = self.source_gains(ev)
+        out["everywhere"] = 1.0 - sum(self._risk_of(g, ears) for g in rows) / len(rows)
+        mono.spread, jump, prev = 0.0, 0.0, None
+        for k in range(481):                         # 0.75° steps around the circle
+            a = 2 * math.pi * k / 480
+            mono.x, mono.y = 0.6 * math.sin(a), 0.6 * math.cos(a)
+            mono.tick(0)
+            g = self.source_gains(mono)[0]
+            if prev:
+                jump = max(jump, sum(abs(u - v) for u, v in zip(g, prev)))
+            prev = g
+        # a smooth pan changes little per small step (even Focus ×4 stays near 0.15), a switch
+        # (Solo) moves the whole level at once (~1.4) however small the step
+        out["motion"] = min(1.0, max(0.0, 1.0 - (jump - 0.03) / 0.5))
+        return {k: round(v, 3) for k, v in out.items()}
+
+    def _guard_auto(self) -> dict:
+        """Every preset (by hand) over the scenes: the weighted clean share, times up to 40 %
+        less when moving sources jump. Pick = the lightest within 0.02 of the best total."""
+        saved, scenes = dict(self.pan), {}
+        try:
+            for name in self.AUTO_ORDER:
+                self.pan.update(self.GUARD_PRESETS[name], guard_mode="manual")
+                sc = self._scene_scores()
+                clean = sum(sc[k] * w for k, w in self.AUTO_WEIGHTS.items())
+                sc["total"] = round(clean * (0.6 + 0.4 * sc["motion"]), 3)   # jumps cost up to 40 %
+                scenes[name] = sc
+        finally:
+            self.pan.clear(); self.pan.update(saved)
+        best = max(v["total"] for v in scenes.values())
+        pick = next(n for n in self.AUTO_ORDER if scenes[n]["total"] >= best - 0.02)
+        return {"pick": pick, "scenes": scenes}
 
     def guard_scores(self) -> dict:
         """Clean share for every preset and for the current settings ("now"). Cached until the
@@ -1107,11 +1206,15 @@ class Engine:
                 finally:
                     self.pan.clear(); self.pan.update(saved)
             self._scores_key, self._scores = key, scores
-        return {"scores": self._scores, "preset": self.guard_preset()}
+            akey = self._risk_key()                  # the auto pick doesn't depend on the guard knobs
+            if getattr(self, "_auto_key", None) != akey:
+                self._auto, self._auto_key = self._guard_auto(), akey
+        return {"scores": self._scores, "preset": self.guard_preset(), "auto": self._auto}
 
     def _layout_key(self) -> str:
         """Everything the probe gains and guard scores depend on: speaker places, panning, field size."""
-        return json.dumps([[(sp["x"], sp["y"]) for sp in self.speakers], self.pan, self.size_m,
+        return json.dumps([[(sp["x"], sp["y"], sp.get("aim"), sp.get("beam")) for sp in self.speakers],
+                           self.pan, self.size_m,
                            self.point_focus_db], sort_keys=True)
 
     SCORES_SETTLE = 0.35    # s: while a speaker or a panning knob is being dragged, keep the old scores
@@ -1148,7 +1251,8 @@ class Engine:
         """What the unguarded gains depend on: speaker places, panning without the guard
         knobs, field size."""
         pan = {k: v for k, v in self.pan.items() if not k.startswith("guard_")}
-        return json.dumps([[(sp["x"], sp["y"]) for sp in self.speakers], pan, self.size_m,
+        return json.dumps([[(sp["x"], sp["y"], sp.get("aim"), sp.get("beam")) for sp in self.speakers],
+                           pan, self.size_m,
                            self.point_focus_db], sort_keys=True)
 
     def _risk_base(self) -> dict:
@@ -1157,10 +1261,7 @@ class Engine:
         key = self._risk_key()
         if getattr(self, "_rbase_key", None) == key:
             return self._rbase
-        n, pts = self.RISK_N, [(sp["x"], sp["y"]) for sp in self.speakers]
-        m = self.size_m / 2
-        ears = [[max(0.5, math.hypot(x / 3 - sx, y / 3 - sy) * m) for sx, sy in pts]
-                for x in range(-3, 4) for y in range(-3, 4) if x * x + y * y <= 9]
+        n, ears = self.RISK_N, self._ear_table(3)
         probe = Source(id=-1, name="risk", channels=[0])
         probe.guard = False
         gains = {}
@@ -1177,17 +1278,17 @@ class Engine:
         return self._rbase
 
     def _risk_of(self, g, ears) -> float:
-        """Share of the ears that hear comb notches of CLEAN_DB or more (same model as
-        spatial.comb_depth_db, distances precomputed)."""
+        """Share of the ears (_ear_table) that hear comb notches of CLEAN_DB or more: the
+        same model as spatial.comb_depth_db, with the beams, distances precomputed."""
         lim = 10 ** (self.CLEAN_DB / 20)
         r_lim = (lim - 1) / (lim + 1)                # depth >= CLEAN_DB  <=>  a2/a1 >= r_lim
         bad = 0
-        for dist in ears:
+        for row in ears:
             a1 = a2 = d1 = d2 = 0.0
-            for v, dq in zip(g, dist):
+            for v, (dq, eq) in zip(g, row):
                 if v <= 0:
                     continue
-                a = v / dq
+                a = v / eq
                 if a > a1:
                     a2, d2, a1, d1 = a1, d1, a, dq
                 elif a > a2:

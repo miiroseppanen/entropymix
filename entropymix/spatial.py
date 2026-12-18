@@ -218,17 +218,40 @@ def phase_guard(g: Sequence[float], max_speakers: int = 0, min_gap_db: float = 0
     return out
 
 
+BEAM_BACK_DB = 12.0    # a speaker is this much quieter straight behind it than inside its beam
+
+
+def beam_gain(sx: float, sy: float, aim: float, half: float, x: float, y: float) -> float:
+    """Level (linear) a speaker at (sx, sy) facing `aim` (radians, field coordinates) sends
+    towards (x, y): 1 inside its beam (±half), falling smoothly to −BEAM_BACK_DB straight
+    behind. half <= 0 = omni (a sub). The same model as the UI's heatmap."""
+    if half <= 0:
+        return 1.0
+    dx, dy = x - sx, y - sy
+    if dx * dx + dy * dy < 1e-12:
+        return 1.0
+    off = abs((math.atan2(dy, dx) - aim + math.pi) % (2 * math.pi) - math.pi)
+    if off <= half:
+        return 1.0
+    f = min(1.0, (off - half) / max(0.3, math.pi - half))
+    return 10 ** (-BEAM_BACK_DB * f / 20)
+
+
 def comb_depth_db(x: float, y: float, speakers: Sequence[tuple[float, float]],
-                  g: Sequence[float], size_m: float = 24.0, floor_ms: float = 0.05) -> float:
+                  g: Sequence[float], size_m: float = 24.0, floor_ms: float = 0.05,
+                  dirs: Sequence[tuple[float, float] | None] | None = None) -> float:
     """Worst comb-filter depth (dB, peak to notch) a listener at (x, y) hears for one
-    source with speaker levels g: the two strongest arrivals, with 1/r distance loss.
+    source with speaker levels g: the two strongest arrivals, with 1/r distance loss and,
+    with dirs ((aim, half) per speaker, None = omni), each speaker's beam.
     Arrivals closer than floor_ms are counted as one (no audible comb). 0 = clean."""
     m_per_unit = size_m / 2
     arr = []
-    for (sx, sy), v in zip(speakers, g):
+    for k, ((sx, sy), v) in enumerate(zip(speakers, g)):
         if v <= 0:
             continue
         d = max(0.5, math.hypot(x - sx, y - sy) * m_per_unit)
+        if dirs and dirs[k]:
+            v *= beam_gain(sx, sy, dirs[k][0], dirs[k][1], x, y)
         arr.append((v / d, d / 343.0 * 1000))
     if len(arr) < 2:
         return 0.0

@@ -1539,6 +1539,11 @@ const AREAS=[4,6,8,12,16,24,32,48];   // field sizes offered (m); a measured siz
 const mpu=()=>((S&&S.size_m)||24)/2;                         // metres per field unit (field radius = 1)
 function spkAim(sp){ return sp.aim!=null?sp.aim*Math.PI/180:(Math.hypot(sp.x,sp.y)<1e-3?Math.PI/2:Math.atan2(-sp.y,-sp.x)); }
 function spkBeam(sp){ return sp.beam!=null?sp.beam:90; }
+// a speaker's level (linear) towards (x, y): 1 inside its beam, down to −12 dB straight behind; omni = 1
+// (same model as the heatmap and the server's spatial.beam_gain)
+function beamAmp(sp,x,y,sx=sp.x,sy=sp.y){ const b=spkBeam(sp); if(!b) return 1; const dx=x-sx, dy=y-sy; if(dx*dx+dy*dy<1e-12) return 1;
+  const half=b*Math.PI/360, off=Math.abs(((Math.atan2(dy,dx)-spkAim(sp))%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
+  return off<=half?1:Math.pow(10,-0.6*Math.min(1,(off-half)/Math.max(0.3,Math.PI-half))); }
 const spkDist=(sp,L)=>Math.hypot(sp.x-L.x,sp.y-L.y)*mpu();
 function arrivals(spk,L){ const ds=spk.map(sp=>spkDist(sp,L)), near=Math.min(...ds); return ds.map(d=>({m:d,ms:(d-near)/343*1000})); }
 const snapM=v=>{ const k=mpu(); return Math.round(v*k*2)/2/k; };   // 0.5 m
@@ -1887,7 +1892,7 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
   const i0=Math.floor(-cx0/p), i1=Math.ceil((w-cx0)/p), j0=Math.floor(-(hgt-cy0)/p), j1=Math.ceil(cy0/p);
   const nx=i1-i0, ny=j1-j0; if(nx<=0||ny<=0) return;
   // one pixel per cell on a small canvas, then scaled up smoothly: soft tonal areas
-  const key=JSON.stringify([srcs.map(x=>x.gains),spk.map(sp=>[sp.x,sp.y]),lat,i0,j0,nx,ny,p,SC,VF(),M,layout,theme["--vu-r"],isLight()]);
+  const key=JSON.stringify([srcs.map(x=>x.gains),spk.map(sp=>[sp.x,sp.y,sp.aim,sp.beam]),lat,i0,j0,nx,ny,p,SC,VF(),M,layout,theme["--vu-r"],isLight()]);
   const oc=cachedLayer("comb",key,nx,ny,oct=>{
   const img=oct.createImageData(nx,ny), px=img.data;
   const rgb=h=>{ const x=(h||"#888888").replace("#",""); return [0,2,4].map(o=>parseInt(x.slice(o,o+2),16)); };
@@ -1896,11 +1901,11 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
     // sampled a little off the cell centre, so a row of cells never sits exactly on a line of
     // equal distance (only there do the arrivals coincide; it reads as a stray green bar)
     const fx=(i+0.37)*p/SC*VF(), fy=(j+0.41)*p/SC*VF();
-    const dist=spk.map(sp=>Math.max(0.5,Math.hypot(fx-sp.x,fy-sp.y)*M));
+    const dist=spk.map(sp=>Math.max(0.5,Math.hypot(fx-sp.x,fy-sp.y)*M)), bm=spk.map(sp=>beamAmp(sp,fx,fy));
     let worst=0, sum=0, cnt=0;
     for(const s of srcs) for(const gl of s.gains){
       let a1=0,t1=0,a2=0,t2=0;
-      for(let q=0;q<spk.length;q++){ const gq=gl[q]||0; if(gq<=0) continue; const a=gq/dist[q], t=dist[q]/0.343+lat[q];
+      for(let q=0;q<spk.length;q++){ const gq=gl[q]||0; if(gq<=0) continue; const a=gq*bm[q]/dist[q], t=dist[q]/0.343+lat[q];
         if(a>a1){ a2=a1; t2=t1; a1=a; t1=t; } else if(a>a2){ a2=a; t2=t; } }
       let dep=0; if(a2>0 && Math.abs(t1-t2)>=0.05){ const r=Math.min(0.999,a2/a1); dep=20*Math.log10((1+r)/(1-r)); }
       worst=Math.max(worst,dep); sum+=dep; cnt++; }
@@ -2000,7 +2005,8 @@ function fitLayout(spk,pts,size,gap){            // gap: real metres between spk
   const cost=(perm,m)=>{ let c=0,q=0;
     for(let a=0;a<n;a++) for(let b=a+1;b<n;b++){ const va=m.spk[spk[a].bus], vb=m.spk[spk[b].bus]; if(!va||!vb) continue;
       const da=dist(spk[perm[a]],m), db=dist(spk[perm[b]],m);
-      const lv=(va.db-vb.db)-(20*Math.log10(db/da)+(+spk[a].trim||0)-(+spk[b].trim||0));
+      const pa=spk[perm[a]], pb=spk[perm[b]], ba=beamAmp(pa,m.at.x,m.at.y), bb=beamAmp(pb,m.at.x,m.at.y);
+      const lv=(va.db-vb.db)-(20*Math.log10(db/da)+20*Math.log10(ba/bb)+(+spk[a].trim||0)-(+spk[b].trim||0));
       c+=Math.min(1,(lv/6)**2);
       const pt=(da-db)/SOUND*1000, mt=va.ms-vb.ms;
       if(Math.abs(pt)>0.3&&Math.abs(mt)>0.3&&Math.sign(pt)!==Math.sign(mt)) c+=0.3;
@@ -2098,7 +2104,7 @@ function solveRig(spk,pts,mu){
   const resid=p=>{ const r=[];
     for(const m of use){ const px=m.at.x*mu, py=m.at.y*mu, et=[], el=[];
       spk.forEach((s,i)=>{ const v=m.spk[s.bus]; if(!v) return; const d=Math.max(0.2,Math.hypot(p[4*i]-px,p[4*i+1]-py));
-        et.push(v.ms-(d/C*1000+p[4*i+2])); el.push(v.db-(-20*Math.log10(d)+(+s.trim||0)+p[4*i+3])); });
+        et.push(v.ms-(d/C*1000+p[4*i+2])); el.push(v.db-(-20*Math.log10(d)+20*Math.log10(beamAmp(s,px,py,p[4*i],p[4*i+1]))+(+s.trim||0)+p[4*i+3])); });
       const bt=et.reduce((a,b)=>a+b,0)/et.length, bl=el.reduce((a,b)=>a+b,0)/el.length;
       et.forEach(e=>r.push((e-bt)/ST)); el.forEach(e=>r.push((e-bl)/SL)); }
     spk.forEach((s,i)=>{ r.push((p[4*i]-P0[4*i])/SP, (p[4*i+1]-P0[4*i+1])/SP, p[4*i+2]/SD, p[4*i+3]/SG); });
@@ -2197,16 +2203,19 @@ function guardHTML(f,rig){ const a=guardAdvice(f,rig); if(!a) return "";
   return `<div class="lbl" style="margin:8px 0 2px">Phase guard</div>
     ${a.late?`<div class="mnote bad">A speaker plays late (see Speaker delays): take its delay off in the speaker first – the guard can't cancel a delay, and these numbers assume none.</div>`:""}
     <div class="mnote ${a.pick===a.now?"ok":"warn"}">${t}</div>
+    ${a.sn?`<div class="small">Guard Auto weighed: point source ${pc(a.sn.point)}, blurred ${pc(a.sn.blur)}, stereo ${pc(a.sn.wide)}, Everywhere ${pc(a.sn.everywhere)} clean; moves ${a.sn.motion>0.7?"glide":a.sn.motion>0.3?"get steeper":"jump"}.</div>`:""}
     ${a.pick!==a.now?`<button id="tmguard" data-g="${a.pick}" style="margin-top:6px">${ic("check")}Use ${name(a.pick)}</button>`:""}`; }
 // the phase guard to use: the lightest preset that gets close to the best clean share without
 // Solo (Solo is always clean, but a moving source jumps from speaker to speaker)
 const GUARD_ORDER=["off","light","medium","strong"];
 function guardAdvice(f,rig){ const sc=(S.guard||{}).scores; if(!sc) return null;
-  const best=Math.max(...GUARD_ORDER.map(g=>sc[g]||0));
-  let pick=GUARD_ORDER.find(g=>(sc[g]||0)>=Math.min(0.85,best-0.03))||"strong";
-  if(best<0.6&&(sc.solo||0)>best+0.2) pick="solo";
+  let pick, sn=null; const au=S.guard.auto;
+  if(au){ pick=au.pick; sn=au.scenes[pick]; }            // Guard Auto: judged over several kinds of source
+  else { const best=Math.max(...GUARD_ORDER.map(g=>sc[g]||0));
+    pick=GUARD_ORDER.find(g=>(sc[g]||0)>=Math.min(0.85,best-0.03))||"strong";
+    if(best<0.6&&(sc.solo||0)>best+0.2) pick="solo"; }
   const late=rigCalls(rig).some(r=>r.late);
-  return {pick,now:S.guard.preset,score:sc[pick],cur:sc.now,late}; }
+  return {pick,now:S.guard.preset,score:sc[pick],cur:sc.now,late,sn}; }
 function applyRoute(f){            // the places and names stay, the outputs move to where the cables really go
   const nb=[]; S.speakers.forEach((s,a)=>nb[f.perm[a]]=s.bus); send({type:"speaker_reroute",buses:nb});
   if(f.size!==null) send({type:"area",value:f.size});
@@ -3459,7 +3468,7 @@ let scenesSig=null;
 // desktop's Control tab). Setup keeps what is set once.
 const liveKnobs={}; let liveSig=null;
 // the panning feel and the view settings live in Setup (Panning, This device); built once, moved into each rebuilt Setup panel
-const GPRE_HTML=`<div class="seg gpre">${["off","light","medium","strong","solo"].map(n=>`<button data-g="${n}">${n[0].toUpperCase()+n.slice(1)}<span class="lbl" style="display:block;font-size:10px"></span></button>`).join("")}</div>`;
+const GPRE_HTML=`<div class="seg gpre">${["auto","off","light","medium","strong","solo"].map(n=>`<button data-g="${n}">${n[0].toUpperCase()+n.slice(1)}<span class="lbl" style="display:block;font-size:10px"></span></button>`).join("")}</div>`;
 // Manual = the guard knobs apply the same everywhere; Adaptive = Focus also rises by itself where the source risk map is red
 const GMODE_HTML=`<div class="seg gmode" style="margin-top:8px"><button data-gm="manual">Manual</button><button data-gm="adaptive">Adaptive</button></div>
         <div class="knobs gprot" style="margin-top:8px"></div><div class="small gmhint"></div>`;
@@ -3504,7 +3513,11 @@ function viewNode(){ if(viewEl) return viewEl; const box=viewEl=document.createE
   box.querySelectorAll("#mlay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l])); syncLayers(); return box; }
 const bindGpre=box=>box.querySelectorAll(".gpre button").forEach(b=>b.onclick=()=>send({type:"guard_preset",name:b.dataset.g}));
 function renderGuardPre(){ if(!S.guard) return; const sc=S.guard.scores||{}, pc=v=>v==null?"":Math.round(v*100)+" %";
-  document.querySelectorAll(".gpre button").forEach(b=>{ b.classList.toggle("on",S.guard.preset===b.dataset.g); b.querySelector(".lbl").textContent=pc(sc[b.dataset.g])+" clean"; });
+  const au=S.guard.auto, nm=g=>g?g[0].toUpperCase()+g.slice(1):"";
+  document.querySelectorAll(".gpre button").forEach(b=>{ const g=b.dataset.g;
+    if(g==="auto"){ b.classList.toggle("on",!!au&&S.guard.preset===au.pick); b.querySelector(".lbl").textContent=au?"→ "+nm(au.pick):"";
+      b.title=au?"Guard Auto: the preset that does best over a point, a blurred and a stereo source anywhere, Everywhere, and moving sources (jumps count against). Now: "+nm(au.pick):""; return; }
+    b.classList.toggle("on",S.guard.preset===g); b.querySelector(".lbl").textContent=pc(sc[g])+" clean"; });
   const ad=S.pan.guard_mode==="adaptive" && (S.pan.guard_protect??0)>0;
   document.querySelectorAll(".gnow").forEach(e=>e.textContent=ad?"adaptive · "+pc(sc.now)+" clean"+(sc.manual!=null?" (manual "+pc(sc.manual)+")":""):S.guard.preset?"":"custom · "+pc(sc.now)+" clean");
   renderGmode(); }
