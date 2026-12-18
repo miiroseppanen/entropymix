@@ -28,6 +28,13 @@ Drawn from the Ambrio / Spat5 comparison (2026-12-18). Use them to decide what t
 10. **Tell people where they stand.** Ask whether the DJ is inside or outside the field, and say clearly when cue or booth is stereo only and doesn't follow the motion.
 11. **Fallbacks only when the source is missing.** When exact data already comes from another program or device (Mixxx tempo, a controller, the mixer), use it and hide the manual way to enter it. Show the fallback (Tap, typing a value) only while that source is missing, and say which source is in use.
 
+## Long-term direction (background goal, 2026-12-18)
+Not built now; keep designs open so this stays possible later.
+- The DJ plays on whatever DJ controller they already use. The phone is a companion that shows the spatial state of the sound. A computer may not be needed at the gig at all.
+- Setup and fine-tuning happen on a tablet or a computer.
+- If the DJ controller's buttons and knobs aren't enough for spatial control, a separate MIDI controller supports it, so the phone or tablet is mostly a display.
+- Why: dark, cold gig conditions are hard to work in without physical controls.
+
 ## Now: XR18 + computer/Raspberry Pi + phone or tablet
 The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the XR18 does all audio, and the UI runs on a phone, tablet or the X-Touch. Focus: a good user experience and solid basics.
 
