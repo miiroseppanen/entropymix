@@ -951,6 +951,9 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow{grid-template-columns:10px minmax(0,1fr) auto;row-gap:6px}
 :is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow .vu{grid-column:2/-1;grid-row:2;align-self:auto;width:auto;min-height:0;height:4px}
 :is(#cmp,#presetsView) [data-sec=list]:is(.z2,.z3) .crow .vu i{background:linear-gradient(to right,var(--vu-g) 0 var(--vu-ys,49%),var(--vu-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--vu-r) var(--vu-rs,78%));clip-path:inset(0 calc((1 - var(--vu,0)) * 100%) 0 0)}
+:is(#cmp,#presetsView) [data-sec=list].z2 .crow{grid-template-columns:10px minmax(0,7em) minmax(24px,1fr) auto}   /* middle size: the meter fills the name line, so a row is one line plus its favourites */
+:is(#cmp,#presetsView) [data-sec=list].z2 .crow .vu{grid-column:3;grid-row:1}
+:is(#cmp,#presetsView) [data-sec=list].z2 .crow .st{grid-column:4;grid-row:1}
 :is(#cmp,#presetsView) .crow.on{background:linear-gradient(var(--c),var(--c)) left 0 top 8px / 3px calc(100% - 16px) no-repeat,var(--sel);box-shadow:none}   /* a straight bar clear of the rounded corners */
 :is(#cmp,#presetsView) .crow.off :is(.nm,.sw){opacity:.45}
 :is(#cmp,#presetsView) .crow .cs{grid-column:1/-1;display:none;margin-top:6px}
@@ -2684,7 +2687,7 @@ function buildSourcePanel(){
         <div class="small" style="margin:0">Fader down: the sound gathers into the entry point and vanishes. Fader up: it travels to its position and blooms wider – fullest at the very top. Dragging the source on the field turns Autopan off.</div></div></div>
     <div class="group" id="gchan"${isFx?' style="display:none"':''}><div class="gh fold" id="ghchan"><span class="t">Channel</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pchsum"></span></div>
       <div class="gbody"><div class="knobs" id="k-channel"></div>
-        <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button><button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button></div></div></div>
+        <div style="display:flex;gap:6px;margin-top:8px"><button class="led mute" id="pmute" style="flex:1">${ic("volume-x")}Mute</button>${s.usb?"":`<button id="peqflat" style="flex:1">${ic("equal")}EQ flat</button>`}</div>${s.usb?`<div class="small">EQ and filter: in Mixxx, for a deck from the computer.</div>`:""}</div></div>
     <div class="group" id="gbtns"><div class="btns" style="display:flex;gap:6px">
       <div class="seg pxf" id="pxf" title="Crossfader side"><button data-x="a">A</button><button data-x="thru">Thru</button><button data-x="b">B</button></div></div></div>`;
   for(const k in knobEls) delete knobEls[k];
@@ -2694,6 +2697,7 @@ function buildSourcePanel(){
     const host=box.querySelector("#k-"+grp); knobEls[grp]={}; if(!host) continue;
     list.forEach(([p,label,min,max,def,fmt,bipolar,step,curve])=>{
       if(!stereo && (p==="width"||p==="rotation")) return;
+      if(grp==="channel" && s.usb && p!=="trim") return;   // EQ and filter live in Mixxx for a USB deck
       if(grp==="fx"){ const sl=slots.find(([n])=>"fx"+n===p); if(!sl) return; label=sl[1].slice(0,8); }
       const off=grp==="fx";                                    // FX send knob at the bottom = off (−∞)
       const k=makeKnob({p,label,min,max,def:off?min:def,fmt,bipolar,step:step||undefined,curve,send:v=>{ const s=S.sources[sel];
@@ -2716,7 +2720,7 @@ function buildSourcePanel(){
   { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",S.sources[sel].guard!==false); gb.onclick=()=>queue(sel,"guard",!(S.sources[sel].guard!==false)); } }
   box.querySelector("#pcenter").onclick=()=>queue(sel,"everywhere",!S.sources[sel].everywhere);
   box.querySelectorAll("#pxf button").forEach(b=>b.onclick=()=>queue(sel,"xf",b.dataset.x));
-  box.querySelector("#peqflat").onclick=()=>{ ["eq_low","eq_mid","eq_high","filter"].forEach(p=>queue(sel,p,0)); };
+  if(box.querySelector("#peqflat")) box.querySelector("#peqflat").onclick=()=>{ ["eq_low","eq_mid","eq_high","filter"].forEach(p=>queue(sel,p,0)); };
   const gch=box.querySelector("#gchan"); gch.classList.toggle("closed",!chanOpen);
   const gmore=box.querySelector("#gmore"); gmore.classList.toggle("closed",!moreOpen());
   box.querySelector("#ghmore").onclick=()=>{ const o=!moreOpen(); try{ localStorage.setItem("em-srcmore",o?"1":"0"); }catch(e){} gmore.classList.toggle("closed",!o); };
@@ -2726,10 +2730,10 @@ function buildSourcePanel(){
     drawPath=false; queue(sel,"motion",m); });
   box.querySelector("#pentry").onclick=()=>queue(sel,"entry",!S.sources[sel].entry);
   box.querySelector("#ppick").onclick=()=>{ pickEntry=!pickEntry; render(); };
-  builtFor="src"+sel+":"+S.sources.map(x=>x.kind+x.name+x.channels).join("|");
+  builtFor="src"+sel+":"+S.sources.map(x=>x.kind+x.name+x.channels+(x.usb?"u":"")).join("|");
 }
 function renderSourcePanel(){
-  if(builtFor!=="src"+sel+":"+S.sources.map(x=>x.kind+x.name+x.channels).join("|")) buildSourcePanel();
+  if(builtFor!=="src"+sel+":"+S.sources.map(x=>x.kind+x.name+x.channels+(x.usb?"u":"")).join("|")) buildSourcePanel();
   const box=document.getElementById("panel"), s=S.sources[sel];
   box.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   box.querySelector("#pname").textContent=s.name;
@@ -2751,7 +2755,7 @@ function renderSourcePanel(){
   if(s.mute) parts.unshift("Muted");
   const sum=box.querySelector("#pchsum"); sum.textContent=parts.length?parts.join(" · "):"flat"; sum.classList.toggle("on",parts.length>0);
   const r=Math.hypot(s.eff[0],s.eff[1]), az=(Math.atan2(s.eff[0],s.eff[1])*180/Math.PI+360)%360;
-  { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",s.guard!==false); gb.hidden=!S.guard||S.guard.preset==="off"; } }
+  { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",s.guard!==false); gb.style.display=!S.guard||S.guard.preset==="off"?"none":""; } }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>{ b.classList.toggle("on",drawPath?b.dataset.m==="path":b.dataset.m===s.motion);
     if(b.dataset.m==="path") b.title=drawPath?"Drawing: one finger on the field, it loops":(s.path||[]).length>=2?"Follow the drawn path · tap again to draw a new one":"Draw a path on the field: the source follows it round and round"; });
@@ -4017,7 +4021,7 @@ function applyCmp(){ const on=cmpWanted(); if(on===cmpOn && document.body.classL
 cmpAutoMQ.addEventListener("change",applyCmp);
 
 // section sizes: 0 = hidden … max
-const CMP_SECS={map:["Map",3,2],list:["Decks",3,2],presets:["Presets",2,2]};
+const CMP_SECS={map:["Map",3,1],list:["Decks",3,2],presets:["Presets",2,2]};
 // the map's show / hide toggles sit in Decks behind a button, closed unless opened
 let cmpShow=false; try{ cmpShow=localStorage.getItem("em-cmp-show")==="1"; }catch(e){}
 const cmpZ={}; try{ Object.assign(cmpZ,JSON.parse(localStorage.getItem("em-cmp-z")||"{}")); }catch(e){}
