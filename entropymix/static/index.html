@@ -1060,6 +1060,17 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .cdeck button i{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:2px;background:var(--ink);transform-origin:left;transform:scaleX(0)}
 :is(#cmp,#presetsView) .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
 /* sliders */
+.ppose{display:none;margin-top:10px;gap:10px;align-items:center}
+.ppose .posesvg{flex:0 0 120px;width:120px;height:auto}
+@media (pointer:coarse) and (max-width:600px){ .ppose{display:flex} }
+#mpose{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:18px}
+#mpose[hidden]{display:none}
+#mpose .mpin{transform:rotate(180deg);width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}   /* reads right with the phone's bottom edge away from you */
+#mpose .mph{display:flex;align-items:center;justify-content:space-between;font-size:18px}
+#mpose .posesvg{width:70%;margin:0 auto;height:auto}
+#mpose .mpgo{min-height:120px;font-size:28px;font-weight:700;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:12px}
+#mpose .mpgo .ic{width:32px;height:32px}
+#mpose .mpgo.on{background:var(--acc);color:#111}
 .abbar{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--key)}
 .abbar .seg{margin:6px 0}
 :is(#cmp,#presetsView) .cw{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin:0 0 6px}
@@ -3071,6 +3082,7 @@ function buildSpeakerPanel(){
       <div class="small"><b>What the arrival points do:</b> they change nothing on the mixer. They show on the field (Measured layer), correct the Comb layer with the real delays and levels, and the notes below say what to fix by hand – cables, speaker places, room size, or the phase guard. Only <i>Apply trims</i> (after Measure with this phone) sets levels.</div>
       <div id="tmlist"></div><div id="abbar"></div>
       <div id="toutlist">${testOuts().map(o=>`<div class="tout" data-b="${o.bus}"><button>${o.name} <span class="lbl">${busShort(o.bus)==="L"||busShort(o.bus)==="R"?"MAIN "+busShort(o.bus):o.kind}</span></button><span class="lv"></span><input type="number" step="0.5" min="-24" max="6" title="Trim dB"></div>`).join("")}</div>
+      <div class="ppose" id="ppose">${poseSVG(false)}<div class="small">${POSE_TXT}</div></div>
       <div style="display:flex;gap:8px;margin-top:10px"><button id="tmeas" style="flex:1">${ic("mic")}Measure with this phone</button><button id="tapply" style="flex:0 0 130px" disabled>${ic("check")}Apply trims</button></div>
       <details class="fine"><summary>${ic("chevron-down")}More measurements: comb walk, arrival</summary>
       <div style="display:flex;gap:8px;margin-top:8px"><button id="twalk" style="flex:1">${ic("move")}Comb walk</button></div>
@@ -3179,9 +3191,9 @@ function bindTest(box){
   box.querySelectorAll(".tout").forEach(row=>{ const b=+row.dataset.b;
     row.querySelector("button").onclick=()=>(S.test&&S.test.bus===b)?testStop():testTo(b);
     row.querySelector("input").onchange=e=>send({type:"output_trim",bus:b,db:+e.target.value}); });
-  box.querySelector("#tmeas").onclick=()=>measuring?(measuring=false):measureAll();
-  box.querySelector("#tarr").onclick=()=>measuring?(measuring=false):measureArrival();
-  box.querySelector("#twalk").onclick=()=>measuring?(measuring=false):combWalk();
+  box.querySelector("#tmeas").onclick=()=>measuring?(measuring=false):poseOpen("level",measureAll);
+  box.querySelector("#tarr").onclick=()=>measuring?(measuring=false):poseOpen("arrival",measureArrival);
+  box.querySelector("#twalk").onclick=()=>measuring?(measuring=false):poseOpen("walk",combWalk);
   box.querySelector("#tmclr").onclick=()=>{ if(confirm("Clear all measured points?")) send({type:"measured_clear"}); };
   box.querySelector("#tapply").onclick=applyTrims;
 }
@@ -3274,10 +3286,45 @@ function renderTest(box){
   box.querySelector("#tapply").disabled=measuring||!testOuts().some(o=>o.spk&&meas[o.bus]!==undefined);
   const st=box.querySelector("#tmstat");
   if(!measuring && !st.dataset.msg) st.innerHTML=window.isSecureContext
-    ?"Stand at the Listen point (drag it on the field), phone at ear height, mic towards the stage. Each output gets noise for ~4 s."
+    ?"Stand at the Listen point (drag it on the field), phone flat at ear height, bottom edge (mic) towards the speakers. Each output gets noise for ~4 s."
     :`The phone mic needs https: ${httpsLink()}, accept the certificate warning once and measure there.`;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// ---- holding the phone for a measurement. The main mic of an iPhone (and most Android phones)
+// is on the bottom edge next to the USB-C port; the browser can't name the model or pick the
+// mic, so the screen shows the usual place and a quick check (scratch the edge, watch the bar).
+// The phone lies flat at ear height with the bottom edge towards the speakers, so the person
+// holding it sees it upside down: the measuring screen is turned round to read right that way.
+const isPhone=()=>matchMedia("(pointer:coarse)").matches && Math.min(screen.width,screen.height)<600;
+const POSE_TXT="Hold the phone flat at ear height, arm out, screen up, the <b>bottom edge</b> (the mic, next to the charging port) pointing between the speakers. Keep your body behind it and stay still. Check: scratch the bottom edge lightly – the level bar jumps. If the top edge makes it jump instead, turn the phone round.";
+function poseSVG(big){ const ink=theme.ink, dim=theme.dim, acc=theme.acc;
+  return `<svg viewBox="0 0 200 150" class="posesvg${big?" big":""}" role="img" aria-label="Phone flat, bottom edge towards the speakers">
+    <rect x="22" y="8" width="26" height="30" rx="4" fill="none" stroke="${dim}" stroke-width="2"/><circle cx="35" cy="26" r="6" fill="none" stroke="${dim}" stroke-width="2"/>
+    <rect x="152" y="8" width="26" height="30" rx="4" fill="none" stroke="${dim}" stroke-width="2"/><circle cx="165" cy="26" r="6" fill="none" stroke="${dim}" stroke-width="2"/>
+    <path d="M100 58 L100 44 M94 50 L100 44 L106 50" stroke="${acc}" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <rect x="86" y="60" width="28" height="54" rx="7" fill="none" stroke="${ink}" stroke-width="2.4"/>
+    <circle cx="100" cy="63.5" r="2.6" fill="${acc}"/><text x="122" y="68" fill="${acc}" font-size="10" font-family="Inter,system-ui,sans-serif" font-weight="600">mic</text>
+    <path d="M60 146 Q100 118 140 146" fill="none" stroke="${dim}" stroke-width="2"/><circle cx="100" cy="140" r="9" fill="none" stroke="${dim}" stroke-width="2"/>
+    <text x="100" y="128" fill="${dim}" font-size="9" text-anchor="middle" font-family="Inter,system-ui,sans-serif">you</text></svg>`; }
+let poseRun=null;
+function poseOpen(kind,fn){ if(!isPhone()){ fn(); return; }
+  poseRun={kind,fn}; let el=document.getElementById("mpose");
+  if(!el){ el=document.createElement("div"); el.id="mpose"; document.body.appendChild(el); }
+  const name={level:"Measure levels",arrival:"Measure arrival",walk:"Comb walk"}[kind];
+  el.innerHTML=`<div class="mpin"><div class="mph"><b>${name}</b><button class="icon" id="mpx" aria-label="Close">${ic("x")}</button></div>
+    ${poseSVG(true)}<div class="small">${kind==="walk"?"Hold it like this and walk slowly around the listening area while it runs.":"Turn the phone so this reads the right way up: its bottom edge now points to the speakers."}</div>
+    <div class="meter"><i id="mpMeter"></i></div><div class="small" id="mpStat"></div>
+    <button id="mpGo" class="mpgo">${ic("mic")}<span>Start</span></button></div>`;
+  el.hidden=false; document.body.classList.add("posing");
+  el.querySelector("#mpx").onclick=poseClose;
+  el.querySelector("#mpGo").onclick=async()=>{ const b=el.querySelector("#mpGo");
+    if(measuring){ measuring=false; return; }
+    for(let n=3;n>0;n--){ b.querySelector("span").textContent=String(n); await sleep(600); }   // hands still before it listens
+    b.querySelector("span").textContent="Stop"; b.classList.add("on"); await fn(); b.classList.remove("on"); b.querySelector("span").textContent="Again"; };
+  micOpen().catch(()=>{}); }
+function poseClose(){ const el=document.getElementById("mpose"); if(el) el.hidden=true; document.body.classList.remove("posing"); if(measuring) measuring=false; poseRun=null; }
+setInterval(()=>{ const a=document.getElementById("tmstat"), b=document.getElementById("mpStat");   // the result line follows on the turned screen
+  if(a&&b&&b.innerHTML!==a.innerHTML) b.innerHTML=a.innerHTML; },300);
 async function micOpen(){
   if(mic) return mic;
   const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -3287,7 +3334,8 @@ async function micOpen(){
   src.connect(hp); hp.connect(lp); lp.connect(an);
   mic={ac,st,src,hp,lp,an,buf:new Float32Array(2048)};
   (function meter(){ if(!mic) return; const db=micPow(); const el=document.getElementById("tmeter");
-    if(el) el.style.width=Math.max(0,Math.min(100,(10*Math.log10(db+1e-12)+70)*100/70))+"%"; requestAnimationFrame(meter); })();
+    const w=Math.max(0,Math.min(100,(10*Math.log10(db+1e-12)+70)*100/70))+"%"; if(el) el.style.width=w;
+    const m2=document.getElementById("mpMeter"); if(m2) m2.style.width=w; requestAnimationFrame(meter); })();
   return mic;
 }
 function micBand(sub){ mic.hp.frequency.value=sub?30:150; mic.lp.frequency.value=sub?120:8000; }
