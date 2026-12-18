@@ -1731,3 +1731,25 @@ def test_favourites_and_profiles(tmp_path):
     data = e._live_data()
     assert data["favs"] == e.favs and data["profile"] == "custom"
     assert e.state()["favs"] == e.favs and any(p["id"] == "dub" for p in e.state()["profiles"])
+
+
+def test_mixer_link_state_is_truthful(tmp_path):
+    """The UI's mixer dot: ok while the mixer is heard, quiet after a short silence (not confirmed), off when gone."""
+    import time as _t
+    e = _eng(tmp_path)
+    x = e.xair
+    x.last_rx = 0.0
+    assert e.mixer_link()[0] == "off" and e.tx_ui()["link"] == "off"
+    x.meters = True                                       # XR18: meters stream, so silence shows fast
+    x.last_rx = _t.monotonic() - 0.5
+    assert e.mixer_link()[0] == "ok"
+    x.last_rx = _t.monotonic() - 4.0
+    assert e.mixer_link()[0] == "quiet"
+    x.meters = False                                      # no meters: only the 8 s keepalive answers
+    assert e.mixer_link()[0] == "ok"
+    x.last_rx = _t.monotonic() - 11.0
+    assert e.mixer_link()[0] == "quiet"
+    x.last_rx = _t.monotonic() - 13.0                     # past the 12 s connected window
+    assert e.mixer_link()[0] == "off"
+    tx = e.tx_ui()
+    assert tx["link"] == "off" and tx["rx"] >= 13 and tx["demo"] is False

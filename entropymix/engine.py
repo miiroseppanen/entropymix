@@ -1983,10 +1983,27 @@ class Engine:
         log.info("All settings sent to the mixer again")
         return True
 
+    # Server ↔ mixer link, as the UI shows it. The XR18 streams meters ~10×/s once subscribed, so
+    # a couple of quiet seconds already mean trouble; mixers without meters only answer the
+    # 8-second keepalive. "quiet": nothing heard lately – what was sent since is not confirmed.
+    QUIET_METERS_S, QUIET_S = 2.5, 10.0
+
+    def mixer_link(self) -> tuple[str, float]:
+        """("ok" | "quiet" | "off", seconds since the mixer was last heard, -1 = never)."""
+        x = self.xair
+        if not x.last_rx:
+            return "off", -1.0
+        age = max(0.0, time.monotonic() - x.last_rx)
+        if not x.connected:
+            return "off", age
+        return ("quiet" if age > (self.QUIET_METERS_S if x.meters else self.QUIET_S) else "ok"), age
+
     def tx_ui(self) -> dict:
         pr = self.xair.progress()
+        link, age = self.mixer_link()
         return {"type": "tx", "done": pr[0] if pr else 0, "total": pr[1] if pr else 0,
-                "sent": self.xair.sent_count}
+                "sent": self.xair.sent_count, "link": link, "rx": round(age, 1),
+                "demo": bool(getattr(self.xair, "demo", None))}
 
     def select_mixer(self, ip: str | None):
         ip = (ip or "").strip() or None

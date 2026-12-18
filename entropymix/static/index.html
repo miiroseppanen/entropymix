@@ -30,6 +30,22 @@ header{display:flex;align-items:center;flex-wrap:wrap}
 header h1{margin:0 10px 0 2px}
 header h1 small{color:var(--dim);font-weight:400;margin-left:8px;}
 header h1 .h1m{color:inherit}
+/* link state: two dots (this device ↔ entropymix, entropymix ↔ mixer), a Demo badge, a word when something is wrong */
+.links{display:inline-flex;align-items:center;gap:4px;margin-left:8px;vertical-align:middle;font:600 11px/1 var(--display)}
+.links i{width:7px;height:7px;border-radius:50%;background:var(--faint);box-shadow:inset 0 0 0 1px var(--faint)}
+.links i.ok{background:var(--vu-g);box-shadow:none}
+.links i.quiet{background:var(--vu-y);box-shadow:none}
+.links i[data-l=srv].off{background:var(--acc);box-shadow:none}
+.links i.unknown{background:none}
+.links .demo{padding:2px 5px;border-radius:4px;background:var(--vu-y);color:#111;font-size:10px;letter-spacing:.02em}
+.links .demo[hidden]{display:none}
+.links .lt{color:var(--acc)}
+.links .lt:empty{display:none}
+#cmp .links .lt{display:none}
+#cmp .cwarn{margin:0 4px 6px;padding:6px 8px;border-radius:6px;background:var(--key);color:var(--acc);font:600 11px/1.3 var(--display)}
+#cmp .cwarn[hidden]{display:none}
+/* a change that can't be confirmed (link down or mixer quiet) looks faded */
+body.unconf :is(.vfader,.hfader,.knob,.csl,.cgo,.cfv button){opacity:.5;transition:opacity .2s}
 .dot{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block}
 .dot.on{background:var(--acc);}
 .grow{flex:1}
@@ -1280,7 +1296,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-arc" viewBox="0 0 24 24"><path d="M5 19C5 9 9 4 14 4s6 4 4 8" /> <path d="m15 11 3 1 1-3" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol><symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" /></symbol><symbol id="i-maximize-2" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="m21 3-7 7" /> <path d="m3 21 7-7" /> <path d="M9 21H3v-6" /></symbol><symbol id="i-minimize-2" viewBox="0 0 24 24"><path d="m14 10 7-7" /> <path d="M20 10h-6V4" /> <path d="m3 21 7-7" /> <path d="M4 14h6v6" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol><symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" /></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="m15 15 6 6" /> <path d="m15 9 6-6" /> <path d="M21 16v5h-5" /> <path d="M21 8V3h-5" /> <path d="M3 16v5h5" /> <path d="m3 21 6-6" /> <path d="M3 8V3h5" /> <path d="M9 9 3 3" /></symbol></svg>
 <!--icons:end-->
 <header>
-  <h1>entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small></h1>
+  <h1>entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small><span class="links" role="status" aria-live="polite"><i data-l="srv"></i><i data-l="mix"></i><b class="demo" hidden>Demo</b><span class="lt"></span></span></h1>
   <button id="minibtn" title="Companion view: map, decks and presets only" aria-label="Companion view">Mini</button>
   <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button id="cmpbtn" class="icon desk" title="Compact view: a narrow column beside Mixxx" aria-label="Compact view"><svg class="ic"><use href="#i-panel-right"/></svg></button>
@@ -1415,16 +1431,38 @@ function askPin(){ if(pinAsked||pinRefused) return; pinAsked=true;
 function connect(){
   const pin=savedPin();
   ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws"+(pin?"?pin="+encodeURIComponent(pin):""));
-  ws.onmessage=e=>{ const m=JSON.parse(e.data);
+  ws.onmessage=e=>{ const m=JSON.parse(e.data); lastMsgT=performance.now();
     if(m.type==="auth"){ askPin(); return; }
     if(m.type==="state"){ S=m; followDeck(); scheduleRender(); }
     else if(m.type==="src"){ if(S){ for(const [i,d] of Object.entries(m.sources)) if(S.sources[i]) Object.assign(S.sources[i],d); scheduleRender(); } }
     else if(m.type==="motion"){ if(S) onMotion(m); }
     else if(m.type==="meters") onMeters(m);
-    else if(m.type==="tx") onTx(m); };
-  ws.onclose=()=>{ wsUp=false; draw(); setTimeout(connect,1000); };
-  ws.onopen=()=>{ wsUp=true; };
+    else if(m.type==="tx"){ mixLink=m.link||mixLink; demoOn=!!m.demo; onTx(m); } };
+  ws.onclose=()=>{ wsUp=false; renderLinks(); draw(); setTimeout(connect,1000); };
+  ws.onopen=()=>{ wsUp=true; lastMsgT=performance.now(); pending.clear(); };   // nothing from before the cut is sent: the server's state comes first
 }
+// ---- link state: browser ↔ entropymix and entropymix ↔ mixer, each its own dot (truthful state).
+// The server sends at least once a second, so a silent socket counts as a broken link even
+// before the browser notices. While either link is down or quiet, a change can't be confirmed:
+// the controls look faded until both answer again.
+let lastMsgT=0, mixLink="off", demoOn=false, linkSig="";
+function linkState(){ const srv=!wsUp?"off":performance.now()-lastMsgT>2500?"quiet":"ok";
+  return {srv, mix:srv==="ok"?mixLink:"unknown"}; }
+const LINK_TXT={srv:{off:"No link to entropymix – changes are not sent",quiet:"entropymix is not answering",ok:"Linked to entropymix"},
+  mix:{off:"No mixer",quiet:"Mixer not answering – changes are not confirmed",ok:"Mixer answering",unknown:"Mixer: unknown while the link to entropymix is down"}};
+function linkLine(){ const {srv,mix}=linkState(); return srv!=="ok"?LINK_TXT.srv[srv]:mix==="quiet"?LINK_TXT.mix.quiet:""; }
+function renderLinks(){ const {srv,mix}=linkState(), sig=[srv,mix,demoOn].join();
+  if(sig===linkSig) return; linkSig=sig;
+  document.body.classList.toggle("unconf",srv!=="ok"||mix==="quiet");
+  document.querySelectorAll(".links").forEach(el=>{
+    const a=el.querySelector('[data-l="srv"]'), b=el.querySelector('[data-l="mix"]');
+    a.className=srv; a.title="This device ↔ entropymix: "+LINK_TXT.srv[srv];
+    b.className=mix; b.title="entropymix ↔ mixer: "+LINK_TXT.mix[mix];
+    el.querySelector(".demo").hidden=!demoOn;
+    el.querySelector(".lt").textContent=srv!=="ok"?"Offline":mix==="quiet"?"Not confirmed":""; });
+  { const w=document.getElementById("cWarn"); if(w){ const t=linkLine(); w.textContent=t; w.hidden=!t; } }   // the narrow column: the whole sentence on its own line
+  if(S) draw(); }
+setInterval(renderLinks,500);
 function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
 function queue(sid,param,value,glide){ pending.set(sid+":"+param,glide?{type:"set",source:sid,param,value,glide:true}:{type:"set",source:sid,param,value}); }
 const localGhost={};    // where a dragged source is heading while it glides there
@@ -1628,8 +1666,8 @@ function drawNow(){
   // area size top-left, panning mode top-right (no "front": a space need not have one)
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
   ctx.textAlign="right";
-  if(!S.connected||!wsUp){ ctx.fillStyle=theme.acc; ctx.fillText(wsUp?"Mixer offline":"No connection",w-12*d,20*d); }
-  else ctx.fillText(S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT",w-12*d,20*d);
+  { const ln=linkLine(); if(ln||!S.connected){ ctx.fillStyle=theme.acc; ctx.fillText(ln||"Mixer offline",w-12*d,20*d); }
+  else ctx.fillText(S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT",w-12*d,20*d); }
   ctx.textAlign="center";
   document.getElementById("algo-cap").textContent=S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT";
   // centre target while dragging a source: drop here = everywhere
@@ -4174,9 +4212,10 @@ function buildCmp(){
   masterHome();
   const box=document.getElementById("cmp"), slots=fxSlots();
   if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots[0]||[null])[0];
-  box.innerHTML=`<div class="ch"><h1><span class="dot" id="cLink"></span>entropymix</h1>
+  box.innerHTML=`<div class="ch"><h1>entropymix<span class="links" role="status" aria-live="polite"><i data-l="srv"></i><i data-l="mix"></i><b class="demo" hidden>Demo</b><span class="lt"></span></span></h1>
       <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
+    <div class="cwarn" id="cWarn" hidden></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
     ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS_T.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
         <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="cin" hidden>In</button><button class="chome" title="Hold: stop here, level stays" aria-label="Hold ${wesc(s.name)}" hidden>×</button></span><span class="vu"><i></i></span><div class="cfv"></div>
@@ -4204,7 +4243,7 @@ function buildCmp(){
       queue(i,s.channels.length===2?"width":"spread",v); return Math.round(v*100)+"%"; })); });
   bindPresets(box);
   cmpBindField(box.querySelector("#cfield"));
-  masterToCmp(); cmpBuilt=cmpSig(); cmpSize(); }
+  masterToCmp(); cmpBuilt=cmpSig(); cmpSize(); linkSig=""; }
 // ---- the presets flow: shared by the compact view and the Presets tab of the full view
 function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   return `
@@ -4289,8 +4328,7 @@ function renderCmp(){
   if(cmpBuilt!==cmpSig()) buildCmp();
   const box=document.getElementById("cmp"), s=S.sources[sel];
   box.style.setProperty("--c",s?col(sel):theme.ink);
-  box.querySelector("#cLink").classList.toggle("on",!!S.connected);
-  box.querySelector("#cLink").title=S.connected?(S.mixer||"Mixer")+" connected":"No mixer";
+  renderLinks();
   box.querySelector("#cBpm").textContent=Math.round(S.bpm||120);
   box.querySelector("#cTap").style.display=S.tempo_src==="mixxx"?"none":"";
   box.querySelector("#cFront").textContent=viewDJ?"Front ↓":"Front ↑";

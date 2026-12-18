@@ -380,7 +380,9 @@ class WebUI:
                     rate, rate_n, rate_t = round((sc - rate_n) / (now - rate_t)), sc, now
                 tx = self.engine.tx_ui()
                 tx["rate"] = rate
-                key = (tx["done"], tx["total"], rate)
+                # the link state goes out when it changes and once a second anyway: the browser
+                # reads a silent server as a broken link
+                key = (tx["done"], tx["total"], rate, tx["link"], tx["demo"], int(now))
                 if key != tx_last:
                     tx_last = key
                     self._term_progress(tx)
