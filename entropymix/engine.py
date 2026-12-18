@@ -43,7 +43,7 @@ def read_json(path: Path):
         logging.getLogger(__name__).error("%s could not be read (%s) – moved to %s", path.name, e, bad.name)
         return None
 from .drivers import make_driver
-from .model import Source, FX_SENDS
+from .model import Source, FX_SENDS, HOME_KEYS
 from . import spatial
 from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
@@ -1637,6 +1637,8 @@ class Engine:
             glide = origin == "scene"
         if s and param == "motion" and value == "off" and origin != "scene":
             s.freeze_motion()                      # stopped by hand: it stays where it is (a scene sets its own place)
+        if s and param == "motion" and value != "off" and s.motion == "off" and origin != "scene":
+            self._auto_home(s)                     # starts to move: where it was is home for Return
         if not s or not s.set(param, value, glide=glide):
             return
         if param in OWNABLE and origin != "xr18":
@@ -1683,10 +1685,52 @@ class Engine:
             s.stop_transition()
         elif direction == "hold":                  # stop it where it is: no jump in place or level
             s.hold_transition()
-        elif not s.start_transition(direction, style, beats, reach, floor_db):
-            return
+        else:
+            if not s.tr and s.motion == "off":
+                self._auto_home(s)
+            if not s.start_transition(direction, style, beats, reach, floor_db):
+                return
         self._kick(s)
         self.motion_seq += 1
+
+    # ------------------------------------------------------------- hold and return
+    def _auto_home(self, s: Source):
+        if not (s.home and s.home.get("pinned")):
+            s.capture_home()
+            self._notify(s.id, "home", s.home, "engine")
+
+    def hold(self, sid: int | None = None, origin: str = "ui"):
+        """Stops motion, a running In / Out and a preset's ease where the sound is now.
+        Place and level stay exactly as they are. sid None = every source."""
+        for s in ([self.source(sid)] if sid is not None else list(self.sources)):
+            if not s:
+                continue
+            if s.motion != "off":
+                s.freeze_motion()                  # stays where the motion had it (also from a scene)
+                self.set_param(s.id, "motion", "off", origin=origin)
+            if s.tr and not s.tr.get("held"):
+                s.hold_transition()
+            s.ease = None
+            self._kick(s)
+        self.motion_seq += 1
+
+    def set_home(self, sid: int, origin: str = "ui"):
+        """Pins the place the source has now as its home."""
+        s = self.source(sid)
+        if s:
+            s.capture_home(pinned=True)
+            self._notify(sid, "home", s.home, origin)
+
+    def return_home(self, sid: int | None = None, origin: str = "ui"):
+        """Holds, then glides back home (place, width, angle, spread, Everywhere) over the
+        source's Glide time. Fader, mute, EQ, crossfader, trims and booth are not touched,
+        and a held In / Out keeps its level. sid None = every source (a guarded action in the UI)."""
+        self.hold(sid, origin)
+        for s in ([self.source(sid)] if sid is not None else list(self.sources)):
+            if not s or not s.home:
+                continue
+            for k in HOME_KEYS:
+                self.set_param(s.id, k, s.home[k], origin=origin, glide=True)
 
     def xf_gain(self, s: Source) -> float:
         """The crossfader's gain for a source (linear 0..1)."""
@@ -2141,16 +2185,31 @@ class Engine:
         write_json(self.scenes_path, self.scenes)
         self._notify(None, "scenes", list(self.scenes), "ui")
 
-    def load_scene(self, name: str, include_levels: bool = False):
+    SCENE_PARTS = {
+        "place": ("x", "y", "width", "rotation", "spread", "spread_lr", "everywhere", "glide", "home"),
+        "motion": ("motion", "motion_speed", "motion_size", "path", "sync",
+                   "entry", "entry_x", "entry_y", "bloom"),
+        "sound": ("eq_low", "eq_mid", "eq_high", "filter", "fx1", "fx2", "fx3", "fx4"),
+    }
+
+    def load_scene(self, name: str, include_levels: bool = False, parts=None):
         """Loads places and motion. Levels (fader, mute) only when asked, so changing
-        scenes at a gig never surprises anyone with a jump in volume."""
+        scenes at a gig never surprises anyone with a jump in volume.
+        parts: only these groups of SCENE_PARTS (place / motion / sound); None = everything."""
         sc = self.scenes.get(name)
         if not sc:
             return
         skip = set() if include_levels else {"fader", "mute", "trim"}
+        only = None
+        if parts is not None:
+            only = {k for p in parts for k in self.SCENE_PARTS.get(p, ())}
+            if not only:
+                return
         for s, data in zip(self.sources, sc.get("sources", [])):
+            if only is not None and "motion" not in (parts or ()) and s.motion != "off":
+                self.hold(s.id, origin="scene")    # place without motion: a moving source stops first
             for k, v in data.items():
-                if k not in skip:
+                if k not in skip and (only is None or k in only):
                     self.set_param(s.id, k, v, origin="scene")
         if include_levels:
             self.set_master(sc.get("master", self.master), origin="scene")

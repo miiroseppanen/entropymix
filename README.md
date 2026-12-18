@@ -218,6 +218,17 @@ The **Scenes** tab stores positions, motion, entry, Everywhere and EQ under a na
 switching scenes during a show won't jump in volume or position. The tab also has the
 theme switch: dark, light and graphic (a motion-blur photo behind the controls,
 `static/images/bg_motionblur.jpg`, with wide Archivo type and electric-blue / lime blocks).
+The **Place · Motion · Sound** chips above the list pick what a recall brings back
+(all three by default): e.g. only *Sound* restores EQ, filter and FX sends and leaves
+the sources where they are. A moving source holds before a place-only recall.
+
+### Hold and Return
+Under the source tabs: **Hold** stops the source's motion, a running In / Out or a
+preset where the sound is now – level does not change. **Return** glides it back home
+(place, width, angle, blur, Everywhere) in its Glide time; fader, mute, EQ,
+crossfader, trims and booth stay as they are, and a held In / Out keeps its level.
+Home is taken automatically each time the source starts to move, or pinned with
+**Set home**. **Return all** (Control → Scenes) does every source and asks first.
 
 ### Behringer X-Touch
 Start the X-Touch in **MC mode** (hold CH1 SELECT while powering on, choose MC, USB).

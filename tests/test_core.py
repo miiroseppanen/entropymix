@@ -1460,3 +1460,64 @@ def test_guard_auto(tmp_path):
     assert au["pick"] != "solo"                       # a jumping source costs more than it gains here
     e.set_guard_preset("auto")
     assert e.guard_scores()["preset"] == au["pick"]
+
+
+def test_hold_and_return_home(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2], "fader": -3},
+                           {"name": "B", "channels": [3], "fader": 0}]}, tmp_path / "s.json")
+    a, b = e.sources
+    a.set("glide", 0)
+    e.set_param(0, "x", -0.4); e.set_param(0, "y", 0.3)
+    assert a.home is None
+    e.set_param(0, "motion", "orbit")              # starts to move: home is where it was
+    assert a.home["x"] == -0.4 and a.home["y"] == 0.3 and not a.home["pinned"]
+    a.tick(1.7)
+    e.set_param(0, "fader", -9); e.set_param(0, "eq_low", 4)
+    moved = (a.eff_x, a.eff_y)
+    e.hold(0)                                       # stays where the motion had it, level unchanged
+    assert a.motion == "off" and abs(a.x - moved[0]) < 1e-3 and abs(a.y - moved[1]) < 1e-3
+    assert a.fader == -9
+    e.return_home(0)                                # back home; fader and EQ are not touched
+    a.tick(0.01)
+    assert (a.x, a.y) == (-0.4, 0.3) and a.fader == -9 and a.eq_low == 4
+    # a pinned home is not replaced when it starts to move again
+    e.set_param(0, "x", 0.5); e.set_home(0)
+    e.set_param(0, "x", 0.1); e.set_param(0, "motion", "drift")
+    assert a.home["x"] == 0.5 and a.home["pinned"]
+    # an In / Out held midway keeps its level through Return
+    e.transition(1, "out", "stage", 4)
+    b.advance_transition(2)
+    b.tick(0)
+    lvl = b.tr_gain
+    e.return_home(None)                             # Return all
+    assert b.tr and b.tr.get("held") and abs(b.tr_gain - lvl) < 1e-9
+    assert a.motion == "off" and a.x == 0.5
+    # home survives the live file and is cleaned on the way in
+    assert a.set("home", {"x": 3, "y": 0, "width": 0.5, "rotation": 0, "spread": 0, "everywhere": 0})
+    assert a.home["x"] == 1.0
+    assert not a.set("home", {"x": 0})               # broken: ignored
+
+
+def test_partial_scene_recall(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2], "fader": 0}]}, tmp_path / "s.json")
+    a = e.sources[0]
+    a.set("glide", 0)
+    e.set_param(0, "x", 0.5); e.set_param(0, "eq_high", 3); e.set_param(0, "motion", "swing")
+    e.save_scene("s")
+    e.set_param(0, "motion", "off"); e.set_param(0, "x", -0.5); e.set_param(0, "eq_high", -6)
+    e.set_param(0, "fader", -10)
+    e.load_scene("s", parts=["sound"])              # only EQ / filter / FX sends
+    assert a.eq_high == 3 and a.x == -0.5 and a.motion == "off" and a.fader == -10
+    e.load_scene("s", parts=["place"])
+    assert a.x == 0.5 and a.motion == "off"
+    e.load_scene("s", parts=["motion"])
+    assert a.motion == "swing" and a.fader == -10
+    e.load_scene("s", parts=[])                      # nothing chosen: nothing happens
+    e.load_scene("s", parts=["place"])               # a moving source holds before it is placed
+    assert a.motion == "off"

@@ -39,7 +39,7 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 - [x] Ambrio-inspired: FX returns as movable sources, drawn paths, tap-tempo sync (a Dry one-touch button was tried and removed)
 - [ ] Test DDJ-SB with Mixxx on the Mac (both programs reading the port, deck switch in sync)
 - [ ] Check FX return sends on a real XR18 (/rtn/N/mix/BB/level, send taps)
-- [ ] Speaker test: measure arrival time and polarity per speaker with the phone (chirp), to align the DSP latency of different speaker models
+- [x] Speaker test: measure arrival time and polarity per speaker with the phone (chirp), to align the DSP latency of different speaker models
 - [ ] Per-speaker delay and polarity fields (X32 output delay, speaker DSP)
 - [x] Field 2.0: metre grid, speaker markers with aim and beam, stage, arrival times
 - [ ] Use speaker aim/beam in the panning (weight speakers by whether the point is in their beam)
@@ -55,17 +55,17 @@ The core setup stays simple: EntropyMix runs on a laptop or a Raspberry Pi, the 
 Ambrio SPM is the closest reference for the DJ workflow, IRCAM Spat5 for the processing. Our edge: a standalone mixer plus phone-guided calibration for a different venue every time. Rule: measurements, the server link and automation must never be a condition for the music to play. Source material: project files `entropymix-plans/ambrio-spat5-2026-12-18/`.
 
 **P0 – control you can trust mid-track**
-- [ ] **Hold** per source: freeze the selected source's motion where it is, level unchanged. One consistent button for drawn paths, Orbit/Drift/Swing and presets (stopping a preset already holds place and level).
-- [ ] **Return** per source: soft glide back to a pre-listened home position, target shown before the tap. Keeps fader, mute, crossfader, EQ, speaker trims and booth; never sums all speakers to mono. If the motion was also moving level, keep the current effective level until the user accepts a change. "Return all" is a separate guarded action; master mute stays separate.
+- [x] **Hold** per source: freeze the selected source's motion where it is, level unchanged. One consistent button for drawn paths, Orbit/Drift/Swing and presets (stopping a preset already holds place and level).
+- [x] **Return** per source: soft glide back to a pre-listened home position, target shown before the tap. Keeps fader, mute, crossfader, EQ, speaker trims and booth; never sums all speakers to mono. If the motion was also moving level, keep the current effective level until the user accepts a change. "Return all" is a separate guarded action; master mute stays separate.
 - [ ] **Link loss:** show browser↔server and server↔mixer links separately; a command the mixer didn't confirm shows as unconfirmed; after reconnect don't replay queued motion, come back in a controlled state.
-- [ ] **Test-sound timeout:** test playback stops within a set time if the phone drops off the network.
+- [x] **Test-sound timeout:** test playback stops within a set time if the phone drops off the network.
 - [ ] **Output budget** before Configure writes routing: count the outputs a preset needs, tell an independent sub from a pass-through sub, include the booth. XR18 with 8 mains uses 6 AUX + Main L/R, so there is no 9th output for a separate sub – say so before writing and offer a smaller working split (e.g. 6 AUX speakers + sub on Main, no separate booth). The DJ only sees "missing route" or "ready".
 
 **P1 – space on the channel**
 - [ ] Space controls on the deck strip next to the level (direction, spread, motion speed) in the compact view, DDJ and X-Touch, so one move doesn't need the map. Show the selected source, direction and speed; hide method constants.
 - [ ] A simple audience-anchored rotate knob next to the free-form map.
 - [ ] Setup asks whether the DJ is inside or outside the field. Show what the booth/cue is made of, whether it follows the motion and what master mute silences; flag clearly when the cue is stereo only.
-- [ ] Partial scene recall: only motion, position or sound; routing, device view and levels stay.
+- [x] Partial scene recall: only motion, position or sound; routing, device view and levels stay.
 - [ ] Per-source input check: which physical inputs can really play at once (connector count ≠ simultaneous channels; vinyl needs a phono preamp).
 
 **P2 – later**

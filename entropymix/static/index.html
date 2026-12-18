@@ -156,6 +156,11 @@ main>section{min-width:0}
 .dgrp{display:flex;gap:10px;align-items:center}
 #tabbar,#scenesView,#presetsView,#moreseg{display:none}
 .phone-only{display:none!important}
+.phold{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 6px 8px}
+.phold>button:not(.ghbtn){flex:1;min-width:0}
+.phold button:disabled{opacity:.45}
+.phold .lbl{flex-basis:100%;padding:0 10px}
+.scparts{margin:4px 0 2px}
 .scrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;margin:6px 0}
 .mnote{font-size:12px;line-height:1.35;color:var(--dim);margin:2px 0 4px;padding-left:10px;border-left:2px solid currentColor}
 .mnote.ok{border-left-color:var(--vu-g)}.mnote.warn{border-left-color:var(--vu-y)}.mnote.bad{border-left-color:var(--vu-r);color:var(--ink)}
@@ -2626,6 +2631,10 @@ function moreOpen(){ let v=null; try{ v=localStorage.getItem("em-srcmore"); }cat
 let chanOpen=true; try{ chanOpen=localStorage.getItem("em-chan")!=="0"; }catch(e){}   // open unless folded by hand
 function tabsHTML(){ return `<div class="tabs">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)};--pat:url(${patURL(i)})"><span class="sw"></span>${String(i+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</button>`).join("")}</div>`; }
 
+const SC_PARTS=[["place","Place"],["motion","Motion"],["sound","Sound"]];
+function scParts(){ let v=null; try{ v=localStorage.getItem("em-scparts"); }catch(e){}
+  const p=(v||"place,motion,sound").split(",").filter(k=>SC_PARTS.some(([x])=>x===k)); return p.length?p:SC_PARTS.map(([k])=>k); }
+function renderScParts(box){ const on=scParts(); box.querySelectorAll("[data-part]").forEach(b=>b.classList.toggle("on",on.includes(b.dataset.part))); }
 function fxSlots(){ return S.sources.filter(x=>x.kind==="fx").map(x=>[x.channels[0],x.name]).sort((a,b)=>a[0]-b[0]); }
 function buildSourcePanel(){
   const box=document.getElementById("panel"), s=S.sources[sel], stereo=s.channels.length===2, isFx=s.kind==="fx", slots=fxSlots();
@@ -2633,7 +2642,8 @@ function buildSourcePanel(){
   box.innerHTML=`<div class="psticky">`+tabsHTML()+`
     <div class="phead"><span class="pchip" id="pnum"></span><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
       <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div>
-    <div class="prun" id="prun" hidden><span class="t"></span><button class="ghbtn" id="prunx" title="Stop it" aria-label="Stop the running preset">${ic("x")}Stop</button></div></div>
+    <div class="phold" id="phold"><button id="phld" title="Hold: stop motion and In / Out where the sound is now. Level does not change">${ic("square")}Hold</button><button id="pret" title="Return: glide back home. Fader, mute, EQ and crossfader stay as they are">${ic("circle-dot")}Return</button><button class="ghbtn" id="phome" title="Make the place it has now its home for Return">${ic("locate-fixed")}Set home</button><span class="lbl" id="phomel"></span></div>
+    <div class="prun" id="prun" hidden><span class="t"></span><button class="ghbtn" id="prunx" title="Hold it where it is" aria-label="Hold the running preset">${ic("square")}Hold</button></div></div>
     <div class="group" id="gmore"><div class="gh fold" id="ghmore"><span class="t">Motion and space</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pmoresum"></span></div><div class="gbody">
     <div class="group"><div class="gh"><span class="t">Motion</span><button id="pdraw" class="ghbtn" title="Draw a path on the field: the source follows it round and round">${ic("spline")}Draw path</button><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
@@ -2668,6 +2678,9 @@ function buildSourcePanel(){
   { const ev=document.createElement("button"); ev.id="pcenter"; ev.className="led kbtn"; ev.title="Everywhere: the source plays from all speakers";
     ev.innerHTML=`${ic("orbit")}<span>Everywhere</span>`; box.querySelector("#k-space").appendChild(ev); }
   box.querySelector("#pcue").onclick=()=>queue(sel,"cue",!S.sources[sel].cue);
+  box.querySelector("#phld").onclick=()=>send({type:"hold",source:sel});
+  box.querySelector("#pret").onclick=()=>send({type:"return",source:sel});
+  box.querySelector("#phome").onclick=()=>send({type:"home_set",source:sel});
   if(isFx) box.querySelector("#pcue").style.display="none";
   // Free ↔ Sync without a jump in speed: the nearest beats-per-lap for the current rate, and back
   box.querySelectorAll("#psync button").forEach(b=>b.onclick=()=>{ const s=S.sources[sel]; if(!s) return; const bpm=S.bpm||120;
@@ -2700,6 +2713,10 @@ function renderSourcePanel(){
   box.querySelector("#psub").textContent=s.kind==="fx"?`FX return ${s.channels[0]} · level and mute in the speaker sends`:`${s.usb?"USB":"CH"} ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
   box.querySelector("#plvl").textContent=fmtDb(s.fader);
   srcRun();
+  { const h=s.home, rb=box.querySelector("#pret"), hl=box.querySelector("#phomel");
+    rb.disabled=!h; const t=!h?"No home yet":(h.everywhere?"Home: everywhere":"Home: "+homeWhere(h))+(h.pinned?" · set":"");
+    if(hl.textContent!==t) hl.textContent=t;
+    box.querySelector("#phld").disabled=!(trLive(s)||(s.motion&&s.motion!=="off")); }
   box.querySelector("#pcue").classList.toggle("on",s.cue);
   box.querySelector("#pcenter").classList.toggle("on",!!s.everywhere);
   box.querySelectorAll("#pxf button").forEach(b=>b.classList.toggle("on",b.dataset.x===s.xf));
@@ -3543,7 +3560,9 @@ function renderScenesView(){
       ${S.booth_bus?`<div class="group"><div class="gh"><span class="t">Booth</span><span class="r lbl">${busName(S.booth_bus)}</span></div>
         <div style="display:flex;gap:14px;align-items:center"><div class="knobs" id="k-booth" style="flex:0 0 80px"></div><div class="small" style="margin:0">Booth monitor: all sources summed, follows the crossfader, own level (not the master).</div></div></div>`:""}
       <div class="group"><div class="gh"><span class="t">Scenes</span><span class="r lbl">recall keeps fader levels</span></div>
+        <div class="chips scparts" id="scparts" role="group" aria-label="What a recall brings back">${SC_PARTS.map(([k,t])=>`<button data-part="${k}">${t}</button>`).join("")}</div>
         <div id="sclist"></div>
+        <div class="scrow" style="grid-template-columns:1fr auto"><button id="retall" title="Every source glides back to its home. A guarded action: it asks first">${ic("circle-dot")}Return all</button><span></span></div>
         <div class="scrow" style="grid-template-columns:1fr auto"><input type="text" id="scname" placeholder="New scene" maxlength="32" aria-label="New scene name"><button id="scstore">Store</button></div></div>
       <div class="group"><div class="gh"><span class="t">Crossfader</span><span class="r lbl">curve</span></div>
         <div class="seg" id="lxfc">${["smooth","dipless","cut"].map(c=>`<button data-xc="${c}">${c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div></div>
@@ -3556,6 +3575,10 @@ function renderScenesView(){
         <div class="small">% = share of the audience area that stays clean (comb notches under 6 dB) for a source anywhere on the field. Pick the lightest one that is clean enough: stronger keeps each source on fewer speakers. Solo plays each source from one speaker only – always clean, but a moving source jumps from speaker to speaker. The Setup field shows the same map.</div>
         <div class="small">Fine-tune in Setup → Panning.</div></div>`;
     makeFader(box.querySelector("#master2"),false,db=>{ box.querySelector("#m2v").textContent=fmtDb(db); send({type:"master",value:db}); },"Master level");
+    box.querySelectorAll("[data-part]").forEach(b=>b.onclick=()=>{ const k=b.dataset.part, on=scParts();
+      const nx=on.includes(k)?on.filter(x=>x!==k):[...on,k]; if(!nx.length) return;   // at least one part
+      try{ localStorage.setItem("em-scparts",nx.join(",")); }catch(e){} renderScParts(box); });
+    box.querySelector("#retall").onclick=()=>{ if(confirm("Return every source to its home? Levels stay as they are.")) send({type:"return"}); };
     box.querySelector("#scstore").onclick=()=>{ const n=box.querySelector("#scname").value.trim(); if(n){ send({type:"scene_save",name:n}); box.querySelector("#scname").value=""; } };
     delete liveKnobs.booth;
     const kb=box.querySelector("#k-booth"); if(kb){ const k=makeKnob({p:"booth",label:"Booth",min:-40,max:10,def:-6,fmt:v=>(v>0?"+":"")+v.toFixed(1),bipolar:false,step:0.5,send:v=>pending.set("booth",{type:"booth",value:v})}); kb.appendChild(k); liveKnobs.booth=k; }
@@ -3567,12 +3590,13 @@ function renderScenesView(){
   if(ssig!==scenesSig){ scenesSig=ssig;
     const list=box.querySelector("#sclist");
     list.innerHTML=S.scenes.length?S.scenes.map((n,i)=>`<div class="scrow"><span class="nm">${n.replace(/</g,"&lt;")}</span><button data-r="${i}">${ic("folder-open")}Recall</button><button class="icon" data-d="${i}" aria-label="Delete scene">${ic("x")}</button></div>`).join(""):'<div class="small">No scenes yet: set the room up, name it below and Store.</div>';
-    list.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>send({type:"scene_load",name:S.scenes[+b.dataset.r],levels:false}));
+    list.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{ const p=scParts();
+      send(p.length===SC_PARTS.length?{type:"scene_load",name:S.scenes[+b.dataset.r],levels:false}:{type:"scene_load",name:S.scenes[+b.dataset.r],levels:false,parts:p}); });
     list.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{ const n=S.scenes[+b.dataset.d]; if(confirm("Delete "+n+"?")) send({type:"scene_delete",name:n}); });
   }
   setFader(box.querySelector("#master2"),S.master,false); box.querySelector("#m2v").textContent=fmtDb(S.master);
   if(liveKnobs.booth) setKnob(liveKnobs.booth,S.booth_db);
-  renderGuardPre();
+  renderGuardPre(); renderScParts(box);
   box.querySelectorAll("[data-xc]").forEach(b=>b.classList.toggle("on",b.dataset.xc===S.xf_curve));
   box.querySelectorAll("[data-deck]").forEach(b=>{ const s=+b.dataset.side; b.classList.toggle("on",!!dj&&dj.decks[s]===+b.dataset.deck);
     b.title=dj&&dj.decks[s]===+b.dataset.deck&&!dj.picked[s]?"Fader picks up when it passes this deck's level":""; });
@@ -4175,12 +4199,15 @@ function cmpRows(){ document.querySelectorAll("#clist .crow").forEach(r=>{ const
 const trLive=x=>!!x.tr&&!x.tr.held&&!(x.tr.dir<0&&x.tr.u<=0);
 const runP=x=>trLive(x)?(x.tr.dir>=0?x.tr.u:1-x.tr.u):(x.sync?((x.phase||0)%1):0);   // In / Out so far, or the current lap
 // Source tab: the preset running on the picked deck, with its progress; Stop ends it
+function homeWhere(h){ const r=Math.hypot(h.x,h.y); if(r<0.15) return "centre";
+  const fb=h.y>0.25?"front":h.y<-0.25?"back":"", lr=h.x>0.25?"right":h.x<-0.25?"left":"";
+  return [fb,lr].filter(Boolean).join("-")||"centre"; }
 function srcRun(){ const el=document.getElementById("prun"), x=S&&S.sources[sel]; if(!el||!x) return;
   const on=trLive(x), moving=x.motion&&x.motion!=="off"&&!x.everywhere;
   el.hidden=!(on||moving); if(el.hidden) return;
   const t=(on?"Preset · ":"Motion · ")+cmpStatus(on?x:{...x,tr:null}), sp=el.querySelector(".t"); if(sp.textContent!==t) sp.textContent=t;
   el.style.setProperty("--c",col(sel)); el.style.setProperty("--p",(runP(x)*100).toFixed(1)+"%");
-  el.querySelector("#prunx").onclick=()=>{ const y=S.sources[sel]; if(!y) return; if(trLive(y)) send({type:"transition",source:sel,dir:"hold"}); else queue(sel,"motion","off"); }; }
+  el.querySelector("#prunx").onclick=()=>{ if(S.sources[sel]) send({type:"hold",source:sel}); }; }
 // under the presets: what is running now (In / Out and motion per deck); × stops it
 function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
   const live=trLive;

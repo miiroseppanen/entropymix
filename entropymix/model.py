@@ -31,7 +31,9 @@ PARAMS = {
     "fx1": (-90, 10), "fx2": (-90, 10), "fx3": (-90, 10), "fx4": (-90, 10),
 }
 BOOL_PARAMS = ("mute", "cue", "entry", "everywhere", "spread_lr", "guard")
-GLIDED = ("x", "y", "width", "rotation", "spread")   # glide over the Glide time (scenes, Everywhere)
+GLIDED = ("x", "y", "width", "rotation", "spread")
+# Return brings these back (place only: never fader, mute, EQ, crossfader or trims)
+HOME_KEYS = ("x", "y", "width", "rotation", "spread", "everywhere")   # glide over the Glide time (scenes, Everywhere)
 DEFAULTS = {"x": 0.0, "y": 0.0, "width": 0.5, "rotation": 0.0, "spread": 0.0,
             "fader": -90.0, "trim": 0.0, "eq_low": 0.0, "eq_mid": 0.0,
             "eq_high": 0.0, "filter": 0.0, "motion_speed": 0.01,
@@ -81,6 +83,9 @@ class Source:
     fx4: float = -90.0
     path: list = field(default_factory=list)   # motion "path": closed loop through these [x, y] points
     sync: int = 0                # beats per cycle (tempo sync), 0 = free running at motion_speed
+    # where Return takes the source: HOME_KEYS values, plus "pinned" when set by hand
+    # (otherwise it is taken again each time the source starts to move). None = not known yet.
+    home: dict | None = None
     # Runtime only (not saved in scenes)
     phase: float = field(default=0.0, repr=False)
     eff_x: float = field(default=0.0, repr=False)
@@ -139,6 +144,12 @@ class Source:
                 return False
             if len(value) == 1:
                 return False
+        elif param == "home":
+            if value is not None:
+                try:
+                    value = clean_home(value)
+                except (TypeError, ValueError, KeyError, AttributeError):
+                    return False
         else:
             return False
         if getattr(self, param) == value:
@@ -274,6 +285,10 @@ class Source:
         for p in ("x", "y", "rotation"):
             self.cur.pop(p, None)
 
+    def capture_home(self, pinned: bool = False):
+        """The place it has now (targets, not a glide midway) becomes home for Return."""
+        self.home = clean_home({k: getattr(self, k) for k in HOME_KEYS} | {"pinned": pinned})
+
     def hold_transition(self):
         """Stops a running In / Out (or a fader-held one) where it is now: place and level stay.
         A later In or Out carries on from there; stop_transition goes home."""
@@ -353,7 +368,7 @@ class Source:
     SAVED = ("name", "x", "y", "width", "rotation", "spread", "fader", "mute",
              "trim", "eq_low", "eq_mid", "eq_high", "filter", "motion",
              "motion_speed", "motion_size", "entry", "entry_x", "entry_y", "bloom", "xf",
-             "everywhere", "glide", "spread_lr", "guard", "fx1", "fx2", "fx3", "fx4", "path", "sync")
+             "everywhere", "glide", "spread_lr", "guard", "fx1", "fx2", "fx3", "fx4", "path", "sync", "home")
 
     def to_scene(self) -> dict:
         return {k: getattr(self, k) for k in self.SAVED}
@@ -376,6 +391,20 @@ class Source:
     def to_motion(self) -> dict:
         """Only what moves: sent many times a second while sources move or glide."""
         return {k: v for k, v in self.to_ui().items() if k in self.MOTION_KEYS}
+
+
+def clean_home(h: dict) -> dict:
+    """A home within limits; missing keys are an error (an old or broken file)."""
+    out = {}
+    for k in HOME_KEYS:
+        if k in BOOL_PARAMS:
+            out[k] = bool(h[k])
+        else:
+            lo, hi = PARAMS[k]
+            out[k] = round(min(hi, max(lo, float(h[k]))), 4)
+    out["x"], out["y"] = (round(v, 4) for v in clamp_disk(out["x"], out["y"]))
+    out["pinned"] = bool(h.get("pinned", False))
+    return out
 
 
 def path_point(pts: list, phase: float) -> tuple[float, float]:

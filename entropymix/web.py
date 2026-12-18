@@ -234,7 +234,15 @@ class WebUI:
         elif t == "scene_save":
             e.save_scene(m.get("name", ""))
         elif t == "scene_load":
-            e.load_scene(m.get("name", ""), bool(m.get("levels", False)))
+            parts = m.get("parts")
+            e.load_scene(m.get("name", ""), bool(m.get("levels", False)),
+                         [str(x) for x in parts] if isinstance(parts, list) else None)
+        elif t == "hold":
+            e.hold(int(m["source"]) if m.get("source") is not None else None)
+        elif t == "return":
+            e.return_home(int(m["source"]) if m.get("source") is not None else None)
+        elif t == "home_set":
+            e.set_home(int(m["source"]))
         elif t == "source_add":
             e.add_source(bool(m.get("stereo", True)))
         elif t == "source_remove":
