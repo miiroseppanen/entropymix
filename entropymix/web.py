@@ -334,6 +334,19 @@ class WebUI:
             e.set_usb(int(m["idx"]), bool(m.get("value")))
         elif t == "inputs_preset":
             e.inputs_preset(m.get("kind", ""), int(m.get("n", 2)))
+        # the mixer's own state: backups, snapshots, channels set up on the mixer (mixerstate.py)
+        elif t == "mixer_backup":
+            asyncio.get_running_loop().create_task(e.mstate.backup("taken by hand"))
+        elif t == "mixer_restore":
+            e.mstate.restore(str(m.get("id", "")))
+        elif t == "take_over":
+            e.mstate.take_over()
+        elif t == "mixer_read":
+            asyncio.get_running_loop().create_task(e.mstate.read_mixer())
+        elif t == "snap_load":
+            asyncio.get_running_loop().create_task(e.mstate.load_snapshot(int(m.get("n", 0))))
+        elif t == "inputs_from_mixer":
+            e.inputs_from_mixer(list(m.get("list") or []))
         elif t == "setup_done":
             e.set_setup_done(bool(m.get("value", True)))
         elif t == "ddj_deck" and e.ddj:

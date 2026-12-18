@@ -49,6 +49,7 @@ from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
 from .presets import all_presets, scn_text
 from . import routing
+from .mixerstate import MixerState
 
 log = logging.getLogger("engine")
 
@@ -158,6 +159,7 @@ class Engine:
         self.beats = 0.0
         self._taps: list[float] = []
         self.live_path = scenes_path.parent / "live.json"
+        self.mstate = MixerState(self, scenes_path.parent / "local" / "mixer-backups")
         self.setup_done = False                  # the setup guide has been finished (or skipped)
         self.lan_url = ""                        # set by the web server: address for phones
         self.pin_on = False                      # set by the web server: the control connection needs a PIN
@@ -221,6 +223,7 @@ class Engine:
                              headamp=kind == "in" and not usb
                              and all(c <= self.profile["headamps"] for c in chs)
                              and bool(d.get("headamp", True)))
+                src.from_mixer = kind == "in" and bool(d.get("from_mixer", False))
                 src.tick(0)
                 new.append(src)
             if new:
@@ -233,7 +236,8 @@ class Engine:
         write_json(self.setup_path,
                    {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp,
                                  **({"kind": "fx"} if s.kind == "fx" else {}),
-                                 **({"usb": True} if s.usb else {})}
+                                 **({"usb": True} if s.usb else {}),
+                                 **({"from_mixer": True} if s.from_mixer else {})}
                                 for s in self.sources]})
 
     # The mixer's channel names and colours follow EntropyMix (EntropyMix leads).
@@ -253,6 +257,8 @@ class Engine:
         return [s for s in self.sources if s.kind == "in"]
 
     def _send_identity(self, s: Source):
+        if s.from_mixer:                            # the mixer's own names and colours stay
+            return
         col = self.CH_COLORS[s.id % len(self.CH_COLORS)]
         stereo = len(s.channels) == 2
         for k, ch in enumerate(s.channels):
@@ -430,6 +436,8 @@ class Engine:
         if not s:
             return
         if name is not None and str(name).strip():
+            if str(name).strip()[:16] != s.name:
+                s.from_mixer = False                # renamed here: entropymix names the channel again
             s.name = str(name).strip()[:16]
         if channels is not None and s.kind == "in":
             chs = [int(c) for c in channels][:2]
@@ -544,7 +552,8 @@ class Engine:
                 "layout": lay,
                 "inputs": {"sources": [{"name": s.name, "channels": s.channels, "headamp": s.headamp,
                                         **({"kind": "fx"} if s.kind == "fx" else {}),
-                                        **({"usb": True} if s.usb else {})} for s in self.sources]},
+                                        **({"usb": True} if s.usb else {}),
+                                        **({"from_mixer": True} if s.from_mixer else {})} for s in self.sources]},
                 "live": self._live_data(), "scenes": self.scenes}
 
     def import_setup(self, data: dict, configure: bool = True) -> bool:
@@ -2224,6 +2233,57 @@ class Engine:
                 "sent": self.xair.sent_count, "link": link, "rx": round(age, 1),
                 "demo": bool(getattr(self.xair, "demo", None))}
 
+    async def _first_backup(self):
+        """Before entropymix changes anything on a mixer it hasn't seen before, read it all back."""
+        self.xair.hold = True
+        try:
+            await self.mstate.backup("first connection: the mixer as it was")
+        finally:
+            self.xair.hold = self.mstate.hands_off
+            self._sent.clear()
+            self._setup_mixer()
+
+    def take_over_mixer(self):
+        """After a restore: entropymix sets the mixer up again (routing too, if it was configured)."""
+        self._sent.clear()
+        if self.mixer_configured and self.xair.connected:
+            self.configure_mixer()
+        else:
+            self._setup_mixer()
+
+    def inputs_from_mixer(self, items: list):
+        """Sources from channels set up on the mixer: [{channels, name, usb}]. The mixer keeps
+        its names, colours, EQ and gain; entropymix routes the speaker buses and sends."""
+        new, used = [], set()
+        old = {tuple(s.channels): s for s in self.inputs()}
+        for d in items[: self.MAX_SOURCES]:
+            try:
+                chs = [int(c) for c in d["channels"]][:2]
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not chs or not all(1 <= c <= self.max_channels for c in chs) or set(chs) & used:
+                continue
+            used |= set(chs)
+            s = old.pop(tuple(chs), None) or Source(id=len(new), name="", channels=chs)
+            s.name = (str(d.get("name") or "").strip() or f"Ch {chs[0]:02d}")[:16]
+            s.from_mixer = bool(str(d.get("name") or "").strip())
+            s.usb = bool(d.get("usb")) and self.can_fx
+            s.headamp = not s.usb and all(c <= self.profile["headamps"] for c in chs)
+            s.tick(0)
+            new.append(s)
+        if not new:
+            return
+        for s in old.values():
+            self._silence_channels(s.channels)
+        self.sources = new + [s for s in self.sources if s.kind == "fx"]
+        if self.xair.connected:
+            if self.mixer_configured:
+                self.configure_mixer()              # routing, taps and links again (a snapshot may have reset them)
+            else:
+                for s in new:
+                    self._setup_source(s)
+        self._inputs_changed()
+
     def select_mixer(self, ip: str | None):
         ip = (ip or "").strip() or None
         if ip == (None if self.xair.auto else self.xair.ip):
@@ -2304,6 +2364,7 @@ class Engine:
     def _on_osc(self, addr: str, args: list):
         if not args:
             return
+        self.mstate.capture(addr, args)
         if addr == "/meters/1":
             if isinstance(args[0], (bytes, bytearray)):
                 self.meter_vals = X.parse_meter_blob(bytes(args[0]))
@@ -2389,6 +2450,8 @@ class Engine:
             if conn and not self._was_connected:
                 if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up
                     self.configure_mixer()
+                elif self.can_fx and not self.mstate.has_backup():
+                    loop.create_task(self._first_backup())   # a mixer seen for the first time: keep how it was
                 else:
                     self._setup_mixer()
             self._was_connected = conn
@@ -2593,6 +2656,7 @@ class Engine:
                 "main_pair": bool(self.profile.get("main_pair")), "main_mode": self.main_mode,
                 "can_configure": self.profile["name"] == "XR18" or hasattr(self.xair, "configure"),
                 "mixer_preset": self.mixer_preset, "mixer_configured": self.mixer_configured,
+                "mstate": self.mstate.ui(),
                 "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"],
                                    "local": bool(v.get("local")), "sub": bool(v.get("sub") or v.get("assign_lr")),
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}

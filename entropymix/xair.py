@@ -215,6 +215,7 @@ class XAir:
         self._qd: dict[str, bytes] = {}
         self._draining = False
         self.burst_total = self.burst_done = 0
+        self.hold = False            # True: only queries (and force=True) go out – see mixerstate
         self._use_demo()
 
     @property
@@ -231,8 +232,10 @@ class XAir:
     # mixer's input and some are lost. Up to BURST go out at once, then RATE per second.
     RATE, BURST = 1000.0, 40
 
-    def send(self, address: str, *args):
+    def send(self, address: str, *args, force: bool = False):
         if not self.transport or not self.ip:
+            return
+        if self.hold and args and not force:     # the mixer is handed back (or being read): hands off
             return
         b = OscMessageBuilder(address)
         for a in args:

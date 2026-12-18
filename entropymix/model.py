@@ -102,6 +102,7 @@ class Source:
     glide: float = 3.0           # transition time in seconds (Everywhere, scenes, double tap)
     kind: str = "in"             # "in" = input channel(s), "fx" = FX return (channels = [slot 1-4])
     usb: bool = False            # input fed from the mixer's USB returns (same numbers as the channels)
+    from_mixer: bool = field(default=False, repr=False)   # name read from the mixer: entropymix doesn't rename the channel
     fx1: float = -90.0           # sends to the FX slots 1-4 (dB), input sources only
     fx2: float = -90.0
     fx3: float = -90.0

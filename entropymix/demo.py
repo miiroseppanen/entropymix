@@ -26,6 +26,11 @@ DEMO_IP = "demo"
 DEMO_INFO = {"name": "Demo mixer", "model": "Demo mixer", "fw": "simulated"}
 
 CHANNELS, BUSES, FX = 16, 6, 4
+# snapshots the demo "has": name, then channel names / links / USB it sets when loaded
+SNAPS = {1: ("Band", {"names": {1: "Kick", 2: "Snare", 3: "Bass", 5: "Keys L", 6: "Keys R", 7: "Vox"},
+                      "links": [5], "usb": []}),
+         2: ("DJ + mic", {"names": {1: "Deck A L", 2: "Deck A R", 3: "Deck B L", 4: "Deck B R", 9: "MC"},
+                          "links": [1, 3], "usb": [1, 2, 3, 4]})}
 BPM = 124.0
 METER_HZ = 20
 QUIET = 0.3                                       # the quiet stretch: about -10 dB
@@ -126,6 +131,8 @@ class DemoMixer:
         elif a == "/meters":
             if args and args[0] == "/meters/1":
                 self._subscribe()
+        elif a == "/-snap/load":
+            self._load_snap(int(args[0]) if args else 0)
         elif not args:                            # query: answer with what we hold
             self._reply(a, self.state.get(a, self._default(a)))
         else:
@@ -136,8 +143,29 @@ class DemoMixer:
                 except ValueError:
                     pass
 
+    def _load_snap(self, n: int):
+        """Like the XR18: a snapshot replaces names, links, inputs – and whatever was routed."""
+        if n not in SNAPS:
+            return
+        snap = SNAPS[n][1]
+        for c in range(1, CHANNELS + 1):
+            self.state[f"/ch/{c:02d}/config/name"] = snap["names"].get(c, "")
+            self.state[f"/ch/{c:02d}/preamp/rtnsw"] = int(c in snap["usb"])
+            self.state[f"/ch/{c:02d}/mix/on"] = 1
+            for b in range(1, BUSES + 1):
+                self.state[f"/ch/{c:02d}/mix/{b:02d}/level"] = 0.0
+        for a in range(1, CHANNELS, 2):
+            self.state[f"/config/chlink/{a}-{a + 1}"] = int(a in snap["links"])
+
     @staticmethod
     def _default(a: str):
+        if a.startswith("/-snap/") and a.endswith("/name"):
+            try:
+                return SNAPS.get(int(a.split("/")[2]), ("",))[0]
+            except ValueError:
+                return ""
+        if a.endswith("/name"):
+            return ""
         if a.endswith("/tap"):
             return XAIR_TAP_POST
         if a.endswith("/fader"):

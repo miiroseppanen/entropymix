@@ -1899,3 +1899,81 @@ def test_ab_compare_level_matched(tmp_path):
     assert e.pan["guard_focus"] == 3.0 and e.ab["match"] == 0.0
     e.ab_back()
     assert e.ab is None and (e.pan["guard_focus"], e.pan["guard_speakers"], e.pan["guard_gap"]) == (1.7, 3, 4.0)
+
+
+def test_backup_covers_every_address_entropymix_writes(tmp_path):
+    """Restore must be able to put back everything entropymix ever changes on an XR18."""
+    import time as _t
+    from entropymix.mixerstate import backup_addresses
+    e = _eng(tmp_path)
+    e.xair.last_rx = _t.monotonic()
+    sent = []
+    e.xair.send = lambda a, *v, **k: sent.append((a, v))
+    e.configure_mixer()
+    e.resend_all()
+    e.add_fx()
+    for s in e.sources:
+        for p in ("trim", "eq_low", "eq_mid", "eq_high", "filter", "fx1", "mute", "fader"):
+            e.set_param(s.id, p, 0.5 if p != "mute" else True)
+        e._send_spatial(s)
+    e.set_usb(0, True)
+    e._send_master()
+    e._clear_foreign()
+    known = set(backup_addresses(e.max_channels, e.max_buses, e.MAX_FX, e.profile["headamp"]))
+    skip = ("/-stat/", "/xremote", "/meters", "/xinfo", "/-snap/")
+    missing = {a for a, v in sent if v and not a.startswith(skip) and a not in known}
+    assert not missing, sorted(missing)
+
+
+def test_mixer_backup_restore_snapshot_and_channels_from_the_mixer(tmp_path):
+    """Demo XR18: a backup keeps the mixer as it was, restore puts it back and keeps hands off,
+    a snapshot brings named channels that become sources with the mixer's own names."""
+    import asyncio
+    from entropymix.engine import Engine
+
+    async def run():
+        e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+        x = e.xair
+        x.select("demo")
+        x.transport = object()                       # the demo answers in-process
+        x.on_message = e._on_osc
+        x.send("/xinfo")
+        await asyncio.sleep(0.05)
+        assert x.connected
+        demo = x.demo
+        x.send("/ch/09/config/name", "Talkback")
+        x.send("/ch/09/mix/01/level", 0.6)
+        await asyncio.sleep(0.05)
+        bid = await e.mstate.backup("test")
+        b = e.mstate.list()
+        assert bid and b[0]["first"] and b[0]["n"] > 300
+        x.send("/ch/09/config/name", "Changed")
+        x.send("/ch/09/mix/01/level", 0.0)
+        assert e.mstate.restore(bid)
+        while x.progress():                          # paced: about a second for the whole mixer
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(0.05)
+        assert demo.state["/ch/09/config/name"] == "Talkback" and abs(demo.state["/ch/09/mix/01/level"] - 0.6) < 1e-6
+        assert e.mstate.hands_off and x.hold
+        x.send("/ch/09/config/name", "Nope")         # hands off: entropymix sends nothing
+        assert demo.state["/ch/09/config/name"] == "Talkback"
+        e.mstate.take_over()
+        assert not x.hold and not e.mstate.hands_off
+        await e.mstate.read_mixer()
+        assert [s["name"] for s in e.mstate.snaps] == ["Band", "DJ + mic"]
+        await e.mstate.load_snapshot(1)
+        assert len(e.mstate.list()) == 2              # a backup before the snapshot
+        ch = {tuple(c["channels"]): c for c in e.mstate.chans}
+        assert ch[(5, 6)]["name"] == "Keys" and ch[(1,)]["name"] == "Kick" and ch[(1,)]["pick"]
+        assert not ch[(4,)]["pick"]
+        e.inputs_from_mixer([c for c in e.mstate.chans if c["pick"]])
+        await asyncio.sleep(0.2)
+        names = [s.name for s in e.inputs()]
+        assert names == ["Kick", "Snare", "Bass", "Keys", "Vox"] and all(s.from_mixer for s in e.inputs())
+        assert demo.state["/ch/05/config/name"] == "Keys L"   # the mixer keeps its own names
+        e.edit_source(0, name="Bd")                  # renamed here: entropymix names the channel again
+        await asyncio.sleep(0.1)
+        assert not e.sources[0].from_mixer and demo.state["/ch/01/config/name"] == "Bd"
+        x.demo.stop()
+
+    asyncio.run(run())

@@ -163,6 +163,16 @@ main>section{min-width:0}
 .stepper>button{width:40px;font-size:16px;padding:6px 0}
 .stepper b{font:500 22px/1 var(--display);min-width:24px;text-align:center}
 .small{font:10px/1.6 var(--mono);color:var(--dim);margin-top:10px}
+.mxrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.mxrow .small{margin-top:0;flex:1;min-width:12em}
+.mxgh{margin-top:14px}
+.mxb{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;border-top:1px solid var(--line);font-size:12px}
+.mxchs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;margin-top:8px}
+.mxch{display:flex;gap:8px;align-items:center;min-height:32px;font-size:12px;cursor:pointer}
+.mxch .n{font:11px var(--mono);color:var(--dim);min-width:3.2em}
+.mxch b{font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mxwarn{display:flex;gap:8px;align-items:center;color:var(--acc);font-size:12px;margin-top:8px}
+.mxwarn span{flex:1}
 @media (max-width:860px){
   main{grid-template-columns:1fr;padding:10px}
   .panel{position:static}
@@ -1488,8 +1498,10 @@ function linkState(){ const srv=!wsUp?"off":performance.now()-lastMsgT>2500?"qui
   return {srv, mix:srv==="ok"?mixLink:"unknown"}; }
 const LINK_TXT={srv:{off:"No link to entropymix – changes are not sent",quiet:"entropymix is not answering",ok:"Linked to entropymix"},
   mix:{off:"No mixer",quiet:"Mixer not answering – changes are not confirmed",ok:"Mixer answering",unknown:"Mixer: unknown while the link to entropymix is down"}};
-function linkLine(){ const {srv,mix}=linkState(); return srv!=="ok"?LINK_TXT.srv[srv]:mix==="quiet"?LINK_TXT.mix.quiet:""; }
-function renderLinks(){ const {srv,mix}=linkState(), sig=[srv,mix,demoOn].join();
+const handsOff=()=>!!(S&&S.mstate&&S.mstate.hands_off);
+function linkLine(){ const {srv,mix}=linkState(); return srv!=="ok"?LINK_TXT.srv[srv]:mix==="quiet"?LINK_TXT.mix.quiet
+  :handsOff()?"Hands off – entropymix isn't sending to the mixer (Setup → Mixer → Take over)":""; }
+function renderLinks(){ const {srv,mix}=linkState(), sig=[srv,mix,demoOn,handsOff()].join();
   if(sig===linkSig) return; linkSig=sig;
   document.body.classList.toggle("unconf",srv!=="ok"||mix==="quiet");
   document.querySelectorAll(".links").forEach(el=>{
@@ -1497,7 +1509,7 @@ function renderLinks(){ const {srv,mix}=linkState(), sig=[srv,mix,demoOn].join()
     a.className=srv; a.title="This device ↔ entropymix: "+LINK_TXT.srv[srv];
     b.className=mix; b.title="entropymix ↔ mixer: "+LINK_TXT.mix[mix];
     el.querySelector(".demo").hidden=!demoOn;
-    const lt=srv!=="ok"?"Offline":mix==="quiet"?"Not confirmed":""; el.querySelector(".lt").innerHTML=lt?ic("triangle-alert")+lt:""; });
+    const lt=srv!=="ok"?"Offline":mix==="quiet"?"Not confirmed":handsOff()?"Hands off":""; el.querySelector(".lt").innerHTML=lt?ic("triangle-alert")+lt:""; });
   { const w=document.getElementById("cWarn"); if(w){ const t=linkLine(); w.innerHTML=t?ic("triangle-alert")+`<span>${t}</span>`:""; w.hidden=!t; } }   // the narrow column: the whole sentence on its own line
   if(S) draw(); }
 setInterval(renderLinks,500);
@@ -2952,6 +2964,44 @@ function renderMoments(){ const pr=document.getElementById("mprof"), fv=document
   fv.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>send({type:"fav_remove",index:+b.dataset.rm})); }
 function renderSetupList(){ document.querySelectorAll("#lxfc [data-xc]").forEach(b=>b.classList.toggle("on",b.dataset.xc===S.xf_curve));
   document.querySelectorAll("#sacc .acc").forEach(sec=>{ const v=sec.querySelector(".v"), t=setupSum(sec.dataset.acc); if(v.textContent!==t) v.textContent=t; }); }
+// ======================= the mixer's own state: backups, snapshots, channels set up on the mixer =======================
+// entropymix reads what is on the XR18 before it changes it (Setup → Mixer → Backups) and can put it back.
+// Instruments or a band set up on the mixer: Setup → Inputs → From the mixer reads the named channels
+// (after loading a snapshot, if wanted); they become inputs with the mixer's names, and entropymix only
+// routes the speaker buses and sets the sends.
+const mxPick=new Map();   // channels "1,2" -> picked, this device only, until the next read
+const mxKey=c=>c.channels.join();
+function mxImportHTML(){ const ms=S.mstate||{}; if(!S.can_fx) return "";
+  const chans=ms.chans||[], n=chans.filter(c=>mxPick.has(mxKey(c))?mxPick.get(mxKey(c)):c.pick).length;
+  return `<div class="mxrow"><button data-mx="read" ${ms.busy||!S.connected?"disabled":""}>${ic("download")}${ms.read?"Read the mixer again":"From the mixer"}</button>
+      <span class="small mxnote">${wesc(ms.busy||(ms.read?ms.note:"Channels named on the mixer become inputs; the mixer keeps their names, EQ and gain"))}</span></div>
+    ${ms.read?`${(ms.snaps||[]).length?`<div class="mxrow"><select id="mxsnap" aria-label="Snapshot on the mixer">${ms.snaps.map(x=>`<option value="${x.n}">${x.n} · ${wesc(x.name)}</option>`).join("")}</select>
+        <button data-mx="snap" ${ms.busy?"disabled":""}>Load snapshot</button></div>`:`<div class="small">No snapshots saved on the mixer.</div>`}
+      <div class="mxchs">${chans.map(c=>{ const on=mxPick.has(mxKey(c))?mxPick.get(mxKey(c)):c.pick;
+        return `<label class="mxch"><input type="checkbox" data-mxc="${mxKey(c)}" ${on?"checked":""}><span class="n">${c.channels.join("–")}</span><b>${wesc(c.name)||`<span class="dim">Ch ${String(c.channels[0]).padStart(2,"0")}</span>`}</b>${c.usb?`<span class="lbl">USB</span>`:""}</label>`; }).join("")}</div>
+      <div class="mxrow"><button data-mx="use" ${n?"":"disabled"}>Use ${n} channel${n===1?"":"s"} as inputs</button>
+        <span class="small">The rest of the mixer's channels are muted at Configure.</span></div>`:""}`; }
+function mxBackupHTML(){ const ms=S.mstate||{}, bs=ms.backups||[];
+  return `<div class="gh mxgh"><span class="t">Backups</span><span class="r lbl">the mixer as it was</span></div>
+    ${ms.hands_off?`<div class="mxwarn">${ic("triangle-alert")}<span>Restored. entropymix isn't sending to the mixer.</span><button data-mx="take">Take over</button></div>`:""}
+    <div class="mxrow"><button data-mx="backup" ${ms.busy||!S.connected?"disabled":""}>${ic("download")}Back up now</button><span class="small mxnote">${wesc(ms.busy||ms.note||"Taken by itself the first time entropymix meets a mixer")}</span></div>
+    ${bs.map(b=>`<div class="mxb"><span><b>${wesc(b.taken)}</b> <span class="dim">${wesc(b.reason)}${b.first?" · kept":""}</span></span><button data-mx="restore" data-id="${wesc(b.id)}" data-t="${wesc(b.taken)}" ${S.connected?"":"disabled"}>Restore</button></div>`).join("")}`; }
+function renderMixerState(){
+  const sig=JSON.stringify([S.mstate,S.connected,[...mxPick]]);
+  const b=document.getElementById("mxbak"); if(b&&b.dataset.sig!==sig){ b.dataset.sig=sig; b.innerHTML=mxBackupHTML(); }
+  const m=document.getElementById("mximp"); if(m&&m.dataset.sig!==sig){ m.dataset.sig=sig; m.innerHTML=mxImportHTML(); }
+  const w=document.getElementById("wmximp"); if(w&&w.dataset.sig!==sig){ w.dataset.sig=sig; w.innerHTML=mxImportHTML(); } }
+let mxReadSig="";
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-mx]"); if(!b||b.disabled) return; const a=b.dataset.mx;
+  if(a==="read"){ mxPick.clear(); send({type:"mixer_read"}); }
+  else if(a==="snap"){ const sel=document.getElementById("mxsnap")||b.parentNode.querySelector("select"), n=+sel.value;
+    if(confirm(`Load snapshot ${sel.selectedOptions[0].textContent} on the mixer? It replaces the mixer's settings. A backup is taken first.`)){ mxPick.clear(); send({type:"snap_load",n}); } }
+  else if(a==="use"){ const list=(S.mstate.chans||[]).filter(c=>mxPick.has(mxKey(c))?mxPick.get(mxKey(c)):c.pick).map(c=>({channels:c.channels,name:c.name,usb:c.usb}));
+    if(list.length) send({type:"inputs_from_mixer",list}); }
+  else if(a==="backup") send({type:"mixer_backup"});
+  else if(a==="restore"){ if(confirm(`Put the mixer back as it was at ${b.dataset.t}? entropymix stops sending to it until you tap Take over.`)) send({type:"mixer_restore",id:b.dataset.id}); }
+  else if(a==="take") send({type:"take_over"}); });
+document.addEventListener("change",e=>{ const c=e.target.closest("[data-mxc]"); if(!c) return; mxPick.set(c.dataset.mxc,c.checked); renderMixerState(); });
 function buildSpeakerPanel(){
   const box=document.getElementById("panel");
   box.style.setProperty("--c",theme.acc);
@@ -2971,7 +3021,8 @@ function buildSpeakerPanel(){
       ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
       <div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim);display:inline-flex;gap:5px;align-items:center">${ic("download")}.scn</a></div>
-      <div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>`:S.can_configure?`<div class="mstat"><button id="mconf" style="flex:1">Configure ${S.mixer}</button></div><div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>
+      <div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>
+      <div id="mxbak"></div>`:S.can_configure?`<div class="mstat"><button id="mconf" style="flex:1">Configure ${S.mixer}</button></div><div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>
       <div class="small">${S.mixer==="WING"?"Configure sets the speaker sends to post-fader and on, names and unmutes the buses. Route buses 1–"+S.max_buses+" to outputs on the WING.":"Configure sets the speaker aux sends to post-fader and unmuted, names and unmutes the auxes. Patch the auxes to outputs in the Ui's own settings."}</div>`:`<div class="small">Automatic routing setup is not available for ${S.mixer}. Set the mix buses for the speakers to post-fader and route them to outputs on the console.</div>`}</div>
     <div class="group" data-pg="inputs"><div class="gh"><span class="t">Inputs</span><span class="r lbl">${S.mixer} channels</span></div>
       <div class="stepper"><button id="srcminus" aria-label="Remove input" title="Remove input" ${nIn()<=1?"disabled":""}>${ic("minus")}</button><b>${nIn()}</b><span class="lbl">inputs</span><button id="srcplus" aria-label="Add input" title="Add input" ${nIn()>=S.max_sources?"disabled":""}>${ic("plus")}</button>
@@ -2981,6 +3032,7 @@ function buildSpeakerPanel(){
         ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${[1,2,3,4].map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
       ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
       <div class="small" id="incheck"></div>
+      <div id="mximp" class="mximp"></div>
       <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
     <div class="group" data-pg="inputs"><div class="gh"><span class="t">Crossfader</span><span class="r lbl">curve</span></div>
       <div class="seg" id="lxfc">${["smooth","dipless","cut"].map(c=>`<button data-xc="${c}">${c[0].toUpperCase()+c.slice(1)}</button>`).join("")}</div></div>
@@ -3525,7 +3577,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
-  renderMixStat(); renderSpace(); renderMonitor(); renderAB(); renderInCheck(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
+  renderMixerState(); renderMixStat(); renderSpace(); renderMonitor(); renderAB(); renderInCheck(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   renderOutPlan(box);
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
@@ -4079,6 +4131,7 @@ function wizBody(key){
           <li>${[1,2,3,4].slice(0,+m.slice(-1)).map(d=>`Deck ${d} → <b>XR18 ${2*d-1}–${2*d}</b>`).join(" · ")}</li>
           <li>Headphones → the controller's own sound card (DDJ-SB: channels 3–4)</li>
           <li>Apply, then restart Mixxx</li></ol></div>`:""}
+        ${S.can_fx&&g.cables?`<div class="wsec"><span class="lbl">Instruments or a band already set up on the mixer? Read its channels (or load a snapshot) – the mixer keeps its names, EQ and gain</span><div id="wmximp"></div></div>`:""}
         ${S.can_fx?`<div class="wsec">${todo(mx?3:2,"Optional: a reverb or delay you can move around")}
           <button data-act="fx" ${fx.length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button>
           ${fx.length?`<span class="dim" style="margin-left:8px">${fx.map(s=>wesc(s.name)+" · FX "+s.channels[0]).join(", ")}</span>`:""}</div>`:""}`,
@@ -4174,7 +4227,7 @@ function renderWiz(){
       <button class="next${done?"":" skip"}" data-act="next">${last?"Start mixing":(done?"Next: ":"Skip to ")+W[wizStep+1][1]}</button></div></div>`;
   if(w.dataset.h!==html){ const sc=w.querySelector(".wbody"), top=sc&&w.dataset.step===String(wizStep)?sc.scrollTop:0;
     const fa=document.activeElement, fk=fa&&w.contains(fa)?[fa.dataset.act,fa.dataset.v].join("|"):null;
-    w.innerHTML=html; w.dataset.h=html; w.dataset.step=wizStep; w.querySelector(".wbody").scrollTop=top;
+    w.innerHTML=html; w.dataset.h=html; w.dataset.step=wizStep; if(w.querySelector("#wmximp")) renderMixerState(); w.querySelector(".wbody").scrollTop=top;
     if(fk){ const [a,v]=fk.split("|"); const nf=[...w.querySelectorAll("[data-act]")].find(b=>b.dataset.act===a&&(b.dataset.v||"")===(v||"")); nf&&nf.focus(); } }
   // the entry animation plays only when the guide opens, not on every re-render (it flashed on each tap)
   if(w.hidden){ w.classList.add("opening"); setTimeout(()=>w.classList.remove("opening"),300); }
