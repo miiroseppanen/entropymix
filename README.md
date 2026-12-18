@@ -230,6 +230,12 @@ crossfader, trims and booth stay as they are, and a held In / Out keeps its leve
 Home is taken automatically each time the source starts to move, or pinned with
 **Set home**. **Return all** (Control → Scenes) does every source and asks first.
 
+In the compact view an open deck row says where the sound is and how it moves in words
+("Front-left, 3.2 m from the audience · Drift, 1 lap / 32 beats ≈ 16 s"), has **Dir**
+(direction around the audience, distance kept) and **Speed** (beats per lap when synced,
+seconds per lap when free) next to Vol and Width, and a **Return** button while the deck
+is away from home. Dir hides while Orbit, a drawn path or Everywhere sets the place.
+
 ### Behringer X-Touch
 Start the X-Touch in **MC mode** (hold CH1 SELECT while powering on, choose MC, USB).
 EntropyMix finds it automatically, also when plugged in later.
@@ -318,6 +324,14 @@ moving reverb on FX 1.
   source follows it round and round (up to 24 points, a smooth closed loop).
 - **Tap** can be put on any controller button: **Setup → Controller → Learn**, then press
   the button.
+- **Hold / Return per deck side:** learn four buttons (Hold · left deck, Return · left deck,
+  Hold · right deck, Return · right deck). They act on the deck that side plays now, so
+  after the DDJ-SB's deck switch (SHIFT + KEY LOCK) the left buttons work on deck 3.
+- **Rotate all** can be put on a knob (Learn, then turn it): a whole turn of the knob turns
+  every placed sound once around the audience's listening point. Drawn paths and stereo
+  angles turn along; Everywhere sources and Orbit (which circles the room's centre) stay.
+  In the compact view the same is the ⟳ button on the map: while it is on, a drag on the
+  map turns everything.
 - **Master volume** can be put on any controller knob the same way (Learn, then turn
   it). The knob picks up: it acts once it passes the current master level, so it never
   jumps. The DDJ-SB's Master Level knob is likely analog only (Mixxx doesn't map it): if

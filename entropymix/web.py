@@ -246,6 +246,8 @@ class WebUI:
             e.add_fav(m.get("fav"))
         elif t == "fav_remove":
             e.remove_fav(int(m.get("index", -1)))
+        elif t == "rotate_all":
+            e.rotate_all(m.get("deg", 0))
         elif t == "hold":
             e.hold(int(m["source"]) if m.get("source") is not None else None)
         elif t == "return":

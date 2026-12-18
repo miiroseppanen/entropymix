@@ -1951,8 +1951,41 @@ class Engine:
         self._notify(None, "tap", len(self._taps), origin)
 
     # ------------------------------------------------------------- controllers
-    LEARNABLE = ("tap", "master")
-    KNOBS = ("master",)                              # learned from a knob or fader, not a button
+    LEARNABLE = ("tap", "master", "hold_l", "return_l", "hold_r", "return_r", "rotate")
+    KNOBS = ("master", "rotate")                     # learned from a knob or fader, not a button
+    SIDE_FN = {"hold_l": ("hold", 0), "return_l": ("return", 0), "hold_r": ("hold", 1), "return_r": ("return", 1)}
+
+    def deck_source(self, side: int):
+        """The source on a controller side (0 = left, 1 = right). The DDJ module replaces this
+        with its own deck switch (deck 1/3 left, 2/4 right); without it, inputs 1 and 2."""
+        ins = self.inputs()
+        return ins[side] if 0 <= side < len(ins) else None
+
+    def rotate_all(self, deg: float, origin: str = "ui"):
+        """Turns every placed source around the audience's listening point (clockwise, seen
+        with the front up). Drawn paths and stereo angles turn along; Everywhere sources and
+        motion that circles the room's centre (Orbit) are left as they are."""
+        try:
+            th = math.radians(float(deg))
+        except (TypeError, ValueError):
+            return
+        if not th:
+            return
+        c, sn = math.cos(th), math.sin(th)
+        cx, cy = self.listen["x"], self.listen["y"]
+
+        def turn(x, y):
+            dx, dy = x - cx, y - cy
+            return round(cx + dx * c + dy * sn, 4), round(cy - dx * sn + dy * c, 4)
+        for s in self.sources:
+            if s.everywhere:
+                continue
+            x, y = turn(s.x, s.y)
+            self.set_param(s.id, "x", x, origin)
+            self.set_param(s.id, "y", y, origin)
+            self.set_param(s.id, "rotation", ((s.rotation + math.degrees(th) + 180) % 360) - 180, origin)
+            if s.path:
+                self.set_param(s.id, "path", [list(turn(*p)) for p in s.path], origin)
 
     def learn(self, name: str | None):
         """The next button pressed on a controller becomes this function (or None = stop)."""
@@ -1980,6 +2013,11 @@ class Engine:
             if k == key and name not in self.KNOBS:
                 if name == "tap":
                     self.tap_tempo(origin)
+                elif name in self.SIDE_FN:
+                    fn, side = self.SIDE_FN[name]
+                    s = self.deck_source(side)
+                    if s:
+                        (self.hold if fn == "hold" else self.return_home)(s.id, origin)
                 return True
         return False
 
@@ -1995,6 +2033,12 @@ class Engine:
             self._knob_pos.pop(name, None)
             log.info("Controller knob %s learned: channel %d CC %d", name, ch + 1, cc)
             self._layout_changed()
+            return True
+        if self.controls.get("rotate") == key:       # relative: a turn of the whole knob = one lap
+            old = self._knob_pos.get("rotate")
+            self._knob_pos["rotate"] = value
+            if old is not None and abs(value - old) < 0.25:   # a jump = the knob was moved elsewhere
+                self.rotate_all((value - old) * 360.0, origin)
             return True
         if self.controls.get("master") != key:
             return False

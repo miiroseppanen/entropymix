@@ -1026,6 +1026,12 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .cdeck button i{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:2px;background:var(--ink);transform-origin:left;transform:scaleX(0)}
 :is(#cmp,#presetsView) .cdeck .chome{box-shadow:none;color:var(--dim);font-weight:500}
 /* sliders */
+:is(#cmp,#presetsView) .cw{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);margin:0 0 6px}
+:is(#cmp,#presetsView) .cw span{flex:1;min-width:0}
+:is(#cmp,#presetsView) .cw .cret{min-height:24px;padding:0 8px;font-size:11px;font-weight:600;box-shadow:none;background:var(--key2)}
+:is(#cmp,#presetsView) .cw .cret .ic{width:12px;height:12px}
+:is(#cmp,#presetsView) .cw .cret[hidden]{display:none}
+:is(#cmp,#presetsView) .csl[hidden]{display:none}
 :is(#cmp,#presetsView) .csl{display:grid;grid-template-columns:44px 1fr 46px;align-items:center;gap:8px}
 :is(#cmp,#presetsView) .csl label{font:600 12px/1 var(--display)}
 :is(#cmp,#presetsView) .csl output{font-size:12px;text-align:right;color:var(--dim)}
@@ -2968,7 +2974,7 @@ function buildSpeakerPanel(){
       <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Scenes → Decks.</div>
       <div class="small" id="mxtempo"></div>
-      ${["tap","master"].map(n=>`<div class="ctlrow" data-ctl="${n}"><span class="lbl">${{tap:"Tap tempo",master:"Master volume"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
+      ${["tap","master","hold_l","return_l","hold_r","return_r","rotate"].map(n=>`<div class="ctlrow" data-ctl="${n}"><span class="lbl">${{tap:"Tap tempo",master:"Master volume",hold_l:"Hold · left deck",return_l:"Return · left deck",hold_r:"Hold · right deck",return_r:"Return · right deck",rotate:"Rotate all (knob)"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
       <div class="small">Learn, then press a controller button (Master volume: turn a knob). Mixxx reacts to it too, so pick one you don't need there. The master knob picks up: it acts once it passes the current level.</div></div>
     <div class="group" data-pg="file"><div class="gh"><span class="t">Setup file</span><span class="r lbl">speakers · inputs · settings · scenes</span></div>
       <div style="display:flex;gap:6px"><a href="/setup.json" download class="btnlink" style="flex:1"><button style="width:100%">${ic("download")}Export</button></a>
@@ -3466,7 +3472,7 @@ function renderSpeakerPanel(){
     if(st) st.textContent=!dj?"off in config.toml":dj.missing?"needs python-rtmidi":dj.connected?"connected":"not connected";
     { const mp=box.querySelector("#ddjmap"), html=ddjSVG(dj); if(mp && mp.dataset.h!==html){ mp.innerHTML=html; mp.dataset.h=html; } }
     box.querySelectorAll("[data-learn]").forEach(b=>{ const n=b.dataset.learn, c=(S.controls||{})[n];
-      const knob=n==="master"; b.textContent=S.learning===n?(knob?"Turn a knob…":"Press a button…"):c?`Ch ${c[0]+1} · ${knob?"CC":"note"} ${c[1]}`:"Learn"; b.classList.toggle("on",S.learning===n); });
+      const knob=n==="master"||n==="rotate"; b.textContent=S.learning===n?(knob?"Turn a knob…":"Press a button…"):c?`Ch ${c[0]+1} · ${knob?"CC":"note"} ${c[1]}`:"Learn"; b.classList.toggle("on",S.learning===n); });
     box.querySelectorAll("[data-forget]").forEach(b=>b.disabled=!(S.controls||{})[b.dataset.forget]);
     // Mixxx tempo: one line while it works; the one step left in Mixxx only while it doesn't
     const mx=(S.ctl||{}).mixxx, mt=box.querySelector("#mxtempo"), live=!!(mx&&mx.live);
@@ -4200,7 +4206,7 @@ function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
   send({type:"go",ease:CA.mode==="flow"?0:CA.start,msgs});   // starts now; eased in over the whole Start length, landing on a bar line
   const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } }
 
-let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode";
+let cmpBuilt=null, cmpSlide=null, cmpFx=null, cmpStep="mode", cmpRot=false;
 const CAP=new Set();
 const cmpOpen=new Set();   // decks rows opened by a tap (middle size); all closed to begin with   // steps tapped in this round: only those show as chosen
 const CMP_SIZE=[0.25,0.5,0.75,1];
@@ -4240,10 +4246,10 @@ function buildCmp(){
       <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     <div class="cwarn" id="cWarn" hidden></div>
-    ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span>`)}
+    ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span><button class="cshow" id="cRot" title="Rotate: drag on the map to turn every sound around the audience" aria-label="Rotate all around the audience">${ic("rotate-cw")}</button>`)}
     ${secHTML("list",`<div class="clay" id="clay" role="group" aria-label="Show on the map">${LAYERS_T.filter(l=>l[0]!=="heat").map(([k,t,svg,short])=>`<button data-l="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 16 16">${svg}</svg><span>${short}</span></button>`).join("")}</div><div class="clist" id="clist">${S.sources.map((s,i)=>`<div class="crow" data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}" role="button" tabindex="0">
         <span class="sw"></span><span class="nm"><i>${String(i+1).padStart(2,"0")}</i><b>${wesc(s.name)}</b></span><span class="st"><span class="cm" hidden>${ic("volume-x")}</span><span class="tx"></span><button class="cin" hidden>In</button><button class="chome" title="Hold: stop here, level stays" aria-label="Hold ${wesc(s.name)}" hidden>×</button></span><span class="vu"><i></i></span><div class="cfv"></div>
-        <div class="cs">${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}</div></div>`).join("")}</div>`,
+        <div class="cs"><div class="cw"><span></span><button class="cret" title="Return: glide back home. Level, mute and EQ stay" hidden>${ic("circle-dot")}Return</button></div>${sliderHTML("vol","Vol",0,1,0.005)}${s.kind==="fx"||!slots.length?"":sliderHTML("fx","FX",0,1,0.005)}${sliderHTML("width","Width",0,1,0.01)}${sliderHTML("dir","Dir",-180,180,1)}${sliderHTML("speed","Speed",0,1,0.01)}</div></div>`).join("")}</div>`,
       (slots.length>1?`<span class="cfxp" id="cfxp">${slots.map(([n,nm])=>`<button data-n="${n}" title="FX slider sends to ${wesc(nm)}">${wesc(nm.slice(0,8))}</button>`).join("")}</span>`:"")
       +`<button class="cshow" id="cShowT" title="Show / hide things on the map" aria-label="Map layers">${ic("layers")}</button>`)}
     ${secHTML("presets",presetsHTML())}`;
@@ -4252,18 +4258,24 @@ function buildCmp(){
   box.querySelectorAll(".csec[data-sec]").forEach(sec=>{ const k=sec.dataset.sec; cmpSecSize(sec,k);
     sec.querySelectorAll(".csz button").forEach(b=>b.onclick=()=>cmpZoom(k,+b.dataset.d)); });
   box.querySelectorAll("#clay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l]));
+  box.querySelector("#cRot").onclick=()=>{ cmpRot=!cmpRot; renderCmp(); };
   box.querySelector("#cShowT").onclick=()=>{ cmpShow=!cmpShow; try{ localStorage.setItem("em-cmp-show",cmpShow?"1":"0"); }catch(e){} renderCmp(); };
   box.querySelectorAll("#cfxp button").forEach(b=>b.onclick=()=>{ cmpFx=+b.dataset.n; renderCmp(); });
   // decks: tap = pick (map highlight); sliders = that deck's own level, FX send and width
   box.querySelectorAll(".crow").forEach(r=>{ const i=+r.dataset.i;
     r.onclick=e=>{ if(e.target.closest(".cs,button")) return; sel=i; cmpOpen.has(i)?cmpOpen.delete(i):cmpOpen.add(i); r.classList.toggle("open",cmpOpen.has(i)); render(); };
     r.classList.toggle("open",cmpOpen.has(i));
+    r.querySelector(".cret").onclick=e=>{ e.stopPropagation(); send({type:"return",source:i}); };
     r.querySelector(".chome").onclick=e=>{ e.stopPropagation(); send({type:"hold",source:i}); };
     r.querySelector(".cin").onclick=e=>{ e.stopPropagation(); const x=S.sources[i]; if(!x||!x.tr) return;
       send({type:"transition",source:i,dir:"in",style:x.tr.style,beats:IN_BEATS,reach:x.tr.reach??1,floor:x.tr.floor??-90}); };
     r.querySelectorAll(".cs input").forEach(el=>cmpSlider(el,v=>{ const s=S.sources[i]; if(!s) return;
       if(el.dataset.p==="vol"){ const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fader",db); return db<=-89?"Off":fmtDb(db); }
       if(el.dataset.p==="fx"){ if(cmpFx==null) return; const db=v<=0.005?-90:Math.round(posToDb(v)*2)/2; queue(i,"fx"+cmpFx,db); return db<=-89?"Off":fmtDb(db); }
+      if(el.dataset.p==="dir"){ const L=S.listen||{x:0,y:0}, a=v*Math.PI/180; let r=Math.hypot(s.x-L.x,s.y-L.y); if(r<0.05) r=0.5;
+        const [x,y]=diskc(L.x+r*Math.sin(a),L.y+r*Math.cos(a)); queue(i,"x",+x.toFixed(3)); queue(i,"y",+y.toFixed(3)); return dirArrow(v); }
+      if(el.dataset.p==="speed"){ if(s.sync){ const b=PACE_B[Math.round(v*(PACE_B.length-1))]; queue(i,"sync",b); return b+" b"; }
+        const sp=speedOf(v); queue(i,"motion_speed",+sp.toFixed(4)); return lapOf(1/sp); }
       queue(i,s.channels.length===2?"width":"spread",v); return Math.round(v*100)+"%"; })); });
   bindPresets(box);
   cmpBindField(box.querySelector("#cfield"));
@@ -4355,7 +4367,8 @@ function renderCmp(){
   renderLinks();
   box.querySelector("#cBpm").textContent=Math.round(S.bpm||120);
   box.querySelector("#cTap").style.display=S.tempo_src==="mixxx"?"none":"";
-  box.querySelector("#cFront").textContent=viewDJ?"Front ↓":"Front ↑";
+  box.querySelector("#cFront").textContent=cmpRot?"Drag to turn all":viewDJ?"Front ↓":"Front ↑";
+  box.querySelector("#cRot").setAttribute("aria-pressed",cmpRot);
   box.querySelectorAll("#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l]));
   box.querySelector("#clay").hidden=!cmpShow; box.querySelector("#cShowT").setAttribute("aria-pressed",cmpShow);
   box.querySelectorAll("#cfxp button").forEach(b=>b.classList.toggle("on",+b.dataset.n===cmpFx));
@@ -4363,7 +4376,8 @@ function renderCmp(){
   box.querySelectorAll(".crow").forEach(r=>{ const x=S.sources[+r.dataset.i]; if(!x) return;
     cmpSetSlider(r.querySelector('input[data-p="vol"]'),x.fader<=-89?0:dbToPos(x.fader),x.fader<=-89?"Off":fmtDb(x.fader));
     const fx=r.querySelector('input[data-p="fx"]'); if(fx&&cmpFx!=null){ const db=x["fx"+cmpFx]; cmpSetSlider(fx,db<=-89?0:dbToPos(db),db<=-89?"Off":fmtDb(db)); }
-    const w=r.querySelector('input[data-p="width"]'), v=x.channels.length===2?x.width:x.spread; cmpSetSlider(w,v,Math.round(v*100)+"%"); });
+    const w=r.querySelector('input[data-p="width"]'), v=x.channels.length===2?x.width:x.spread; cmpSetSlider(w,v,Math.round(v*100)+"%");
+    deckSpace(r,x); });
   renderPresets(box);
   cmpMeters(); draw(); }
 // light updates while sources move (motion messages): row texts and the In / Out progress
@@ -4410,6 +4424,24 @@ function cmpRun(){ const box=document.getElementById("cRun"); if(!box) return;
     // progress across the whole row: In / Out so far, or where it is in the current lap
     const p=runP(x); d.style.setProperty("--p",(p*100).toFixed(1)+"%"); }); }
 function cmpTrBar(){}
+// Space on the deck row: where the sound is and how it moves, in words, and Dir / Speed beside the level
+const PACE_B=[512,256,128,64,32,16,8,4,2,1];                  // Speed slider when synced: slow → fast
+const speedOf=v=>0.002*Math.pow(500,v), speedPos=sp=>Math.log(Math.max(0.002,sp)/0.002)/Math.log(500);   // laps per second, log scale
+const lapOf=sec=>"1 lap / "+lapTxt(sec);
+const dirArrow=deg=>"↑↗→↘↓↙←↖"[((Math.round(deg/45)%8)+8)%8]+" "+Math.round(deg)+"°";   // the slider's value: short, the words line has the name
+function dirWord(deg){ const n=["front","front-right","right","back-right","back","back-left","left","front-left"]; return n[((Math.round(deg/45)%8)+8)%8]; }
+function srcAz(x){ const L=S.listen||{x:0,y:0}, dx=x.x-L.x, dy=x.y-L.y; return [Math.atan2(dx,dy)*180/Math.PI, Math.hypot(dx,dy)]; }
+function deckSpace(r,x){ const i=+r.dataset.i, [az,d]=srcAz(x), mv=x.motion&&x.motion!=="off";
+  const placeFree=!x.everywhere&&!(mv&&(x.motion==="orbit"||x.motion==="path"));   // Orbit and a drawn path set the place themselves
+  const dr=r.querySelector('input[data-p="dir"]'); dr.parentElement.hidden=!placeFree; if(placeFree) cmpSetSlider(dr,Math.round(az),dirArrow(az));
+  const spd=r.querySelector('input[data-p="speed"]'); spd.parentElement.hidden=!mv||x.everywhere;
+  if(mv) x.sync?cmpSetSlider(spd,PACE_B.indexOf(x.sync)<0?0.5:PACE_B.indexOf(x.sync)/(PACE_B.length-1),x.sync+" b"):cmpSetSlider(spd,speedPos(x.motion_speed),lapOf(1/Math.max(0.002,x.motion_speed)));
+  const name=(CMP_MOVE.find(p=>p[0]===cmpMove(x))||[])[1]||x.motion, bpm=srcBpm(i)[0];
+  const how=!mv?"still":x.sync?`${name}, 1 lap / ${x.sync} beats ≈ ${Math.round(x.sync*60/bpm)} s`:`${name}, ${lapOf(1/Math.max(0.002,x.motion_speed))}`;
+  const where=x.everywhere?"Everywhere":d<0.12?"At the audience":`${dirWord(az)[0].toUpperCase()+dirWord(az).slice(1)}, ${(d*mpu()).toFixed(1)} m from the audience`;
+  const t=`${where} · ${how}`, cw=r.querySelector(".cw span"); if(cw.textContent!==t) cw.textContent=t;
+  const h=x.home, away=!!h&&(mv||!!x.everywhere!==!!h.everywhere||Math.hypot(x.x-h.x,x.y-h.y)>0.03);
+  r.querySelector(".cret").hidden=!away; }
 function cmpMeters(){ if(!cmpOn) return; const live=metersLive();
   document.querySelectorAll("#clist .crow").forEach(r=>{ const i=+r.dataset.i, v=live&&meters.src?meters.src[i]:null;
     r.querySelector(".vu").style.setProperty("--vu",(v==null?0:vuFrac(v)).toFixed(3)); }); }
@@ -4462,11 +4494,15 @@ function cmpDraw(){
 function cmpBindField(c){
   let down=null;
   const at=e=>{ const r=c.getBoundingClientRect(), d=cdpr(); return [(e.clientX-r.left)*d,(e.clientY-r.top)*d]; };
+  const azAt=(f,px,py)=>{ const L=S.listen||{x:0,y:0}, [lx,ly]=cfPx(f,L.x,L.y); return Math.atan2(px-lx,-(py-ly))*180/Math.PI; };
   c.addEventListener("pointerdown",e=>{ const f=cfR(), [px,py]=at(e); let best=-1, bd=1e9;
+    if(cmpRot){ down={rot:azAt(f,px,py)}; c.setPointerCapture(e.pointerId); return; }   // rotate mode: the drag turns everything
     S.sources.forEach((s,i)=>{ const [x,y]=cfPx(f,...(s.eff||[s.x,s.y])), dd=Math.hypot(x-px,y-py); if(dd<bd){ bd=dd; best=i; } });
     if(best<0||bd>26*cdpr()) return;
     down={i:best,px,py,moved:false}; c.setPointerCapture(e.pointerId); if(sel!==best){ sel=best; render(); } });
   c.addEventListener("pointermove",e=>{ if(!down) return; const f=cfR(), [px,py]=at(e);
+    if(down.rot!=null){ const a=azAt(f,px,py); let d=a-down.rot; d=((d+540)%360)-180; down.rot=a; if(viewDJ) d=-d;
+      const p=pending.get("rot"); pending.set("rot",{type:"rotate_all",deg:(p?p.deg:0)+d}); return; }
     if(!down.moved && Math.hypot(px-down.px,py-down.py)<6*cdpr()) return; down.moved=true;
     let [x,y]=diskc((px-f.W/2)/f.R*VF(),-(py-f.H/2)/f.R*VF());
     queue(down.i,"x",+x.toFixed(3)); queue(down.i,"y",+y.toFixed(3)); });

@@ -64,6 +64,7 @@ class DDJ:
     def __init__(self, engine: Engine, port_match: str = "DDJ-SB"):
         self.engine, self.port_match = engine, port_match
         self.decks = [1, 2]                    # left, right
+        engine.deck_source = self.source_for   # learned Hold / Return buttons follow the deck switch
         self.picked = [True, True]             # fader has caught the current deck's level
         self.focus, self.focus_n = None, 0     # last deck switched on the controller (UI selects it)
         self.pos: list[float | None] = [None, None]

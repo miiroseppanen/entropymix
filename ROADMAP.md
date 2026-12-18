@@ -70,8 +70,8 @@ Ambrio SPM is the closest reference for the DJ workflow, IRCAM Spat5 for the pro
 - [x] **Output budget** before Configure writes routing: count the outputs a preset needs, tell an independent sub from a pass-through sub, include the booth. XR18 with 8 mains uses 6 AUX + Main L/R, so there is no 9th output for a separate sub – say so before writing and offer a smaller working split (e.g. 6 AUX speakers + sub on Main, no separate booth). The DJ only sees "missing route" or "ready".
 
 **P1 – space on the channel**
-- [ ] Space controls on the deck strip next to the level (direction, spread, motion speed) in the compact view, DDJ and X-Touch, so one move doesn't need the map. Show the selected source, direction and speed; hide method constants.
-- [ ] A simple audience-anchored rotate knob next to the free-form map.
+- [x] Space controls on the deck strip next to the level (direction, spread, motion speed) in the compact view, DDJ and X-Touch, so one move doesn't need the map. Show the selected source, direction and speed; hide method constants. (Compact deck rows: Dir / Speed sliders, words line, Return; DDJ: learnable Hold / Return per side. X-Touch: not yet – REC still toggles motion.)
+- [x] A simple audience-anchored rotate knob next to the free-form map. (Compact map: rotate button, drag turns all; learnable knob.)
 - [ ] Setup asks whether the DJ is inside or outside the field. Show what the booth/cue is made of, whether it follows the motion and what master mute silences; flag clearly when the cue is stereo only.
 - [x] Partial scene recall: only motion, position or sound; routing, device view and levels stay.
 - [ ] Per-source input check: which physical inputs can really play at once (connector count ≠ simultaneous channels; vinyl needs a phono preamp).

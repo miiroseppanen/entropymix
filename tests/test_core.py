@@ -1807,3 +1807,46 @@ def test_configure_refuses_until_outputs_fit(tmp_path):
     e._save_layout()
     e2 = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
     assert e2.aux_routing == e.aux_routing and e2.assign_lr and e2.routing_plan()["ok"]
+
+
+def test_rotate_all_around_the_audience(tmp_path):
+    import asyncio, math
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}, {"name": "B", "channels": [3, 4]}]},
+               tmp_path / "s.json")
+    a, b = e.sources
+    e.listen = {"x": 0.0, "y": -0.2}
+    e.set_param(a.id, "x", 0.0); e.set_param(a.id, "y", 0.4)          # straight in front of the audience
+    e.set_param(b.id, "everywhere", True)
+    e.set_param(a.id, "path", [[0.0, 0.4], [0.3, 0.1]])
+    e.rotate_all(90)                                                    # clockwise: front -> right
+    assert abs(a.x - 0.6) < 1e-3 and abs(a.y + 0.2) < 1e-3
+    assert abs(a.rotation - 90) < 1e-6 and abs(a.path[0][0] - 0.6) < 1e-3
+    assert b.everywhere and b.x == 0.0                                  # Everywhere left alone
+    e.rotate_all(-90)
+    assert abs(a.x) < 1e-3 and abs(a.y - 0.4) < 1e-3 and abs(a.rotation) < 1e-6
+
+
+def test_learned_hold_return_and_rotate_knob(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}, {"name": "B", "channels": [3, 4]},
+                           {"name": "C", "channels": [5, 6]}]}, tmp_path / "s.json")
+    a, b, c = e.sources
+    e.learn("hold_r"); assert e.controller_button(1, 0x0B)
+    e.learn("return_r"); assert e.controller_button(1, 0x0C)
+    e.learn("rotate"); assert e.controller_knob(6, 0x03, 0.5)
+    assert e.controls == {"hold_r": [1, 0x0B], "return_r": [1, 0x0C], "rotate": [6, 0x03]}
+    e.set_param(b.id, "motion", "drift")
+    assert e.controller_button(1, 0x0B) and b.motion == "off"          # right side = deck 2 = B
+    e.deck_source = lambda side: [a, c][side]                          # the DDJ switched the right side to deck 4
+    e.set_param(c.id, "motion", "swing")
+    assert e.controller_button(1, 0x0B) and c.motion == "off" and b.motion == "off"
+    e.set_param(a.id, "x", 0.0); e.set_param(a.id, "y", 0.5)
+    x0 = a.x
+    e.controller_knob(6, 0x03, 0.5); e.controller_knob(6, 0x03, 0.625)  # an eighth of a turn = 45°
+    assert a.x > x0 + 0.2
+    e.controller_knob(6, 0x03, 0.0)                                     # a jump: ignored
+    assert a.x > x0 + 0.2
