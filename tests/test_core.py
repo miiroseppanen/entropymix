@@ -1977,3 +1977,19 @@ def test_mixer_backup_restore_snapshot_and_channels_from_the_mixer(tmp_path):
         x.demo.stop()
 
     asyncio.run(run())
+
+
+def test_live_page_only_sends_what_the_server_handles(tmp_path):
+    """Live v2 (/live) is a separate page: every message it sends must be one web.py handles."""
+    import re
+    from pathlib import Path
+    from entropymix.engine import Engine
+    from entropymix.web import WebUI, STATIC
+    html = (STATIC / "live.html").read_text(encoding="utf-8")
+    web_src = (Path(__file__).parent.parent / "entropymix" / "web.py").read_text(encoding="utf-8")
+    sent = set(re.findall(r'send\(\{type:"(\w+)"', html))
+    assert {"shot", "transition", "hold", "return", "scene_load", "master_mute", "tap"} <= sent
+    for t in sent:
+        assert f't == "{t}"' in web_src, t
+    w = WebUI(Engine({}, tmp_path / "scenes.json"), cert_dir=tmp_path / "local")
+    assert any(getattr(r.resource, "canonical", "") == "/live" for r in w.app.router.routes())
