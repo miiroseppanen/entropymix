@@ -1648,3 +1648,30 @@ def test_mixxx_mapping_installs_itself(tmp_path):
     assert install_mapping([])["error"]                    # Mixxx never started: said, not fatal
     b.write_text("not a folder")
     assert install_mapping([b])["error"] and not install_mapping([b])["installed"]
+
+
+def test_moments_come_back_by_themselves(tmp_path):
+    """Orbit (one lap), Sweep and Bloom end exactly where they started; level is never touched."""
+    e = _eng(tmp_path)
+    a = e.sources[0]
+    e.set_param(0, "x", 0.2); e.set_param(0, "y", 0.3); e.set_param(0, "width", 0.3); e.set_param(0, "spread", 0.1)
+    e.set_param(0, "fader", -6)
+    e.bpm = 120.0
+    for kind in ("orbit", "sweep", "bloom"):
+        assert e.shot(0, kind, 8, 0.9) is None, kind
+        far, wide, t = 0.0, 0.0, 0.0
+        while a.shot and t < 10:
+            a.advance_shot(0.05); a.tick(0.05); t += 0.05
+            far = max(far, math.hypot(a.eff_x - 0.2, a.eff_y - 0.3))
+            wide = max(wide, a.eff_spread)
+            assert a.fader == -6 and a.tr_gain == 1.0
+        assert abs(t - 4.0) < 0.1, kind
+        assert (far > 0.5) if kind != "bloom" else (wide > 0.8 and far < 1e-9), kind
+        assert abs(a.eff_x - 0.2) < 1e-9 and abs(a.eff_y - 0.3) < 1e-9 and abs(a.eff_spread - 0.1) < 1e-9, kind
+    # Hold during Bloom keeps it as wide as it is; an already wide source can't Bloom
+    e.shot(0, "bloom", 8, 1.0); a.advance_shot(2.0); a.tick(0)
+    wide = a.eff_spread
+    e.hold(0)
+    assert a.shot is None and abs(a.spread - wide) < 1e-3
+    e.set_param(0, "spread", 1.0); e.set_param(0, "width", 1.0)
+    assert e.shot(0, "bloom") == "already_wide"

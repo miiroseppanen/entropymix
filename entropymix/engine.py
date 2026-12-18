@@ -1643,7 +1643,7 @@ class Engine:
         if s and param == "motion" and value != "off" and s.motion == "off" and origin != "scene":
             self._auto_home(s)                     # starts to move: where it was is home for Return
         if s and s.shot and origin != "engine":     # something else takes the place over: the gesture ends
-            if param in ("x", "y", "rotation"):
+            if param in ("x", "y", "rotation", "width", "spread"):
                 s.drop_shot()                      # a drag / scene sets the place itself
             elif param in ("motion", "everywhere"):
                 self._bake_shot(s, origin)         # carries on from where the sound is now
@@ -1729,8 +1729,8 @@ class Engine:
     def _bake_shot(self, s: Source, origin: str):
         if s.shot:
             s.bake_shot()
-            self._notify(s.id, "x", s.x, origin)
-            self._notify(s.id, "y", s.y, origin)
+            for k in ("x", "y", "width", "spread"):
+                self._notify(s.id, k, getattr(s, k), origin)
 
     # ------------------------------------------------------------- one-shot gestures
     def shot(self, sid: int, kind: str = "arc", beats: float = 16, size: float = 0.8,

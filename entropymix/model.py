@@ -18,7 +18,7 @@ FX_SENDS = ("fx1", "fx2", "fx3", "fx4")
 MAX_PATH = 24
 XF_ASSIGN = ("thru", "a", "b")
 # one-shot gestures: they start from where the sound is, and end there by themselves
-SHOTS = ("arc",)
+SHOTS = ("arc", "orbit", "sweep", "bloom")   # out and back / one lap / side to side once / open wide and back
 
 # Parameters the user interfaces may change, and their limits
 PARAMS = {
@@ -104,6 +104,7 @@ class Source:
     # It is an offset on top of the source's own place, so the place, home and level never change.
     shot: dict | None = field(default=None, repr=False)
     _shot_off: tuple = field(default=(0.0, 0.0), repr=False)
+    _shot_ws: tuple | None = field(default=None, repr=False)   # bloom: width and spread it has now
     ease: dict | None = field(default=None, repr=False)   # eased start: from where it was to the new motion, until beat b1
     _beat: float | None = field(default=None, repr=False)   # last tempo-clock beat seen (an in-between tick keeps the ease)
     _mpos: tuple | None = field(default=None, repr=False)   # where motion put it last (x, y, rot), before entry / In / Out
@@ -250,6 +251,13 @@ class Source:
         else:
             self._shot_off = (0.0, 0.0)
         width, spread = (self.g("width") if self.spread_lr else 0.0), self.g("spread")
+        if self.shot and self.shot["kind"] == "bloom":             # opens to Size and back to its own width
+            w = math.sin(math.pi * self.shot["u"]) ** 2
+            top = self.shot["size"]
+            if self.spread_lr and self.stereo:
+                width += (max(width, top) - width) * w
+            spread += (max(spread, top) - spread) * w
+            self._shot_ws = (width, spread)
         if self.entry:
             t = self.entry_amount()
             ex, ey = clamp_disk(self.entry_x, self.entry_y)
@@ -298,13 +306,16 @@ class Source:
             return "everywhere"       # it plays everywhere: moving its place would not be heard
         if self.tr and not self.tr.get("held"):
             return "in_out"           # a running or fader-held In / Out drives the place: Hold it first
+        if kind == "bloom" and self.g("spread") >= 0.9 and (not self.stereo or not self.spread_lr or self.g("width") >= 0.9):
+            return "already_wide"     # nothing would be heard: don't pretend it works
         return None
 
     def start_shot(self, kind: str = "arc", beats: float = 16, bps: float = 2.0,
                    size: float = 0.8, side: int = 0) -> bool:
-        """Arc: the sound swings out to one side along a curve and comes back to where it was.
-        beats includes the way back; bps = beats per second at the start (the tempo is locked).
-        side -1 left / +1 right / 0 = the side away from where it is now."""
+        """A gesture that ends where it started. beats includes the way back; bps = beats per
+        second at the start (the tempo is locked). side -1 left / +1 right / 0 = away from where it is.
+        arc: out to one side along a curve and back. orbit: one lap round the room's centre.
+        sweep: to one side, across to the other and back to the middle of it. bloom: opens wide and back."""
         if self.shot_refusal(kind):
             return False
         bx, by = self._mpos[:2] if self._mpos else (self.x, self.y)
@@ -313,7 +324,9 @@ class Source:
         tx, ty = clamp_disk(side * size, by * (1 - size))          # out at the side, nearer the middle line
         mx, my = (bx + tx) / 2, (by + ty) / 2
         cx, cy = clamp_disk(mx, my + 0.35 * size)                  # bend the way out towards the front
+        a0 = math.atan2(by, bx) if math.hypot(bx, by) > 0.05 else math.pi / 2   # orbit starts where it is (front if centred)
         self.shot = {"kind": kind, "beats": min(512.0, max(1.0, float(beats))), "bps": max(0.1, float(bps)),
+                     "a0": round(a0, 4), "dir": -side,
                      "u": 0.0, "b": [round(bx, 4), round(by, 4)], "c": [round(cx, 4), round(cy, 4)],
                      "t": [round(tx, 4), round(ty, 4)], "side": side, "size": round(size, 3)}
         self.tick(0)
@@ -321,8 +334,20 @@ class Source:
 
     def _shot_offset(self) -> tuple[float, float]:
         sh = self.shot
-        w = math.sin(math.pi * sh["u"]) ** 2                       # out and back, soft at both ends and at the turn
-        (bx, by), (cx, cy), (tx, ty) = sh["b"], sh["c"], sh["t"]
+        u, k, size = sh["u"], sh["kind"], sh["size"]
+        (bx, by) = sh["b"]
+        if k == "bloom":
+            return 0.0, 0.0
+        if k == "sweep":                                           # one full swing, soft start and end
+            ss = u * u * (3 - 2 * u)
+            return sh["side"] * 0.9 * size * math.sin(2 * math.pi * ss), 0.0
+        if k == "orbit":                                           # out to the ring, one lap, back in
+            r0, a0 = math.hypot(bx, by), sh["a0"]
+            r = r0 + (0.9 * size - r0) * math.sin(math.pi * u) ** 0.5
+            a = a0 + sh["dir"] * 2 * math.pi * u * u * (3 - 2 * u)
+            return r * math.cos(a) - bx, r * math.sin(a) - by
+        w = math.sin(math.pi * u) ** 2                             # arc: out and back, soft at both ends and at the turn
+        (cx, cy), (tx, ty) = sh["c"], sh["t"]
         qx = (1 - w) ** 2 * bx + 2 * (1 - w) * w * cx + w * w * tx   # along the curve and back the same way
         qy = (1 - w) ** 2 * by + 2 * (1 - w) * w * cy + w * w * ty
         return qx - bx, qy - by
@@ -346,6 +371,12 @@ class Source:
         if not self.shot:
             return
         dx, dy = self._shot_off
+        if self.shot["kind"] == "bloom" and self._shot_ws:        # stays as wide as it is now
+            if self.spread_lr and self.stereo:
+                self.width = round(min(1.0, self._shot_ws[0]), 4)
+            self.spread = round(min(1.0, self._shot_ws[1]), 4)
+            for p in ("width", "spread"):
+                self.cur.pop(p, None)
         self.shot = None
         self.x, self.y = (round(v, 4) for v in clamp_disk(clamp(self.x + dx), clamp(self.y + dy)))
         for p in ("x", "y"):
