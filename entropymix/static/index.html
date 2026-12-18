@@ -799,7 +799,7 @@ header .master #tap .tl{display:inline}
 #wiz .wsig{display:flex;align-items:center;gap:8px;margin:0 0 16px 34px;font-size:13px;min-height:20px}
 #wiz .wcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:8px;margin:4px 0 0 34px}
 #wiz .wcards.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-#wiz .wcard{position:relative;display:flex;align-items:center;gap:12px;text-align:left;padding:12px 16px;min-height:72px;white-space:normal;border-radius:10px;transition:background-color .15s,box-shadow .15s}
+#wiz .wcard{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:12px;text-align:left;padding:12px 16px;min-height:72px;white-space:normal;border-radius:10px;transition:background-color .15s,box-shadow .15s}
 #wiz .wcard:hover{background:var(--key2)}
 #wiz .wcard>div{display:flex;flex-direction:column;gap:4px;min-width:0}
 #wiz .wcard b{font:600 14px/1.3 var(--display);color:var(--ink)}
@@ -2850,7 +2850,7 @@ function buildSpeakerPanel(){
   const opt=b=>`<option value="${b}">${busName(b)}</option>`;
   box.innerHTML=`
     <div class="phead"><div><div class="big">Setup</div><div class="sub">${S.sources.length} inputs · ${S.speakers.length} speakers · sub ${S.sub_bus?busName(S.sub_bus):(S.assign_lr?"on Main":"–")}${S.booth_bus?" · booth "+busName(S.booth_bus):""}</div></div><div id="mixstat" aria-live="polite"></div></div>
-    <div class="group"><button id="wizopen" class="wizopen">${ic("check")}Setup guide<span>mixer · speakers · music · controller · test</span></button></div>
+    <div class="group"><button id="wizopen" class="wizopen">${ic("check")}Setup guide<span>this laptop first · add the rest</span></button></div>
     <div id="sacc"></div>
     <div class="group" data-pg="phone" id="gphone"><div class="gh"><span class="t">Phone</span><span class="r lbl">same network as this computer</span></div>
       <div class="phone"><div class="qr" id="pqr"></div><div class="pinfo"><div class="purl" id="purl"></div>
@@ -3773,10 +3773,26 @@ function renderPhone(){ const q=document.getElementById("pqr"); if(!q||!S) retur
 // ======================= setup guide: first run, and Setup → Setup guide =======================
 // Each step: what it is (with a drawing), then one clear thing to do. Everything goes through the
 // same messages as Setup, so the guide and Setup can't disagree.
-const WIZ=[["how","How it works"],["mixer","Mixer"],["speakers","Speakers"],["music","Music"],["ctl","Controller"],["test","Test"]];
+// The guide starts from this laptop alone. Everything else is gear the user adds on the first step,
+// and each piece of gear brings its own steps; nothing else is asked.
+const WIZ_ALL=[["how","This laptop"],["mixer","Mixer",["mixer"]],["speakers","Speakers",["mixer"]],["music","Music",["mixxx","cables"]],
+  ["ctl","Controller",["ctl"]],["test","Test",["mixer"]],["phone","Phone",["phone"]]];
+const GEAR_LIST=[["mixer","Digital mixer with speakers","XR18, X32, WING or Soundcraft Ui – it plays the sound"],
+  ["mixxx","Mixxx on this laptop","Its decks go to the mixer over a USB cable"],
+  ["cables","Players on cables","CDJs, turntables or a band into the mixer's inputs"],
+  ["ctl","DJ controller","DDJ-SB or X-Touch – its faders drive entropymix"],
+  ["phone","Phone or tablet","Control from the room, measure the speakers"]];
+let GEAR=null;   // what this user has, per device; first guessed from what is connected
+function wizGear(){ if(GEAR) return GEAR;
+  try{ GEAR=JSON.parse(localStorage.getItem("em-gear")||"null"); }catch(e){}
+  if(!GEAR){ const L=S.link||{}, ins=S.sources.filter(x=>x.kind==="in"), dj=(S.ctl||{}).ddj||{}, xt=(S.ctl||{}).xtouch||{};
+    GEAR={mixer:!!S.connected&&L.ip!=="demo", mixxx:ins.some(x=>x.usb), cables:false, ctl:!!(dj.connected||xt.connected), phone:false}; }
+  return GEAR; }
+function setGear(k){ const g=wizGear(); g[k]=!g[k]; try{ localStorage.setItem("em-gear",JSON.stringify(g)); }catch(e){} renderWiz(); }
+function wizSteps(){ const g=wizGear(); return WIZ_ALL.filter(([k,t,need])=>!need||need.some(n=>g[n])); }
 let wizStep=-1, wizAutoDone=false;                          // -1 = closed
 const wesc=t=>String(t??"").replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
-function wizOpen(k=0){ wizStep=k; renderWiz(); const b=document.querySelector("#wiz .wbody"); if(b) b.scrollTop=0; }
+function wizOpen(k=0){ wizStep=Math.min(k,wizSteps().length-1); renderWiz(); const b=document.querySelector("#wiz .wbody"); if(b) b.scrollTop=0; }
 function wizClose(done){
   if(done) send({type:"setup_done",value:true});
   else { try{ sessionStorage.setItem("em-wiz-later","1"); }catch(e){} }
@@ -3791,6 +3807,7 @@ function wizMusic(){                                          // which choice ma
 function wizPreset(){ return (S.mixer_presets||[]).find(p=>p.id===S.mixer_preset); }
 // what each step needs before it counts as done ("" = nothing to choose)
 function wizDone(key){
+  if(key==="how"){ const g=wizGear(); return ["Laptop",...[["mixer","Mixer"],["mixxx","Mixxx"],["cables","Players"],["ctl","Controller"],["phone","Phone"]].filter(([k])=>g[k]).map(([k,t])=>t)].join(" + "); }
   if(key==="mixer") return S.connected?"Mixer online":"";
   if(key==="speakers"){ const p=wizPreset(); return p?p.label:S.mixer==="XR18"?"":S.speakers.length+" speakers"; }
   if(key==="music"){ const m=wizMusic(); return m?({mixxx4:"Mixxx · 4 decks",mixxx2:"Mixxx · 2 decks",line2:"2 stereo inputs",line4:"4 stereo inputs"}[m]||"Inputs set"):""; }
@@ -3802,16 +3819,17 @@ function illLaptop(x,y,inner=""){ return `<rect x="${x}" y="${y}" width="112" he
 function illMixer(x,y,lit=[],n=8){ let k=""; for(let i=0;i<n;i++){ const cx=x+14+i*12.5;
     k+=`<rect x="${cx-4}" y="${y+30}" width="8" height="14" rx="2" class="${lit.includes(i+1)?"ac":"ln"}"/>`; }
   return `<rect x="${x}" y="${y}" width="128" height="58" rx="6" class="ln"/>${[0,1,2,3,4,5,6,7].map(i=>`<circle cx="${x+14+i*12.5}" cy="${y+16}" r="3.5" class="ln"/>`).join("")}${k}`; }
-function illHow(){
+function illHow(g={}){   // the laptop always; gear not picked yet stays faint
+  const op=on=>on?"":` opacity=".28"`;
   const spk=[[-.7,.7],[.7,.7],[.7,-.7],[-.7,-.7]].map(([x,y])=>`<rect x="${455+x*62-6}" y="${110-y*62-6}" width="12" height="12" rx="2" class="ln fill"/>`).join("");
   return `<svg viewBox="0 0 560 230" class="ill" aria-hidden="true">
-    ${svgT(72,28,"Mixxx · this computer")}${illLaptop(16,40,`<circle cx="50" cy="76" r="15" class="ln"/><circle cx="94" cy="76" r="15" class="ln"/><circle cx="50" cy="76" r="3" class="ln"/><circle cx="94" cy="76" r="3" class="ln"/>`)}
-    <path d="M128 92 C160 92 170 92 196 92" class="ln"/>${svgT(162,84,"USB")}
+    ${svgT(72,28,g.mixxx?"this laptop · Mixxx":"this laptop")}${illLaptop(16,40,g.mixxx?`<circle cx="50" cy="76" r="15" class="ln"/><circle cx="94" cy="76" r="15" class="ln"/><circle cx="50" cy="76" r="3" class="ln"/><circle cx="94" cy="76" r="3" class="ln"/>`:"")}
+    <g${op(g.mixer)}><path d="M128 92 C160 92 170 92 196 92" class="ln"/>${svgT(162,84,"USB")}
     ${illMixer(196,64,[1,2,3,4,5,6,7,8])}${svgT(260,146,"XR18")}
     <path d="M324 92 C350 92 362 104 384 106" class="ln"/>${svgT(354,84,"AUX")}
     <circle cx="455" cy="110" r="88" class="ln faint"/><circle cx="455" cy="110" r="44" class="ln dash"/>${spk}
-    <circle cx="486" cy="79" r="9" class="ac fill"/>${svgT(455,214,"Speakers around the room")}
-    <rect x="128" y="166" width="32" height="54" rx="6" class="ln"/><path d="M72 132 C72 170 92 193 124 193" class="ln dash"/>${svgT(170,197,"phone: control","start")}</svg>`; }
+    <circle cx="486" cy="79" r="9" class="ac fill"/>${svgT(455,214,"Speakers around the room")}</g>
+    <g${op(g.phone)}><rect x="128" y="166" width="32" height="54" rx="6" class="ln"/><path d="M72 132 C72 170 92 193 124 193" class="ln dash"/>${svgT(170,197,"phone: control","start")}</g></svg>`; }
 function illLink(ok){
   return `<svg viewBox="0 0 400 150" class="ill" aria-hidden="true">${illLaptop(20,28)}${svgT(76,132,"this computer")}
     <path d="M140 64 H244" class="${ok?"ac":"ln dash"}"/>${ok?`<circle cx="192" cy="64" r="11" class="ac fill"/><path d="M187 64l4 4 7-8" class="ink2"/>`:svgT(192,56,"looking…")}
@@ -3855,13 +3873,14 @@ const card=(act,val,title,sub,on,pre="")=>`<button class="wcard${on?" sel":""}" 
 const todo=(n,t)=>`<div class="wtodo"><span class="wnum">${n}</span><span>${t}</span></div>`;
 function wizBody(key){
   const L=S.link||{};
-  if(key==="how") return {q:"Sound that moves around the room",
-    lead:"entropymix puts each sound on a map of your speakers and moves it around. The mixer does the audio; entropymix sets its send to every speaker, many times a second.",
-    art:illHow(), wide:true,
-    body:`<div class="wsec"><span class="lbl">Before you start</span><ul class="wcheck">
-        <li>${ic("check")}<span>The <b>${wesc(S.mixer)}</b> is on, and this computer is on its network</span></li>
-        <li>${ic("check")}<span>Speakers are plugged into the mixer's <b>AUX</b> outputs</span></li>
-        <li>${ic("check")}<span>Music: <b>Mixxx</b> on this computer with a USB cable to the mixer, or players on cables</span></li></ul></div>`};
+  if(key==="how"){ const g=wizGear(), demo=L.ip==="demo";
+    return {q:"Start with this laptop",
+    lead:"entropymix runs here and puts each sound on a map of your speakers. A digital mixer plays the sound; entropymix sets its send to every speaker, many times a second. To look around first, nothing else is needed.",
+    art:illHow(g), wide:true,
+    body:`<div class="wsec">${todo(1,S.connected&&!demo?`Connected to <b>${wesc(L.model||S.mixer)}</b>`:demo?"The <b>demo mixer</b> is on: move sounds on the map, no sound plays"
+          :`Just looking? <button data-act="mixer" data-v="demo" class="inl">Try the demo mixer</button> – simulated levels, no sound`)}</div>
+      <div class="wsec">${todo(2,"<b>What else do you have?</b> Tap what you'll use – each adds its own steps. Skip what you don't have")}
+        <div class="wcards two">${GEAR_LIST.map(([k,t,sub])=>card("gear",k,t,sub,!!g[k])).join("")}</div></div>`}; }
   if(key==="mixer") return {q:S.connected?`The ${wesc(L.model||S.mixer)} is connected`:"Find the mixer",
     lead:S.connected?"entropymix keeps the mixer in step from now on. Nothing to type.":"entropymix finds the mixer on the network by itself. If it doesn't show up in a few seconds:",
     art:illLink(S.connected),
@@ -3886,14 +3905,13 @@ function wizBody(key){
       hint:"Later, drag each speaker on the map to where it really stands. Names and outputs are in Setup → Outputs."};
   }
   if(key==="music"){
-    const m=wizMusic(), fx=S.sources.filter(s=>s.kind==="fx"), mx=m.startsWith("mixxx");
+    const m=wizMusic(), fx=S.sources.filter(s=>s.kind==="fx"), mx=m.startsWith("mixxx"), g=wizGear(), both=g.mixxx===g.cables;
     return {q:"Where does the music come from?",
       lead:"Each stereo source becomes a ball on the map that you can place and move.",
       art:illMusic(m),
       body:`<div class="wsec">${todo(1,"<b>Tap one</b>")}<div class="wcards two">
-          ${S.can_fx?card("music","mixxx4","Mixxx · 4 decks","USB cable · decks 1–4 on USB 1–8",m==="mixxx4")+card("music","mixxx2","Mixxx · 2 decks","USB cable · decks 1–2 on USB 1–4",m==="mixxx2"):""}
-          ${card("music","line2","Cables · 2 players","Inputs 1–2 and 3–4",m==="line2")}
-          ${card("music","line4","Cables · 4 players","Inputs 1–8",m==="line4")}</div></div>
+          ${S.can_fx&&(both||g.mixxx)?card("music","mixxx4","Mixxx · 4 decks","USB cable · decks 1–4 on USB 1–8",m==="mixxx4")+card("music","mixxx2","Mixxx · 2 decks","USB cable · decks 1–2 on USB 1–4",m==="mixxx2"):""}
+          ${both||g.cables?card("music","line2","Cables · 2 players","Inputs 1–2 and 3–4",m==="line2")+card("music","line4","Cables · 4 players","Inputs 1–8",m==="line4"):""}</div></div>
         ${mx?`<div class="wsec">${todo(2,"In Mixxx: <b>Preferences → Sound Hardware</b>")}<ol class="wsteps">
           <li>Sample rate <b>44100 Hz</b>, the same as the XR18</li>
           <li>${[1,2,3,4].slice(0,+m.slice(-1)).map(d=>`Deck ${d} → <b>XR18 ${2*d-1}–${2*d}</b>`).join(" · ")}</li>
@@ -3919,6 +3937,14 @@ function wizBody(key){
           ${todo(4,"<b>FX knobs</b>: motion speed · FX 1 / 2 / 3: Orbit, Drift, Spin")}</div>`,
       hint:"Put Tap tempo and Master volume on any button or knob: Setup → Controller → Learn."};
   }
+  if(key==="phone"){ const url=S.lan_url||location.origin;
+    return {q:"Control from a phone",
+      lead:"A phone or tablet on the same network shows the same entropymix: walk the room while you move sounds, and measure the speakers where the audience stands.",
+      body:`<div class="wsec">${todo(1,"Join the phone to the same network as this laptop")}
+        ${todo(2,"Scan the code with the phone's camera")}
+        <div class="phone"><div class="qr">${qrSVG(phoneURL(),3)}</div>
+        <div><div class="wurl">${wesc(url)}</div><div class="dim small2">iPhone: Share → Add to Home Screen makes it an app.</div></div></div></div>`,
+      hint:"A PIN keeps others on the network out: Setup → Phone."}; }
   // test
   const ins=S.sources.map((s,k)=>[s,k]).filter(([s])=>s.kind==="in"); if(!ins.some(([s,k])=>k===testSrc)&&ins.length) testSrc=ins[0][1];
   const url=S.lan_url||location.origin, src=S.sources[testSrc];
@@ -3930,14 +3956,12 @@ function wizBody(key){
         <div class="wsig" id="wsig"></div>
         ${todo(2,"<b>Tap a speaker</b> on the map – only that one plays")}
         ${todo(3,"Nothing? Check the source's fader and the master")}
-        <div style="margin-top:12px"><button data-act="stop" ${S.test?"":"disabled"}>${ic("x")}Stop test</button></div></div>
-      <div class="wsec"><span class="lbl">Control from a phone</span><div class="phone"><div class="qr">${qrSVG(phoneURL(),3)}</div>
-        <div><div class="wurl">${wesc(url)}</div><div class="dim small2">Scan with the phone's camera (same network). iPhone: Share → Add to Home Screen.</div></div></div></div>`,
+        <div style="margin-top:12px"><button data-act="stop" ${S.test?"":"disabled"}>${ic("x")}Stop test</button></div></div>`,
     hint:"Wrong speaker? Swap its output in Setup → Outputs. Level them with Measure in Setup → Speaker test."};
 }
 // live signal on the test step: the source's input level and which speaker sounds
 function wizMeters(){
-  if(wizStep<0||WIZ[wizStep][0]!=="test") return;
+  if(wizStep<0||(wizSteps()[wizStep]||[])[0]!=="test") return;
   const el=document.getElementById("wsig"); if(!el) return;
   const live=metersLive(), v=live&&meters.src?meters.src[testSrc]:null, ok=v!=null&&v>-60;
   const t=!live?"No level readings from the mixer":ok?`Signal on ${wesc(S.sources[testSrc]?.name)}: ${v.toFixed(0)} dB`:`No signal on ${wesc(S.sources[testSrc]?.name)} – press play`;
@@ -3950,7 +3974,8 @@ function renderWiz(){
     document.body.appendChild(w);
     const act=b=>{ const a=b.dataset.act, v=b.dataset.v;
       if(a==="go") wizOpen(+v);
-      else if(a==="next") wizStep>=WIZ.length-1?wizClose(true):wizOpen(wizStep+1);
+      else if(a==="next") wizStep>=wizSteps().length-1?wizClose(true):wizOpen(wizStep+1);
+      else if(a==="gear") setGear(v);
       else if(a==="back") wizOpen(Math.max(0,wizStep-1));
       else if(a==="later") wizClose(false);
       else if(a==="search") send({type:"mixer_search"});
@@ -3969,17 +3994,18 @@ function renderWiz(){
       else if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("wspk")){ e.preventDefault(); act(e.target); } });
   }
   if(wizStep<0||!S){ w.hidden=true; w.dataset.h=""; return; }
-  const [key]=WIZ[wizStep], B=wizBody(key), last=wizStep===WIZ.length-1, done=wizDone(key);
+  const W=wizSteps(); if(wizStep>=W.length) wizStep=W.length-1;
+  const [key]=W[wizStep], B=wizBody(key), last=wizStep===W.length-1, done=wizDone(key);
   const html=`<div class="wbox">
     <div class="whead"><span class="t">Set up entropymix</span><button class="later" data-act="later">${S.setup_done?"Close":"Finish later"}</button></div>
-    <nav class="wrail" aria-label="Steps">${WIZ.map(([k,t],i)=>`<button data-act="go" data-v="${i}" class="${i===wizStep?"on":wizDone(k)&&i<wizStep?"done":""}" ${i===wizStep?'aria-current="step"':""}><span class="n">${wizDone(k)&&i<wizStep?ic("check"):i+1}</span><span class="tl">${t}</span></button>`).join("")}</nav>
+    <nav class="wrail" aria-label="Steps">${W.map(([k,t],i)=>`<button data-act="go" data-v="${i}" class="${i===wizStep?"on":wizDone(k)&&i<wizStep?"done":""}" ${i===wizStep?'aria-current="step"':""}><span class="n">${wizDone(k)&&i<wizStep?ic("check"):i+1}</span><span class="tl">${t}</span></button>`).join("")}</nav>
     <div class="wbody"><div class="wgrid${B.wide?" wide":""}${B.artBig?" big":""}">
       <div class="wtext"><h2 class="wq" id="wizq">${B.q}</h2><p class="wlead">${B.lead}</p>${B.wide?"":B.body}</div>
       ${B.art?`<div class="wart">${B.art}</div>`:""}${B.wide?`<div class="wtext">${B.body}</div>`:""}</div>
       ${B.hint?`<p class="whint">${B.hint}</p>`:""}</div>
     <div class="wfoot">${wizStep?`<button data-act="back">Back</button>`:""}
       <span class="wdone">${done&&done!=="ok"?`${ic("check")}${wesc(done)}`:done?"":`<span class="dim">Not set yet – you can skip it</span>`}</span>
-      <button class="next${done?"":" skip"}" data-act="next">${last?"Start mixing":(done?"Next: ":"Skip to ")+WIZ[wizStep+1][1]}</button></div></div>`;
+      <button class="next${done?"":" skip"}" data-act="next">${last?"Start mixing":(done?"Next: ":"Skip to ")+W[wizStep+1][1]}</button></div></div>`;
   if(w.dataset.h!==html){ const sc=w.querySelector(".wbody"), top=sc&&w.dataset.step===String(wizStep)?sc.scrollTop:0;
     const fa=document.activeElement, fk=fa&&w.contains(fa)?[fa.dataset.act,fa.dataset.v].join("|"):null;
     w.innerHTML=html; w.dataset.h=html; w.dataset.step=wizStep; w.querySelector(".wbody").scrollTop=top;
