@@ -907,6 +907,8 @@ header .master #tap .tl{display:inline}
 #wiz .wcard span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #wiz .wcard{min-height:60px;padding:10px 14px}
 #wiz .wcard .ill.map{width:44px;height:44px}
+#wiz .wcard .ill.gi{width:60px;height:41px;flex:none}
+#wiz .wcard.sel>div>b{padding-right:22px}
 @media (min-width:700px){ #wiz .wcards:has(.ill.map){grid-template-columns:repeat(auto-fill,minmax(190px,1fr))} }
 @media (max-height:820px){
   #wiz{padding:12px}
@@ -3903,11 +3905,11 @@ function renderPhone(){ const q=document.getElementById("pqr"); if(!q||!S) retur
 // and each piece of gear brings its own steps; nothing else is asked.
 const WIZ_ALL=[["how","This laptop"],["mixer","Mixer",["mixer"]],["speakers","Speakers",["mixer"]],["music","Music",["mixxx","cables"]],
   ["ctl","Controller",["ctl","xt"]],["test","Test",["mixer"]],["phone","Phone",["phone"]]];
-const GEAR_LIST=[["mixer","Digital mixer with speakers","XR18, X32, WING or Soundcraft Ui – it plays the sound"],
+const GEAR_LIST=[["mixer","Digital mixer","XR18, X32, WING or Soundcraft Ui – it plays to the speakers"],
   ["mixxx","Mixxx on this laptop","Its decks go to the mixer over a USB cable"],
   ["cables","Players on cables","CDJs, turntables or a band into the mixer's inputs"],
-  ["ctl","DJ controller","Pioneer DDJ-SB – its channel faders and crossfader drive entropymix"],
-  ["xt","X-Touch mixing controller","A motor fader and knob for each sound (other MIDI controllers: not yet)"],
+  ["ctl","DJ controller","Pioneer DDJ-SB – its faders and crossfader drive entropymix"],
+  ["xt","X-Touch mixing controller","A motor fader per sound. Other MIDI controllers: not yet"],
   ["phone","Phone or tablet","Control from the room, measure the speakers"]];
 let GEAR=null;   // what this user has, per device; first guessed from what is connected
 function wizGear(){ if(GEAR) return GEAR;
@@ -3942,6 +3944,21 @@ function wizDone(key){
 
 // ---- drawings (stroke = muted ink, the accent marks what the step is about)
 const svgT=(x,y,t,a="middle",c="")=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${c}">${t}</text>`;
+// small line drawings for the gear cards on the first step; accent lines when the gear is picked
+function illGear(k,on){ const a=on?"ac":"ln", L="ln";
+  const d={
+    mixer:`<rect x="4" y="12" width="40" height="26" rx="3" class="${L}"/>${[0,1,2,3,4].map(i=>`<circle cx="${11+i*6.5}" cy="19" r="1.8" class="${L}"/><rect x="${9.5+i*6.5}" y="25" width="3" height="8" rx="1" class="${a}"/>`).join("")}
+      <path d="M44 25h6" class="${L}"/><rect x="52" y="8" width="14" height="20" rx="2" class="${a}"/><circle cx="59" cy="21" r="4" class="${L}"/><circle cx="59" cy="12.5" r="1.5" class="${L}"/>
+      <rect x="52" y="31" width="14" height="10" rx="2" class="${L}"/>`,
+    mixxx:`<rect x="12" y="8" width="44" height="28" rx="3" class="${L}"/><path d="M6 40h56l-3 -4h-50z" class="${L}"/>
+      <circle cx="26" cy="22" r="7" class="${a}"/><circle cx="26" cy="22" r="1.5" class="${a}"/><circle cx="42" cy="22" r="7" class="${a}"/><circle cx="42" cy="22" r="1.5" class="${a}"/>`,
+    cables:`<rect x="6" y="8" width="38" height="32" rx="3" class="${L}"/><circle cx="23" cy="24" r="12" class="${a}"/><circle cx="23" cy="24" r="2" class="${a}"/>
+      <path d="M39 12v14l-6 6" class="${L}"/><path d="M44 30c8 0 10 6 20 6" class="${L} dash"/>`,
+    ctl:`<rect x="2" y="10" width="64" height="30" rx="5" class="${L}"/><circle cx="16" cy="25" r="9" class="${a}"/><circle cx="52" cy="25" r="9" class="${a}"/>
+      <path d="M31 16v14M37 16v14" class="${L}"/><rect x="29" y="20" width="4" height="4" rx="1" class="${a}"/><rect x="35" y="24" width="4" height="4" rx="1" class="${a}"/><path d="M28 35h12" class="${L}"/>`,
+    xt:`<rect x="4" y="6" width="60" height="36" rx="3" class="${L}"/>${[0,1,2,3,4,5].map(i=>`<circle cx="${13+i*8.4}" cy="12" r="2" class="${L}"/><path d="M${13+i*8.4} 18v19" class="${L}"/><rect x="${10.5+i*8.4}" y="${[28,22,31,25,20,29][i]}" width="5" height="4" rx="1" class="${a}"/>`).join("")}`,
+    phone:`<rect x="24" y="4" width="22" height="40" rx="4" class="${L}"/><circle cx="35" cy="22" r="7" class="${L} dash"/><circle cx="39" cy="18" r="2.5" class="${a} fill"/><path d="M32 39h6" class="${L}"/>`};
+  return `<svg viewBox="0 0 68 46" class="ill gi" aria-hidden="true">${d[k]||""}</svg>`; }
 function illLaptop(x,y,inner=""){ return `<rect x="${x}" y="${y}" width="112" height="72" rx="6" class="ln"/><path d="M${x-10} ${y+80}h132l-6 -8h-120z" class="ln"/>${inner}`; }
 function illMixer(x,y,lit=[],n=8){ let k=""; for(let i=0;i<n;i++){ const cx=x+14+i*12.5;
     k+=`<rect x="${cx-4}" y="${y+30}" width="8" height="14" rx="2" class="${lit.includes(i+1)?"ac":"ln"}"/>`; }
@@ -4011,7 +4028,7 @@ function wizBody(key){
     body:`<div class="wsec">${todo(1,S.connected&&!demo?`Connected to <b>${wesc(L.model||S.mixer)}</b>`:demo?"The <b>demo mixer</b> is on: move sounds on the map, no sound plays"
           :`Just looking? <button data-act="mixer" data-v="demo" class="inl">Try the demo mixer</button> – simulated levels, no sound`)}</div>
       <div class="wsec">${todo(2,"<b>What else do you have?</b> Tap what you'll use – each adds its own steps. Skip what you don't have")}
-        <div class="wcards two">${GEAR_LIST.map(([k,t,sub])=>card("gear",k,t,sub,!!g[k])).join("")}</div></div>`}; }
+        <div class="wcards two">${GEAR_LIST.map(([k,t,sub])=>card("gear",k,t,sub,!!g[k],illGear(k,!!g[k]))).join("")}</div></div>`}; }
   if(key==="mixer") return {q:S.connected?`The ${wesc(L.model||S.mixer)} is connected`:"Find the mixer",
     lead:S.connected?"entropymix keeps the mixer in step from now on. Nothing to type.":"entropymix finds the mixer on the network by itself. If it doesn't show up in a few seconds:",
     art:illLink(S.connected),
