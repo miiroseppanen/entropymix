@@ -5,17 +5,19 @@
     "speakers": [
       {
         "name": "L",
-        "bus": 101,
+        "bus": 102,
         "x": -0.375,
         "y": 0.6,
-        "beam": 100
+        "beam": 90,
+        "model": "R-51PM"
       },
       {
         "name": "R",
-        "bus": 102,
+        "bus": 101,
         "x": 0.375,
         "y": 0.6,
-        "beam": 100
+        "beam": 90,
+        "model": "R-51PM"
       }
     ],
     "pan": {
@@ -320,5 +322,5 @@
     ]
   },
   "scenes": {},
-  "about": "Miiro's small room: about 3 x 3 m, two speakers (Main L/R) near the glass wall in front, 1.5 m apart and 0.3 m from the wall; the listener about 1 m in front of them. Field 4 m. Origin = room centre; +y = towards the glass wall."
+  "about": "Miiro's small room: about 3 x 3 m, two Klipsch R-51PM on the desk in front (near the glass wall), 1.5 m apart; the listener about 1 m in front of them. The cables are crossed in this room: the speaker on the left gets Main R and the right one Main L, so here the left speaker is routed to MAIN R (bus 102) and the stereo image comes out the right way round. Field 4 m. Origin = room centre; +y = towards the glass wall."
 }
