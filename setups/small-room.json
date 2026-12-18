@@ -1,0 +1,324 @@
+{
+  "entropymix_setup": 1,
+  "mixer": "XR18",
+  "layout": {
+    "speakers": [
+      {
+        "name": "L",
+        "bus": 101,
+        "x": -0.375,
+        "y": 0.6,
+        "beam": 100
+      },
+      {
+        "name": "R",
+        "bus": 102,
+        "x": 0.375,
+        "y": 0.6,
+        "beam": 100
+      }
+    ],
+    "pan": {
+      "algo": "dbap",
+      "rolloff": 6.0,
+      "blur": 0.2,
+      "ev_stereo": "side",
+      "guard_focus": 1.0,
+      "guard_speakers": 0,
+      "guard_gap": 0.0,
+      "guard_max_send": 0.0,
+      "guard_ev_rear": 0.0,
+      "guard_mode": "manual",
+      "guard_protect": 0.5
+    },
+    "sub": 0,
+    "booth": 0,
+    "booth_db": -6.0,
+    "booth_hpf": 0.0,
+    "assign_lr": false,
+    "mixer_preset": "stereo_test",
+    "aux_routing": null,
+    "mixer_configured": false,
+    "sub_trim": 0.0,
+    "listen": {
+      "x": 0.0,
+      "y": 0.1
+    },
+    "size_m": 4.0,
+    "stage": null,
+    "dj_inside": true,
+    "measured": [],
+    "controls": {}
+  },
+  "inputs": {
+    "sources": [
+      {
+        "name": "Deck 1",
+        "channels": [
+          1,
+          2
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Deck 2",
+        "channels": [
+          3,
+          4
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Deck 3",
+        "channels": [
+          5,
+          6
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Deck 4",
+        "channels": [
+          7,
+          8
+        ],
+        "headamp": false,
+        "usb": true
+      },
+      {
+        "name": "Reverb",
+        "channels": [
+          1
+        ],
+        "headamp": false,
+        "kind": "fx"
+      }
+    ]
+  },
+  "live": {
+    "master": 0.0,
+    "xfade": 0.5,
+    "xf_curve": "smooth",
+    "bpm": 120.0,
+    "setup_done": true,
+    "favs": [
+      {
+        "kind": "arc",
+        "beats": 16,
+        "size": 0.75
+      },
+      {
+        "kind": "sweep",
+        "beats": 16,
+        "size": 0.75
+      },
+      {
+        "kind": "throw",
+        "beats": 16,
+        "size": 1.0
+      }
+    ],
+    "profile": "techno",
+    "sources": [
+      {
+        "name": "Deck 1",
+        "x": -0.375,
+        "y": 0.6,
+        "width": 0.4,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "a",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "guard": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "home": null,
+        "channels": [
+          1,
+          2
+        ],
+        "owned": []
+      },
+      {
+        "name": "Deck 2",
+        "x": 0.375,
+        "y": 0.6,
+        "width": 0.4,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "b",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "guard": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "home": null,
+        "channels": [
+          3,
+          4
+        ],
+        "owned": []
+      },
+      {
+        "name": "Deck 3",
+        "x": -0.2,
+        "y": 0.5,
+        "width": 0.4,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "a",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "guard": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "home": null,
+        "channels": [
+          5,
+          6
+        ],
+        "owned": []
+      },
+      {
+        "name": "Deck 4",
+        "x": 0.2,
+        "y": 0.5,
+        "width": 0.4,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": -90.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "off",
+        "motion_speed": 0.01,
+        "motion_size": 0.6,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "b",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "guard": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "home": null,
+        "channels": [
+          7,
+          8
+        ],
+        "owned": []
+      },
+      {
+        "name": "Reverb",
+        "x": 0.0,
+        "y": 0.6,
+        "width": 0.4,
+        "rotation": 0.0,
+        "spread": 0.0,
+        "fader": 0.0,
+        "mute": false,
+        "trim": 0.0,
+        "eq_low": 0.0,
+        "eq_mid": 0.0,
+        "eq_high": 0.0,
+        "filter": 0.0,
+        "motion": "orbit",
+        "motion_speed": 0.05,
+        "motion_size": 0.7,
+        "entry": false,
+        "entry_x": 0.0,
+        "entry_y": 1.0,
+        "bloom": 0.6,
+        "xf": "thru",
+        "everywhere": false,
+        "glide": 3.0,
+        "spread_lr": true,
+        "guard": true,
+        "fx1": -90.0,
+        "fx2": -90.0,
+        "fx3": -90.0,
+        "fx4": -90.0,
+        "path": [],
+        "sync": 0,
+        "home": null,
+        "channels": [
+          1
+        ],
+        "owned": []
+      }
+    ]
+  },
+  "scenes": {},
+  "about": "Miiro's small room: about 3 x 3 m, two speakers (Main L/R) near the glass wall in front, 1.5 m apart and 0.3 m from the wall; the listener about 1 m in front of them. Field 4 m. Origin = room centre; +y = towards the glass wall."
+}
