@@ -1,0 +1,271 @@
+layout;case;method;budget;adaptive;extra_pts;p90_ms;n_err;right;partly;wrong;abstain
+quad-asym;none;map only;8;0;0.0;1.019;480;20;0;0;0
+quad-asym;none;mean;8;0;0.0;1.028;480;20;0;0;0
+quad-asym;none;median;8;0;0.0;1.006;480;20;0;0;0
+quad-asym;none;median + consistency rule;8;0;0.0;1.006;480;20;0;0;0
+quad-asym;none;hypotheses;8;0;0.0;1.019;480;19;0;0;1
+quad-asym;none;entropymix now;8;0;0.0;1.345;480;15;0;5;0
+quad-asym;delay;map only;8;0;0.0;4.289;480;0;0;20;0
+quad-asym;delay;mean;8;0;0.0;0.977;480;20;0;0;0
+quad-asym;delay;median;8;0;0.0;1.014;480;20;0;0;0
+quad-asym;delay;median + consistency rule;8;0;0.0;1.014;480;20;0;0;0
+quad-asym;delay;hypotheses;8;0;0.0;0.937;480;3;17;0;0
+quad-asym;delay;entropymix now;8;0;0.0;4.1;480;9;0;11;0
+quad-asym;place;map only;8;0;0.0;6.571;480;0;0;20;0
+quad-asym;place;mean;8;0;0.0;2.268;480;0;0;13;7
+quad-asym;place;median;8;0;0.0;2.245;480;0;0;13;7
+quad-asym;place;median + consistency rule;8;0;0.0;3.849;480;0;0;8;12
+quad-asym;place;hypotheses;8;0;0.0;1.027;480;18;1;1;0
+quad-asym;place;entropymix now;8;0;0.0;5.032;480;8;0;12;0
+quad-asym;crossed;map only;8;0;0.0;25.956;480;0;0;20;0
+quad-asym;crossed;mean;8;0;0.0;25.899;480;0;0;2;18
+quad-asym;crossed;median;8;0;0.0;27.287;480;0;0;1;19
+quad-asym;crossed;median + consistency rule;8;0;0.0;25.956;480;0;0;1;19
+quad-asym;crossed;hypotheses;8;0;0.0;0.881;480;20;0;0;0
+quad-asym;crossed;entropymix now;8;0;0.0;0.881;480;20;0;0;0
+quad-asym;delay+bad;map only;8;0;0.0;4.367;480;0;0;20;0
+quad-asym;delay+bad;mean;8;0;0.0;1.965;480;0;0;0;20
+quad-asym;delay+bad;median;8;0;0.0;1.078;480;20;0;0;0
+quad-asym;delay+bad;median + consistency rule;8;0;0.0;1.078;480;20;0;0;0
+quad-asym;delay+bad;hypotheses;8;0;0.0;0.95;480;4;16;0;0
+quad-asym;delay+bad;entropymix now;8;0;0.0;4.44;480;3;0;17;0
+quad-asym;place+delay;map only;8;0;0.0;1.04;480;0;0;20;0
+quad-asym;place+delay;mean;8;0;0.0;1.089;480;0;0;20;0
+quad-asym;place+delay;median;8;0;0.0;1.098;480;0;0;20;0
+quad-asym;place+delay;median + consistency rule;8;0;0.0;1.098;480;0;0;20;0
+quad-asym;place+delay;hypotheses;8;0;0.0;1.046;480;0;0;18;2
+quad-asym;place+delay;entropymix now;8;0;0.0;3.127;480;3;1;16;0
+quad-asym;scale;map only;8;0;0.0;1.587;480;0;0;20;0
+quad-asym;scale;mean;8;0;0.0;1.443;480;0;0;20;0
+quad-asym;scale;median;8;0;0.0;1.446;480;0;0;20;0
+quad-asym;scale;median + consistency rule;8;0;0.0;1.446;480;0;0;20;0
+quad-asym;scale;hypotheses;8;0;0.0;0.912;480;20;0;0;0
+quad-asym;scale;entropymix now;8;0;0.0;4.45;480;0;0;20;0
+quad-asym;dead;map only;8;0;0.0;0.858;240;0;0;20;0
+quad-asym;dead;mean;8;0;0.0;0.923;240;0;0;20;0
+quad-asym;dead;median;8;0;0.0;0.952;240;0;0;20;0
+quad-asym;dead;median + consistency rule;8;0;0.0;0.952;240;0;0;20;0
+quad-asym;dead;hypotheses;8;0;0.0;0.858;240;20;0;0;0
+quad-asym;dead;entropymix now;8;0;0.0;1.391;240;0;0;0;20
+quad-asym;noisy-ref;map only;8;0;0.0;2.198;480;20;0;0;0
+quad-asym;noisy-ref;mean;8;0;0.0;2.184;480;17;0;1;2
+quad-asym;noisy-ref;median;8;0;0.0;2.212;480;17;0;2;1
+quad-asym;noisy-ref;median + consistency rule;8;0;0.0;2.228;480;17;0;0;3
+quad-asym;noisy-ref;hypotheses;8;0;0.0;2.505;480;5;0;7;8
+quad-asym;noisy-ref;entropymix now;8;0;0.0;4.274;480;6;0;14;0
+long6;none;map only;8;0;0.0;0.826;1200;20;0;0;0
+long6;none;mean;8;0;0.0;0.849;1200;20;0;0;0
+long6;none;median;8;0;0.0;0.886;1200;20;0;0;0
+long6;none;median + consistency rule;8;0;0.0;0.886;1200;20;0;0;0
+long6;none;hypotheses;8;0;0.0;0.834;1200;17;0;0;3
+long6;none;entropymix now;8;0;0.0;0.914;1200;15;0;5;0
+long6;delay;map only;8;0;0.0;3.995;1200;0;0;20;0
+long6;delay;mean;8;0;0.0;1.081;1200;20;0;0;0
+long6;delay;median;8;0;0.0;1.1;1200;20;0;0;0
+long6;delay;median + consistency rule;8;0;0.0;1.1;1200;20;0;0;0
+long6;delay;hypotheses;8;0;0.0;1.042;1200;8;12;0;0
+long6;delay;entropymix now;8;0;0.0;2.922;1200;11;0;9;0
+long6;place;map only;8;0;0.0;6.233;1200;0;0;20;0
+long6;place;mean;8;0;0.0;2.046;1200;0;0;13;7
+long6;place;median;8;0;0.0;1.906;1200;0;0;14;6
+long6;place;median + consistency rule;8;0;0.0;3.429;1200;0;0;7;13
+long6;place;hypotheses;8;0;0.0;0.91;1200;17;2;1;0
+long6;place;entropymix now;8;0;0.0;3.381;1200;11;0;9;0
+long6;crossed;map only;8;0;0.0;32.394;1200;0;0;20;0
+long6;crossed;mean;8;0;0.0;31.991;1200;0;0;0;20
+long6;crossed;median;8;0;0.0;31.089;1200;0;0;0;20
+long6;crossed;median + consistency rule;8;0;0.0;32.394;1200;0;0;0;20
+long6;crossed;hypotheses;8;0;0.0;0.878;1200;20;0;0;0
+long6;crossed;entropymix now;8;0;0.0;0.878;1200;20;0;0;0
+long6;delay+bad;map only;8;0;0.0;4.016;1200;0;0;20;0
+long6;delay+bad;mean;8;0;0.0;1.696;1200;0;0;0;20
+long6;delay+bad;median;8;0;0.0;0.89;1200;20;0;0;0
+long6;delay+bad;median + consistency rule;8;0;0.0;0.89;1200;20;0;0;0
+long6;delay+bad;hypotheses;8;0;0.0;0.84;1200;10;10;0;0
+long6;delay+bad;entropymix now;8;0;0.0;3.701;1200;2;0;18;0
+long6;place+delay;map only;8;0;0.0;1.253;1200;0;0;20;0
+long6;place+delay;mean;8;0;0.0;1.118;1200;0;0;20;0
+long6;place+delay;median;8;0;0.0;1.159;1200;0;0;20;0
+long6;place+delay;median + consistency rule;8;0;0.0;1.228;1200;0;0;16;4
+long6;place+delay;hypotheses;8;0;0.0;0.99;1200;6;0;8;6
+long6;place+delay;entropymix now;8;0;0.0;1.666;1200;11;0;9;0
+long6;scale;map only;8;0;0.0;6.306;1200;0;0;20;0
+long6;scale;mean;8;0;0.0;1.653;1200;0;0;0;20
+long6;scale;median;8;0;0.0;1.605;1200;0;0;0;20
+long6;scale;median + consistency rule;8;0;0.0;3.209;1200;0;0;0;20
+long6;scale;hypotheses;8;0;0.0;0.928;1200;20;0;0;0
+long6;scale;entropymix now;8;0;0.0;3.868;1200;0;0;20;0
+long6;dead;map only;8;0;0.0;0.897;800;0;0;20;0
+long6;dead;mean;8;0;0.0;0.963;800;0;0;20;0
+long6;dead;median;8;0;0.0;0.965;800;0;0;20;0
+long6;dead;median + consistency rule;8;0;0.0;0.965;800;0;0;20;0
+long6;dead;hypotheses;8;0;0.0;0.897;800;20;0;0;0
+long6;dead;entropymix now;8;0;0.0;1.051;800;0;0;0;20
+long6;noisy-ref;map only;8;0;0.0;1.433;1200;20;0;0;0
+long6;noisy-ref;mean;8;0;0.0;1.717;1200;17;0;1;2
+long6;noisy-ref;median;8;0;0.0;1.637;1200;15;0;2;3
+long6;noisy-ref;median + consistency rule;8;0;0.0;1.637;1200;15;0;2;3
+long6;noisy-ref;hypotheses;8;0;0.0;1.662;1200;7;0;4;9
+long6;noisy-ref;entropymix now;8;0;0.0;4.128;1200;5;0;15;0
+ring8;none;map only;8;0;0.0;0.842;2240;20;0;0;0
+ring8;none;mean;8;0;0.0;0.894;2240;20;0;0;0
+ring8;none;median;8;0;0.0;0.902;2240;20;0;0;0
+ring8;none;median + consistency rule;8;0;0.0;0.902;2240;20;0;0;0
+ring8;none;hypotheses;8;0;0.0;0.842;2240;20;0;0;0
+ring8;none;entropymix now;8;0;0.0;3.555;2240;6;0;14;0
+ring8;delay;map only;8;0;0.0;3.896;2240;0;0;20;0
+ring8;delay;mean;8;0;0.0;0.884;2240;20;0;0;0
+ring8;delay;median;8;0;0.0;0.886;2240;20;0;0;0
+ring8;delay;median + consistency rule;8;0;0.0;0.886;2240;20;0;0;0
+ring8;delay;hypotheses;8;0;0.0;0.854;2240;10;10;0;0
+ring8;delay;entropymix now;8;0;0.0;3.32;2240;4;0;16;0
+ring8;place;map only;8;0;0.0;5.737;2240;0;0;20;0
+ring8;place;mean;8;0;0.0;1.64;2240;0;0;11;9
+ring8;place;median;8;0;0.0;1.727;2240;0;0;12;8
+ring8;place;median + consistency rule;8;0;0.0;2.333;2240;0;0;7;13
+ring8;place;hypotheses;8;0;0.0;0.87;2240;19;1;0;0
+ring8;place;entropymix now;8;0;0.0;3.367;2240;6;0;14;0
+ring8;crossed;map only;8;0;0.0;20.414;2240;0;0;20;0
+ring8;crossed;mean;8;0;0.0;19.854;2240;0;0;2;18
+ring8;crossed;median;8;0;0.0;20.647;2240;0;0;2;18
+ring8;crossed;median + consistency rule;8;0;0.0;20.414;2240;0;0;1;19
+ring8;crossed;hypotheses;8;0;0.0;0.897;2240;20;0;0;0
+ring8;crossed;entropymix now;8;0;0.0;0.897;2240;20;0;0;0
+ring8;delay+bad;map only;8;0;0.0;3.891;2240;0;0;20;0
+ring8;delay+bad;mean;8;0;0.0;1.716;2240;0;0;0;20
+ring8;delay+bad;median;8;0;0.0;0.927;2240;20;0;0;0
+ring8;delay+bad;median + consistency rule;8;0;0.0;0.927;2240;20;0;0;0
+ring8;delay+bad;hypotheses;8;0;0.0;0.869;2240;14;6;0;0
+ring8;delay+bad;entropymix now;8;0;0.0;3.715;2240;2;0;18;0
+ring8;place+delay;map only;8;0;0.0;0.95;2240;0;0;20;0
+ring8;place+delay;mean;8;0;0.0;0.969;2240;0;0;20;0
+ring8;place+delay;median;8;0;0.0;0.967;2240;0;0;20;0
+ring8;place+delay;median + consistency rule;8;0;0.0;0.967;2240;0;0;20;0
+ring8;place+delay;hypotheses;8;0;0.0;0.95;2240;0;0;12;8
+ring8;place+delay;entropymix now;8;0;0.0;3.236;2240;6;0;14;0
+ring8;scale;map only;8;0;0.0;1.711;2240;0;0;20;0
+ring8;scale;mean;8;0;0.0;1.796;2240;0;0;20;0
+ring8;scale;median;8;0;0.0;1.824;2240;0;0;18;2
+ring8;scale;median + consistency rule;8;0;0.0;1.824;2240;0;0;18;2
+ring8;scale;hypotheses;8;0;0.0;0.87;2240;20;0;0;0
+ring8;scale;entropymix now;8;0;0.0;2.956;2240;0;0;20;0
+ring8;dead;map only;8;0;0.0;0.878;1680;0;0;20;0
+ring8;dead;mean;8;0;0.0;0.938;1680;0;0;20;0
+ring8;dead;median;8;0;0.0;0.986;1680;0;0;20;0
+ring8;dead;median + consistency rule;8;0;0.0;0.986;1680;0;0;20;0
+ring8;dead;hypotheses;8;0;0.0;0.878;1680;20;0;0;0
+ring8;dead;entropymix now;8;0;0.0;3.362;1680;0;0;0;20
+ring8;noisy-ref;map only;8;0;0.0;1.48;2240;20;0;0;0
+ring8;noisy-ref;mean;8;0;0.0;1.572;2240;17;0;1;2
+ring8;noisy-ref;median;8;0;0.0;1.543;2240;18;0;1;1
+ring8;noisy-ref;median + consistency rule;8;0;0.0;1.543;2240;18;0;1;1
+ring8;noisy-ref;hypotheses;8;0;0.0;1.48;2240;9;0;2;9
+ring8;noisy-ref;entropymix now;8;0;0.0;4.069;2240;8;0;12;0
+offside;none;map only;8;0;0.0;0.842;1200;20;0;0;0
+offside;none;mean;8;0;0.0;0.874;1200;20;0;0;0
+offside;none;median;8;0;0.0;0.932;1200;20;0;0;0
+offside;none;median + consistency rule;8;0;0.0;0.932;1200;20;0;0;0
+offside;none;hypotheses;8;0;0.0;0.842;1200;19;0;0;1
+offside;none;entropymix now;8;0;0.0;0.876;1200;19;0;1;0
+offside;delay;map only;8;0;0.0;4.069;1200;0;0;20;0
+offside;delay;mean;8;0;0.0;1.123;1200;20;0;0;0
+offside;delay;median;8;0;0.0;1.124;1200;20;0;0;0
+offside;delay;median + consistency rule;8;0;0.0;1.124;1200;20;0;0;0
+offside;delay;hypotheses;8;0;0.0;1.05;1200;5;15;0;0
+offside;delay;entropymix now;8;0;0.0;3.896;1200;5;0;15;0
+offside;place;map only;8;0;0.0;5.372;1200;0;0;20;0
+offside;place;mean;8;0;0.0;1.48;1200;0;0;10;10
+offside;place;median;8;0;0.0;1.543;1200;0;0;12;8
+offside;place;median + consistency rule;8;0;0.0;2.331;1200;0;0;7;13
+offside;place;hypotheses;8;0;0.0;0.889;1200;18;2;0;0
+offside;place;entropymix now;8;0;0.0;2.732;1200;9;0;11;0
+offside;crossed;map only;8;0;0.0;20.603;1200;0;0;20;0
+offside;crossed;mean;8;0;0.0;11.449;1200;0;0;0;20
+offside;crossed;median;8;0;0.0;10.922;1200;0;0;0;20
+offside;crossed;median + consistency rule;8;0;0.0;20.603;1200;0;0;0;20
+offside;crossed;hypotheses;8;0;0.0;0.891;1200;20;0;0;0
+offside;crossed;entropymix now;8;0;0.0;0.978;1200;18;0;2;0
+offside;delay+bad;map only;8;0;0.0;4.011;1200;0;0;20;0
+offside;delay+bad;mean;8;0;0.0;1.637;1200;0;0;0;20
+offside;delay+bad;median;8;0;0.0;0.903;1200;20;0;0;0
+offside;delay+bad;median + consistency rule;8;0;0.0;0.903;1200;20;0;0;0
+offside;delay+bad;hypotheses;8;0;0.0;0.84;1200;5;15;0;0
+offside;delay+bad;entropymix now;8;0;0.0;3.953;1200;5;0;15;0
+offside;place+delay;map only;8;0;0.0;1.007;1200;0;0;20;0
+offside;place+delay;mean;8;0;0.0;1.026;1200;0;0;20;0
+offside;place+delay;median;8;0;0.0;1.056;1200;0;0;20;0
+offside;place+delay;median + consistency rule;8;0;0.0;1.056;1200;0;0;20;0
+offside;place+delay;hypotheses;8;0;0.0;0.968;1200;0;3;11;6
+offside;place+delay;entropymix now;8;0;0.0;2.916;1200;0;1;19;0
+offside;scale;map only;8;0;0.0;1.436;1200;0;0;20;0
+offside;scale;mean;8;0;0.0;1.351;1200;0;0;17;3
+offside;scale;median;8;0;0.0;1.373;1200;0;0;16;4
+offside;scale;median + consistency rule;8;0;0.0;1.373;1200;0;0;16;4
+offside;scale;hypotheses;8;0;0.0;0.931;1200;19;0;1;0
+offside;scale;entropymix now;8;0;0.0;4.352;1200;0;0;20;0
+offside;dead;map only;8;0;0.0;0.929;800;0;0;20;0
+offside;dead;mean;8;0;0.0;0.955;800;0;0;20;0
+offside;dead;median;8;0;0.0;0.964;800;0;0;20;0
+offside;dead;median + consistency rule;8;0;0.0;0.964;800;0;0;20;0
+offside;dead;hypotheses;8;0;0.0;0.929;800;20;0;0;0
+offside;dead;entropymix now;8;0;0.0;1.148;800;0;0;0;20
+offside;noisy-ref;map only;8;0;0.0;1.478;1200;20;0;0;0
+offside;noisy-ref;mean;8;0;0.0;1.708;1200;17;0;1;2
+offside;noisy-ref;median;8;0;0.0;1.65;1200;16;0;3;1
+offside;noisy-ref;median + consistency rule;8;0;0.0;1.643;1200;16;0;2;2
+offside;noisy-ref;hypotheses;8;0;0.0;1.622;1200;3;0;4;13
+offside;noisy-ref;entropymix now;8;0;0.0;2.496;1200;8;0;12;0
+collinear;none;map only;8;0;0.0;0.847;1200;20;0;0;0
+collinear;none;mean;8;0;0.0;0.881;1200;20;0;0;0
+collinear;none;median;8;0;0.0;0.91;1200;20;0;0;0
+collinear;none;median + consistency rule;8;0;0.0;0.91;1200;20;0;0;0
+collinear;none;hypotheses;8;0;0.0;0.847;1200;18;0;0;2
+collinear;none;entropymix now;8;0;0.0;1.695;1200;13;0;7;0
+collinear;delay;map only;8;0;0.0;4.117;1200;0;0;20;0
+collinear;delay;mean;8;0;0.0;1.177;1200;20;0;0;0
+collinear;delay;median;8;0;0.0;1.141;1200;20;0;0;0
+collinear;delay;median + consistency rule;8;0;0.0;1.141;1200;20;0;0;0
+collinear;delay;hypotheses;8;0;0.0;1.068;1200;7;13;0;0
+collinear;delay;entropymix now;8;0;0.0;3.96;1200;9;0;11;0
+collinear;place;map only;8;0;0.0;6.152;1200;0;0;20;0
+collinear;place;mean;8;0;0.0;1.68;1200;0;0;11;9
+collinear;place;median;8;0;0.0;1.761;1200;0;0;11;9
+collinear;place;median + consistency rule;8;0;0.0;2.882;1200;0;0;5;15
+collinear;place;hypotheses;8;0;0.0;0.918;1200;16;4;0;0
+collinear;place;entropymix now;8;0;0.0;3.403;1200;5;0;15;0
+collinear;crossed;map only;8;0;0.0;16.945;1200;0;0;20;0
+collinear;crossed;mean;8;0;0.0;16.837;1200;0;0;11;9
+collinear;crossed;median;8;0;0.0;16.445;1200;0;0;9;11
+collinear;crossed;median + consistency rule;8;0;0.0;16.945;1200;0;0;8;12
+collinear;crossed;hypotheses;8;0;0.0;0.941;1200;18;0;0;2
+collinear;crossed;entropymix now;8;0;0.0;1.121;1200;13;0;7;0
+collinear;delay+bad;map only;8;0;0.0;4.04;1200;0;0;20;0
+collinear;delay+bad;mean;8;0;0.0;1.672;1200;0;0;0;20
+collinear;delay+bad;median;8;0;0.0;0.902;1200;20;0;0;0
+collinear;delay+bad;median + consistency rule;8;0;0.0;0.902;1200;20;0;0;0
+collinear;delay+bad;hypotheses;8;0;0.0;0.847;1200;7;13;0;0
+collinear;delay+bad;entropymix now;8;0;0.0;3.788;1200;9;0;11;0
+collinear;place+delay;map only;8;0;0.0;0.969;1200;0;0;20;0
+collinear;place+delay;mean;8;0;0.0;1.01;1200;0;0;20;0
+collinear;place+delay;median;8;0;0.0;1.019;1200;0;0;20;0
+collinear;place+delay;median + consistency rule;8;0;0.0;1.019;1200;0;0;20;0
+collinear;place+delay;hypotheses;8;0;0.0;0.956;1200;0;0;13;7
+collinear;place+delay;entropymix now;8;0;0.0;1.67;1200;3;0;17;0
+collinear;scale;map only;8;0;0.0;1.209;1200;0;0;20;0
+collinear;scale;mean;8;0;0.0;1.243;1200;0;0;20;0
+collinear;scale;median;8;0;0.0;1.243;1200;0;0;20;0
+collinear;scale;median + consistency rule;8;0;0.0;1.243;1200;0;0;20;0
+collinear;scale;hypotheses;8;0;0.0;0.979;1200;17;0;0;3
+collinear;scale;entropymix now;8;0;0.0;3.73;1200;0;0;20;0
+collinear;dead;map only;8;0;0.0;0.958;800;0;0;20;0
+collinear;dead;mean;8;0;0.0;0.98;800;0;0;20;0
+collinear;dead;median;8;0;0.0;0.997;800;0;0;20;0
+collinear;dead;median + consistency rule;8;0;0.0;0.997;800;0;0;20;0
+collinear;dead;hypotheses;8;0;0.0;0.958;800;20;0;0;0
+collinear;dead;entropymix now;8;0;0.0;1.35;800;0;0;0;20
+collinear;noisy-ref;map only;8;0;0.0;1.421;1200;20;0;0;0
+collinear;noisy-ref;mean;8;0;0.0;1.756;1200;18;0;0;2
+collinear;noisy-ref;median;8;0;0.0;1.655;1200;17;0;1;2
+collinear;noisy-ref;median + consistency rule;8;0;0.0;1.655;1200;17;0;1;2
+collinear;noisy-ref;hypotheses;8;0;0.0;1.447;1200;5;0;4;11
+collinear;noisy-ref;entropymix now;8;0;0.0;3.75;1200;8;0;12;0

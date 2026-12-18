@@ -2071,7 +2071,9 @@ function measSummary(){
 // (no clock in them); arrival times only vote on who came first, because a phone timing slip or
 // a speaker's own delay can move them by many ms. The scale comes from a distance the user knows,
 // or from the times when at least 3 good points agree on it.
-function permsOf(n){ if(n>4) return [[...Array(n).keys()]]; const out=[];
+function permsOf(n){ if(n>4){ const id=[...Array(n).keys()], out=[id];   // many speakers: every single swap of two outputs
+    for(let a=0;a<n;a++) for(let b=a+1;b<n;b++){ const p=[...id]; p[a]=b; p[b]=a; out.push(p); } return out; }
+  const out=[];
   const go=(p,rest)=>{ if(!rest.length) out.push(p); rest.forEach((r,i)=>go([...p,r],rest.filter((_,j)=>j!==i))); };
   go([],[...Array(n).keys()]); return out; }
 function fitLayout(spk,pts,size,gap){            // gap: real metres between spk[0] and spk[1], or 0
