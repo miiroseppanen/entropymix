@@ -2002,3 +2002,21 @@ def test_meas_log_keeps_the_fix_trail(tmp_path):
     assert len(e2.meas_log) == Engine.MAX_LOG and e2.export_setup()["layout"]["meas_log"][-1]["v"]["mid"] == 49
     e2.clear_meas_log()
     assert e2.meas_log == [] and e2.state()["meas_log"] == []
+
+
+def test_trims_compared_before_they_are_kept(tmp_path):
+    import asyncio, types
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: None)
+    b0, b1 = e.speakers[0]["bus"], e.speakers[1]["bus"]
+    e.set_output_trim(b0, -1.0)
+    e.compare_trims({b0: -4.0, b1: e.speakers[1].get("trim", 0.0), 999: 3})   # unchanged and unknown outputs drop out
+    assert e.ab["kind"] == "trims" and e.ab_trim == {b0: -3.0}
+    assert e.speakers[0]["trim"] == -1.0                 # B rides on top; the trim itself waits for Keep
+    e.ab_side("a"); assert e.ab_trim == {}
+    e.ab_back(); assert e.ab is None and e.speakers[0]["trim"] == -1.0
+    e.compare_trims({b0: -4.0}); e.ab_keep()
+    assert e.ab is None and e.ab_trim == {} and e.speakers[0]["trim"] == -4.0
+    e.compare_trims({b0: -4.0}); assert e.ab is None   # nothing to change: no comparison

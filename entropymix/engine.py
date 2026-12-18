@@ -920,7 +920,7 @@ class Engine:
         if ab["kind"] == "guard":
             self.pan.update(ab[side])
             self._kick(*self.sources)
-        else:
+        elif ab["kind"] == "eq":
             self.set_room_eq(ab[side])
         self.ab_trim = dict(ab["trims"]) if side == "b" else {}
         self._kick(*self.sources)                    # the Main L/R trims are in the sends
@@ -964,6 +964,27 @@ class Engine:
         match = round(sum(trims.values()) / len(trims), 1) if trims else 0.0
         self.ab = {"kind": "eq", "label": "Room EQ", "match": match, "trims": trims,
                    "a": before, "b": after, "side": "b"}
+        self._ab_apply("b")
+
+    def compare_trims(self, trims: dict):
+        """Measured trims as B: each speaker's change rides on top of its trim until Keep folds
+        it in (Back leaves the trims as they were). trims: bus → the new trim, dB."""
+        if self.ab:
+            self.ab_back()
+        d = {}
+        try:
+            for b, db in (trims or {}).items():
+                sp = next((sp for sp in self.speakers if sp["bus"] == int(b)), None)
+                if sp:
+                    new = min(6.0, max(-24.0, float(db)))
+                    d[sp["bus"]] = round(new - float(sp.get("trim", 0.0)), 1)
+        except (TypeError, ValueError, AttributeError):
+            return
+        d = {b: v for b, v in d.items() if v}
+        if not d:
+            return
+        self.ab = {"kind": "trims", "label": "Trims from the level measurement", "match": 0.0, "trims": d,
+                   "a": {}, "b": {}, "side": "b"}
         self._ab_apply("b")
 
     def ab_side(self, side: str):

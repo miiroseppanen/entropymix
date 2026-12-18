@@ -605,6 +605,13 @@ and **Done so far**). While a measurement runs it shows the time left; the Comb 
 (ends the walk once it has 8 s with all speakers). On the phone the turned measuring screen
 ends with a big *Done · see the results*.
 
+**Where it stands**: the top of Speaker test lists the checks a setup needs (speakers,
+routing, map, polarity, delays, levels) and the optional ones (EQ, phase guard), each green,
+yellow, red or open, and says *Ready to play* – with *no further changes recommended* when
+nothing optional is worth trying. No overall score. Fixes and suggestions wait for 2 usable
+arrival points, so one odd measurement can't move anything. *Try trims* puts the measured
+trims on B of an A / B: Balance levels again while on B, then Keep (writes them) or Back.
+
 **Done so far – checking each fix**: every fix (Fix the map / routing, Move to the measured
 places, Apply trims, Keep on an A / B of the guard or the EQ) is logged with the numbers
 before it and the measurement that checks it. Arrival points made after the fix decide the
