@@ -2880,7 +2880,8 @@ function buildSpeakerPanel(){
     <div class="group" data-pg="ctl"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
       <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Control → Decks.</div>
-      ${["tap","master"].map(n=>`<div class="ctlrow"><span class="lbl">${{tap:"Tap tempo",master:"Master volume"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
+      <div class="small" id="mxtempo"></div>
+      ${["tap","master"].map(n=>`<div class="ctlrow" data-ctl="${n}"><span class="lbl">${{tap:"Tap tempo",master:"Master volume"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
       <div class="small">Learn, then press a controller button (Master volume: turn a knob). Mixxx reacts to it too, so pick one you don't need there. The master knob picks up: it acts once it passes the current level.</div></div>
     <div class="group" data-pg="file"><div class="gh"><span class="t">Setup file</span><span class="r lbl">speakers · inputs · settings · scenes</span></div>
       <div style="display:flex;gap:6px"><a href="/setup.json" download class="btnlink" style="flex:1"><button style="width:100%">${ic("download")}Export</button></a>
@@ -3364,7 +3365,14 @@ function renderSpeakerPanel(){
     { const mp=box.querySelector("#ddjmap"), html=ddjSVG(dj); if(mp && mp.dataset.h!==html){ mp.innerHTML=html; mp.dataset.h=html; } }
     box.querySelectorAll("[data-learn]").forEach(b=>{ const n=b.dataset.learn, c=(S.controls||{})[n];
       const knob=n==="master"; b.textContent=S.learning===n?(knob?"Turn a knob…":"Press a button…"):c?`Ch ${c[0]+1} · ${knob?"CC":"note"} ${c[1]}`:"Learn"; b.classList.toggle("on",S.learning===n); });
-    box.querySelectorAll("[data-forget]").forEach(b=>b.disabled=!(S.controls||{})[b.dataset.forget]); }
+    box.querySelectorAll("[data-forget]").forEach(b=>b.disabled=!(S.controls||{})[b.dataset.forget]);
+    // Mixxx tempo: one line while it works; the one step left in Mixxx only while it doesn't
+    const mx=(S.ctl||{}).mixxx, mt=box.querySelector("#mxtempo"), live=!!(mx&&mx.live);
+    const tr=box.querySelector('[data-ctl="tap"]'); if(tr) tr.style.display=live?"none":"";
+    if(mt){ const t=!mx?"":live?"✓ Tempo from Mixxx, per deck. Tap is not needed."
+        :mx.error&&!mx.installed?`Tempo from Mixxx: ${mx.error}. Tap tempo is used meanwhile.`
+        :`Tempo from Mixxx: in Mixxx open Preferences → Controllers → ${mx.virtual||"IAC Driver Bus 1"}, load “EntropyMix tempo out” and tick Enabled (once). Start entropymix before Mixxx. Tap tempo is used meanwhile.`;
+      if(mt.textContent!==t) mt.textContent=t; mt.hidden=!t; } }
   box.querySelectorAll("[data-mp]").forEach(b=>b.classList.toggle("on",b.dataset.mp===S.mixer_preset));
   const mp=(S.mixer_presets||[]).find(p=>p.id===S.mixer_preset), ab=box.querySelector("#mpabout");
   if(ab) ab.textContent=mp?mp.about:"Custom layout. Pick a preset to set up speakers, sub and routing in one go.";

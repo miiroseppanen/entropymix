@@ -1635,3 +1635,16 @@ def test_mixxx_tempo_runs_the_clock_and_hides_tap(tmp_path):
     assert e.tempo_src == "tap"                                         # Mixxx gone: Tap is back
     e.tap_tempo(now=10.0); e.tap_tempo(now=10.5)
     assert e.bpm == 120.0
+
+
+def test_mixxx_mapping_installs_itself(tmp_path):
+    from entropymix.mixxx import install_mapping, MAPPING_FILES, MAPPING_DIR
+    a, b = tmp_path / "Mixxx", tmp_path / "ro"
+    a.mkdir()
+    r = install_mapping([a])
+    assert r["installed"] == [str(a / "controllers")] and not r["error"]
+    for n in MAPPING_FILES:
+        assert (a / "controllers" / n).read_bytes() == (MAPPING_DIR / n).read_bytes()
+    assert install_mapping([])["error"]                    # Mixxx never started: said, not fatal
+    b.write_text("not a folder")
+    assert install_mapping([b])["error"] and not install_mapping([b])["installed"]

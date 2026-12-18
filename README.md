@@ -281,19 +281,22 @@ Leave Mixxx's effect units off the decks, or its effects play along with the FX 
 Turn it off with `[ddj] enabled = false`.
 
 ### Deck tempo from Mixxx
-Gestures such as Arc count in beats. Mixxx can send each deck's BPM, so nobody has to tap it:
+Gestures such as Arc count in beats. Mixxx sends each deck's BPM, so nobody has to tap it.
+entropymix sets most of it up by itself when it starts:
 
-1. macOS: open **Audio MIDI Setup → Window → Show MIDI Studio**, double-click **IAC Driver**
-   and tick **Device is online**.
-2. Copy `tools/mixxx/EntropyMix-Tempo.midi.xml` and `EntropyMix-Tempo.js` into Mixxx's
-   controller folder (Mixxx → Preferences → Controllers → *Open User Mapping Folder*).
-3. Restart Mixxx, pick **IAC Driver Bus 1** under Controllers, load **EntropyMix tempo out**
-   and enable it. The DDJ-SB keeps its own mapping.
+- it copies the mapping (`tools/mixxx/EntropyMix-Tempo.*`) into Mixxx's user controller
+  folder (macOS may ask once whether the terminal may access another app's data: allow it), and
+- it opens its own MIDI port **EntropyMix Tempo** (macOS / Linux), so no IAC bus is needed.
 
-Deck N's BPM is used for source N (the same order as the DDJ-SB). A track Mixxx hasn't
-analysed, or Mixxx being closed, falls back to the tapped tempo; the Arc button's tooltip
-says which one is used. If Mixxx shows a doubled or halved BPM, fix the beatgrid there.
-`[mixxx] port_match` in `config.toml` sets the MIDI port (default "IAC").
+The one step left, once, in Mixxx: start entropymix first, then Mixxx → Preferences →
+Controllers → **EntropyMix Tempo** → load **EntropyMix tempo out** → tick Enabled. Mixxx
+remembers it. The DDJ-SB keeps its own mapping. Setup → Controller says what is missing,
+and only while something is.
+
+While Mixxx gives a tempo, deck N's BPM is used for source N (the same order as the DDJ-SB),
+the loudest playing deck runs the shared beat clock and Tap is hidden. A track Mixxx hasn't
+analysed uses the leading deck's tempo; with Mixxx closed, Tap comes back. If Mixxx shows a
+doubled or halved BPM, fix the beatgrid there. An IAC bus also works (`[mixxx] port_match`).
 
 ## Setup files
 **Setup → Setup file → Export** saves the whole rig as one JSON file: speakers and mixer
