@@ -3383,7 +3383,7 @@ function readiness(fp,lv,lw,rig,tr){
     ["Routing",few?["open","needs 2 points"]:sw?["bad","outputs swapped"]:["ok","confirmed"]],
     ["Map",few?["open","needs 2 points"]:fp.status.k==="ok"?["ok","confirmed"]:fp.status.fix?["bad","to fix"]:["warn","more points"]],
     ["Polarity",few?["open","needs 2 points"]:calls.some(r=>r.inverted)?["warn","check"]
-      :(n=>n?["warn",`flipped in ${n} point${n>1?"s":""} – measure again`]:["ok","no problems seen"])(pts.filter(m=>Object.values(m.spk).some(v=>v.pol<0)).length)],
+      :(n=>n?["warn",n>1?`flipped in ${n} points`:"flipped once"]:["ok","no problems seen"])(pts.filter(m=>Object.values(m.spk).some(v=>v.pol<0)).length)],
     ["Delays",few?["open","needs 2 points"]:calls.some(r=>r.late)?["warn","a speaker late"]:["ok","lined up"]],
     ["Levels",!lv?["open","not measured"]:lv.spread<=1.5?["ok",`even (${lv.spread.toFixed(1)} dB)`]:["warn",`${lv.spread.toFixed(1)} dB apart`]]];
   const eqOn=S.speakers.some(s=>s.room_eq&&s.room_eq.length), ga=fp&&!few?guardAdvice(layoutFit(),rig):null;
