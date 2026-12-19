@@ -23,6 +23,7 @@ from pythonosc.osc_message_builder import OscMessageBuilder
 from .xair import fader_to_db, XAIR_TAP_POST
 
 DEMO_IP = "demo"
+DEMO_FX = {"1": 28, "2": 10, "3": 0, "4": 13}   # /fx/N/type: Stereo GEQ, Stereo Delay, Hall, Chorus
 DEMO_INFO = {"name": "Demo mixer", "model": "Demo mixer", "fw": "simulated"}
 
 CHANNELS, BUSES, FX = 16, 6, 4
@@ -159,6 +160,8 @@ class DemoMixer:
 
     @staticmethod
     def _default(a: str):
+        if a.startswith("/fx/") and a.endswith("/type"):   # like a real rig: an EQ in FX 1, delay, hall, chorus
+            return DEMO_FX.get(a.split("/")[2], 0)
         if a.startswith("/-snap/") and a.endswith("/name"):
             try:
                 return SNAPS.get(int(a.split("/")[2]), ("",))[0]

@@ -43,7 +43,7 @@ def read_json(path: Path):
         logging.getLogger(__name__).error("%s could not be read (%s) – moved to %s", path.name, e, bad.name)
         return None
 from .drivers import make_driver
-from .model import Source, FX_SENDS, HOME_KEYS, PROFILES, MAX_FAVS, clean_fav
+from .model import Source, FX_SENDS, FX_TYPES, FX_SPACE, HOME_KEYS, PROFILES, MAX_FAVS, clean_fav
 from . import spatial
 from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
@@ -63,6 +63,7 @@ RE_SOLO = re.compile(r"^/-stat/solosw/(\d\d)$")
 RE_BUS = re.compile(r"^/bus/(\d{1,2})/mix/fader$")
 RE_TAP = re.compile(r"^/ch/(\d\d)/mix/(\d\d)/tap$")
 RE_FXSEND = re.compile(r"^/ch/(\d\d)/mix/(07|08|09|10)/level$")   # FX1-4 sends
+RE_FXTYPE = re.compile(r"^/fx/(\d)/type$")
 RE_LINK = re.compile(r"^/config/(chlink|buslink)/(\d+)-(\d+)$")
 
 # EQ bands: 1 = low (shelf), 2 = mid (PEQ), 3 = high (shelf), 4 = DJ filter
@@ -173,6 +174,7 @@ class Engine:
         self.scenes: dict[str, dict] = self._load_scenes()
         self._sent: dict[str, float] = {}
         self._was_connected = False
+        self.fx_types: dict[int, int] = {}          # FX slot -> effect type, as the mixer answered
         self.src_dirty: set[int] = set()            # sources changed since the last broadcast
         self.src_seq = 0
         self.listeners: list[Callable[[int | None, str, object], None]] = []
@@ -295,14 +297,35 @@ class Engine:
 
     MAX_FX = 4
 
+    @property
+    def max_fx(self) -> int:
+        """FX slots on this mixer: the ones that answered /fx/N/type, until then MAX_FX."""
+        return min(self.MAX_FX, max(self.fx_types)) if self.fx_types else self.MAX_FX
+
+    def fx_name(self, slot: int) -> str:
+        t = self.fx_types.get(slot)
+        return FX_TYPES[t] if t is not None and 0 <= t < len(FX_TYPES) else ""
+
+    def _read_fx(self):
+        """Ask the mixer what sits in each FX slot (and so how many slots it has)."""
+        if self.can_fx:
+            for k in range(1, self.MAX_FX + 1):
+                self.xair.send(f"/fx/{k}/type")
+
+    def free_fx_slots(self) -> list[int]:
+        """Free FX slots, the ones holding a reverb or delay first, each group in number order."""
+        used = {s.channels[0] for s in self.sources if s.kind == "fx"}
+        free = [k for k in range(1, self.max_fx + 1) if k not in used]
+        return sorted(free, key=lambda k: (self.fx_types.get(k, 0) not in FX_SPACE, k))
+
     def add_fx(self):
         """An FX return (XR18 /rtn/1-4) as a source of its own: it can be placed and moved
         like any input – a reverb in the far corner, a delay that orbits. Inputs feed it with
-        their FX sends (fx1-fx4)."""
+        their FX sends (fx1-fx4). It takes the next free slot, preferring one the mixer says
+        holds a reverb or delay (not an EQ), and is named after the slot: FX 2 = /rtn/2."""
         if not self.can_fx:
             return
-        used = {s.channels[0] for s in self.sources if s.kind == "fx"}
-        free = [k for k in range(1, self.MAX_FX + 1) if k not in used]
+        free = self.free_fx_slots()
         if not free:
             return
         slot = free[0]
@@ -321,7 +344,7 @@ class Engine:
         delay sits in FX 2 and FX 1 holds an EQ. The inputs' send levels move with it, so
         each input's send knob for this return keeps its value."""
         s, slot = self.source(idx), int(slot)
-        if not s or s.kind != "fx" or not 1 <= slot <= self.MAX_FX or s.channels == [slot]:
+        if not s or s.kind != "fx" or not 1 <= slot <= self.max_fx or s.channels == [slot]:
             return
         if any(o.kind == "fx" and o.channels == [slot] for o in self.sources):
             return                                   # that slot is already on the field
@@ -335,6 +358,8 @@ class Engine:
             if ob: i.owned.add(a)
             if oa: i.owned.add(b)
         s.channels = [slot]
+        if re.fullmatch(r"FX \d", s.name):          # the default name follows the slot
+            s.name = f"FX {slot}"
         if self.xair.connected:
             self.xair.send(f"/rtn/{old}/mix/on", 0)  # the old return goes quiet
             self._setup_source(s)
@@ -1812,6 +1837,7 @@ class Engine:
         """Basic channel settings. Run every time the connection comes up."""
         log.info("Mixer connected – sending EQ, routing and bus levels")
         self._sent.clear()
+        self._read_fx()
         for s in self.sources:
             self._setup_source(s)
         if self.can_fx:                              # FX returns EntropyMix doesn't use stay muted
@@ -2428,6 +2454,7 @@ class Engine:
             return
         self.xair.select(ip)
         self._was_connected = False                  # a new mixer gets the basic settings once it answers
+        self.fx_types = {}
         self.mixer_configured = False
         self._save_layout()
         self.version += 1
@@ -2503,6 +2530,16 @@ class Engine:
         if not args:
             return
         self.mstate.capture(addr, args)
+        m = RE_FXTYPE.match(addr)
+        if m:                                  # what sits in an FX slot (and that the slot exists)
+            try:
+                k, v = int(m.group(1)), int(args[0])
+            except (TypeError, ValueError):
+                return
+            if 1 <= k <= self.MAX_FX and self.fx_types.get(k) != v:
+                self.fx_types[k] = v
+                self.version += 1
+            return
         if addr == "/meters/1":
             if isinstance(args[0], (bytes, bytearray)):
                 self.meter_vals = X.parse_meter_blob(bytes(args[0]))
@@ -2813,7 +2850,8 @@ class Engine:
                 "bpm": self.bpm, "tempo_src": self.tempo_src, "favs": self.favs, "profile": self.profile_name,
                 "profiles": [{"id": k, "label": v["label"], "favs": [clean_fav(f) for f in v["favs"]]} for k, v in PROFILES.items()],
                 "learning": self.learning, "controls": self.controls,
-                "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.MAX_FX,
+                "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.max_fx,
+                "fx_types": {k: self.fx_name(k) for k in sorted(self.fx_types)},
                 "sources": [self.source_ui(s) for s in self.sources]}
 
     def source_ui(self, s: Source) -> dict:
