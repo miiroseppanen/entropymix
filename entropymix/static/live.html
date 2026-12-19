@@ -4,31 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>entropymix live</title>
+<title>entropymix play</title>
 <link rel="icon" href="/icons/favicon-32.png">
 <link rel="stylesheet" href="/fonts/fonts.css">
-<!-- Live v2 (prototype): only what a DJ needs mid-set. Setup, routing, EQ, faders and tuning stay in
-     the full view (/). Levels, EQ, cue and tempo come from Mixxx and the controller and are not repeated here. -->
+<!-- Play (v3, was Live v2): only what a DJ needs mid-set. Setup, routing, EQ, faders and tuning stay in
+     the full view (/). Levels, EQ, cue and tempo come from Mixxx and the controller and are not repeated here.
+     Up front: the deck rows. Behind a tap: the map (header) and scenes, In / Out pace and keys (More). -->
+<script src="/js/glyphs.js" defer></script>
 <style>
 :root{
   --bg:#000;--card:#0d0d0d;--key:#1b1b1b;--key2:#262626;--ink:#f1f0eb;--dim:#8c8981;--faint:#3a3a3a;
   --run:#c5f738;--warn:#ffb020;--bad:#ff3b4a;--sel:#3d6bff;
   --sans:"Inter Variable",system-ui,sans-serif;--wide:"Archivo Variable","Archivo",var(--sans);
+  /* one scale: a deck name outranks its state, the state outranks a hint */
+  --t1:11px;--t2:12px;--t3:13px;--t4:15px;--t5:18px;--t6:22px;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;
+  --hit:48px;   /* a normal action; stop-type actions get --hit2 on a phone */
+  --hit2:56px;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink)}
-body{font:13px/1.3 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+body{font:var(--t3)/1.3 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit;background:var(--key);border:0;border-radius:6px;cursor:pointer;padding:0 10px;min-height:36px}
 button:disabled{opacity:.35;cursor:default}
 button:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
 .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic.g{width:20px;height:20px;stroke-width:1.8}
 
 /* top bar: links, tempo, master */
 header{display:flex;align-items:center;gap:8px;padding:8px 10px 6px;flex:none}
 .brand{font:800 14px/1 var(--wide);font-stretch:110%;letter-spacing:-.01em;white-space:nowrap}
-.brand small{font:600 10px var(--sans);color:var(--dim);margin-left:4px;letter-spacing:.02em}
+.brand small{font:700 var(--t1) var(--sans);color:var(--run);margin-left:6px;letter-spacing:.06em}
 .links{display:flex;gap:2px;color:var(--dim)}
 .links span{display:grid;place-items:center;width:22px;height:22px}
 .links .ok{color:var(--run)} .links .quiet{color:var(--warn)} .links .off{color:var(--bad)}
@@ -40,43 +48,50 @@ header{display:flex;align-items:center;gap:8px;padding:8px 10px 6px;flex:none}
 #mm{min-height:30px;font-weight:700;padding:0 9px}
 #mm.armed{background:var(--warn);color:#000}
 #mm.on{background:var(--bad);color:#fff}
-#full{background:none;color:var(--dim);min-height:30px;padding:0 4px;text-decoration:none;display:grid;place-items:center}
-.warnline{display:flex;gap:6px;align-items:center;color:var(--warn);padding:0 10px 6px;font-size:12px}
+#full,#maptg{background:none;color:var(--dim);min-height:36px;min-width:36px;padding:0 4px;text-decoration:none;display:grid;place-items:center}
+#maptg[aria-pressed="true"]{color:var(--ink)}
+#maptg .ic,#full .ic{width:20px;height:20px}
+.warnline{display:flex;gap:6px;align-items:center;color:var(--warn);padding:0 10px 6px;font-size:var(--t2)}
 .warnline.bad{color:var(--bad)}
 
 main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10px}
 /* field */
 #fieldwrap{position:relative;flex:none;height:min(34vh,72vw);min-height:150px}
+body.nomap #fieldwrap{display:none}
 #field{width:100%;height:100%;display:block;touch-action:none}
-.fcap{position:absolute;left:0;top:0;font-size:10px;color:var(--dim);pointer-events:none}
-.fcap2{position:absolute;right:0;top:0;font-size:10px;color:var(--dim);pointer-events:none}
+.fcap{position:absolute;left:0;top:0;font-size:var(--t1);color:var(--dim);pointer-events:none}
+.fcap2{position:absolute;right:0;top:0;font-size:var(--t1);color:var(--dim);pointer-events:none}
 #drag{position:absolute;left:0;bottom:0;font-size:11px;color:var(--ink);background:#000c;padding:2px 4px;pointer-events:none}
 
 /* deck strips */
 #decks{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-bottom:6px;scrollbar-width:thin}
-.grp{font:600 10px var(--sans);color:var(--dim);letter-spacing:.04em;margin:4px 0 -2px}
-.deck{position:relative;background:var(--card);padding:8px 8px 8px 14px;display:grid;gap:7px;outline:2px solid transparent;outline-offset:-2px}
+.grp{font:600 var(--t1) var(--sans);color:var(--dim);letter-spacing:.06em;margin:var(--s2) 0 0}
+.deck{position:relative;background:var(--card);padding:var(--s3) var(--s3) var(--s3) var(--s4);display:grid;gap:var(--s2);outline:2px solid transparent;outline-offset:-2px}
 .deck::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
 .deck.sel{outline-color:var(--sel)}
 .deck.down{opacity:.55}
 .deck.unconf .act{opacity:.6}
 .top{display:flex;align-items:center;gap:8px;min-width:0}
-.key{font:700 11px var(--sans);color:var(--dim);border:1px solid var(--faint);border-radius:4px;min-width:18px;height:18px;display:grid;place-items:center;flex:none}
-.nm{font:750 15px/1.1 var(--wide);font-stretch:105%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.bpm{color:var(--dim);font-size:11px;white-space:nowrap}
-.tag{font:700 10px var(--sans);border-radius:3px;padding:1px 4px;background:var(--bad);color:#fff;white-space:nowrap}
+.key{font:700 var(--t1) var(--sans);color:var(--dim);border:1px solid var(--faint);border-radius:4px;min-width:18px;height:18px;display:grid;place-items:center;flex:none}
+.nm{font:780 var(--t5)/1.1 var(--wide);font-stretch:105%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bpm{color:var(--dim);font-size:var(--t2);white-space:nowrap}
+.tag{font:700 var(--t1) var(--sans);border-radius:3px;padding:1px 4px;background:var(--bad);color:#fff;white-space:nowrap}
 .tag.dn{background:var(--key2);color:var(--ink)}
-.vu{width:46px;height:6px;background:var(--key);flex:none;position:relative;overflow:hidden;margin-left:auto}
+.vu{width:56px;height:6px;background:var(--key);flex:none;position:relative;overflow:hidden;margin-left:auto}
 .vu i{position:absolute;inset:0;background:var(--c);transform-origin:left;transform:scaleX(var(--vu,0));transition:transform .08s linear}
-.st{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px;min-height:16px;min-width:0}
+.st{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:var(--t3);min-height:18px;min-width:0}
+.st b{color:var(--ink);font-weight:650}
 .st span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st.run{color:var(--ink)}
 .st.run::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--run);flex:none}
 .prog{height:3px;background:var(--key);position:relative;margin-top:-3px}
 .prog i{position:absolute;inset:0;background:var(--run);transform-origin:left;transform:scaleX(var(--p,0))}
-.act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) repeat(3,minmax(0,.9fr));gap:5px}
-.act button{min-height:42px;padding:0 4px;font-weight:650;font-size:12.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;white-space:nowrap;overflow:hidden}
-.act button small{font-weight:500;font-size:10px;color:var(--dim)}
+/* favourites (gestures) | a gap | In / Out, Hold, Return: the stop-type actions always sit in the same place */
+.act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) var(--s2) repeat(3,minmax(0,.9fr));gap:var(--s1)}
+.act .gap{width:var(--s2)}
+.act button{min-height:var(--hit);padding:var(--s1) 4px;font-weight:650;font-size:var(--t3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.05;white-space:nowrap;overflow:hidden}
+.act button .lb{display:flex;align-items:center;gap:5px}
+.act button small{font-weight:500;font-size:var(--t1);color:var(--dim)}
 .act .fav{background:var(--key2)}
 .act .fav.on{background:var(--run);color:#000} .act .fav.on small{color:#000a}
 .act .io.out{background:#2a1d1d} .act .io.in{background:#1d2a1d}
@@ -84,24 +99,27 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 10
 .act .hold.live{background:var(--ink);color:#000}
 .act .ret.live{box-shadow:inset 0 0 0 2px var(--ink)}
 .act .empty{visibility:hidden}
+.act .hold:disabled,.act .ret:disabled{opacity:.28}
 
 /* bottom bar: scenes, all-source actions, In / Out settings */
 footer{flex:none;border-top:1px solid #1c1c1c;padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:grid;gap:7px}
 .row{display:flex;gap:6px;align-items:center;min-width:0}
 .scenes{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
-.scenes button{white-space:nowrap;min-height:32px;font-weight:600}
-.scenes .none{color:var(--dim);font-size:12px;align-self:center}
-.lbl{color:var(--dim);font-size:11px;white-space:nowrap}
-#holdall,#retall{font-weight:700;min-height:38px;flex:1}
+.scenes{flex-wrap:wrap}
+.scenes button{white-space:nowrap;min-height:40px;font-weight:600}
+.scenes .none{color:var(--dim);font-size:var(--t2);align-self:center}
+.lbl{color:var(--dim);font-size:var(--t2);white-space:nowrap}
+#holdall,#retall{font-weight:700;min-height:var(--hit);flex:1;display:flex;align-items:center;justify-content:center;gap:var(--s2);font-size:var(--t4)}
 #retall.armed{background:var(--warn);color:#000}
-#ioset{min-height:38px;color:var(--dim);flex:none}
-.pop{position:fixed;left:10px;right:10px;bottom:110px;max-width:420px;margin:auto;background:#141414;border:1px solid #2a2a2a;padding:12px;display:grid;gap:10px;z-index:5;box-shadow:0 10px 40px #000}
-.pop h3{margin:0;font:700 13px var(--wide)}
+#ioset{min-height:var(--hit);flex:none;display:flex;align-items:center;gap:6px;font-weight:650;padding:0 var(--s3)}
+.pop{position:fixed;left:10px;right:10px;bottom:76px;max-width:460px;max-height:calc(100vh - 140px);overflow:auto;margin:auto;background:#141414;border:1px solid #2a2a2a;padding:var(--s4);display:grid;gap:var(--s3);z-index:5;box-shadow:0 10px 40px #000}
+.pop h3{margin:0;font:700 var(--t4) var(--wide)}
+.pop .small{font-size:var(--t2);color:var(--dim);margin:-6px 0 0}
 .chips{display:flex;flex-wrap:wrap;gap:5px}
-.chips button{min-height:32px}
+.chips button{min-height:40px}
 .chips button.on{background:var(--sel);color:#fff}
-.help{font-size:12px;color:var(--dim);display:grid;grid-template-columns:auto 1fr;gap:3px 10px}
-.help kbd{font:700 11px var(--sans);color:var(--ink);background:var(--key);border-radius:3px;padding:1px 5px;justify-self:start}
+.help{font-size:var(--t2);color:var(--dim);display:grid;grid-template-columns:auto 1fr;gap:3px 10px}
+.help kbd{font:700 var(--t1) var(--sans);color:var(--ink);background:var(--key);border-radius:3px;padding:1px 5px;justify-self:start}
 #pin{position:fixed;inset:0;background:#000e;display:grid;place-items:center;z-index:9}
 #pin form{display:grid;gap:8px;width:220px}
 #pin input{font:700 22px var(--wide);text-align:center;background:var(--key);color:var(--ink);border:0;border-radius:6px;padding:8px}
@@ -111,9 +129,9 @@ footer{flex:none;border-top:1px solid #1c1c1c;padding:8px 10px calc(8px + env(sa
   main{flex-direction:row;gap:14px}
   #fieldwrap{height:auto;flex:0 0 min(46vw,calc(100vh - 160px));align-self:flex-start;aspect-ratio:1}
   #decks{flex:1}
-  .pop{left:auto;right:14px;bottom:70px}
-  footer{grid-template-columns:1fr minmax(360px,auto);align-items:center}
-  footer .row:last-child button{flex:none;min-width:130px}
+  .pop{left:auto;right:14px;bottom:76px}
+  footer .row{justify-content:flex-end}
+  footer .row #holdall,footer .row #retall{flex:0 0 220px}
 }
 /* a narrow column beside Mixxx (~1/5 of a laptop screen) */
 @media (max-width:439px){
@@ -121,8 +139,15 @@ footer{flex:none;border-top:1px solid #1c1c1c;padding:8px 10px calc(8px + env(sa
   main,footer{padding-left:8px;padding-right:8px}
   #fieldwrap{height:28vh;min-height:130px}
   .deck{padding:7px 6px 7px 11px;gap:6px} .deck::before{width:4px}
-  .act{gap:4px} .act button{font-size:11.5px;min-height:40px;padding:0 2px} .act button small{display:none}
-  .grp,.lbl{font-size:10px}
+  .act{gap:3px;grid-template-columns:repeat(3,minmax(0,1fr)) 2px repeat(3,minmax(0,1fr))} .act .gap{width:2px}
+  .act button{font-size:var(--t2);min-height:var(--hit);padding:var(--s1) 1px} .act button small{display:none}
+  .act .io,.act .hold,.act .ret{min-height:var(--hit2)}
+  header{gap:4px} .tempo b{font-size:var(--t3)} #maptg,#full{min-width:30px}
+  #holdall,#retall,#ioset{font-size:var(--t3);gap:5px;padding:0 6px;white-space:nowrap}
+  #ioset{font-size:0;gap:0} #ioset .ic{font-size:var(--t3)}
+  .act button .lb{flex-direction:column;gap:2px;font-size:var(--t1);font-weight:650}
+  .act button .lb .ic.g{width:22px;height:22px}
+  .nm{font-size:var(--t4)}
 }
 @media (max-height:640px) and (max-width:899px){ #fieldwrap{height:26vh;min-height:120px} }
 </style>
@@ -137,13 +162,14 @@ footer{flex:none;border-top:1px solid #1c1c1c;padding:8px 10px calc(8px + env(sa
 </svg>
 
 <header>
-  <div class="brand">entropymix<small>LIVE v2</small></div>
+  <div class="brand">entropymix<small>PLAY</small></div>
   <div class="links"><span id="lnkDev" title="This device ↔ entropymix"><svg class="ic"><use href="#i-dev"/></svg></span><span id="lnkMix" title="entropymix ↔ mixer"><svg class="ic"><use href="#i-mix"/></svg></span></div>
   <span class="demo" id="demo" hidden>DEMO</span>
   <div class="sp"></div>
   <div class="tempo" id="tempo"><b id="bpm">–</b><small id="bpmsrc"></small></div>
   <button id="tap" hidden title="Tap the tempo (T): shown only while Mixxx sends no tempo">Tap</button>
   <button id="mm" title="Master mute: tap twice to mute, once to unmute">Mute</button>
+  <button id="maptg" title="Show or hide the map (M)" aria-label="Map" aria-pressed="false"><svg class="ic"><use href="#g-map"/></svg></button>
   <a id="full" href="/" title="Full view: setup, routing, tuning"><svg class="ic"><use href="#i-full"/></svg></a>
 </header>
 <div class="warnline" id="warn" hidden><svg class="ic"><use href="#i-warn"/></svg><span></span></div>
@@ -154,15 +180,17 @@ footer{flex:none;border-top:1px solid #1c1c1c;padding:8px 10px calc(8px + env(sa
 </main>
 
 <footer>
-  <div class="row"><span class="lbl">Scenes</span><div class="scenes" id="scenes"></div></div>
   <div class="row">
-    <button id="holdall" title="Stop every motion where it is (Shift+Space)">Hold all</button>
-    <button id="retall" title="Every source back home (Shift+R twice)">Return all</button>
-    <button id="ioset" title="In / Out pace and direction, keys"><svg class="ic"><use href="#i-set"/></svg></button>
+    <button id="holdall" title="Stop every motion where it is (Shift+Space)"><svg class="ic g"><use href="#g-hold"/></svg>Hold all</button>
+    <button id="retall" title="Every source back home (Shift+R twice)"><svg class="ic g"><use href="#g-ret"/></svg><span>Return all</span></button>
+    <button id="ioset" title="Scenes, In / Out pace and direction, keys (?)" aria-expanded="false"><svg class="ic g"><use href="#g-more"/></svg>More</button>
   </div>
 </footer>
 
 <div class="pop" id="pop" hidden>
+  <h3>Scenes</h3>
+  <p class="small">Places and motion only. Levels stay as they are.</p>
+  <div class="scenes" id="scenes"></div>
   <h3>In / Out</h3>
   <div class="row"><span class="lbl" style="width:44px">Pace</span><div class="chips" id="cPace"></div></div>
   <div class="row"><span class="lbl" style="width:44px">From</span><div class="chips" id="cStyle"></div></div>
@@ -174,6 +202,7 @@ footer{flex:none;border-top:1px solid #1c1c1c;padding:8px 10px calc(8px + env(sa
     <kbd>Space</kbd><span>Hold the picked deck · Shift: Hold all</span>
     <kbd>R</kbd><span>Return the picked deck · Shift+R twice: Return all</span>
     <kbd>T</kbd><span>Tap tempo (only without Mixxx)</span>
+    <kbd>M</kbd><span>show or hide the map</span>
   </div>
 </div>
 <div id="pin" hidden><form><span>PIN for this entropymix</span><input inputmode="numeric" maxlength="8" autocomplete="off"><button>Connect</button></form></div>
@@ -186,6 +215,7 @@ const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F
 const col=i=>PALETTE[i%PALETTE.length];
 const MOMENT={arc:"Arc",orbit:"Orbit",sweep:"Sweep",bloom:"Bloom",throw:"Throw"};
 const MOTION={orbit:"Orbit",drift:"Drift",swing:"Swing",spin:"Spin",path:"Path"};
+const gl=(n,c="ic g")=>`<svg class="${c}" aria-hidden="true"><use href="#g-${n}"/></svg>`;   // gesture glyphs: /js/glyphs.js
 const STYLES=[["stage","Stage"],["behind","Behind"],["left","Left"],["right","Right"],["spiral","Spiral"],["bloom","Bloom"]];
 const PACES=[16,32,64,128];
 const IO={beats:32,style:"stage"};
@@ -232,13 +262,19 @@ function where(x){ const L=S.listen||{x:0,y:0}, dx=x.x-L.x, dy=x.y-L.y, d=Math.h
   const az=Math.atan2(dx,dy)*180/Math.PI;
   return `${n[((Math.round(az/45)%8)+8)%8]}, ${(d*(S.size_m||24)/2).toFixed(1)} m`; }
 function status(x){
-  if(x.shot) return [`${MOMENT[x.shot.kind]||"Moment"} · back in ${Math.max(0,x.shot.secs*(1-x.shot.u)).toFixed(0)} s`,x.shot.u,true];
+  if(x.shot){ const left=Math.max(0,1-x.shot.u), b=Math.ceil(x.shot.beats*left);   // from how far it has got, not the next bar
+    return [`<b>${MOMENT[x.shot.kind]||"Moment"}</b> · back in ${b} beat${b===1?"":"s"} · ${(x.shot.secs*left).toFixed(0)} s`,x.shot.u,true]; }
   if(x.tr&&x.tr.fader) return ["In / Out held on the fader",0,true];
   if(trLive(x)){ const p=x.tr.dir>=0?x.tr.u:1-x.tr.u; return [`${x.tr.dir>=0?"In":"Out"} · ${Math.round(p*100)} %`,p,true]; }
   if(isOut(x)) return [level(x)<0.002?"Out · silent":`Held at ${(20*Math.log10(level(x))).toFixed(0)} dB`,0,false];
   if(x.motion&&x.motion!=="off"&&!x.everywhere){ const n=MOTION[x.motion]||x.motion;
-    return [`${n}${x.sync?` · lap ${x.sync} beats`:""} · ${where(x)}`,x.sync?((x.phase||0)%1):0,true]; }
+    return [`<b>${n}</b>${x.sync?` · lap ${x.sync} beats`:""} · ${where(x)}`,x.sync?((x.phase||0)%1):0,true]; }
+  if(away(x)) return [`<b>Held here</b> · ${where(x)}`,0,false];   // Return shows where home is
   return [where(x),0,false]; }
+// where Return goes, short enough for the button: "→ FL" (the full words are in the title)
+function homeShort(x){ const h=x.home; if(!h) return "R"; if(h.everywhere) return "→ all";
+  const L=S.listen||{x:0,y:0}, dx=h.x-L.x, dy=h.y-L.y; if(Math.hypot(dx,dy)<0.12) return "→ centre";
+  return "→ "+["F","FR","R","BR","B","BL","L","FL"][((Math.round(Math.atan2(dx,dy)*180/Math.PI/45)%8)+8)%8]; }
 const away=x=>{ const h=x.home; return !!h&&(moving(x)||!!x.everywhere!==!!h.everywhere||Math.hypot(x.x-h.x,x.y-h.y)>0.03); };
 
 // ---------------------------------------------------------------- actions
@@ -253,9 +289,9 @@ function ret(i){ if(S.sources[i]) send({type:"return",source:i}); }
 function flash(i){ const d=document.querySelector(`.deck[data-i="${i}"]`); if(!d) return; d.animate([{background:"#1f2a0a"},{background:"var(--card)"}],{duration:450}); }
 let retArmed=0;
 function returnAll(){ const b=$("retall");
-  if(performance.now()-retArmed<2000){ send({type:"return",source:null}); retArmed=0; b.classList.remove("armed"); b.textContent="Return all"; return; }
-  retArmed=performance.now(); b.classList.add("armed"); b.textContent="Again: all home";
-  setTimeout(()=>{ if(performance.now()-retArmed>=1990){ b.classList.remove("armed"); b.textContent="Return all"; } },2000); }
+  if(performance.now()-retArmed<2000){ send({type:"return",source:null}); retArmed=0; b.classList.remove("armed"); b.querySelector("span").textContent="Return all"; return; }
+  retArmed=performance.now(); b.classList.add("armed"); b.querySelector("span").textContent="Again: all home";
+  setTimeout(()=>{ if(performance.now()-retArmed>=1990){ b.classList.remove("armed"); b.querySelector("span").textContent="Return all"; } },2000); }
 let mmArmed=0;
 function masterMute(){ const b=$("mm");
   if(S.master_mute){ send({type:"master_mute",value:false}); return; }
@@ -294,8 +330,8 @@ function strips(rebuild){ if(!S) return; const box=$("decks");
       return `<div class="deck" data-i="${i}" style="--c:${col(i)}">
         <div class="top"><span class="key">${i<9?i+1:""}</span><span class="nm">${esc(x.name)}</span><span class="bpm"></span><span class="tag" hidden></span><span class="vu"><i></i></span></div>
         <div class="st"><span></span></div><div class="prog" hidden><i></i></div>
-        <div class="act">${fs.map((p,k)=>p?`<button class="fav" data-n="${p[1]}"><span>${MOMENT[p[0].kind]}</span><small>${"QWE"[k]} · ${p[0].beats} b</small></button>`:`<button class="fav empty" tabindex="-1"></button>`).join("")}
-          <button class="io"><span>Out</span><small>A</small></button><button class="hold"><span>Hold</span><small>Space</small></button><button class="ret"><span>Return</span><small>R</small></button></div></div>`; };
+        <div class="act">${fs.map((p,k)=>p?`<button class="fav" data-n="${p[1]}" aria-label="${MOMENT[p[0].kind]} ${p[0].beats} beats"><span class="lb">${gl(p[0].kind)}<span class="nmx">${MOMENT[p[0].kind]}</span></span><small>${p[0].beats} b · ${"QWE"[k]}</small></button>`:`<button class="fav empty" tabindex="-1"></button>`).join("")}<span class="gap"></span>
+          <button class="io"><span class="lb">${gl("out")}<span class="nmx">Out</span></span><small>A</small></button><button class="hold" aria-label="Hold"><span class="lb">${gl("hold")}<span class="nmx">Hold</span></span><small>Space</small></button><button class="ret" aria-label="Return"><span class="lb">${gl("ret")}<span class="nmx">Return</span></span><small>R</small></button></div></div>`; };
     box.innerHTML=decks.map(one).join("")+(fx.length?`<div class="grp">FX RETURNS</div>`+fx.map(one).join(""):"");
     box.querySelectorAll(".deck").forEach(d=>{ const i=+d.dataset.i;
       d.addEventListener("pointerdown",()=>pick(i));
@@ -311,7 +347,7 @@ function strips(rebuild){ if(!S) return; const box=$("decks");
     const n=deckNo(i), mx=(S.ctl||{}).mixxx, b=x.kind!=="fx"&&mx&&mx.live&&mx.bpm&&mx.bpm[n];
     d.querySelector(".bpm").textContent=b?`${b.toFixed(1)}`:"";
     const [t,p,run]=status(x), st=d.querySelector(".st"), sp=st.querySelector("span");
-    if(sp.textContent!==t) sp.textContent=t; st.classList.toggle("run",run);
+    if(sp.dataset.t!==t){ sp.dataset.t=t; sp.innerHTML=t; } st.classList.toggle("run",run);
     const pr=d.querySelector(".prog"); pr.hidden=!(x.shot||trLive(x)||(x.sync&&x.motion!=="off")); pr.style.setProperty("--p",p.toFixed(3));
     d.querySelectorAll(".fav[data-n]").forEach(bt=>{ const f=favs[+bt.dataset.n]; if(!f) return; const why=whyNot(x,f.kind);
       const on=!!x.shot&&x.shot.kind===f.kind&&x.shot.beats===f.beats;
@@ -319,13 +355,15 @@ function strips(rebuild){ if(!S) return; const box=$("decks");
       bt.title=on?"Running: comes back by itself (Hold stops it here)":why||`${MOMENT[f.kind]}: ${f.beats} beats ≈ ${(f.beats*60/srcBpm(i)).toFixed(1)} s, comes back by itself`; });
     const io=d.querySelector(".io"), live=trLive(x), o=isOut(x);
     io.className="io "+(live?"live":o?"in":"out");
-    io.firstElementChild.textContent=live?(x.tr.dir>=0?"In":"Out"):o?"In":"Out";
+    { const w=live?(x.tr.dir>=0?"In":"Out"):o?"In":"Out", lb=io.firstElementChild;
+      if(lb.dataset.w!==w){ lb.dataset.w=w; lb.innerHTML=`${gl(w.toLowerCase())}<span class="nmx">${w}</span>`; } }
     io.lastElementChild.textContent=live?"A · stop":"A";
     io.disabled=!!x.shot||!!(x.tr&&x.tr.fader);
     io.title=trLive(x)?"Stop the In / Out where it is":o?`Bring it in from ${IO.style} over ${IO.beats} beats`:`Take it out to ${IO.style} over ${IO.beats} beats (Hold stops it)`;
     const hb=d.querySelector(".hold"); hb.disabled=!moving(x); hb.classList.toggle("live",moving(x));
     const rb=d.querySelector(".ret"), aw=away(x); rb.disabled=!aw; rb.classList.toggle("live",aw);
-    rb.title=aw&&x.home?`Glide back home (${where({...x,...x.home})}). Fader, mute and EQ stay as they are.`:"At home"; });
+    rb.title=aw&&x.home?`Glide back home (${where({...x,...x.home})}). Fader, mute and EQ stay as they are.`:"At home";
+    rb.lastElementChild.textContent=aw&&x.home?homeShort(x):"R"; });
   vus(); }
 function vus(){ if(!S) return; const fresh=meters&&tx&&tx.link==="ok";
   document.querySelectorAll(".deck").forEach(d=>{ const i=+d.dataset.i, v=fresh&&meters.src?meters.src[i]:null;
@@ -333,7 +371,7 @@ function vus(){ if(!S) return; const fresh=meters&&tx&&tx.link==="ok";
 function scenes(){ const box=$("scenes"), list=S.scenes||[];
   box.innerHTML=list.length?list.map(n=>`<button data-n="${esc(n)}" title="Places and motion of “${esc(n)}”. Levels stay as they are.">${esc(n)}</button>`).join("")
     :`<span class="none">None stored yet (full view → Scenes)</span>`;
-  box.querySelectorAll("button").forEach(b=>b.onclick=()=>send({type:"scene_load",name:b.dataset.n,levels:false,parts:["place","motion"]})); }
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ send({type:"scene_load",name:b.dataset.n,levels:false,parts:["place","motion"]}); more(false); }); }
 function pick(i){ if(!S||!S.sources[i]) return; sel=i; strips();
   const d=document.querySelector(`.deck[data-i="${i}"]`); if(d) d.scrollIntoView({block:"nearest"}); dirty=true; }
 
@@ -389,8 +427,15 @@ $("holdall").onclick=()=>send({type:"hold",source:null});
 $("retall").onclick=returnAll;
 $("mm").onclick=masterMute;
 $("tap").onclick=()=>send({type:"tap"});
-$("ioset").onclick=()=>{ $("pop").hidden=!$("pop").hidden; chips(); };
-document.addEventListener("pointerdown",e=>{ const p=$("pop"); if(!p.hidden&&!p.contains(e.target)&&!$("ioset").contains(e.target)) p.hidden=true; });
+function more(open){ const p=$("pop"); p.hidden=!open; $("ioset").setAttribute("aria-expanded",open); if(open){ chips(); if(S) scenes(); } }
+$("ioset").onclick=()=>more($("pop").hidden);
+document.addEventListener("pointerdown",e=>{ const p=$("pop"); if(!p.hidden&&!p.contains(e.target)&&!$("ioset").contains(e.target)) more(false); });
+// the map folds away behind one tap; folded by default on a narrow column or a phone (the decks come first)
+function mapOn(){ let v=null; try{ v=localStorage.getItem("em-play-map"); }catch(e){} return v==null?innerWidth>=600:v==="1"; }
+function setMap(on){ try{ localStorage.setItem("em-play-map",on?"1":"0"); }catch(e){} syncMap(); }
+function syncMap(){ const on=mapOn(); document.body.classList.toggle("nomap",!on); $("maptg").setAttribute("aria-pressed",on); if(on){ size(); dirty=true; } }
+$("maptg").onclick=()=>setMap(!mapOn());
+syncMap();
 function chips(){ const saveIO=()=>{ try{ localStorage.setItem("em-live-io",JSON.stringify(IO)); }catch(e){} chips(); strips(); };
   $("cPace").innerHTML=PACES.map(b=>`<button data-v="${b}" class="${IO.beats===b?"on":""}">${b} beats</button>`).join("");
   $("cStyle").innerHTML=STYLES.map(([k,n])=>`<button data-v="${k}" class="${IO.style===k?"on":""}">${n}</button>`).join("");
@@ -405,7 +450,8 @@ document.addEventListener("keydown",e=>{ if(!S||e.target.tagName==="INPUT"||e.me
   else if(k==="r"){ e.shiftKey?returnAll():ret(sel); }
   else if(k==="t"&&S.tempo_src!=="mixxx"){ send({type:"tap"}); }
   else if(e.key==="?"){ $("ioset").click(); }
-  else if(e.key==="Escape"){ $("pop").hidden=true; }
+  else if(k==="m"){ setMap(!mapOn()); }
+  else if(e.key==="Escape"){ more(false); }
   else return;
   e.preventDefault(); });
 setInterval(()=>{ if(S&&S.sources.some(x=>x.shot)) strips(); },250);   // the "back in N s" count runs between messages

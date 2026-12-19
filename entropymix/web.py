@@ -64,7 +64,8 @@ class WebUI:
         self._pin_fails: dict[str, tuple[int, float]] = {}   # address -> (wrong PINs in a row, last time)
         self.app = web.Application()
         self.app.router.add_get("/", self.index)
-        self.app.router.add_get("/live", self.live)   # Live v2 prototype: only the live controls
+        self.app.router.add_get("/play", self.live)   # Play (v3): only what a DJ needs mid-set
+        self.app.router.add_get("/live", self.live)   # the Live v2 address keeps working
         self.app.router.add_get("/ws", self.ws)
         self.app.router.add_get("/preset.scn", self.scn)
         self.app.router.add_get("/setup.json", self.setup_json)
@@ -73,6 +74,7 @@ class WebUI:
         self.app.router.add_static("/fonts/", STATIC / "fonts")
         self.app.router.add_static("/icons/", STATIC / "icons")
         self.app.router.add_static("/images/", STATIC / "images")
+        self.app.router.add_static("/js/", STATIC / "js")            # shared scripts (gesture glyphs)
         self.app.router.add_get("/manifest.webmanifest", self.manifest)
         self.app.router.add_get("/sw.js", self.sw)
 
@@ -84,7 +86,7 @@ class WebUI:
         return resp
 
     async def live(self, request):
-        """Live v2 (prototype): one page with only what a DJ needs mid-set; setup stays at /."""
+        """Play (/play, was Live v2 at /live): only what a DJ needs mid-set; setup stays at /."""
         html = (STATIC / "live.html").read_text(encoding="utf-8")
         html = html.replace('href="/icons/favicon-32.png"', f'href="{_data_uri("favicon-32.png")}"')
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-cache"})
