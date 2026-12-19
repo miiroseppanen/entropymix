@@ -32,6 +32,7 @@
     more:   '<circle fill="currentColor" stroke="none" cx="5" cy="12" r="1.7"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.7"/><circle fill="currentColor" stroke="none" cx="19" cy="12" r="1.7"/>',
     scene:  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><circle fill="currentColor" stroke="none" cx="8" cy="14.5" r="1.6"/><circle fill="currentColor" stroke="none" cx="15.5" cy="13" r="1.6"/>',
     mute:   '<path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
+    play:   '<path d="M7 4.5v15L19.5 12z"/>',
     tempo:  '<path d="M7 21h10L14 3h-4z"/><path d="m12 15 5-7"/>',
   };
   const sprite=`<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">${

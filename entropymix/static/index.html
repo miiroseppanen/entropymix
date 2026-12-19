@@ -1400,15 +1400,27 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 #presetsView .csh b{font-size:14px}
 #presetsView [data-sec=presets] .cgrid button{min-height:64px;font-size:12px}
 #presetsView .crun div{font-size:12px;min-height:28px}
+/* ---- v3: gesture glyphs (/js/glyphs.js) and the Play button ---- */
+.ic.g{width:16px;height:16px;stroke-width:1.7;vertical-align:-3.5px}
+:is(#cmp,#presetsView) .cgrid button .ic.g{width:22px;height:22px;stroke-width:1.6}
+:is(#cmp,#presetsView) .crow .cfv button .ic.g{width:16px;height:16px}
+:is(#cmp,#presetsView) .crow .cfv button{min-height:32px}
+#playbtn{display:inline-flex;align-items:center;gap:6px;font-weight:650}
+.cfv button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.cfv button small{font-size:11px;color:var(--dim);font-weight:500}
+.cfv button.on small{color:inherit}
+#k-motion[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
 <body class="dark">
+<script src="/js/glyphs.js"></script>
 <!--icons:start Lucide icons, ISC licence, (c) Lucide Contributors. Built by tools/build_icons.py-->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-sliders-vertical" viewBox="0 0 24 24"><path d="M10 8h4" /> <path d="M12 21v-9" /> <path d="M12 8V3" /> <path d="M17 16h4" /> <path d="M19 12V3" /> <path d="M19 21v-5" /> <path d="M3 14h4" /> <path d="M5 10V3" /> <path d="M5 21v-7" /></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol><symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-move" viewBox="0 0 24 24"><path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M12 6h.01" /> <circle cx="12" cy="14" r="4" /> <path d="M12 14h.01" /></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol><symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 18a6 6 0 0 0 0-12z" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></symbol><symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3" /> <path d="M19 10v2a7 7 0 0 1-14 0v-2" /> <rect x="9" y="2" width="6" height="13" rx="3" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M15 8V2" /> <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" /> <path d="M9 8V2" /></symbol><symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /></symbol><symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z" /> <path d="m16.5 14.5 5-5" /> <path d="m16.5 9.5 5 5" /></symbol><symbol id="i-circle-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M8.35 2.69A10 10 0 0 1 21.3 15.65" /> <path d="M19.08 19.08A10 10 0 1 1 4.92 4.92" /></symbol><symbol id="i-arc" viewBox="0 0 24 24"><path d="M5 19C5 9 9 4 14 4s6 4 4 8" /> <path d="m15 11 3 1 1-3" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-orbit" viewBox="0 0 24 24"><path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" /> <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" /> <circle cx="12" cy="12" r="3" /> <circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /></symbol><symbol id="i-rotate-cw" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /></symbol><symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol><symbol id="i-move-horizontal" viewBox="0 0 24 24"><path d="m18 8 4 4-4 4" /> <path d="M2 12h20" /> <path d="m6 8-4 4 4 4" /></symbol><symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol><symbol id="i-spline" viewBox="0 0 24 24"><circle cx="19" cy="5" r="2" /> <circle cx="5" cy="19" r="2" /> <path d="M5 17A12 12 0 0 1 17 5" /></symbol><symbol id="i-locate-fixed" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-equal" viewBox="0 0 24 24"><line x1="5" x2="19" y1="9" y2="9" /> <line x1="5" x2="19" y1="15" y2="15" /></symbol><symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5" /> <path d="M19 7h-9" /> <circle cx="17" cy="17" r="3" /> <circle cx="7" cy="7" r="3" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol><symbol id="i-panel-right" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" /></symbol><symbol id="i-maximize-2" viewBox="0 0 24 24"><path d="M15 3h6v6" /> <path d="m21 3-7 7" /> <path d="m3 21 7-7" /> <path d="M9 21H3v-6" /></symbol><symbol id="i-minimize-2" viewBox="0 0 24 24"><path d="m14 10 7-7" /> <path d="M20 10h-6V4" /> <path d="m3 21 7-7" /> <path d="M4 14h6v6" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol><symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /></symbol><symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol><symbol id="i-infinity" viewBox="0 0 24 24"><path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8" /></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="m15 15 6 6" /> <path d="m15 9 6-6" /> <path d="M21 16v5h-5" /> <path d="M21 8V3h-5" /> <path d="M3 16v5h5" /> <path d="m3 21 6-6" /> <path d="M3 8V3h5" /> <path d="M9 9 3 3" /></symbol><symbol id="i-monitor-smartphone" viewBox="0 0 24 24"><path d="M10 14v4" /> <path d="M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7" /> <path d="M7 18h4" /> <rect x="15" y="9" width="7" height="12" rx="2" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol></svg>
 <!--icons:end-->
 <header>
   <h1>entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small><span class="links" role="status" aria-live="polite"><i data-l="srv"><svg class="ic"><use href="#i-monitor-smartphone"/></svg></i><i data-l="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg></i><b class="demo" hidden>Demo</b><span class="lt"></span></span></h1>
+  <button id="playbtn" class="led" title="Play: only what you need mid-set – decks, favourites, Hold and Return (opens /play)"><svg class="ic g"><use href="#g-play"/></svg>Play</button>
   <button id="minibtn" title="Companion view: map, decks and presets only" aria-label="Companion view">Mini</button>
   <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master"><div class="vu"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button id="cmpbtn" class="icon desk" title="Compact view: a narrow column beside Mixxx" aria-label="Compact view"><svg class="ic"><use href="#i-panel-right"/></svg></button>
@@ -1448,13 +1460,13 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 </nav>
 <script>
 "use strict";
-const ic=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
+const ic=n=>n.startsWith("g-")?`<svg class="ic g"><use href="#${n}"/></svg>`:`<svg class="ic"><use href="#i-${n}"/></svg>`;   // g-… = gesture glyphs (/js/glyphs.js)
 // ======================= state & connection =======================
 // Source colours = the X-Touch display colours (red, white, blue, green, yellow, cyan, magenta)
 const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F2EC","#D398E0"];   // Red Blue Lime Violet Sand Aqua Chalk Orchid
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
-const MOTIONS=[["off","Off","circle-off"],["orbit","Orbit","orbit"],["drift","Drift","wind"],["swing","Swing","move-horizontal"],["spin","Spin","rotate-cw"],["path","Path","spline"]];   // same order and names as Presets → Flow
+const MOTIONS=[["off","Off","g-still"],["orbit","Orbit","g-orbit"],["drift","Drift","g-drift"],["swing","Swing","g-swing"],["spin","Spin","g-spin"],["path","Path","g-path"]];   // same order and names as Presets → Flow
 const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"],[512,"512"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false, cmpOn=false;
@@ -2836,7 +2848,7 @@ const KNOBS={
 let builtFor=null; const knobEls={};
 // Source → Motion and space: closed by default on a phone (Presets does the moving), open on a desktop
 function moreOpen(){ let v=null; try{ v=localStorage.getItem("em-srcmore"); }catch(e){} return v==null?!isCompact():v==="1"; }
-let chanOpen=true; try{ chanOpen=localStorage.getItem("em-chan")!=="0"; }catch(e){}   // open unless folded by hand
+let chanOpen=false; try{ chanOpen=localStorage.getItem("em-chan")==="1"; }catch(e){}   // v3: folded until opened by hand (Mixxx and the controller show EQ)
 function tabsHTML(){ return `<div class="tabs">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)};--pat:url(${patURL(i)})"><span class="sw"></span>${String(i+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</button>`).join("")}</div>`; }
 
 const SC_PARTS=[["place","Place"],["motion","Motion"],["sound","Sound"]];
@@ -2850,7 +2862,7 @@ function buildSourcePanel(){
   box.innerHTML=`<div class="psticky">`+tabsHTML()+`
     <div class="phead"><span class="pchip" id="pnum"></span><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
       <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div>
-    <div class="phold" id="phold"><button id="phld" title="Hold: stop motion and In / Out where the sound is now. Level does not change">${ic("square")}Hold</button><button id="pret" title="Return: glide back home. Fader, mute, EQ and crossfader stay as they are">${ic("circle-dot")}Return</button><button class="ghbtn" id="phome" title="Make the place it has now its home for Return">${ic("locate-fixed")}Set home</button><span class="lbl" id="phomel"></span></div>
+    <div class="phold" id="phold"><button id="phld" title="Hold: stop motion and In / Out where the sound is now. Level does not change">${ic("g-hold")}Hold</button><button id="pret" title="Return: glide back home. Fader, mute, EQ and crossfader stay as they are">${ic("g-ret")}Return</button><button class="ghbtn" id="phome" title="Make the place it has now its home for Return">${ic("g-home")}Set home</button><span class="lbl" id="phomel"></span></div>
     <div class="prun" id="prun" hidden><span class="t"></span><button class="ghbtn" id="prunx" title="Hold it where it is" aria-label="Hold the running preset">${ic("square")}Hold</button></div></div>
     <div class="group" id="gmore"><div class="gh fold" id="ghmore"><span class="t">Motion and space</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pmoresum"></span></div><div class="gbody">
     <div class="group"><div class="gh"><span class="t">Motion</span><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
@@ -2884,7 +2896,7 @@ function buildSourcePanel(){
     });
   }
   { const ev=document.createElement("button"); ev.id="pcenter"; ev.className="led kbtn"; ev.title="Everywhere: the source plays from all speakers";
-    ev.innerHTML=`${ic("orbit")}<span>Everywhere</span>`; box.querySelector("#k-space").appendChild(ev); }
+    ev.innerHTML=`${ic("g-everywhere")}<span>Everywhere</span>`; box.querySelector("#k-space").appendChild(ev); }
   box.querySelector("#phld").onclick=()=>send({type:"hold",source:sel});
   box.querySelector("#pret").onclick=()=>send({type:"return",source:sel});
   box.querySelector("#phome").onclick=()=>send({type:"home_set",source:sel});
@@ -2937,6 +2949,8 @@ function renderSourcePanel(){
   box.querySelectorAll("#pmotion button").forEach(b=>{ b.classList.toggle("on",drawPath?b.dataset.m==="path":b.dataset.m===s.motion);
     if(b.dataset.m==="path") b.title=drawPath?"Drawing: one finger on the field, it loops":(s.path||[]).length>=2?"Follow the drawn path · tap again to draw a new one":"Draw a path on the field: the source follows it round and round"; });
   box.querySelectorAll("#psync button").forEach(b=>b.classList.toggle("on",(b.dataset.sync==="1")===!!s.sync));
+  { const still=s.motion==="off"&&!drawPath, km=box.querySelector("#k-motion"), ps=box.querySelector("#psync");   // v3: speed and size only once something moves
+    if(km) km.hidden=still; if(ps) ps.style.visibility=still?"hidden":""; }
   { const rk=knobEls.motion&&knobEls.motion.motion_speed; if(rk) rk.querySelector(".kl").textContent=s.sync?`Lap · ${s.sync} beats`:"Rate"; }
   box.querySelector("#pentry").classList.toggle("on",s.entry);
   box.querySelector("#ppick").classList.toggle("on",pickEntry);
@@ -4681,13 +4695,13 @@ const secHTML=(k,body,extra="")=>`<div class="csec" data-sec="${k}"><div class="
 const CMP_TR=[["stage","Stage","arrow-down"],["behind","Behind","arrow-up"],["left","Left","arrow-right"],
               ["right","Right","arrow-left"],["spiral","Spiral","orbit"],["bloom","Bloom","expand"]];
 const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(Math.sin(a)).toFixed(3),+(0.68*Math.sin(2*a)).toFixed(3)]; });
-const CMP_MOVE=[["still","Still","circle-dot"],["orbit","Orbit","orbit"],["drift","Drift","wind"],
-                ["sway","Swing","move-horizontal"],["spin","Spin","rotate-cw"],["fig8","Figure 8","infinity"]];   // names of running motions (Source → Motion)
+const CMP_MOVE=[["still","Still","g-still"],["orbit","Orbit","g-orbit"],["drift","Drift","g-drift"],
+                ["sway","Swing","g-swing"],["spin","Spin","g-spin"],["fig8","Figure 8","g-fig8"]];   // names of running motions (Source → Motion)
 // Moments: one-shots that come back where they started by themselves (Pace = the whole trip, way back included).
 // Flow: a continuous motion synced to the tempo (laps of Pace beats), running until Hold; also in Source → Motion.
 const CMP_FLOW=CMP_MOVE.filter(m=>m[0]!=="still");
 const CMP_MOTION={drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
-const CMP_MOMENT=[["arc","Arc","arc"],["orbit","Orbit","orbit"],["sweep","Sweep","move-horizontal"],["bloom","Bloom","expand"],["throw","Throw","wind"]];   // Throw: an FX return's echo flies off
+const CMP_MOMENT=[["arc","Arc","g-arc"],["orbit","Orbit","g-orbit"],["sweep","Sweep","g-sweep"],["bloom","Bloom","g-bloom"],["throw","Throw","g-throw"]];   // Throw: an FX return's echo flies off
 const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // Away level: how loud it is when away (out, or before an In): silent, far back, background, a bit down
 const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // ease in from Go, landing on the next … of the beat clock
@@ -4709,7 +4723,7 @@ function cmpFavs(r,i,x){ const box=r.querySelector(".cfv"); if(!box) return;
   const favs=(S.favs||[]).map((f,n)=>[f,n]).filter(([f])=>f.kind!=="throw"||x.kind==="fx");   // Throw only where there's an echo to throw
   const sig=favs.map(([f,n])=>n+favLabel(f)+f.size).join("|");
   if(box.dataset.sig!==sig){ box.dataset.sig=sig;
-    box.innerHTML=favs.map(([f,n])=>`<button data-n="${n}">${wesc(favLabel(f))}</button>`).join("");
+    box.innerHTML=favs.map(([f,n])=>`<button data-n="${n}" aria-label="${wesc(favLabel(f))} beats">${ic("g-"+f.kind)}<span>${wesc(momentName(f.kind))}</span><small>${f.beats}</small></button>`).join("");
     box.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=(S.favs||[])[+b.dataset.n], y=S.sources[i]; if(!f||!y||arcWhy(y,f.kind)) return;
       send({type:"shot",source:i,kind:f.kind,beats:f.beats,size:f.size}); }); }
   box.hidden=!favs.length;
@@ -4790,6 +4804,7 @@ function buildCmp(){
   if(cmpFx==null||!slots.some(([n])=>n===cmpFx)) cmpFx=(slots[0]||[null])[0];
   box.innerHTML=`<div class="ch"><h1>entropymix<span class="links" role="status" aria-live="polite"><i data-l="srv"><svg class="ic"><use href="#i-monitor-smartphone"/></svg></i><i data-l="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg></i><b class="demo" hidden>Demo</b><span class="lt"></span></span></h1>
       <button id="cTap" title="Tap tempo: synced motion and In / Out follow it">Tap <b id="cBpm"></b></button>
+      <button id="cPlay" class="icon" title="Play: decks, favourites, Hold and Return only (/play)" aria-label="Play view">${ic("g-play")}</button>
       <button id="cFull" class="icon" title="Full view" aria-label="Full view">${ic("maximize-2")}</button></div>
     <div class="cwarn" id="cWarn" hidden></div>
     ${secHTML("map",`<div class="cfield"><canvas id="cfield" role="img" aria-label="Field: where each sound is"></canvas></div>`,`<span class="cst" id="cFront"></span><button class="cshow" id="cRot" title="Rotate: drag on the map to turn every sound around the audience" aria-label="Rotate all around the audience">${ic("rotate-cw")}</button>`)}
@@ -4801,6 +4816,7 @@ function buildCmp(){
     ${secHTML("presets",presetsHTML())}`;
   box.querySelector("#cTap").onclick=()=>send({type:"tap"});
   box.querySelector("#cFull").onclick=()=>setCmp(false);
+  box.querySelector("#cPlay").onclick=()=>{ location.href="/play"; };
   box.querySelectorAll(".csec[data-sec]").forEach(sec=>{ const k=sec.dataset.sec; cmpSecSize(sec,k);
     sec.querySelectorAll(".csz button").forEach(b=>b.onclick=()=>cmpZoom(k,+b.dataset.d)); });
   box.querySelectorAll("#clay button").forEach(b=>b.onclick=()=>setLayer(b.dataset.l,!LY[b.dataset.l]));
@@ -4829,7 +4845,7 @@ function buildCmp(){
 // ---- the presets flow: shared by the compact view and the Presets tab of the full view
 function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   return `
-      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c3" id="cMode">${[["move","Moment","arc"],["flow","Flow","infinity"],["io","In / Out","arrow-down"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c3" id="cMode">${[["move","Moment","g-moment"],["flow","Flow","g-flow"],["io","In / Out","g-inout"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="dir"><div class="pgh"></div><div class="cgrid c3" id="cDir">${[["fader","Fader","sliders-vertical"],["in","In","arrow-down"],["out","Out","arrow-up"]].map(([k,t,i])=>`<button data-k="${k}" title="${{fader:"The line fader moves it along the path: you keep the level",in:"Comes in over Pace beats, level up",out:"Goes out over Pace beats, level down; stays out until In"}[k]}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="flow"><div class="pgh"></div><div class="cgrid" id="cFlow">${CMP_FLOW.map(([k,t,i])=>`<button data-k="${k}" title="${t}: keeps going, one lap per Pace beats, until Hold">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="pgh"></div><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
@@ -5055,6 +5071,7 @@ function cmpBindField(c){
   const end=()=>{ down=null; }; c.addEventListener("pointerup",end); c.addEventListener("pointercancel",end);
 }
 document.getElementById("cmpbtn").onclick=document.getElementById("minibtn").onclick=()=>setCmp(true);
+document.getElementById("playbtn").onclick=()=>{ location.href="/play"; };
 
 let saved="dark"; try{ saved=localStorage.getItem("em-theme")||"dark"; }catch(e){}
 if(saved==="swiss") saved="graphic";   // the swiss theme was replaced by graphic
