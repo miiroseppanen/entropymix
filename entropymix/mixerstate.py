@@ -27,6 +27,7 @@ from pathlib import Path
 log = logging.getLogger("entropymix.mixerstate")
 
 SNAPSHOTS = 64
+FX_PARS = 12                    # /fx/N/par/01-12: what entropymix's effect presets set
 KEEP = 10                       # later backups kept per mixer (the first one stays as well)
 STRIP_SUFFIXES = ("config/name", "config/color", "mix/on", "mix/fader", "mix/lr", "mix/pan",
                   "grp/dca", "grp/mute")
@@ -58,6 +59,8 @@ def backup_addresses(channels: int = 16, buses: int = 6, fx: int = 4,
     for k in range(1, fx + 1):
         out += [f"/fxsend/{k}/mix/on", f"/fxsend/{k}/mix/fader"]
     out += ["/lr/mix/on", "/lr/mix/fader"]
+    for k in range(1, fx + 1):                       # effect type first: a restore sets it before its settings
+        out += [f"/fx/{k}/type"] + [f"/fx/{k}/par/{n:02d}" for n in range(1, FX_PARS + 1)]
     return out
 
 
@@ -164,7 +167,7 @@ class MixerState:
         except (OSError, ValueError, KeyError):
             return False
         x = self.e.xair
-        for a, v in vals.items():
+        for a, v in sorted(vals.items(), key=lambda av: "/par/" in av[0]):   # effect settings after everything (and its type)
             x.send(a, v, force=True)
         self.hands_off = x.hold = True       # entropymix would overwrite it at once otherwise
         try:

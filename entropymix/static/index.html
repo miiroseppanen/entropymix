@@ -2872,9 +2872,17 @@ function fxType(n){ return ((S.fx_types||{})[n])||""; }   // what the mixer says
 function fxLabel(s){ const n=s.channels[0], ty=fxType(n); return (s.name===`FX ${n}`?s.name:`${s.name} · FX ${n}`)+(ty?` · ${ty}`:""); }
 function wizFxHint(){   // the mixer's FX slots as it reported them, or the plain rule before it has answered
   const ty=S.fx_types||{}, ks=Object.keys(ty).map(Number).sort((a,b)=>a-b);
-  if(!ks.length) return "The effect itself is chosen in X-Air Edit (FX 1–4). Each Add takes the next free slot; change it in Setup → Inputs.";
-  return `The mixer has ${S.max_fx} FX slots: ${ks.map(n=>`FX ${n} ${ty[n]||"?"}`).join(" · ")}. Add takes a free reverb or delay first; change the slot in Setup → Inputs.`;
+  if(!ks.length) return "Each Add takes the next free FX slot (change it in Setup → Inputs). A preset sets the effect on the mixer – no X-Air Edit needed.";
+  return `The mixer has ${S.max_fx} FX slots: ${ks.map(n=>`FX ${n} ${ty[n]||"?"}`).join(" · ")}. Add takes a free reverb or delay first; a preset sets the effect on the mixer. Size and delay time: tap the FX return on the map.`;
 }
+const FX_BEAT_TXT={0.25:"1/16",0.5:"1/8",0.75:"3/16",1:"1/4",1.5:"3/8",2:"1/2"};
+function fxCfg(n){ return ((S.fx||{})[n])||{preset:"",amount:0.5,beats:0,ctl:false,delay:false}; }
+function fxPresetBtns(n,act){   // the effect presets for FX slot n as chips (act: wizard data-act, else the panel's data-fp)
+  const c=fxCfg(n), ty=fxType(n);
+  return (S.fx_presets||[]).map(([k,t])=>`<button ${act?`data-act="${act}" data-v="${n}:${k}"`:`data-fp="${k}"`} class="${c.preset===k&&c.ctl?"on":""}" title="Puts a ${t.toLowerCase()} into FX ${n}${ty&&!c.ctl?" (replaces the "+ty+")":""}">${t}</button>`).join("");
+}
+let fxAmtT=null, fxAmtV=null;
+function sendFxAmount(n,v){ fxAmtV=[n,v]; if(fxAmtT) return; fxAmtT=setTimeout(()=>{ fxAmtT=null; send({type:"fx_amount",slot:fxAmtV[0],value:fxAmtV[1]}); },60); }
 function fxSlots(){ return S.sources.filter(x=>x.kind==="fx").map(x=>[x.channels[0],x.name]).sort((a,b)=>a[0]-b[0]); }
 function buildSourcePanel(){
   const box=document.getElementById("panel"), s=S.sources[sel], stereo=s.channels.length===2, isFx=s.kind==="fx", slots=fxSlots();
@@ -2888,6 +2896,11 @@ function buildSourcePanel(){
     <div class="group"><div class="gh"><span class="t">Motion</span><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
       <div class="knobs" id="k-motion" style="margin-top:10px"></div></div>
     <div class="group"><div class="gh"><span class="t">Space</span><button id="pguard" class="ghbtn" title="Phase guard (Setup → Panning) limits how far this source spreads. Off = it spreads freely, e.g. for an FX return">${ic("crosshair")}Guard</button><span class="r lbl" id="ppos"></span></div><div class="knobs" id="k-space"></div></div></div></div>
+    ${isFx?`<div class="group" id="geff"><div class="gh"><span class="t">Effect</span><span class="r lbl" id="pefft"></span></div>
+      <div class="seg" id="pfxpre">${fxPresetBtns(s.channels[0])}</div>
+      <div style="display:flex;gap:12px;align-items:center;margin-top:10px"><div class="knobs" id="k-eff" style="flex:0 0 80px"></div>
+        <div style="flex:1"><div class="seg" id="pfxbeats" title="Delay time in beats – follows the tempo">${[0,...(S.fx_beats||[])].map(b=>`<button data-fb="${b}">${b?FX_BEAT_TXT[b]||b:"Mixer"}</button>`).join("")}</div>
+        <div class="small" id="pfxnote" style="margin:6px 0 0"></div></div></div></div>`:""}
     ${isFx||!slots.length?"":`<div class="group" id="gfx"><div class="gh"><span class="t">FX sends</span><span class="r lbl">to the FX returns</span></div>
       <div class="knobs" id="k-fx"></div></div>`}
     <div class="group" hidden><div class="gh"><span class="t">Entry</span><span class="r lbl" id="pentryamt"></span></div>
@@ -2928,6 +2941,11 @@ function buildSourcePanel(){
   box.querySelector("#pmute").onclick=()=>queue(sel,"mute",!S.sources[sel].mute);
   { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",S.sources[sel].guard!==false); gb.onclick=()=>queue(sel,"guard",!(S.sources[sel].guard!==false)); } }
   box.querySelector("#pcenter").onclick=()=>queue(sel,"everywhere",!S.sources[sel].everywhere);
+  if(isFx){ const n=s.channels[0], ke=box.querySelector("#k-eff");
+    const k=makeKnob({p:"fx_amount",label:"Size",min:0,max:1,def:0.5,fmt:v=>Math.round(v*100)+" %",bipolar:false,send:v=>sendFxAmount(n,v)});
+    ke.appendChild(k); knobEls.eff={fx_amount:k};
+    box.querySelectorAll("#pfxpre button").forEach(b=>b.onclick=()=>send({type:"fx_preset",slot:n,preset:b.dataset.fp}));
+    box.querySelectorAll("#pfxbeats button").forEach(b=>b.onclick=()=>send({type:"fx_beats",slot:n,value:+b.dataset.fb})); }
   box.querySelectorAll("#pxf button").forEach(b=>b.onclick=()=>queue(sel,"xf",b.dataset.x));
   if(box.querySelector("#peqflat")) box.querySelector("#peqflat").onclick=()=>{ ["eq_low","eq_mid","eq_high","filter"].forEach(p=>queue(sel,p,0)); };
   const gch=box.querySelector("#gchan"); gch.classList.toggle("closed",!chanOpen);
@@ -2976,6 +2994,18 @@ function renderSourcePanel(){
   box.querySelector("#ppick").classList.toggle("on",pickEntry);
   box.querySelector("#pentryamt").textContent=s.entry?`open ${(dbToPos(s.fader)*100).toFixed(0)}%`:"off";
   for(const grp of Object.values(knobEls)) for(const [p,el] of Object.entries(grp)) if(s[p]!==undefined) setKnob(el,p==="motion_speed"&&s.sync?rateFor(s.sync):s[p]);
+  if(s.kind==="fx") renderFxEffect(box,s.channels[0]);
+}
+function renderFxEffect(box,n){   // Source panel → Effect: preset chips, Size (reverb length / delay feedback), delay time in beats
+  const c=fxCfg(n), ty=fxType(n), ke=knobEls.eff&&knobEls.eff.fx_amount;
+  box.querySelectorAll("#pfxpre button").forEach(b=>b.classList.toggle("on",c.ctl&&c.preset===b.dataset.fp));
+  box.querySelector("#pefft").textContent=ty?`FX ${n} · ${ty}`:`FX ${n}`;
+  if(ke){ ke.style.opacity=c.ctl?"":"0.35"; ke.style.pointerEvents=c.ctl?"":"none"; ke.querySelector(".kl").textContent=c.delay?"Feedback":"Length"; setKnob(ke,c.amount); }
+  const bt=box.querySelector("#pfxbeats"); bt.style.display=c.delay?"":"none";
+  bt.querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.fb===(c.beats||0)));
+  const note=!S.connected&&!ty?"Connect the mixer to set the effect.":!c.ctl?`${ty?"FX "+n+" holds a "+ty+". ":""}Pick a reverb or delay above – it is set on the mixer, no X-Air Edit needed.`
+    :c.delay?(c.beats?`${c.ms} ms at ${Math.round(S.bpm)} BPM – follows the tempo`:"Time as set on the mixer"):"Length and size of the reverb";
+  const ne=box.querySelector("#pfxnote"); if(ne.textContent!==note) ne.textContent=note;
 }
 
 // ======================= right panel: speakers =======================
@@ -4570,7 +4600,8 @@ function wizBody(key){
         ${S.can_fx&&g.cables?`<div class="wsec"><span class="lbl">Instruments or a band already set up on the mixer? Read its channels (or load a snapshot) – the mixer keeps its names, EQ and gain</span><div id="wmximp"></div></div>`:""}
         ${S.can_fx?`<div class="wsec">${todo(mx?3:2,"Optional: a reverb or delay you can move around")}
           <button data-act="fx" ${fx.length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button>
-          ${fx.length?`<span class="dim" style="margin-left:8px">${fx.map(s=>wesc(fxLabel(s))).join(", ")}</span>`:""}</div>`:""}`,
+          ${fx.length?`<span class="dim" style="margin-left:8px">${fx.map(s=>wesc(fxLabel(s))).join(", ")}</span>`:""}
+          ${fx.map(s=>`<div class="chips" style="margin-top:8px"><span class="lbl" style="margin-right:6px">FX ${s.channels[0]}</span>${fxPresetBtns(s.channels[0],"fxpre")}</div>`).join("")}</div>`:""}`,
       hint:S.can_fx?wizFxHint():""};
   }
   if(key==="ctl"){
@@ -4641,6 +4672,7 @@ function renderWiz(){
       else if(a==="stage") send({type:"stage",kind:v||null});
       else if(a==="music") send({type:"inputs_preset",kind:v.replace(/\d+$/,""),n:+v.match(/\d+$/)[0]});
       else if(a==="fx") send({type:"fx_add"});
+      else if(a==="fxpre"){ const [n,k]=v.split(":"); send({type:"fx_preset",slot:+n,preset:k}); }
       else if(a==="test"){ if(S.test&&S.test.bus===+v) testStop(); else send({type:"test",source:testSrc,bus:+v}); }
       else if(a==="stop") testStop(); };
     w.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b||b.disabled||b.tagName==="SELECT") return; act(b); });

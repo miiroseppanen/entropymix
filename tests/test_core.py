@@ -768,6 +768,52 @@ def test_fx_returns_numbered_by_slot_and_read_from_mixer(tmp_path):
     assert sorted(s.channels[0] for s in e.sources if s.kind == "fx") == [1, 2]
 
 
+def test_fx_presets_amount_and_tempo(tmp_path):
+    """An FX slot set from entropymix: preset = type + settings, Amount = reverb length /
+    delay feedback, a delay time in beats follows the tempo; all kept over a restart."""
+    import time
+    from entropymix import fxctl
+    from entropymix.engine import Engine
+    from entropymix.mixerstate import backup_addresses
+    e = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e.set_fx_preset(2, "hall")
+    assert not sent and 2 not in e.fx_cfg                                   # offline: nothing
+    e.xair.last_rx = time.monotonic()
+    for k, ty in ((1, 28), (2, 10)):
+        e._on_osc(f"/fx/{k}/type", [ty])
+    sent.clear()
+    e.set_fx_preset(2, "hall")
+    d = dict(sent)
+    assert sent[0] == ("/fx/2/type", (fxctl.HALL,)) and e.fx_types[2] == fxctl.HALL
+    assert abs(d["/fx/2/par/02"][0] - fxctl.log(1.2 * (5.0 / 1.2) ** 0.5, 0.2, 5.0)) < 1e-3   # decay at amount 0.5
+    assert all(a in backup_addresses() for a, v in sent)                    # a restore covers what presets change
+    sent.clear(); e.set_fx_amount(2, 1.0)
+    assert dict(sent)["/fx/2/par/02"][0] == 1.0                             # 5 s = the hall's longest
+    sent.clear(); e.set_fx_preset(2, "delay")
+    d = dict(sent)
+    assert d["/fx/2/type"] == (fxctl.DLY,) and d["/fx/2/par/01"] == (1.0,)  # wet only
+    assert abs(d["/fx/2/par/02"][0] - fxctl.lin(375, 1, 3000)) < 1e-3       # 3/16 at 120 BPM = 375 ms
+    sent.clear(); e.set_bpm(125.0)
+    assert dict(sent)["/fx/2/par/02"][0] == round(fxctl.lin(360, 1, 3000), 4)
+    sent.clear(); e.set_bpm(125.0); e._fx_follow_tempo()
+    assert not sent                                                          # same ms: nothing again
+    e.set_fx_beats(2, 0.0); sent.clear(); e.set_bpm(130.0)
+    assert not sent                                                          # "Mixer": time left alone
+    st = e.state()["fx"][2]
+    assert st["preset"] == "delay" and st["delay"] and st["ctl"]
+    sent.clear(); e.set_fx_amount(1, 0.9)
+    assert not sent                                                          # FX 1 holds a GEQ: no amount
+    e2 = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "scenes.json")
+    assert e2.fx_cfg[2]["preset"] == "delay"                                 # saved with the inputs
+    s2 = []
+    e2.xair.send = lambda a, *v: s2.append((a, v))
+    e2.xair.last_rx = time.monotonic()
+    e2._on_osc("/fx/2/type", [fxctl.HALL])                                   # changed in X-Air Edit since
+    assert not s2
+
+
 def test_path_motion_and_tempo_sync(tmp_path):
     from entropymix.model import path_point
     sq = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]

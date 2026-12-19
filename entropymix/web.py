@@ -349,6 +349,12 @@ class WebUI:
             e.add_fx()
         elif t == "fx_slot":
             e.set_fx_slot(int(m["idx"]), int(m["slot"]))
+        elif t == "fx_preset":
+            e.set_fx_preset(int(m["slot"]), str(m.get("preset", "")))
+        elif t == "fx_amount":
+            e.set_fx_amount(int(m["slot"]), float(m["value"]))
+        elif t == "fx_beats":
+            e.set_fx_beats(int(m["slot"]), float(m["value"]))
         elif t == "usb":
             e.set_usb(int(m["idx"]), bool(m.get("value")))
         elif t == "inputs_preset":

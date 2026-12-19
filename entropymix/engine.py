@@ -45,6 +45,7 @@ def read_json(path: Path):
 from .drivers import make_driver
 from .model import Source, FX_SENDS, FX_TYPES, FX_SPACE, HOME_KEYS, PROFILES, MAX_FAVS, clean_fav
 from . import spatial
+from . import fxctl
 from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
 from .presets import all_presets, scn_text
@@ -157,6 +158,7 @@ class Engine:
             src.tick(0)
             self.sources.append(src)
         self.setup_path = scenes_path.parent / "inputs.json"
+        self.fx_cfg: dict[int, dict] = {}           # FX slot -> {preset, amount, beats} set from entropymix
         self._load_inputs()
         self.bpm: float = 120.0                    # tempo clock for synced motion (beats since start)
         self.beats = 0.0
@@ -175,6 +177,7 @@ class Engine:
         self._sent: dict[str, float] = {}
         self._was_connected = False
         self.fx_types: dict[int, int] = {}          # FX slot -> effect type, as the mixer answered
+        self._fx_sent: dict[int, int] = {}          # FX slot -> delay ms last sent (tempo follow)
         self.src_dirty: set[int] = set()            # sources changed since the last broadcast
         self.src_seq = 0
         self.listeners: list[Callable[[int | None, str, object], None]] = []
@@ -233,6 +236,10 @@ class Engine:
             if new:
                 self.sources = new
                 log.info("Inputs loaded from %s", self.setup_path.name)
+            for k, c in (data.get("fx") or {}).items():
+                c = self._clean_fx_cfg(c)
+                if c and 1 <= int(k) <= self.MAX_FX:
+                    self.fx_cfg[int(k)] = c
         except (FileNotFoundError, KeyError, ValueError, TypeError):
             pass
 
@@ -242,7 +249,8 @@ class Engine:
                                  **({"kind": "fx"} if s.kind == "fx" else {}),
                                  **({"usb": True} if s.usb else {}),
                                  **({"from_mixer": True} if s.from_mixer else {})}
-                                for s in self.sources]})
+                                for s in self.sources],
+                    **({"fx": {str(k): c for k, c in sorted(self.fx_cfg.items())}} if self.fx_cfg else {})})
 
     # The mixer's channel names and colours follow EntropyMix (EntropyMix leads).
     # X Air / X32 colours: 1 red, 2 green, 3 yellow, 4 blue, 5 magenta, 6 cyan, 7 white
@@ -317,6 +325,101 @@ class Engine:
         used = {s.channels[0] for s in self.sources if s.kind == "fx"}
         free = [k for k in range(1, self.max_fx + 1) if k not in used]
         return sorted(free, key=lambda k: (self.fx_types.get(k, 0) not in FX_SPACE, k))
+
+    # ---- the effect in a slot, played from entropymix (no X-Air Edit needed)
+    @staticmethod
+    def _clean_fx_cfg(c) -> dict | None:
+        try:
+            pre = str(c.get("preset", ""))
+            beats = float(c.get("beats", 0) or 0)
+            return {"preset": pre if pre in fxctl.PRESETS else "",
+                    "amount": min(1.0, max(0.0, float(c.get("amount", 0.5)))),
+                    "beats": beats if beats in fxctl.BEATS else 0.0}
+        except (AttributeError, TypeError, ValueError):
+            return None
+
+    def _fx_send_pars(self, slot: int, pars: dict):
+        for n, v in pars.items():
+            self.xair.send(f"/fx/{slot}/par/{n:02d}", v if isinstance(v, int) else float(round(v, 4)))
+
+    def _fx_preset_of(self, slot: int) -> dict | None:
+        """The preset's ranges, while the slot still holds the preset's type."""
+        c = self.fx_cfg.get(slot) or {}
+        p = fxctl.PRESETS.get(c.get("preset", ""))
+        return p if p and self.fx_types.get(slot) == p["type"] else None
+
+    def set_fx_preset(self, slot: int, key: str):
+        """Put a preset into an FX slot: the effect type, then its settings. The mixer loads
+        the type's defaults when the type changes, so the settings follow a moment later."""
+        slot = int(slot)
+        if not self.can_fx or key not in fxctl.PRESETS or not 1 <= slot <= self.max_fx or not self.xair.connected:
+            return                                   # offline it couldn't tell later what the slot really holds
+        old = self.fx_cfg.get(slot) or {}
+        p = fxctl.PRESETS[key]
+        beats = (old.get("beats") or p.get("beats", 0.0)) if p["type"] == fxctl.DLY else 0.0
+        c = {"preset": key, "amount": old.get("amount", 0.5), "beats": beats}
+        self.fx_cfg[slot] = c
+        ftype, pars = fxctl.preset_pars(key, c["amount"], self.bpm, beats)
+        changed = self.fx_types.get(slot) != ftype
+        self.fx_types[slot] = ftype
+        self._fx_sent.pop(slot, None)
+        if changed:
+            self.xair.send(f"/fx/{slot}/type", ftype)
+        try:
+            asyncio.get_running_loop().call_later(0.3 if changed else 0.0, self._fx_send_pars, slot, pars)
+        except RuntimeError:                         # no loop (tests): straight away
+            self._fx_send_pars(slot, pars)
+        self._save_inputs()
+        self.version += 1
+
+    def set_fx_amount(self, slot: int, amount: float):
+        """Amount: a reverb's length and size, a delay's feedback."""
+        slot = int(slot)
+        ftype = self.fx_types.get(slot)
+        if not self.can_fx or not fxctl.controllable(ftype):
+            return
+        c = self.fx_cfg.setdefault(slot, {"preset": "", "amount": 0.5, "beats": 0.0})
+        c["amount"] = min(1.0, max(0.0, float(amount)))
+        if self.xair.connected:
+            self._fx_send_pars(slot, fxctl.amount_pars(ftype, c["amount"], self._fx_preset_of(slot)))
+        self._save_inputs()
+        self.version += 1
+
+    def set_fx_beats(self, slot: int, beats: float):
+        """Delay time in beats, following the tempo (0 = as set on the mixer)."""
+        slot, beats = int(slot), float(beats)
+        if not self.can_fx or self.fx_types.get(slot) != fxctl.DLY or (beats and beats not in fxctl.BEATS):
+            return
+        c = self.fx_cfg.setdefault(slot, {"preset": "", "amount": 0.5, "beats": 0.0})
+        c["beats"] = beats
+        self._fx_sent.pop(slot, None)
+        self._fx_follow_tempo()
+        self._save_inputs()
+        self.version += 1
+
+    def _fx_follow_tempo(self):
+        """Delays with a time in beats move with the tempo (sent only when the ms change)."""
+        if not self.xair.connected:
+            return
+        for slot, c in self.fx_cfg.items():
+            if c.get("beats") and self.fx_types.get(slot) == fxctl.DLY:
+                ms = fxctl.delay_ms(self.bpm, c["beats"])
+                if self._fx_sent.get(slot) != ms:
+                    self._fx_sent[slot] = ms
+                    self._fx_send_pars(slot, fxctl.time_pars(fxctl.DLY, self.bpm, c["beats"]))
+
+    def _fx_reassert(self, slot: int):
+        """After (re)connecting: entropymix's Amount and Time go back to the slot, if it still
+        holds an effect they fit. A type changed in X-Air Edit is left as it is."""
+        c, ftype = self.fx_cfg.get(slot), self.fx_types.get(slot)
+        if not c or not fxctl.controllable(ftype):
+            return
+        p = fxctl.PRESETS.get(c.get("preset", ""))
+        if p and p["type"] != ftype:
+            return
+        self._fx_send_pars(slot, fxctl.amount_pars(ftype, c["amount"], p))
+        self._fx_sent.pop(slot, None)
+        self._fx_follow_tempo()
 
     def add_fx(self):
         """An FX return (XR18 /rtn/1-4) as a source of its own: it can be placed and moved
@@ -2228,6 +2331,7 @@ class Engine:
         if bpm == self.bpm:
             return
         self.bpm = bpm
+        self._fx_follow_tempo()
         self._notify(None, "bpm", bpm, origin)
 
     def tap_tempo(self, origin: str = "ui", now: float | None = None):
@@ -2472,6 +2576,7 @@ class Engine:
         self.xair.select(ip)
         self._was_connected = False                  # a new mixer gets the basic settings once it answers
         self.fx_types = {}
+        self._fx_sent = {}
         self.mixer_configured = False
         self._save_layout()
         self.version += 1
@@ -2556,6 +2661,7 @@ class Engine:
             if 1 <= k <= self.MAX_FX and self.fx_types.get(k) != v:
                 self.fx_types[k] = v
                 self.version += 1
+                self._fx_reassert(k)
             return
         if addr == "/meters/1":
             if isinstance(args[0], (bytes, bytearray)):
@@ -2869,6 +2975,13 @@ class Engine:
                 "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.max_fx,
                 "fx_types": {k: self.fx_name(k) for k in sorted(self.fx_types)},
+                "fx": {k: dict(self.fx_cfg.get(k) or {"preset": "", "amount": 0.5, "beats": 0.0},
+                               ctl=fxctl.controllable(self.fx_types.get(k)),
+                               delay=self.fx_types.get(k) == fxctl.DLY,
+                               ms=fxctl.delay_ms(self.bpm, (self.fx_cfg.get(k) or {}).get("beats") or 0))
+                       for k in range(1, self.max_fx + 1)},
+                "fx_presets": [[k, p["label"], p["type"] == fxctl.DLY] for k, p in fxctl.PRESETS.items()],
+                "fx_beats": list(fxctl.BEATS),
                 "sources": [self.source_ui(s) for s in self.sources]}
 
     def source_ui(self, s: Source) -> dict:
