@@ -277,6 +277,26 @@ class WebUI:
             e.reroute_speakers(m.get("buses", []))
         elif t == "speaker_edit":
             e.edit_speaker(int(m["idx"]), m.get("name"), m.get("bus"), m.get("ev"), m.get("aim"), m.get("beam"))
+        elif t == "speaker_model":                       # a speaker's model ("" = none)
+            e.set_speaker_model(int(m["idx"]), m.get("id", ""))
+        elif t == "sub_model":
+            e.set_sub_model(m.get("id", ""))
+        elif t == "model_save":
+            e.model_save(m.get("model") or {}, m.get("id"))
+        elif t == "model_delete":
+            e.model_delete(str(m.get("id", "")))
+        elif t == "model_import":
+            e.model_import(m.get("text", ""), m.get("name", ""))
+        elif t == "turn":                                # turn test: start / angle / drop / save / stop
+            act = m.get("action")
+            if act == "start":
+                e.turn_start(m.get("a"), m.get("b"), m.get("dist_a"), m.get("dist_b"), m.get("model", ""))
+            elif act == "save":
+                e.turn_save(str(m.get("id", "")), str(m.get("name", "")))
+            elif act == "stop":
+                e.turn_stop()
+            else:
+                e.turn_set(m.get("angle"), m.get("drop"))
         elif t == "area":
             e.set_area(m["value"])
         elif t == "stage":

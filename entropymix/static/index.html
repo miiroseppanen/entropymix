@@ -1090,6 +1090,48 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .mrow .mt span{font-size:12px;color:var(--dim);line-height:1.35}
 .mrow .mt i{font-style:normal;color:var(--ink)}
 .mrow>button{flex:0 0 104px}
+/* speaker models (Setup → Speakers) */
+.mdlist{display:flex;flex-direction:column;gap:6px}
+.mdlist .mrow{flex-wrap:wrap}
+.mdlist .mrow .mt{flex:1 1 100%}
+.mdlist .mbtns{display:flex;gap:6px;flex-wrap:wrap}
+.mdlist .mbtns button{min-height:30px;padding:0 10px;font-size:12px}
+.mfld{display:flex;align-items:center;gap:8px;margin:6px 0}
+.mfld>.lbl:first-child{flex:0 0 150px}
+.mfld input[type=text]{flex:1;min-width:0}
+.mfld input[type=number]{width:90px}
+.mfeq{display:grid;grid-template-columns:80px 1fr 1fr 1fr;gap:6px;margin:4px 0}
+.mfeq input{min-width:0}
+.frsvg{display:block;margin:6px 0;color:var(--ink)}
+#turnang{margin-top:8px;flex-wrap:wrap}
+#mdlta{background:var(--key);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+/* turn test wizard */
+#twiz{position:fixed;inset:0;z-index:72;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#twiz[hidden]{display:none}
+#twiz .tbox{min-width:0;background:var(--panel);color:var(--ink);border-radius:16px;width:min(820px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.45);overflow:hidden}
+#twiz .thead{display:flex;align-items:center;gap:12px;padding:14px 20px 0}
+#twiz .thead .t{font:600 13px/1 var(--display)}
+#twiz .thead .tx{margin-left:auto}
+#twiz .trail{min-width:0;display:flex;gap:4px;padding:10px 16px;border-bottom:1px solid var(--line);overflow-x:auto;font-size:12px;color:var(--dim)}
+#twiz .trail span{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:32px}
+#twiz .trail b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--faint);font:600 11px/1 var(--mono)}
+#twiz .trail .on{color:var(--ink);font-weight:600}
+#twiz .trail .on b{background:var(--acc);color:#111;box-shadow:none}
+#twiz .trail .done b{background:var(--key2);color:var(--ink);box-shadow:none}
+#twiz .tbody{flex:1;overflow:auto;padding:22px 24px 12px}
+#twiz .tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,240px);gap:16px 28px;align-items:start}
+#twiz .tart{background:var(--key);border-radius:12px;padding:12px;display:flex;justify-content:center}
+#twiz .tq{font:600 22px/1.2 var(--display);margin:0 0 8px}
+#twiz .tlead{font-size:14px;line-height:1.5;color:var(--dim);margin:0 0 12px;max-width:60ch}
+#twiz .ttodo{display:flex;gap:12px;align-items:flex-start;margin:0 0 10px;font-size:14px;line-height:1.45}
+#twiz .ttodo>b:first-child{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#111;font:600 12px/1 var(--mono)}
+#twiz .tstat{padding:0 24px;min-height:0}
+#twiz .tstat:not(:empty){padding:8px 24px}
+#twiz .tfoot{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#twiz .tfoot button{min-height:44px;padding:0 18px}
+#twiz .tfoot button.on,#mdlsave.on,#mdladd.on{background:var(--acc);color:#111;font-weight:600;box-shadow:none}
+#twiz .tfoot button:disabled{opacity:.4}
+@media (max-width:640px){ #twiz{padding:0} #twiz .tbox{border-radius:0;height:100%;width:100%} #twiz .trail span{flex:0 0 auto} #twiz .trail span:not(.on){font-size:0;gap:0} #twiz .tfoot{flex-wrap:wrap} #twiz .tgrid{grid-template-columns:1fr} #twiz .tart{order:-1} #twiz .tbody{padding:16px} #twiz .tq{font-size:19px} }
 .group.scope-quick .sc-guided,.group.scope-quick .sc-adv,.group.scope-quick .mdet,.group.scope-quick .mtrail-w,.group:not(.scope-adv) .sc-adv{display:none!important}
 .mrow .mwm{margin-top:4px}.mrow .mwm button{min-height:26px;padding:0 10px;font-size:11px}
 .mrow.next{box-shadow:inset 3px 0 0 var(--acc)}
@@ -2992,10 +3034,231 @@ function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S)
     html=`<div class="spkcard"><div class="gh"><span class="t">${sp.name.replace(/</g,"")} · ${busName(sp.bus)}</span><span class="r lbl">${(sp.x*mpu()).toFixed(1)} m, ${(sp.y*mpu()).toFixed(1)} m</span></div>
       <div class="sprow"><span class="lbl">Beam</span><span class="chips">${[60,80,90,100,120,0].map(v=>`<button data-beam="${v}" class="${b===v?"on":""}">${v?v+"°":"Omni"}</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">Aim</span><span class="chips"><button data-aim="auto" class="${sp.aim==null?"on":""}">At centre</button></span><span class="lbl" style="margin-left:auto">${b?brg+"°":"–"}</span></div>
+      <div class="sprow"><span class="lbl">Model</span><select id="spkmdl" style="flex:1" aria-label="Speaker model">${mdlOpts(sp.model||"")}</select></div>
+      ${sp.model&&mdls()[sp.model]?`<div class="small">${wesc(mdlFacts(mdls()[sp.model]))}. Picking a model sets the beam and the output's high-pass / EQ; trim and room correction stay.</div>`:""}
       <div class="small">To Listen ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. Beam and aim are drawn on the field; they don't change the panning yet.</div></div>`; }
   if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html;
     el.querySelectorAll("[data-beam]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,beam:+x.dataset.beam}));
-    el.querySelectorAll("[data-aim]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,aim:"auto"})); } }
+    el.querySelectorAll("[data-aim]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,aim:"auto"}));
+    const ms=el.querySelector("#spkmdl"); if(ms) ms.onchange=()=>send({type:"speaker_model",idx:spkSel,id:ms.value}); } }
+// ======================= speaker models (profiles) =======================
+// Setup → Speakers: a model per speaker (beam + output EQ), your own models, import / export,
+// and the turn test that measures a model's beam, response and latency with the phone.
+let mdlEdit=null;                // {id, m}: the model being edited (a draft); null = the list
+let mdlPaste=false, mdlPasteText="";
+const MDL_BLANK={name:"",maker:"",kind:"top",beam:90,lo_hz:0,hi_hz:0,max_spl:0,hpf:0,hpf_sub:100,lpf:0,eq:[],latency_ms:null,fr:null,polar:[],source:"own",notes:""};
+const MDL_FR_HZ=Array.from({length:21},(_,k)=>100*Math.pow(2,k/3));   // the sweep's bands (frHz)
+function mdls(){ return (S&&S.speaker_models)||{}; }
+function mdlName(id){ const m=mdls()[id]; return m?m.name:(id||""); }
+function mdlOpts(sel){ return `<option value="">No model</option>`+Object.values(mdls()).map(m=>
+  `<option value="${wesc(m.id)}"${m.id===sel?" selected":""}>${wesc(m.name)}${m.origin==="own"?" ★":""}${m.kind==="sub"?" (sub)":""}</option>`).join(""); }
+function mdlFacts(m){ const k=v=>v>=1000?(v/1000)+" kHz":v+" Hz";
+  return [m.beam?m.beam+"° beam":"omni", m.lo_hz||m.hi_hz?`${m.lo_hz?k(m.lo_hz):"?"}–${m.hi_hz?k(m.hi_hz):"?"}`:"", m.max_spl?m.max_spl+" dB max":"",
+    m.kind==="top"?(m.hpf?"HPF "+m.hpf:"")+(m.hpf_sub?(m.hpf?", ":"")+"with sub "+m.hpf_sub:""):(m.hpf?"HPF "+m.hpf:""), m.lpf?"LPF "+m.lpf:"",
+    m.eq&&m.eq.length?m.eq.length+" EQ band"+(m.eq.length>1?"s":""):"", m.latency_ms!=null?"latency "+m.latency_ms+" ms":"",
+    {datasheet:"from the datasheet",measured:"measured",imported:"imported"}[m.source]||""].filter(Boolean).join(" · "); }
+function frSVG(fr,w=260,h=56){ if(!fr) return ""; const x=k=>k/(fr.length-1)*w, y=v=>h/2-Math.max(-18,Math.min(18,v))/18*(h/2-4);
+  const d=fr.map((v,k)=>`${k?"L":"M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  return `<svg class="frsvg" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" role="img" aria-label="Response 100 Hz – 10 kHz, ±18 dB"><line x1="0" x2="${w}" y1="${h/2}" y2="${h/2}" stroke="currentColor" opacity=".25"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><div class="small" style="display:flex;justify-content:space-between;margin-top:-4px"><span>100 Hz</span><span>1 kHz</span><span>10 kHz</span></div>`; }
+function mdlFile(m){ const out={format:"entropymix-speaker",version:1};
+  for(const [k,v] of Object.entries(m)) if(!["id","origin"].includes(k)) out[k]=v;
+  if(m.fr) out.fr={hz:MDL_FR_HZ.map(h=>Math.round(h*10)/10),db:m.fr};
+  return out; }
+function mdlExport(m){ const out=mdlFile(m);
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));
+  a.download=(m.name||"speaker").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+function mdlEditor(){ const {id,m}=mdlEdit, own=id&&(mdls()[id]||{}).origin==="own";
+  const num=(k,lbl,unit,step=1)=>`<label class="mfld"><span class="lbl">${lbl}</span><input type="number" data-k="${k}" step="${step}" value="${m[k]??""}"><span class="lbl">${unit}</span></label>`;
+  const eqRows=[0,1,2,3].map(i=>{ const b=m.eq[i]||["peq","","",""];
+    return `<div class="mfeq" data-i="${i}"><select data-e="0" aria-label="Band ${i+1} type">${["peq","lshv","hshv","veq","lcut","hcut"].map(t=>`<option${b[0]===t?" selected":""}>${t}</option>`).join("")}</select><input type="number" data-e="1" placeholder="Hz" value="${b[1]}" aria-label="Band ${i+1} Hz"><input type="number" data-e="2" step="0.5" placeholder="dB" value="${b[2]}" aria-label="Band ${i+1} dB"><input type="number" data-e="3" step="0.1" placeholder="Q" value="${b[3]}" aria-label="Band ${i+1} Q"></div>`; }).join("");
+  return `<div class="spkcard"><div class="gh"><span class="t">${own?"Edit model":"New model"}</span>${id&&!own?`<span class="r lbl">your copy of ${wesc(mdlName(id))}</span>`:""}</div>
+    <label class="mfld"><span class="lbl">Name</span><input type="text" data-k="name" maxlength="28" value="${wesc(m.name)}"></label>
+    <label class="mfld"><span class="lbl">Maker</span><input type="text" data-k="maker" maxlength="28" value="${wesc(m.maker)}"></label>
+    <div class="sprow"><span class="lbl">Type</span><span class="chips"><button data-kind="top" class="${m.kind==="top"?"on":""}">Top / full range</button><button data-kind="sub" class="${m.kind==="sub"?"on":""}">Sub</button></span></div>
+    ${num("beam","Beam, horizontal","° · 0 = omni")}${num("lo_hz","Low end (−3 dB)","Hz")}${num("hi_hz","High end","Hz")}${num("max_spl","Max SPL","dB")}
+    <div class="gh" style="margin-top:10px"><span class="t">Output EQ</span><span class="r lbl">on the speaker's bus</span></div>
+    ${m.kind==="top"?num("hpf","High-pass, no sub","Hz · 0 = off")+num("hpf_sub","High-pass with a sub","Hz"):num("hpf","Subsonic high-pass","Hz")+num("lpf","Low-pass","Hz")}
+    <div class="small">Up to 4 bands: type, Hz, dB, Q. Leave Hz empty for an unused band.</div>${eqRows}
+    ${num("latency_ms","Latency (its DSP)","ms · empty = not known",0.1)}
+    ${m.fr?`<div class="gh" style="margin-top:10px"><span class="t">Response</span><span class="r lbl">${wesc(m.source)}</span></div>${frSVG(m.fr)}`:""}
+    ${m.polar&&m.polar.length?`<div class="small">Off axis: ${m.polar.map(([a,d])=>`${a}° ${d>0?"+":""}${d} dB`).join(" · ")}</div>`:""}
+    <label class="mfld"><span class="lbl">Notes</span><input type="text" data-k="notes" maxlength="400" value="${wesc(m.notes)}"></label>
+    <div style="display:flex;gap:6px;margin-top:10px"><button id="mdlsave" class="on" ${m.name.trim()?"":"disabled"}>Save</button><button id="mdlcancel">Cancel</button></div></div>`; }
+function renderModels(){ const el=document.getElementById("spkmodels"); if(!el||!S) return;
+  const M=mdls(), msg=S.model_msg;
+  let html;
+  if(mdlEdit) html=mdlEditor();
+  else { html=`<div class="mdlist">${Object.values(M).map(m=>{ const used=S.speakers.filter(sp=>sp.model===m.id).map(sp=>sp.name).concat(S.sub_model===m.id?["SUB"]:[]);
+      return `<div class="mrow" data-id="${wesc(m.id)}"><div class="mt"><b>${wesc(m.name)}${m.maker?` <span class="lbl">${wesc(m.maker)}</span>`:""}</b><span>${wesc(mdlFacts(m))}${used.length?" · on "+wesc(used.join(", ")):""}</span></div>
+        <div class="mbtns"><button data-act="edit" title="${m.origin==="own"?"Edit":"Edit a copy (the built-in one stays)"}">${m.origin==="own"?"Edit":"Edit a copy"}</button><button data-act="copy" title="Copy as text, to paste into an AI chat or another entropymix">Copy text</button><button data-act="export" title="Download as a file">Export</button>${m.origin==="own"?`<button data-act="del" title="Delete" aria-label="Delete ${wesc(m.name)}">${ic("x")}</button>`:""}</div></div>`; }).join("")}</div>`;
+    if(S.sub_bus) html+=`<div class="sprow" style="margin-top:8px"><span class="lbl">Sub · ${busName(S.sub_bus)}</span><select id="submdl" style="flex:1" aria-label="Sub model">${mdlOpts(S.sub_model||"")}</select></div>`;
+    html+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button id="mdlnew">${ic("plus")}New model</button><button id="mdlpaste" class="${mdlPaste?"on":""}">Paste…</button><button id="mdlimp">Import file…</button><button id="turnopen" class="${S.turn?"on":""}">${S.turn?"Turn test running: open":"Measure a speaker…"}</button><input type="file" id="mdlfile" accept=".json,.csv,.txt,.toml,.frd" hidden></div>
+      <div class="small">Everything works without models. A model makes the beam and output EQ right for that speaker and takes guesses out of the speaker test.</div>`;
+    if(msg&&Date.now()/1000-msg.t<120) html+=`<div class="mnote ${msg.ok?"ok":"warn"}">${wesc(msg.text)}</div>`;
+    if(mdlPaste) html+=`<div class="spkcard"><div class="gh"><span class="t">Paste a model</span><span class="r lbl">JSON · CSV · TOML</span></div>
+      <div class="small">Have an AI fill one in: copy the template, give it to the AI with the speaker's datasheet, a link or a photo of its spec sheet, then paste its answer here. A model you copied from another entropymix works too, as does a frequency response as Hz, dB lines.</div>
+      <div style="display:flex;gap:6px;margin:8px 0"><button id="mdltpl">Copy AI template</button></div>
+      <textarea id="mdlta" rows="8" style="width:100%;font:12px/1.4 var(--mono,monospace)" placeholder='{"name": "…", "beam": 100, …}' aria-label="Pasted model">${wesc(mdlPasteText)}</textarea>
+      <div style="display:flex;gap:6px;margin-top:8px"><button id="mdladd" class="on">Add model</button><button id="mdlpx">Close</button></div></div>`; }
+  if(el.dataset.h===html) return;
+  el.dataset.h=html; el.innerHTML=html;
+  const $=q=>el.querySelector(q), rer=()=>{ el.dataset.h=""; renderModels(); };
+  if(mdlEdit){ const m=mdlEdit.m;
+    el.querySelectorAll("[data-k]").forEach(i=>i.oninput=()=>{ const k=i.dataset.k;
+      m[k]=i.type==="number"?(i.value===""?(k==="latency_ms"?null:0):+i.value):i.value;
+      const sv=$("#mdlsave"); if(sv) sv.disabled=!m.name.trim(); });
+    el.querySelectorAll("[data-kind]").forEach(b=>b.onclick=()=>{ m.kind=b.dataset.kind; if(m.kind==="sub"){ m.beam=0; m.hpf=m.hpf||30; m.lpf=m.lpf||100; } else { m.lpf=0; if(!m.beam) m.beam=90; } rer(); });
+    el.querySelectorAll(".mfeq").forEach(row=>row.querySelectorAll("[data-e]").forEach(i=>i.oninput=i.onchange=()=>{
+      m.eq=[...el.querySelectorAll(".mfeq")].map(r=>{ const v=[...r.querySelectorAll("[data-e]")].map(x=>x.value); return [v[0],v[1]===""?"":+v[1],v[2]===""?0:+v[2],v[3]===""?1:+v[3]]; }).filter(b=>b[1]!==""&&b[1]>0); }));
+    $("#mdlsave").onclick=()=>{ const own=mdlEdit.id&&(mdls()[mdlEdit.id]||{}).origin==="own"; send({type:"model_save",id:own?mdlEdit.id:null,model:m}); mdlEdit=null; rer(); };
+    $("#mdlcancel").onclick=()=>{ mdlEdit=null; rer(); };
+    return; }
+  el.querySelectorAll(".mdlist [data-act]").forEach(b=>b.onclick=()=>{ const id=b.closest("[data-id]").dataset.id, m=M[id]; if(!m) return;
+    if(b.dataset.act==="edit"){ const c=JSON.parse(JSON.stringify(m)); delete c.id; delete c.origin; if(m.origin!=="own") c.name=(m.name+" (own)").slice(0,28); mdlEdit={id,m:c}; rer(); }
+    else if(b.dataset.act==="export") mdlExport(m);
+    else if(b.dataset.act==="copy") clipCopy(JSON.stringify(mdlFile(m),null,2),b);
+    else if(b.dataset.act==="del"&&confirm(`Delete the model ${m.name}?`)) send({type:"model_delete",id}); });
+  const sm=$("#submdl"); if(sm) sm.onchange=()=>send({type:"sub_model",id:sm.value});
+  $("#mdlnew").onclick=()=>{ mdlEdit={id:null,m:JSON.parse(JSON.stringify(MDL_BLANK))}; rer(); };
+  const f=$("#mdlfile"); $("#mdlimp").onclick=()=>f.click();
+  f.onchange=async()=>{ const file=f.files[0]; if(!file) return; if(file.size>400000){ alert("That file is too big for a speaker model (over 400 kB)."); return; }
+    send({type:"model_import",name:file.name,text:await file.text()}); f.value=""; };
+  $("#turnopen").onclick=()=>twOpen();
+  $("#mdlpaste").onclick=()=>{ mdlPaste=!mdlPaste; rer(); };
+  if(mdlPaste){ const ta=$("#mdlta"); ta.oninput=()=>{ mdlPasteText=ta.value; };
+    $("#mdltpl").onclick=e=>clipCopy(MDL_AI_TEMPLATE,e.target);
+    $("#mdladd").onclick=()=>{ if(!ta.value.trim()) return; send({type:"model_import",name:"pasted",text:ta.value}); mdlPasteText=""; mdlPaste=false; rer(); };
+    $("#mdlpx").onclick=()=>{ mdlPaste=false; rer(); }; }
+}
+// copy text: the clipboard where the browser allows it (https / localhost), else select it in a box to copy by hand
+function clipCopy(text,btn){ const ok=()=>{ if(btn){ const t=btn.textContent; btn.textContent="Copied"; setTimeout(()=>btn.textContent=t,1500); } };
+  if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(text).then(ok,()=>prompt("Copy this:",text));
+  else { mdlPaste=true; mdlPasteText=text; const el=document.getElementById("spkmodels"); if(el){ el.dataset.h=""; renderModels(); const ta=el.querySelector("#mdlta"); if(ta){ ta.focus(); ta.select(); } } } }
+const MDL_AI_TEMPLATE=`Fill in a speaker model for entropymix (a spatial mixer) from the speaker's datasheet, product page or a photo of its spec sheet that I give you.
+Reply with the JSON only, in one code block. Use 0 (or null for latency_ms) when the source doesn't say; don't guess.
+
+Fields:
+- name: maker + model, at most 28 characters. maker: the maker.
+- kind: "top" (any full-range box) or "sub".
+- beam: horizontal coverage in degrees; 0 for a sub (omni).
+- lo_hz: low end at −3 dB in Hz (or the lowest number given). hi_hz: high end in Hz.
+- max_spl: maximum SPL in dB (peak if that is the only one).
+- hpf: high-pass in Hz when it plays without a sub (0 = off); for a sub its subsonic filter.
+- hpf_sub: high-pass in Hz when used with a sub (the maker's crossover advice; typically 80–120).
+- lpf: low-pass in Hz, subs only (0 for tops).
+- eq: output EQ bands the maker recommends, [type, Hz, dB, Q], at most 4; types peq lshv hshv veq lcut hcut. Usually [].
+- latency_ms: the DSP latency if stated, else null.
+- fr: if there is a frequency response graph, read about 10–20 points from it as [[Hz, dB], …]; else null.
+- polar: if there is a horizontal polar or beamwidth graph, [[degrees off axis, dB], …] from 0 to 180; else [].
+- source: "datasheet". notes: where the numbers came from, one sentence.
+
+Example:
+${JSON.stringify({format:"entropymix-speaker",version:1,name:"EV Everse 8",maker:"Electro-Voice",kind:"top",beam:100,lo_hz:60,hi_hz:20000,max_spl:121,hpf:0,hpf_sub:100,lpf:0,eq:[],latency_ms:null,fr:null,polar:[],source:"datasheet",notes:"electrovoice.com product page: 60 Hz–20 kHz (−3 dB), 100°, 121 dB max."},null,2)}`;
+
+// ---- turn test wizard: measures one speaker's beam, response and latency, step by step.
+// Speaker A turns in front of the phone, B (the reference) stays: A − B per angle is A's
+// directivity, without knowing the phone's absolute level. Runs the phone's sweep (measureArrival).
+let tw=null;                     // {step, a, b, da, db, model, name, apply:{bus:true}}
+const TW_STEPS=["Choose","Set up","Turn & measure","Result"];
+function twOpen(){ const spk=S.speakers;
+  if(!tw) tw={step:S.turn?2:0,a:spk[0]?spk[0].bus:null,b:spk[1]?spk[1].bus:null,da:"",db:"",model:"ev-everse-8",name:"",apply:{}};
+  if(!mdls()[tw.model]) tw.model="";
+  if(S.turn) tw.step=Math.max(tw.step,2);
+  let w=document.getElementById("twiz"); if(!w){ w=document.createElement("div"); w.id="twiz"; document.body.appendChild(w);
+    w.innerHTML=`<div class="tbox" role="dialog" aria-modal="true" aria-label="Measure a speaker"><div class="thead"><span class="t">Measure a speaker</span><button class="tx" aria-label="Close">${ic("x")}</button></div><div class="trail"></div><div class="tbody"></div><div class="tstat small" id="twstat" aria-live="polite"></div><div class="tfoot"></div></div>`;
+    w.querySelector(".tx").onclick=()=>twClose(); }
+  w.hidden=false; renderTwiz(true); }
+function twClose(){ const w=document.getElementById("twiz"); if(w) w.hidden=true; if(measuring) measuring=false; }
+function twName(b){ const sp=S.speakers.find(s=>s.bus===b); return sp?sp.name:busName(b); }
+// top view: the phone at the bottom, A in front of it (turned by ang), B to the side, both facing the phone
+function twArt(ang){ const spkBox=(x,y,rot,lbl,hot)=>`<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M0 0 L-34 46 L34 46 Z" fill="${hot?"var(--acc)":"currentColor"}" opacity=".14"/><rect x="-13" y="-10" width="26" height="20" rx="3" fill="${hot?"var(--acc)":"var(--key2)"}" stroke="currentColor" stroke-width="1.5"/><circle cx="0" cy="10" r="3" fill="currentColor"/></g><text x="${x}" y="${y-18}" text-anchor="middle" font-size="12" fill="currentColor" font-weight="600">${lbl}</text>`;
+  return `<svg viewBox="0 0 240 230" width="240" height="230" role="img" aria-label="Top view: the phone, speaker A ${ang}° turned, speaker B">
+    <line x1="120" y1="40" x2="120" y2="186" stroke="currentColor" stroke-dasharray="3 4" opacity=".5"/><text x="126" y="118" font-size="11" fill="currentColor" opacity=".7">≈ 2 m</text>
+    <line x1="200" y1="58" x2="120" y2="190" stroke="currentColor" stroke-dasharray="3 4" opacity=".3"/>
+    ${spkBox(120,40,ang,"A "+wesc(twName(tw.a)),true)}${spkBox(200,58,Math.atan2(190-58,120-200)*180/Math.PI-90,"B "+wesc(twName(tw.b)),false)}
+    <rect x="111" y="186" width="18" height="30" rx="4" fill="var(--key2)" stroke="currentColor" stroke-width="1.5"/><text x="120" y="228" text-anchor="middle" font-size="11" fill="currentColor">phone</text>
+    ${ang?`<path d="M${120+Math.sin(0)*30} ${40+30} A30 30 0 0 ${ang>0?0:1} ${120-Math.sin(ang*Math.PI/180)*30} ${40+Math.cos(ang*Math.PI/180)*30}" fill="none" stroke="var(--acc)" stroke-width="2"/><text x="84" y="34" font-size="12" fill="currentColor" font-weight="600">${ang}°</text>`:""}</svg>`; }
+// polar plot of the measured points (mirrored: the box is taken as symmetric) and the fitted beam
+function twPolar(r){ const R=90, c=100, pt=(a,d)=>{ const rr=R*Math.max(0,(d+24)/24), t=a*Math.PI/180; return [c+Math.sin(t)*rr,c-Math.cos(t)*rr]; };
+  const side=s=>r.polar.map(([a,d])=>pt(s*a,d)); const path=[...side(1),...side(-1).reverse()].map((p,i)=>`${i?"L":"M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("")+"Z";
+  const h=(r.beam||0)/2*Math.PI/180, wedge=r.beam?`<path d="M${c},${c} L${c+Math.sin(-h)*R},${c-Math.cos(h)*R} A${R} ${R} 0 0 1 ${c+Math.sin(h)*R},${c-Math.cos(h)*R}Z" fill="var(--acc)" opacity=".18"/>`:"";
+  return `<svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Measured directivity">${wedge}${[0,-6,-12,-18].map(d=>`<circle cx="${c}" cy="${c}" r="${R*(d+24)/24}" fill="none" stroke="currentColor" opacity=".18"/><text x="${c+3}" y="${c-R*(d+24)/24+11}" font-size="9" fill="currentColor" opacity=".6">${d} dB</text>`).join("")}
+    <path d="${path}" fill="none" stroke="currentColor" stroke-width="2"/><text x="${c}" y="10" text-anchor="middle" font-size="10" fill="currentColor">front</text></svg>`; }
+function renderTwiz(force){ const w=document.getElementById("twiz"); if(!w||w.hidden||!tw||!S) return;
+  const T=S.turn, spk=S.speakers, step=tw.step;
+  if(T&&step<2) tw.step=2; if(!T&&(step===2||step===3)) tw.step=1;
+  const opt=sel=>spk.map(sp=>`<option value="${sp.bus}"${sp.bus===sel?" selected":""}>${wesc(sp.name)} · ${busName(sp.bus)}</option>`).join("");
+  const rail=TW_STEPS.map((t,i)=>`<span class="${i===tw.step?"on":i<tw.step?"done":""}"><b>${i+1}</b>${t}</span>`).join("");
+  let body="", foot="";
+  const phoneNote=isPhone()?"":`<div class="mnote warn">Open this on the phone that measures (Setup → Speakers → Speaker models → Measure a speaker): it listens with its microphone. On this screen you can follow along.</div>`;
+  if(tw.step===0){
+    body=`<h2 class="tq">Which speaker do you want to measure?</h2>
+      <p class="tlead">You need two speakers that play (one is measured, the other is a steady reference), the phone, and about 5 minutes somewhere fairly quiet. You turn the measured speaker six times; the phone runs a short sweep at each angle.</p>
+      <div class="sprow"><span class="lbl">Measure (A)</span><select id="twa" style="flex:1">${opt(tw.a)}</select></div>
+      <div class="sprow"><span class="lbl">Reference (B)</span><select id="twb" style="flex:1">${opt(tw.b)}</select></div>
+      <div class="sprow"><span class="lbl">It is a</span><select id="twm" style="flex:1">${mdlOpts(tw.model).replace("No model","New model")}</select></div>
+      <div class="small">The result goes into that model (a built-in one is saved as your own copy). The reference can be any speaker that stays put.</div>
+      ${tw.a===tw.b?`<div class="mnote warn">Pick two different speakers.</div>`:""}`;
+    foot=`<button id="twnext" class="on" ${tw.a==null||tw.a===tw.b?"disabled":""}>Next</button>`; }
+  else if(tw.step===1){ const src=S.sources[testSrc];
+    body=`<div class="tgrid"><div><h2 class="tq">Set up</h2>
+      <div class="ttodo"><b>1</b>Put the phone on a chair or stand at about ear height, mic towards the speakers. It must not move until the end.</div>
+      <div class="ttodo"><b>2</b>Put <b>${wesc(twName(tw.a))}</b> about 2 m in front of the phone, facing it straight. Mark the floor under its front edge: you turn it around that spot.</div>
+      <div class="ttodo"><b>3</b>Point <b>${wesc(twName(tw.b))}</b> at the phone too, a few metres away. It stays as it is.</div>
+      <div class="ttodo"><b>4</b>Test sound: <b>${src?wesc(src.name):"–"}</b>, from ${fromComputer()?"this computer":"a deck"} (change it in Speaker test). Same level as you'd use for the speaker test.</div>
+      <div class="sprow" style="margin-top:12px"><span class="lbl">Phone to A, B (m)</span><input type="number" id="twda" step="0.1" min="0.2" placeholder="A" value="${tw.da}" style="width:72px"><input type="number" id="twdb" step="0.1" min="0.2" placeholder="B" value="${tw.db}" style="width:72px"></div>
+      <div class="small">Optional: measured distances make the latency exact. Without them the result includes the path difference.</div>${phoneNote}</div>
+      <div class="tart">${twArt(0)}</div></div>`;
+    foot=`<button id="twback">Back</button><button id="twstart" class="on">Start</button>`; }
+  else if(tw.step===2&&T){ const ang=T.angle, z=T.pts["0"], done=Object.keys(T.pts).length;
+    const chips=T.angles.map(a=>{ const p=T.pts[a], rel=p&&z?p.rel-z.rel:null; return `<button data-ang="${a}" class="${a===ang?"on":""}">${a}°${p?` <span class="lbl">${rel==null?"✓":(rel>0?"+":"")+rel.toFixed(1)}</span>`:""}</button>`; }).join("");
+    const all=done===T.angles.length;
+    body=`<div class="tgrid"><div><h2 class="tq">${all?"All angles measured":T.pts[ang]?`Redo ${ang}°?`:ang?`Turn ${wesc(twName(T.a))} ${ang}°`:`${wesc(twName(T.a))} faces the phone`}</h2>
+      <p class="tlead">${all?"Look at the result, or tap an angle to measure it again.":ang?`Turn it around the floor mark so its front points ${ang}° away from the phone${ang>90?", towards the back":""} (either way, but the same way every time). Leave ${wesc(twName(T.b))} and the phone as they are.`:`Straight at the phone. This is the reference for all the other angles.`}</p>
+      ${T.err?`<div class="mnote warn">${wesc(T.err)}</div>`:""}
+      <div class="chips" id="twang" style="flex-wrap:wrap;margin-top:12px">${chips}</div>
+      <div class="small" style="margin-top:6px">dB = level against 0°. ${done}/${T.angles.length} done.</div>${phoneNote}</div>
+      <div class="tart">${twArt(all?0:ang)}</div></div>`;
+    foot=`<button id="twstop">Stop</button>${all||done>=3?`<button id="twres"${all?' class="on"':""}>See the result</button>`:""}${all?"":`<button id="twmeas" class="on">${measuring==="arrival"?"Stop measuring":"Measure "+ang+"°"}</button>`}`; }
+  else if(tw.step===3&&T){ const r=T.result;
+    if(!r) body=`<p class="tlead">Measure 0° first.</p>`;
+    else { const own=(mdls()[tw.model]||{}).origin==="own";
+      body=`<div class="tgrid"><div><h2 class="tq">${wesc(twName(T.a))}: ${r.beam!=null&&r.polar.length>=3?(r.beam?r.beam+"° beam":"omni"):"result"}</h2>
+        <p class="tlead">${r.beam!=null&&r.polar.length>=3?`The map's beam model fits within ±${r.rms} dB${r.cov6?(r.cov6<180?`; the level is 6 dB down at ±${Math.round(r.cov6/2)}° (coverage ${r.cov6}°)`:`; it is only 6 dB down past ±90°, towards the back`):"; it never falls 6 dB inside the measured angles"}. `:""}Latency against ${wesc(twName(T.b))}: <b>${r.latency_ms>0?"+":""}${r.latency_ms} ms</b>${r.latency_sure?"":" (path difference included: no distances given, so it isn't saved)"}.${r.rms!=null&&r.rms>3?` <b>The points scatter (±${r.rms} dB)</b>: measure the odd angle again, or keep the room quieter.`:""}</p>
+        ${r.fr?`<div class="small" style="margin-top:10px">On-axis response, room included (2 ms before to 80 ms after the direct sound):</div>${frSVG(r.fr)}`:""}
+        <div class="sprow" style="margin-top:12px"><span class="lbl">Save into</span><select id="twm2" style="flex:1">${mdlOpts(tw.model).replace("No model","New model")}</select></div>
+        <label class="mfld"><span class="lbl">Name</span><input type="text" id="twnm" maxlength="28" value="${wesc(tw.name)}" placeholder="${wesc(tw.model?(own?mdlName(tw.model):mdlName(tw.model)+" (measured)"):"Measured speaker")}"></label>
+        <div class="lbl" style="margin-top:10px">Use it on</div>
+        <div class="chips" id="twuse" style="flex-wrap:wrap">${spk.map(sp=>`<button data-b="${sp.bus}" class="${tw.apply[sp.bus]?"on":""}">${wesc(sp.name)}</button>`).join("")}</div></div>
+        <div class="tart">${twPolar(r)}</div></div>`; }
+    foot=`<button id="twback2">Back to the angles</button><button id="twsave" class="on" ${r?"":"disabled"}>Save model${Object.values(tw.apply).some(Boolean)?" and use it":""}</button>`; }
+  else if(tw.step===4){ body=`<h2 class="tq">Saved</h2><p class="tlead">${wesc((S.model_msg||{}).text||"")} You can edit it under Speaker models, or copy it as text.</p>`;
+    foot=`<button id="twdone" class="on">Done</button>`; }
+  const html=rail+"|"+body+"|"+foot;
+  if(!force&&w.dataset.h===html) return; w.dataset.h=html;
+  w.querySelector(".trail").innerHTML=rail; w.querySelector(".tbody").innerHTML=body; w.querySelector(".tfoot").innerHTML=foot;
+  const $=q=>w.querySelector(q), on=(q,ev,f)=>{ const x=$(q); if(x) x[ev]=f; }, rer=()=>renderTwiz(true);
+  on("#twa","onchange",e=>{ tw.a=+e.target.value; rer(); }); on("#twb","onchange",e=>{ tw.b=+e.target.value; rer(); });
+  on("#twm","onchange",e=>{ tw.model=e.target.value; }); on("#twm2","onchange",e=>{ tw.model=e.target.value; rer(); });
+  on("#twnext","onclick",()=>{ tw.step=1; rer(); }); on("#twback","onclick",()=>{ tw.step=0; rer(); });
+  on("#twda","oninput",e=>{ tw.da=e.target.value; }); on("#twdb","oninput",e=>{ tw.db=e.target.value; });
+  on("#twstart","onclick",()=>{ send({type:"turn",action:"start",a:tw.a,b:tw.b,dist_a:tw.da||null,dist_b:tw.db||null,model:tw.model}); });
+  w.querySelectorAll("#twang [data-ang]").forEach(b=>b.onclick=()=>send({type:"turn",angle:+b.dataset.ang}));
+  on("#twmeas","onclick",()=>{ if(measuring){ measuring=false; return; } measureArrival(document.getElementById("twstat"),[T.a,T.b]); });
+  on("#twres","onclick",()=>{ tw.step=3; rer(); }); on("#twback2","onclick",()=>{ tw.step=2; rer(); });
+  on("#twstop","onclick",()=>{ if(Object.keys(T.pts).length&&!confirm("Stop? The angles measured so far are lost.")) return; send({type:"turn",action:"stop"}); tw.step=0; twClose(); });
+  on("#twnm","oninput",e=>{ tw.name=e.target.value; });
+  w.querySelectorAll("#twuse [data-b]").forEach(b=>b.onclick=()=>{ tw.apply[b.dataset.b]=!tw.apply[b.dataset.b]; rer(); });
+  on("#twsave","onclick",()=>{ tw.saving={t:Date.now()/1000-2,apply:Object.keys(tw.apply).filter(k=>tw.apply[k]).map(Number)};
+    send({type:"turn",action:"save",id:tw.model,name:tw.name.trim()}); });
+  on("#twdone","onclick",()=>{ send({type:"turn",action:"stop"}); tw=null; twClose(); });
+}
+// after a save: the new (or updated) model goes on the speakers that were ticked, then the wizard says so
+function twAfterState(){ if(!tw||!tw.saving||!S.model_msg) return; const m=S.model_msg; if(m.t<tw.saving.t) return;
+  const id=m.ok&&m.id; const sv=tw.saving; tw.saving=null;
+  if(!id) return;
+  for(const b of sv.apply){ const k=S.speakers.findIndex(sp=>sp.bus===b); if(k>=0) send({type:"speaker_model",idx:k,id}); }
+  tw.step=4; renderTwiz(true); }
 // Monitoring: where the DJ stands, and in plain words what the booth, cue and master mute do
 function renderMonitor(){ const box=document.getElementById("panel"), el=box&&box.querySelector("#monlist"); if(!el) return;
   box.querySelectorAll("#djin button").forEach(b=>{ b.classList.toggle("on",S.dj_inside!=null&&(b.dataset.in==="1")===S.dj_inside);
@@ -3201,7 +3464,7 @@ function buildSpeakerPanel(){
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":S.assign_lr?" (sub on Main L/R)":""}${S.main_pair&&!S.assign_lr?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
     <div class="group" data-pg="speakers"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · everywhere · drag on the field</span></div>
-      <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?sp.model.toUpperCase():"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
+      <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?mdlName(sp.model):"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}" aria-label="Speaker ${k+1} name">
         <select aria-label="Speaker ${k+1} output">${[sp.bus,...S.free_buses].sort((a,b)=>a-b).map(opt).join("")}</select>
         <button class="evb${sp.ev===false?"":" on"}" title="Plays Everywhere sources">${ic("orbit")}</button>
@@ -3216,6 +3479,8 @@ function buildSpeakerPanel(){
       <div class="sprow"><span class="lbl">The DJ stands</span><span class="chips" id="djin"><button data-in="0">Outside the field</button><button data-in="1">Inside the field</button></span></div>
       <div id="monlist"></div></div>
     <div class="group" data-pg="speakers" id="gspkdet"><div id="spkdet"></div></div>
+    <div class="group" data-pg="speakers" id="gmodels"><div class="gh"><span class="t">Speaker models</span><span class="r lbl">beam · output EQ · measured response</span></div>
+      <div id="spkmodels"></div></div>
     <div class="group" data-pg="pan"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="small" id="algohint"></div><div id="feelslot"></div></div>
@@ -3814,11 +4079,12 @@ function sweepPeak(rec,inv,P){
     let bj=-1; for(let i=c0-ww;i<=c0+ww;i++) if(Math.abs(hf[i])>=0.5*best&&isPeak(i)){ bj=i; break; }
     jit=Math.max(jit,bj>=0?Math.abs(bj-c0)/sr*1000:5); }
   return {at:rec.start+bi-(n-1)+off, amp:best, pol:b<0?-1:1, jit, fr:irResponse(y,bi,sr), snr:20*Math.log10(best/Math.sqrt(pw/Math.max(1,c)+1e-24))}; }
-async function measureArrival(){
-  const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
+async function measureArrival(stEl,only){       // stEl: where to say how it goes; only: those buses (the turn test)
+  const st=stEl instanceof HTMLElement?stEl:document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
+  if(!Array.isArray(only)) only=null;
   if(!testReady(say,"sweep")) return;
   try{ await micOpen(); micRecorder(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
-  const outs=testOuts().filter(o=>o.spk); if(outs.length<2){ say("Needs at least two speakers."); return; }
+  const outs=testOuts().filter(o=>o.spk&&(!only||only.includes(o.bus))); if(outs.length<2){ say("Needs at least two speakers."); return; }
   measuring="arrival"; mrunStart("arrival"); render();
   // the sweep starts fresh, so the whole run fits in one play of the computer's sweep file
   testKind="sweep"; testStop(); await sleep(300);
@@ -3834,7 +4100,7 @@ async function measureArrival(){
   const {spk,html,weak}=arrivalSpk(res,sr,P,outs,at);
   send({type:"measured",at,spk});
   say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.<br>`:"")
-    +measNotes({at,spk}).map(noteHTML).join("")+"Saved as a point on the field.");
+    +(S.turn?"Saved to the turn test.":measNotes({at,spk}).map(noteHTML).join("")+"Saved as a point on the field."));
   render(); }
 // one run's recordings → each speaker's arrival, level, polarity, timing check and response
 function arrivalSpk(res,sr,P,outs,at){
@@ -3874,7 +4140,7 @@ async function helperStep(run){
     if(!run.ok||h.res.length!==h.n){ say("The run stopped – nothing saved here."); render(); return; }
     if(!at){ say("Heard the run, but this device has no place on the map: tap where it stands on the small map, then measure again."); render(); return; }
     const sr=mic.ac.sampleRate, {spk,html}=arrivalSpk(h.res,sr,SWEEP.P*sr,h.outs,at);
-    send({type:"measured",at,spk}); say("This device: "+html+"Saved as a point on the field."); render(); } }
+    send({type:"measured",at,spk}); say("This device: "+html+(S.turn?"Saved to the turn test.":"Saved as a point on the field.")); render(); } }
 let lastRunSeq=null;
 function helperWatch(){ const r=S&&S.meas_run, seq=r?r.seq:0; if(seq===lastRunSeq) return;
   const first=lastRunSeq===null; lastRunSeq=seq; if(r&&!first) helperStep(r); }   // a step already there when the page opened is old
@@ -4013,7 +4279,7 @@ function chanOptions(s,k){
 function renderSpeakerPanel(){
   const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
-  renderMixerState(); renderMixStat(); renderSpace(); renderMonitor(); renderAB(); renderInCheck(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
+  renderMixerState(); renderMixStat(); renderSpace(); renderModels(); twAfterState(); renderTwiz(); renderMonitor(); renderAB(); renderInCheck(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
   renderOutPlan(box);
   { const dj=(S.ctl||{}).ddj, st=box.querySelector("#ddjstat");
