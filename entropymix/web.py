@@ -254,7 +254,7 @@ class WebUI:
         elif t == "profile":                             # favourites from a music style (nothing that plays changes)
             e.set_profile(str(m.get("name", "")))
         elif t == "fav_add":
-            e.add_fav(m.get("fav"))
+            e.add_fav(m.get("fav"), m.get("replace"))     # a full list needs the one to replace
         elif t == "fav_remove":
             e.remove_fav(int(m.get("index", -1)))
         elif t == "rotate_all":

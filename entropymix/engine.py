@@ -2088,13 +2088,24 @@ class Engine:
         self.profile_name = name
         self._notify(None, "favs", self.favs, "ui")
 
-    def add_fav(self, fav) -> bool:
-        """Keeps a Moment on the deck rows; a full list drops its oldest one."""
+    def add_fav(self, fav, replace: int | None = None) -> bool:
+        """Keeps a Moment on the deck rows. A full list never drops one by itself (v3): the user
+        names the one to replace (index), otherwise nothing changes and False comes back."""
         f = clean_fav(fav)
         if not f:
             return False
-        if f not in self.favs:
-            self.favs = (self.favs + [f])[-MAX_FAVS:]
+        if f in self.favs:
+            return True
+        if len(self.favs) >= MAX_FAVS:
+            try:
+                k = int(replace)
+            except (TypeError, ValueError):
+                return False
+            if not 0 <= k < len(self.favs):
+                return False
+            self.favs = self.favs[:k] + [f] + self.favs[k + 1:]
+        else:
+            self.favs = self.favs + [f]
         self.profile_name = "custom"
         self._notify(None, "favs", self.favs, "ui")
         return True

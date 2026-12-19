@@ -1722,8 +1722,13 @@ def test_favourites_and_profiles(tmp_path):
     before = (a.x, a.y, a.width, a.fader, a.motion)
     e.set_profile("techno")                               # nothing that plays changes
     assert (a.x, a.y, a.width, a.fader, a.motion) == before and a.shot is None
-    e.add_fav({"kind": "orbit", "beats": 64, "size": 0.5})
-    assert len(e.favs) == 3 and e.favs[-1] == {"kind": "orbit", "beats": 64, "size": 0.5} and e.profile_name == "custom"
+    old = list(e.favs)
+    assert e.add_fav({"kind": "orbit", "beats": 64, "size": 0.5}) is False   # full: nothing drops by itself
+    assert e.favs == old and e.profile_name == "techno"
+    assert e.add_fav({"kind": "orbit", "beats": 64, "size": 0.5}, replace=9) is False and e.favs == old
+    assert e.add_fav({"kind": "orbit", "beats": 64, "size": 0.5}, replace=1) is True
+    assert e.favs == [old[0], {"kind": "orbit", "beats": 64, "size": 0.5}, old[2]] and e.profile_name == "custom"
+    assert e.add_fav(dict(old[0])) is True and len(e.favs) == 3            # already there: no change
     e.add_fav({"kind": "nope", "beats": 4, "size": 1})    # not a Moment: ignored
     e.remove_fav(0)
     assert len(e.favs) == 2

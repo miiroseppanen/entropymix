@@ -1410,6 +1410,13 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 .cfv button small{font-size:11px;color:var(--dim);font-weight:500}
 .cfv button.on small{color:inherit}
 #k-motion[hidden]{display:none}
+.mprev{display:grid;gap:8px;margin-top:8px;padding:10px;border-radius:8px;background:var(--key)}
+.mprev[hidden]{display:none}
+.mprev .mpl{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:600}
+.mprev .mpl span{display:inline-flex;align-items:center;gap:5px}
+:is(#cmp,#presetsView) .crepl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+:is(#cmp,#presetsView) .crepl[hidden]{display:none}
+:is(#cmp,#presetsView) .crepl button{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -2008,8 +2015,9 @@ const LAYERS=[
   ["comb","Comb risk: where the selected source reaches you from two speakers at similar levels but different times (phase notches). Clear = clean, red = notches, strongest at 10 dB or deeper",'<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h2l1.2-3 2.3 6 2.3-6 1.2 3h2"/>',"Comb"],
   ["risk","Source risk: where on the map a source would comb for a large part of the audience, with the phase guard as set now. Red = risky place for a source (and for a motion path through it), clear = safe",'<rect x="1.5" y="1.5" width="13" height="13" rx="2"/><circle class="f" cx="8" cy="8" r="2.6"/><circle cx="8" cy="8" r="5" stroke-dasharray="1.6 1.8"/>',"Risk"],
   ["meas","Measured: phone arrival measurements (Setup → Speaker test → Measure arrival) – each speaker's delay, level and polarity at that spot, and the selected source's comb depth there",'<rect x="5" y="5" width="6" height="6" rx="1"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/>',"Measured"]];
-// the heatmap is off by default on a phone: it covers the small field and hides the sources
-const LY={heat:!matchMedia("(max-width: 899px)").matches,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,risk:false,meas:true};
+// v3: the heatmap is off by default everywhere (one tap on the map toolbar shows it): it covers the field
+// and hides the sources. A choice made by hand is kept.
+const LY={heat:false,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,risk:false,meas:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
 Object.assign(LY,{src:true,spk:true,bg:true});   // always drawn: not a choice on the toolbar
 const LAYERS_T=LAYERS.filter(l=>!["src","spk","bg"].includes(l[0]));
@@ -2256,8 +2264,9 @@ function eqGroups(){ const spk=S.speakers.filter(s=>testOuts().some(o=>o.spk&&o.
   if(main.length) g.unshift({name:main.map(s=>s.name).join(" + "),label:"MAIN L/R (one EQ)",buses:main.map(s=>s.bus),key:main[0].bus});
   return g; }
 function eqFit(group,pts){
-  const curves=[]; pts.forEach(m=>group.buses.forEach(b=>{ const v=m.spk[b]; if(v&&Array.isArray(v.fr)&&v.fr.length>=FR_BANDS&&(v.jit||0)<=0.3) curves.push(v.fr); }));
-  if(curves.length<2) return {curves:curves.length};
+  const curves=[], at=new Set(); pts.forEach((m,i)=>group.buses.forEach(b=>{ const v=m.spk[b]; if(v&&Array.isArray(v.fr)&&v.fr.length>=FR_BANDS&&(v.jit||0)<=0.3){ curves.push(v.fr); at.add(i); } }));
+  const places=at.size;   // Main L and R at one spot are two curves but one place
+  if(curves.length<2||places<2) return {curves:curves.length,places};
   const target=k=>{ const f=frHz(k); return f<=1000?0:-0.5*Math.log2(f/1000); };
   let avg=[...Array(FR_BANDS).keys()].map(k=>10*Math.log10(curves.reduce((a,c)=>a+Math.pow(10,c[k]/10),0)/curves.length)-target(k));
   avg=avg.map((v,k)=>0.25*(avg[k-1]??v)+0.5*v+0.25*(avg[k+1]??v));
@@ -2273,7 +2282,8 @@ function eqFit(group,pts){
     const N=Math.max(1/3,wid/3), q=Math.max(0.7,Math.min(4,Math.sqrt(Math.pow(2,N))/(Math.pow(2,N)-1)));
     bands.push([Math.round(frHz(bk)),+g.toFixed(1),+q.toFixed(2)]); }
   const after=res(), rms=a=>Math.sqrt(a.filter((_,k)=>use(k)).reduce((s,v,k)=>s+v*v,0)/a.filter((_,k)=>use(k)).length);
-  return {curves:curves.length,bands,before:d,after,rmsBefore:rms(d),rmsAfter:rms(after)}; }
+  return {curves:curves.length,places,bands,before:d,after,rmsBefore:rms(d),rmsAfter:rms(after)}; }
+const cpl=f=>`${f.curves} curve${f.curves===1?"":"s"} · ${f.places} location${f.places===1?"":"s"}`;
 function eqCurveSVG(f){ const W=300,H=64, x=k=>k/(FR_BANDS-1)*W, y=v=>H/2-Math.max(-12,Math.min(12,v))*H/26;
   const line=a=>a.map((v,k)=>`${k?"L":"M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join("");
   const kx=hz=>x(3*Math.log2(hz/100)), tick=hz=>`<line x1="${kx(hz)}" x2="${kx(hz)}" y1="0" y2="${H}" stroke="var(--faint)" stroke-width="0.5" vector-effect="non-scaling-stroke"/>`;
@@ -2282,13 +2292,16 @@ function eqCurveSVG(f){ const W=300,H=64, x=k=>k/(FR_BANDS-1)*W, y=v=>H/2-Math.m
     <line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="var(--faint)" stroke-width="0.5"/>${[200,1000,5000].map(tick).join("")}
     <path d="${line(f.before)}" fill="none" stroke="var(--dim)" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>
     <path d="${line(f.after)}" fill="none" stroke="var(--ink)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`; }
-function eqHTML(){ const pts=(S.measured||[]).filter(m=>!measRead(m).unsure||true), gs=eqGroups(); if(!gs.length||!pts.length) return "";
+// Room EQ uses each point's frequency response. A point can be "unsure" for timing (unsteady arrival or an
+// impossible gap) and still have a clean response, so points are not dropped for that: eqFit keeps or drops
+// each curve by its own quality (jitter). What counts for a room claim is places, not curves (v3).
+function eqHTML(){ const pts=S.measured||[], gs=eqGroups(); if(!gs.length||!pts.length) return "";
   const fits=gs.map(g=>({g,f:eqFit(g,pts)})), have=S.speakers.some(s=>s.room_eq);
   let html=`<div class="mfit"><div class="lbl" style="margin:12px 0 2px">EQ from the sweeps</div>`;
   fits.forEach(({g,f})=>{
     html+=`<div class="lbl" style="margin:8px 0 2px">${g.name.replace(/</g,"&lt;")} · ${g.label}</div>`;
-    if(!f.bands){ html+=`<div class="mnote warn">${f.curves?"One response so far":"No response yet"} – Check positions at 2 or more places (older points have none).</div>`; return; }
-    html+=eqCurveSVG(f)+`<div class="mnote ${f.bands.length?"warn":"ok"}">${f.bands.length?f.bands.map(([hz,g_,q])=>`${hz<1000?hz+" Hz":(hz/1000).toFixed(1)+" kHz"} ${g_>0?"+":""}${g_} dB Q${q}`).join(" · ")+` – off the curve ${f.rmsBefore.toFixed(1)} → ${f.rmsAfter.toFixed(1)} dB (from ${f.curves} responses).`:`Already within 2 dB of the curve – no EQ needed.`}</div>`; });
+    if(!f.bands){ html+=`<div class="mnote warn">${f.curves?`${cpl(f)} so far`:"No response yet"} – Check positions at 2 or more places (older points have none).</div>`; return; }
+    html+=eqCurveSVG(f)+`<div class="mnote ${f.bands.length?"warn":"ok"}">${f.bands.length?f.bands.map(([hz,g_,q])=>`${hz<1000?hz+" Hz":(hz/1000).toFixed(1)+" kHz"} ${g_>0?"+":""}${g_} dB Q${q}`).join(" · ")+` – off the curve ${f.rmsBefore.toFixed(1)} → ${f.rmsAfter.toFixed(1)} dB (${cpl(f)}).`:`Already within 2 dB of the curve – no EQ needed.`}</div>`; });
   const any=fits.some(({f})=>f.bands&&f.bands.length);
   html+=`<div class="small">Dashed: measured, averaged over the points. Solid: with the EQ. EQ evens out the tone; it can't take out comb notches, which move with every step – those need the delay, the layout and the phase guard. Apply writes all 6 bands of that output's EQ on the XR18 (an EQ set there by hand is replaced); Remove sets them flat.</div>`;
   html+=`<div style="display:flex;gap:8px;margin-top:6px">${any?`<button id="tmeq" style="flex:1">${ic("check")}Try EQ</button>`:""}${have?`<button id="tmeqoff" style="flex:1">${ic("x")}Remove EQ</button>`:""}</div></div>`;
@@ -3089,8 +3102,16 @@ function setAcc(k,on){ on?accOpen.add(k):accOpen.delete(k); syncAcc();
   if(on&&k==="test") requestAnimationFrame(drawListenMap); }   // the small map can only size itself once it shows
 // Setup → Music → Moments: the style profile and the favourites on the deck rows
 function renderMoments(){ const pr=document.getElementById("mprof"), fv=document.getElementById("mfavs"); if(!pr||!fv) return;
-  if(pr.value!==(S.profile||"custom")) pr.value=S.profile||"custom";
-  pr.onchange=()=>{ if(pr.value!=="custom") send({type:"profile",name:pr.value}); };
+  const pv=document.getElementById("mprev"); if((!pv||pv.hidden)&&pr.value!==(S.profile||"custom")) pr.value=S.profile||"custom";   // not while a style is previewed
+  // v3: a style is previewed first – what it gives a deck and an FX return – and only used on "Use these"
+  pr.onchange=()=>{ const p=(S.profiles||[]).find(x=>x.id===pr.value), box=document.getElementById("mprev"); if(!p||!box) return;
+    const fs=(p.favs||[]).filter(Boolean), onDeck=fs.filter(f=>f.kind!=="throw"), nfx=S.sources.filter(x=>x.kind==="fx").length;
+    box.hidden=false;
+    box.innerHTML=`<div class="mpl">${fs.map(f=>`<span>${ic("g-"+f.kind)}${wesc(favLabel(f))}</span>`).join("")}</div>
+      <div class="small">On a deck: <b>${onDeck.length} of ${fs.length}</b>${onDeck.length<fs.length?" (Throw only moves an FX return)":""} · on an FX return: ${nfx?`<b>${fs.length} of ${fs.length}</b>`:"<b>none set up</b> – add one in Inputs"}. Replaces the ${(S.favs||[]).length} on the deck rows now; nothing that plays changes.</div>
+      <div style="display:flex;gap:6px"><button id="mprok" style="flex:1">${ic("check")}Use these</button><button id="mprno" class="ghbtn">Cancel</button></div>`;
+    box.querySelector("#mprok").onclick=()=>{ send({type:"profile",name:p.id}); box.hidden=true; };
+    box.querySelector("#mprno").onclick=()=>{ box.hidden=true; pr.value=S.profile||"custom"; }; };
   const sig=JSON.stringify(S.favs||[]); if(fv.dataset.sig===sig) return; fv.dataset.sig=sig;
   fv.innerHTML=(S.favs||[]).length?(S.favs||[]).map((f,n)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px"><span class="lbl">${wesc(favLabel(f))} beats · size ${Math.round(f.size*100)} %${f.kind==="throw"?" · FX returns only":""}</span><button data-rm="${n}" class="icon" title="Remove from the deck rows">${ic("x")}</button></div>`).join("")
     :`<div class="small">No Moments on the deck rows.</div>`;
@@ -3230,7 +3251,8 @@ function buildSpeakerPanel(){
     <div class="group" data-pg="moments"><div class="gh"><span class="t">Deck favourites</span></div>
       <div id="mfavs"></div>
       <div class="small">Up to 3 Moments on every deck row. Add one: pick a Moment in Presets and tap ★.</div>
-      <div class="sprow"><span class="lbl">Fill from a style</span><select id="mprof" aria-label="Fill the favourites from a music style">${(S.profiles||[]).map(p=>`<option value="${p.id}">${wesc(p.label)}</option>`).join("")}<option value="custom" disabled>Own</option></select></div></div>
+      <div class="sprow"><span class="lbl">Fill from a style</span><select id="mprof" aria-label="Fill the favourites from a music style">${(S.profiles||[]).map(p=>`<option value="${p.id}">${wesc(p.label)}</option>`).join("")}<option value="custom" disabled>Own</option></select></div>
+      <div id="mprev" class="mprev" hidden></div></div>
     <div class="group" data-pg="ctl"><div class="gh"><span class="t">Controller</span><span class="r lbl" id="ddjstat"></span></div>
       <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Scenes → Decks.</div>
@@ -4855,7 +4877,7 @@ function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k=
       <div class="pst" data-st="size"><div class="pgh"></div><div class="cgrid c4" id="cSizeS">${CMP_SIZE.map(v=>`<button data-k="${v}">${glSize(v)}<b>${Math.round(v*100)}%</b><span>size</span><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="level"><div class="pgh"></div><div class="cgrid c4" id="cFloor">${CMP_FLOOR.map(v=>`<button data-k="${v}">${glLevel(v)}<b>${v<=-89?"Off":v}</b><span>${v<=-89?"silent":"dB away"}</span><em>${v<=-89?"0 %":"≈"+Math.round(100*Math.pow(2,v/10))+" %"}</em></button>`).join("")}</div></div>
       <div class="pst" data-st="start"><div class="pgh"></div><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
-      <div class="pst" data-st="deck"><div class="pgh"></div><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button><button class="cfavb" id="cFav" title="Keep this Moment on the deck rows (up to 3)">${ic("star")}</button></div><div class="cdone" id="cDone" aria-live="polite"></div></div>
+      <div class="pst" data-st="deck"><div class="pgh"></div><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button><button class="cfavb" id="cFav" title="Keep this Moment on the deck rows (up to 3)">${ic("star")}</button></div><div class="cdone" id="cDone" aria-live="polite"></div><div class="crepl" id="cRepl" hidden></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`; }
 function bindPresets(box){
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
@@ -4874,7 +4896,13 @@ function bindPresets(box){
   // last step: the picked deck is already chosen; tap another to change it, Go does it and starts over
   box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
   // Go: the button runs off to the right, the other decks fade, a short line says what started, then back to the start
-  box.querySelector("#cFav").onclick=()=>{ if(CA.mode!=="move") return; send({type:"fav_add",fav:{kind:CA.move,beats:CA.beats,size:CA.size}});
+  box.querySelector("#cFav").onclick=()=>{ if(CA.mode!=="move") return; const fav={kind:CA.move,beats:CA.beats,size:CA.size}, favs=S.favs||[], rp=box.querySelector("#cRepl");
+    // v3: a full list never drops one by itself; say which one makes room
+    if(favs.length>=3&&!favs.some(f=>f.kind===fav.kind&&f.beats===fav.beats&&Math.abs(f.size-fav.size)<0.005)){
+      rp.hidden=false; rp.innerHTML=`<span class="lbl">Deck rows are full. Replace:</span>${favs.map((f,n)=>`<button data-rp="${n}">${ic("g-"+f.kind)}${wesc(favLabel(f))}</button>`).join("")}<button data-rp="-1" class="ghbtn">Cancel</button>`;
+      rp.querySelectorAll("[data-rp]").forEach(b=>b.onclick=()=>{ const n=+b.dataset.rp; if(n>=0) send({type:"fav_add",fav,replace:n}); rp.hidden=true; rp.innerHTML=""; });
+      return; }
+    send({type:"fav_add",fav});
     const b=box.querySelector("#cFav"); b.classList.add("on"); setTimeout(()=>b.classList.remove("on"),700); };
   box.querySelector("#cGo").onclick=()=>{ const pst=box.querySelector('.pst[data-st="deck"]'); if(pst.classList.contains("sent")) return;
     const what=cmpSteps().filter(k=>k!=="deck").map(cmpLabel).filter(Boolean).join(" · ");
