@@ -67,6 +67,7 @@ button.cue.on::before{background:var(--cue);box-shadow:0 0 5px var(--cue)}
 
 button.mute.on::before{background:var(--acc)}
 
+.ccw>.ic.g,.ccw>svg.g{transform:scaleX(-1)}   /* Orbit counter-clockwise: the same glyph, mirrored */
 .ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}
 button .ic+*,button .ic{margin-right:0}
 button:has(.ic){display:inline-flex;align-items:center;justify-content:center;gap:7px}
@@ -1473,6 +1474,15 @@ const ic=n=>n.startsWith("g-")?`<svg class="ic g"><use href="#${n}"/></svg>`:`<s
 const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F2EC","#D398E0"];   // Red Blue Lime Violet Sand Aqua Chalk Orchid
 const PATTERNS=["solid","lines","dots","diagonal","grid","rings","crosshatch","columns"];
 const DASH={solid:[],lines:[12,5],dots:[0.1,5],diagonal:[8,3,1,3],grid:[4,4],rings:[0.1,7],crosshatch:[10,2,2,2],columns:[2,7]};
+// Orbit's way round: 1 = clockwise seen from above (front up), -1 = counter-clockwise
+const turnArrow=d=>d<0?"↺":"↻", turnName=d=>d<0?"counter-clockwise":"clockwise";
+// push an orbiting sound round on the map: the way the finger goes along the ring is the way it goes.
+// a, b = field points (start, now). Returns true when the push was along the ring (direction set).
+function orbitPush(i,a,b){ const s=S.sources[i]; if(!s||s.motion!=="orbit"||s.everywhere) return false;
+  const dx=b[0]-a[0], dy=b[1]-a[1], r=Math.hypot(a[0],a[1]), m=Math.hypot(dx,dy); if(r<0.05||m<1e-4) return false;
+  const along=(a[0]*dy-a[1]*dx)/r;                     // + = counter-clockwise (y is the front)
+  if(Math.abs(along)<0.6*m) return false;              // mostly towards / away from the centre: not a push round
+  const d=along>0?-1:1; if((s.motion_dir||1)!==d) queue(i,"motion_dir",d); return true; }
 const MOTIONS=[["off","Off","g-still"],["orbit","Orbit","g-orbit"],["drift","Drift","g-drift"],["swing","Swing","g-swing"],["spin","Spin","g-spin"],["path","Path","g-path"]];   // same order and names as Presets → Flow
 const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"],[512,"512"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
@@ -1657,7 +1667,7 @@ function speakerLevel(src,k){ let pw=0; src.gains.forEach(gl=>pw+=(gl[k]||0)**2)
 
 // ---- visual guides for the selected source: motion path + speed trail, glide target, knob emphasis
 function motionAt(s,ph){ const a=2*Math.PI*ph, r=s.motion_size; let x=s.x, y=s.y;
-  if(s.motion==="orbit"){ x=r*Math.sin(a); y=r*Math.cos(a); }
+  if(s.motion==="orbit"){ const b=(s.motion_dir||1)*a+(s.turn_off||0); x=r*Math.sin(b); y=r*Math.cos(b); }
   else if(s.motion==="drift"){ const k=s.seed||0; x+=r*0.6*(Math.sin(a+k)+0.6*Math.sin(a*2.31+2*k)); y+=r*0.6*(Math.sin(a*1.37+3*k)+0.6*Math.sin(a*1.93+k)); }
   else if(s.motion==="swing"){ x+=r*Math.sin(a); }
   else if(s.motion==="path" && (s.path||[]).length>=2) [x,y]=pathPoint(s.path,ph);
@@ -2625,7 +2635,10 @@ cv.addEventListener("pointermove",e=>{
     localSpk[g.aim]={...(localSpk[g.aim]||{}),aim:(deg+360)%360}; pending.set("aim"+g.aim,{type:"speaker_edit",idx:g.aim,aim:(deg+360)%360}); draw(); return; }
   if(g.stage){ const [x,y]=fromPx(px+g.off[0],py+g.off[1],false); localStage={...S.stage,x:snapM(x),y:snapM(y)}; pending.set("stage",{type:"stage",kind:S.stage.kind,x:snapM(x),y:snapM(y)}); draw(); return; }
   if(g.spk!==undefined){ let [x,y]=fromPx(px,py,false); x=snapM(x); y=snapM(y); localSpk[g.spk]={x,y}; pending.set("spk"+g.spk,{type:"speaker_move",idx:g.spk,x,y}); draw(); return; }
-  if(!g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(cdpr())) return; g.moved=true; dragZone.on=true;
+  if(g.push) return;
+  if(!g.moved){ if(Math.hypot(px-g.start[0],py-g.start[1])<8*(cdpr())) return;
+    if(orbitPush(g.sid,fromPx(g.start[0],g.start[1],false),fromPx(px,py,false))){ g.push=true; draw(); return; }   // along the ring of an Orbit: turns it that way
+    g.moved=true; dragZone.on=true;
     if(S.sources[g.sid].entry) queue(g.sid,"entry",false); }   // moving a source by hand releases Autopan
   g.pos=[px,py]; const [x,y]=fromPx(px,py,true), inZone=Math.hypot(x,y)<EV_ZONE;
   dragZone.in=inZone;
@@ -2954,6 +2967,7 @@ function buildSourcePanel(){
   box.querySelector("#ghchan").onclick=()=>{ chanOpen=!chanOpen; gch.classList.toggle("closed",!chanOpen); try{ localStorage.setItem("em-chan",chanOpen?"1":"0"); }catch(e){} };
   box.querySelectorAll("#pmotion button").forEach(b=>b.onclick=()=>{ const s=S.sources[sel], m=b.dataset.m;
     if(m==="path"&&(s.motion==="path"||(s.path||[]).length<2)){ drawPath=!drawPath; pickEntry=false; render(); draw(); return; }   // draw (or redraw) the loop
+    if(m==="orbit"&&s.motion==="orbit"){ queue(sel,"motion_dir",-(s.motion_dir||1)); return; }   // Orbit again: turns round
     drawPath=false; queue(sel,"motion",m); });
   box.querySelector("#pentry").onclick=()=>queue(sel,"entry",!S.sources[sel].entry);
   box.querySelector("#ppick").onclick=()=>{ pickEntry=!pickEntry; render(); };
@@ -2985,6 +2999,8 @@ function renderSourcePanel(){
   { const gb=box.querySelector("#pguard"); if(gb){ gb.classList.toggle("on",s.guard!==false); gb.style.display=!S.guard||S.guard.preset==="off"?"none":""; } }
   box.querySelector("#ppos").textContent=s.everywhere?"everywhere":(r<0.03?"centre":`${az.toFixed(0)}° · ${(r*100).toFixed(0)}%`);
   box.querySelectorAll("#pmotion button").forEach(b=>{ b.classList.toggle("on",drawPath?b.dataset.m==="path":b.dataset.m===s.motion);
+    if(b.dataset.m==="orbit"){ const d=s.motion_dir||1; b.classList.toggle("ccw",d<0);
+      b.title=s.motion==="orbit"?`Orbit ${turnArrow(d)} ${turnName(d)} · tap again to turn round, or push the sound round on the map`:`Orbit: circles the room's centre ${turnName(d)} ${turnArrow(d)}`; }
     if(b.dataset.m==="path") b.title=drawPath?"Drawing: one finger on the field, it loops":(s.path||[]).length>=2?"Follow the drawn path · tap again to draw a new one":"Draw a path on the field: the source follows it round and round"; });
   box.querySelectorAll("#psync button").forEach(b=>b.classList.toggle("on",(b.dataset.sync==="1")===!!s.sync));
   { const still=s.motion==="off"&&!drawPath, km=box.querySelector("#k-motion"), ps=box.querySelector("#psync");   // v3: speed and size only once something moves
@@ -4766,10 +4782,11 @@ const CMP_MOMENT=[["arc","Arc","g-arc"],["orbit","Orbit","g-orbit"],["sweep","Sw
 const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // Away level: how loud it is when away (out, or before an In): silent, far back, background, a bit down
 const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // ease in from Go, landing on the next … of the beat clock
-const CA={mode:"move",io:"in",inS:"stage",outS:"stage",move:"arc",flow:"orbit",beats:128,size:0.75,floor:-90,start:0};
+const CA={mode:"move",io:"in",inS:"stage",outS:"stage",move:"arc",flow:"orbit",beats:128,size:0.75,floor:-90,start:0,odir:1};   // odir: Orbit's way round (Moment and Flow)
 try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
 if(!CMP_MOMENT.some(m=>m[0]===CA.move)) CA.move="arc";   // an old saved choice (Drift, Sway …) is no longer a Moment
 if(!CMP_FLOW.some(m=>m[0]===CA.flow)) CA.flow="orbit";
+if(CA.odir!==-1) CA.odir=1;
 const IO_MODES=["fader","in","out"], isIO=m=>IO_MODES.includes(m);
 const saveCA=()=>{ try{ localStorage.setItem("em-cmp-act",JSON.stringify(CA)); }catch(e){} };
 const near=(a,b,e=0.02)=>Math.abs(a-b)<e;
@@ -4811,13 +4828,14 @@ function cmpStatus(s){
   if(s.tr&&s.tr.held) return `Held ${Math.round(s.tr.u*100)}%`;   // stopped part way: stays there until an In / Out or ×
   if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
   const mv=cmpMove(s), m=mv==="path"?"Drawn path":mv==="still"?"":((CMP_MOVE.find(p=>p[0]===mv)||[])[1]||"");   // doing nothing: no text
-  return s.everywhere?"Everywhere":m+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
+  return s.everywhere?"Everywhere":m+(s.motion==="orbit"?" "+turnArrow(s.motion_dir||1):"")+(s.motion!=="off"&&s.sync?` · ${s.sync}`:""); }
 // step 4: do it on deck i
 function cmpGo(i){ const s=S.sources[i]; if(!s) return; const msgs=[];
   if(CA.mode==="move"){ if(arcWhy(s,CA.move)) return;
-    send({type:"shot",source:i,kind:CA.move,beats:CA.beats,size:CA.size});
+    send({type:"shot",source:i,kind:CA.move,beats:CA.beats,size:CA.size,...(CA.move==="orbit"?{side:CA.odir}:{})});   // side +1 = clockwise
     const b=document.querySelector(`#cdeck button[data-i="${i}"]`); if(b){ b.classList.add("go"); setTimeout(()=>b.classList.remove("go"),600); } return; }
   if(CA.mode==="flow"){ const m=CA.flow, set={motion:CMP_MOTION[m],sync:CA.beats};
+    if(m==="orbit") set.motion_dir=CA.odir;
     if(m==="drift"||m==="orbit"||m==="sway") set.motion_size=+(CA.size*(m==="drift"?0.6:m==="orbit"?0.9:0.7)).toFixed(3);
     if(m==="fig8") set.path=FIG8.map(([x,y])=>[+(x*0.65*CA.size).toFixed(3),+(y*0.65*CA.size).toFixed(3)]);
     if(s.everywhere) set.everywhere=false;
@@ -4854,8 +4872,8 @@ function cmpOptSum(){ return cmpOptSteps().map(k=>k==="level"?(CA.floor<=-89?"si
 const cmpStepName=k=>({mode:"What",dir:"How",flow:"Flow",style:CA.mode==="out"?"To":"From",move:"Moment",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
 function cmpLabel(k){ return {mode:{in:"In / Out",out:"In / Out",move:"Moment",fader:"In / Out",flow:"Flow"}[CA.mode], dir:{in:"In",out:"Out",fader:"Fader"}[CA.mode],
-  flow:(CMP_FLOW.find(p=>p[0]===CA.flow)||[])[1], style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
-  move:momentName(CA.move), pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
+  flow:((CMP_FLOW.find(p=>p[0]===CA.flow)||[])[1]||"")+(CA.flow==="orbit"?" "+turnArrow(CA.odir):""), style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
+  move:momentName(CA.move)+(CA.move==="orbit"?" "+turnArrow(CA.odir):""), pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
   level:CA.floor<=-89?"Off":CA.floor+" dB", start:(CMP_START.find(p=>p[0]===CA.start)||[])[1], deck:""}[k]||""; }
 function cmpSig(){ return S.sources.map(x=>x.kind+x.name+x.channels).join("|")+"|"+fxSlots().join(",")+curTheme(); }
 const sliderHTML=(id,label,min,max,step,extra="")=>`<div class="csl"${extra}><label>${label}</label><input type="range" data-p="${id}" min="${min}" max="${max}" step="${step}" aria-label="${label}"><output></output></div>`;
@@ -4921,7 +4939,10 @@ function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k=
 function bindPresets(box){
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
   const all=box.id==="presetsView";   // full view: every step at once, choices kept, Go when ready
-  const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{ fn(b.dataset.k); saveCA(); if(all) rerenderPresets(); else { CAP.add(cmpStep); cmpAdvance(); } });
+  // Orbit, when it is already the chosen one: tap again turns it round (the glyph mirrors), the step stays
+  const pick=(sel,fn)=>box.querySelectorAll(sel+" button").forEach(b=>b.onclick=()=>{
+    if(b.dataset.k==="orbit"&&b.classList.contains("on")){ CA.odir=-CA.odir; saveCA(); rerenderPresets(); return; }
+    fn(b.dataset.k); saveCA(); if(all) rerenderPresets(); else { CAP.add(cmpStep); cmpAdvance(); } });
   pick("#cMode",k=>{ CA.mode=k==="io"?(isIO(CA.io)?CA.io:"in"):k; });
   pick("#cDir",k=>{ CA.mode=CA.io=k; });
   pick("#cFlow",k=>{ CA.flow=k; });
@@ -4955,6 +4976,8 @@ function renderPresets(box){
   const all=box.id==="presetsView";
   { const fb=box.querySelector("#cFav"); if(fb) fb.hidden=!mv; }
   const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",(all||CAP.has(st))&&b.dataset.k===String(v)));
+  box.querySelectorAll('#cFlow button[data-k="orbit"],#cMvS button[data-k="orbit"]').forEach(b=>{ b.classList.toggle("ccw",CA.odir<0);
+    b.title=`Orbit ${turnArrow(CA.odir)} ${turnName(CA.odir)}${b.closest("#cFlow")?": keeps going until Hold":": one lap and back"} · tap again when picked to turn round`; });
   mark("#cMode",isIO(CA.mode)?"io":CA.mode,"mode"); mark("#cDir",CA.mode,"dir"); mark("#cFlow",CA.flow,"flow"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
   box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   // rough real-world values beside the choices: time at the tapped tempo, metres in this room
@@ -5132,7 +5155,11 @@ function cmpBindField(c){
   c.addEventListener("pointermove",e=>{ if(!down) return; const f=cfR(), [px,py]=at(e);
     if(down.rot!=null){ const a=azAt(f,px,py); let d=a-down.rot; d=((d+540)%360)-180; down.rot=a; if(viewDJ) d=-d;
       const p=pending.get("rot"); pending.set("rot",{type:"rotate_all",deg:(p?p.deg:0)+d}); return; }
-    if(!down.moved && Math.hypot(px-down.px,py-down.py)<6*cdpr()) return; down.moved=true;
+    if(down.push) return;
+    if(!down.moved && Math.hypot(px-down.px,py-down.py)<6*cdpr()) return;
+    if(!down.moved){ const fp=(qx,qy)=>[(qx-f.W/2)/f.R*VF(),-(qy-f.H/2)/f.R*VF()];   // along an Orbit's ring: turns it that way
+      if(orbitPush(down.i,fp(down.px,down.py),fp(px,py))){ down.push=true; return; } }
+    down.moved=true;
     let [x,y]=diskc((px-f.W/2)/f.R*VF(),-(py-f.H/2)/f.R*VF());
     queue(down.i,"x",+x.toFixed(3)); queue(down.i,"y",+y.toFixed(3)); });
   const end=()=>{ down=null; }; c.addEventListener("pointerup",end); c.addEventListener("pointercancel",end);

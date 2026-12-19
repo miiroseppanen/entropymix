@@ -2116,7 +2116,7 @@ class Engine:
         if param in ("x", "y", "width", "rotation", "spread", "fader", "mute", "xf",
                      "entry", "entry_x", "entry_y", "bloom", "everywhere", "spread_lr", "guard"):
             self._kick(s)
-        if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size", "spread_lr",
+        if param in ("x", "y", "width", "rotation", "spread", "motion", "motion_size", "motion_dir", "spread_lr",
                      "fader", "entry", "entry_x", "entry_y", "bloom"):
             s.tick(0)
         self._notify(sid, param, getattr(s, param), origin)
@@ -2908,7 +2908,7 @@ class Engine:
 
     SCENE_PARTS = {
         "place": ("x", "y", "width", "rotation", "spread", "spread_lr", "everywhere", "glide", "home"),
-        "motion": ("motion", "motion_speed", "motion_size", "path", "sync",
+        "motion": ("motion", "motion_speed", "motion_size", "path", "sync", "motion_dir",
                    "entry", "entry_x", "entry_y", "bloom"),
         "sound": ("eq_low", "eq_mid", "eq_high", "filter", "fx1", "fx2", "fx3", "fx4"),
     }

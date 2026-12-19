@@ -2211,3 +2211,33 @@ def test_fx_return_meters_come_from_the_return(tmp_path):
     fx = next(i for i, s in enumerate(e.sources) if s.kind == "fx")
     src = e.meters_ui()["src"]
     assert src[0] == -18.0 and src[fx] == -24.0
+
+
+def test_orbit_direction_turns_round_without_a_jump():
+    s = Source(id=0, name="t", channels=[1], motion="orbit", motion_size=0.6, motion_speed=0.25)
+    s.tick(1.0)                                       # a quarter lap from the front: clockwise = to the right
+    assert s.eff_x > 0.5 and abs(s.eff_y) < 0.05
+    x0, y0 = s.eff_x, s.eff_y
+    assert s.set("motion_dir", -1) and not s.set("motion_dir", -5)   # any negative = counter-clockwise, same value again = no change
+    s.tick(0)
+    assert abs(s.eff_x - x0) < 1e-6 and abs(s.eff_y - y0) < 1e-6   # turned round where it was
+    s.tick(1.0)                                       # and now goes back the way it came: to the front
+    assert abs(s.eff_x) < 1e-3 and s.eff_y > 0.5
+    assert s.to_scene()["motion_dir"] == -1 and "turn_off" in s.to_motion()
+    assert not s.set("motion_dir", "x")
+    s.set("motion", "off"); s.set("motion", "orbit"); s.tick(0)    # a new orbit starts from the front again
+    assert abs(s.eff_x) < 1e-6 and s.eff_y > 0.5
+
+
+def test_orbit_direction_synced_and_in_scenes(tmp_path):
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1]}]}, tmp_path / "s.json")
+    s = e.sources[0]
+    e.set_param(0, "motion", "orbit"); e.set_param(0, "sync", 4); e.set_param(0, "motion_dir", -1)
+    s.tick(0, beats=1.0)                              # a quarter lap counter-clockwise: to the left
+    assert s.eff_x < -0.3
+    e.save_scene("ccw"); e.set_param(0, "motion_dir", 1)
+    e.load_scene("ccw", parts=["motion"])
+    assert s.motion_dir == -1

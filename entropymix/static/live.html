@@ -267,7 +267,7 @@ function status(x){
   if(x.tr&&x.tr.fader) return ["In / Out held on the fader",0,true];
   if(trLive(x)){ const p=x.tr.dir>=0?x.tr.u:1-x.tr.u; return [`${x.tr.dir>=0?"In":"Out"} · ${Math.round(p*100)} %`,p,true]; }
   if(isOut(x)) return [level(x)<0.002?"Out · silent":`Held at ${(20*Math.log10(level(x))).toFixed(0)} dB`,0,false];
-  if(x.motion&&x.motion!=="off"&&!x.everywhere){ const n=MOTION[x.motion]||x.motion;
+  if(x.motion&&x.motion!=="off"&&!x.everywhere){ const n=(MOTION[x.motion]||x.motion)+(x.motion==="orbit"?" "+((x.motion_dir||1)<0?"↺":"↻"):"");
     return [`<b>${n}</b>${x.sync?` · lap ${x.sync} beats`:""} · ${where(x)}`,x.sync?((x.phase||0)%1):0,true]; }
   if(away(x)) return [`<b>Held here</b> · ${where(x)}`,0,false];   // Return shows where home is
   return [where(x),0,false]; }
@@ -406,19 +406,33 @@ function draw(){ if(!S) return; layout(); const d=devicePixelRatio||1, W=cv.widt
     if(pts.length===1) cx.fillText(String(i+1),ex,ey+0.5*d); cx.textBaseline="alphabetic"; });
   cx.globalAlpha=1; }
 (function loop(){ if(dirty){ dirty=false; draw(); } requestAnimationFrame(loop); })();
-// drag a sound on the map: names what it moves; a moving sound is held first
+// drag a sound on the map: names what it moves; a moving sound is held first.
+// An Orbit waits for the first move: pushed along its ring it turns that way and keeps going; otherwise held and moved as before.
+const orbiting=x=>x.motion==="orbit"&&!x.shot&&!trLive(x)&&!x.everywhere;
 cv.addEventListener("pointerdown",e=>{ if(!S) return; const d=devicePixelRatio||1, r=cv.getBoundingClientRect(), px=(e.clientX-r.left)*d, py=(e.clientY-r.top)*d;
   let best=-1, bd=22*d; S.sources.forEach((x,i)=>{ const [ex,ey]=P(...(x.eff||[x.x,x.y])), dd=Math.hypot(ex-px,ey-py); if(dd<bd){ bd=dd; best=i; } });
   if(best<0) return; pick(best); const x=S.sources[best];
   if(x.everywhere){ tip(`${x.name} plays everywhere`); return; }
+  if(orbiting(x)){ drag={i:best,t:0,orbit:U(px,py)}; cv.setPointerCapture(e.pointerId); tip(`${x.name}: push it round the ring to turn it, or drag to hold it`); return; }
   if(moving(x)) send({type:"hold",source:best});
   drag={i:best,t:0}; cv.setPointerCapture(e.pointerId); tip(`Moving ${x.name}`); });
 cv.addEventListener("pointermove",e=>{ if(!drag) return; const d=devicePixelRatio||1, r=cv.getBoundingClientRect();
   const [x,y]=U((e.clientX-r.left)*d,(e.clientY-r.top)*d), s=S.sources[drag.i]; if(!s) return;
+  if(drag.push) return;
+  if(drag.orbit){ const [ax,ay]=drag.orbit, dx=x-ax, dy=y-ay, m=Math.hypot(dx,dy), rr=Math.hypot(ax,ay);
+    if(m<0.04) return;                                   // not moved enough to tell which way yet
+    const along=rr>0.05?(ax*dy-ay*dx)/rr:0;              // + = counter-clockwise (front up)
+    if(Math.abs(along)>=0.6*m){ const dir=along>0?-1:1; drag.push=true;
+      if((s.motion_dir||1)!==dir) send({type:"set",source:drag.i,param:"motion_dir",value:dir});
+      tip(`${s.name}: Orbit ${dir<0?"↺ counter-clockwise":"↻ clockwise"}`); return; }
+    drag.orbit=null; send({type:"hold",source:drag.i}); }   // towards or away from the centre: held and moved
   s.x=x; s.y=y; const dx=x-(s.eff?s.eff[0]:x), dy=y-(s.eff?s.eff[1]:y); s.points=(s.points||[]).map(p=>[p[0]+dx,p[1]+dy]); s.eff=[x,y]; dirty=true;
   const now=performance.now(); if(now-drag.t>40){ drag.t=now; send({type:"set",source:drag.i,param:"x",value:+x.toFixed(3)}); send({type:"set",source:drag.i,param:"y",value:+y.toFixed(3)}); }
   tip(`Moving ${s.name} · ${where(s)}`); });
-const endDrag=()=>{ if(!drag) return; const s=S.sources[drag.i]; if(s){ send({type:"set",source:drag.i,param:"x",value:+s.x.toFixed(3)}); send({type:"set",source:drag.i,param:"y",value:+s.y.toFixed(3)}); } drag=null; tip(""); };
+const endDrag=()=>{ if(!drag) return;
+  if(drag.push||drag.orbit){ if(drag.orbit&&!drag.push) send({type:"hold",source:drag.i});   // a tap holds it, as on any moving sound
+    drag=null; setTimeout(()=>{ if(!drag) tip(""); },900); return; }
+  const s=S.sources[drag.i]; if(s){ send({type:"set",source:drag.i,param:"x",value:+s.x.toFixed(3)}); send({type:"set",source:drag.i,param:"y",value:+s.y.toFixed(3)}); } drag=null; tip(""); };
 cv.addEventListener("pointerup",endDrag); cv.addEventListener("pointercancel",endDrag);
 function tip(t){ const el=$("drag"); el.hidden=!t; el.textContent=t; }
 

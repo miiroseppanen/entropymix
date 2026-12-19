@@ -123,11 +123,13 @@ class Source:
     fx4: float = -90.0
     path: list = field(default_factory=list)   # motion "path": closed loop through these [x, y] points
     sync: int = 0                # beats per cycle (tempo sync), 0 = free running at motion_speed
+    motion_dir: int = 1          # Orbit's way round: 1 = clockwise seen from above (front up), -1 = counter-clockwise
     # where Return takes the source: HOME_KEYS values, plus "pinned" when set by hand
     # (otherwise it is taken again each time the source starts to move). None = not known yet.
     home: dict | None = None
     # Runtime only (not saved in scenes)
     phase: float = field(default=0.0, repr=False)
+    turn_off: float = field(default=0.0, repr=False)   # Orbit angle offset (radians) so a turn-around carries on from where it is
     eff_x: float = field(default=0.0, repr=False)
     eff_y: float = field(default=0.0, repr=False)
     eff_rot: float = field(default=0.0, repr=False)
@@ -181,6 +183,11 @@ class Source:
                 return False
             if value not in SYNCS:
                 return False
+        elif param == "motion_dir":
+            try:
+                value = 1 if int(value) >= 0 else -1
+            except (TypeError, ValueError):
+                return False
         elif param == "path":
             try:
                 value = [list(clamp_disk(clamp(float(p[0])), clamp(float(p[1])))) for p in value][:MAX_PATH]
@@ -201,6 +208,9 @@ class Source:
             return False
         if param == "motion":
             self.phase = 0.0
+            self.turn_off = 0.0
+        if param == "motion_dir":                      # turns round where it is: no jump
+            self.turn_off = (self.turn_off + 2 * self.motion_dir * 2 * math.pi * self.phase) % (2 * math.pi)
         if param in GLIDED:
             if glide and self.glide > 0:
                 self.cur.setdefault(param, getattr(self, param))   # glide from where it is now
@@ -257,8 +267,9 @@ class Source:
         ph = 2 * math.pi * self.phase
         r = self.motion_size
         x, y, rot = self.g("x"), self.g("y"), self.g("rotation")
-        if self.motion == "orbit":        # circles around the room's centre
-            x, y = r * math.sin(ph), r * math.cos(ph)
+        if self.motion == "orbit":        # circles around the room's centre, either way round
+            a = self.motion_dir * ph + self.turn_off
+            x, y = r * math.sin(a), r * math.cos(a)
         elif self.motion == "spin":       # the stereo pair turns around its own centre
             rot = self.rotation + 360 * self.phase
         elif self.motion == "drift":      # a slow, random-looking wander
@@ -522,7 +533,7 @@ class Source:
     SAVED = ("name", "x", "y", "width", "rotation", "spread", "fader", "mute",
              "trim", "eq_low", "eq_mid", "eq_high", "filter", "motion",
              "motion_speed", "motion_size", "entry", "entry_x", "entry_y", "bloom", "xf",
-             "everywhere", "glide", "spread_lr", "guard", "fx1", "fx2", "fx3", "fx4", "path", "sync", "home")
+             "everywhere", "glide", "spread_lr", "guard", "fx1", "fx2", "fx3", "fx4", "path", "sync", "motion_dir", "home")
 
     def to_scene(self) -> dict:
         return {k: getattr(self, k) for k in self.SAVED}
@@ -533,14 +544,14 @@ class Source:
                  points=[[round(a, 3), round(b, 3)] for a, b in self.points()],
                  eff=[round(self.eff_x, 3), round(self.eff_y, 3)], ev=round(self.ev, 3),
                  eff_spread=round(self.eff_spread, 3), eff_width=round(self.eff_width, 3),
-                 phase=round(self.phase % 1000, 4), seed=round(self._seed, 3), eff_rot=round(self.eff_rot, 1),
+                 phase=round(self.phase % 1000, 4), turn_off=round(self.turn_off, 4), seed=round(self._seed, 3), eff_rot=round(self.eff_rot, 1),
                  xf_gain=round(self.xf_gain, 3), tr_gain=round(self.tr_gain, 3),
                  tr=dict(self.tr, u=round(self.tr["u"], 4)) if self.tr else None,
                  shot={"kind": self.shot["kind"], "u": round(self.shot["u"], 4), "beats": self.shot["beats"],
                        "secs": round(self.shot["beats"] / self.shot["bps"], 2)} if self.shot else None)
         return d
 
-    MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "eff_rot", "xf_gain",
+    MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "turn_off", "eff_rot", "xf_gain",
                    "tr_gain", "tr", "shot")
     # web.py adds "gains" (per point, per speaker) so the speaker rays and dB labels follow motion
 
