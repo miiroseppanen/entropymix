@@ -514,14 +514,18 @@ speaker model's own bands, all 6 bands are set) and keeps them in the layout; *R
 sets it flat. Main L/R share one EQ on the XR18, so they get one correction from both. EQ
 evens out the tone; it can't remove comb notches, which move with every step.
 
-### Live v2 (prototype, `/live`)
-`http://localhost:8080/live` is a separate page with only what a DJ needs mid-set: the map,
+### Play (`/play`, v3; `/live` still works)
+`http://localhost:8080/play` (or the Play button in the header) is a separate page with only what a DJ needs mid-set: the map,
 one strip per deck (favourite Moments, In / Out, Hold, Return, what it is doing in words),
 scenes (places and motion, never levels), Hold all, Return all (tap twice) and master mute
 (tap twice). Levels, EQ, cue and tempo stay in Mixxx and on the controller; setup, routing
 and tuning stay in the full view (the icon at the top right). Keys: 1–8 pick a deck,
 Q W E its favourites, A In / Out, Space Hold (Shift: all), R Return (Shift+R twice: all),
-T Tap (only without Mixxx tempo). In / Out pace and direction are under the ⚙ button.
+T Tap (only without Mixxx tempo), M map. Scenes, In / Out pace and direction and the keys are
+under **More**; the map folds away with the map button (folded by default under 600 px).
+Every gesture has its own glyph (`static/js/glyphs.js`, shared with the full view). A running
+Moment counts down in beats; after Hold the row says "Held here" and Return shows where home is
+(→ FL) before the tap. See `ROADMAP-v3.md` for what v3 does next.
 
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the

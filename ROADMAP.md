@@ -28,6 +28,9 @@ Drawn from the Ambrio / Spat5 comparison (2026-12-18). Use them to decide what t
 10. **Tell people where they stand.** Ask whether the DJ is inside or outside the field, and say clearly when cue or booth is stereo only and doesn't follow the motion.
 11. **Fallbacks only when the source is missing.** When exact data already comes from another program or device (Mixxx tempo, a controller, the mixer), use it and hide the manual way to enter it. Show the fallback (Tap, typing a value) only while that source is missing, and say which source is in use.
 
+## v3 (branch `v3`, 2026-12-19)
+Play view, gesture glyphs, a type / spacing scale and fixes from the role study: see `ROADMAP-v3.md`.
+
 ## Long-term direction (background goal, 2026-12-18)
 Not built now; keep designs open so this stays possible later.
 - The DJ plays on whatever DJ controller they already use. The phone is a companion that shows the spatial state of the sound. A computer may not be needed at the gig at all.
