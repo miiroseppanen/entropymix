@@ -1819,11 +1819,17 @@ class Engine:
             return round(v[i], 1) if i is not None and i < len(v) else None
         def ch(c):
             return v[c - 1] if 1 <= c <= min(16, len(v)) else -90.0
+        def rtn(n):                                 # FX return n (1-4) L/R, after the aux L/R pair
+            i = X.XAIR_METER_RTN0 + 2 * (n - 1)
+            return max(v[i], v[i + 1]) if 1 <= n <= 4 and i + 1 < len(v) else -90.0
+        def lvl(s):
+            if s.kind == "fx":
+                return rtn(s.channels[0]) if s.channels else -90.0
+            return max([ch(c) for c in s.channels] or [-90.0])
         return {"type": "meters", "spk": [at(sp["bus"]) for sp in self.speakers],
                 "sub": at(self.sub_bus),
-                # the source's input level (pre-fader), the louder side of a stereo source
-                "src": [round(max([ch(c) for c in s.channels] or [-90.0]), 1) if s.kind == "in" else -90.0
-                        for s in self.sources]}
+                # the source's level: an input pre-fader (the louder side of a stereo source), an FX return's own meter
+                "src": [round(lvl(s), 1) for s in self.sources]}
 
     # --------------------------------------------------------------- start
     async def start(self):

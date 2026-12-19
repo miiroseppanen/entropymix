@@ -2148,3 +2148,20 @@ def test_play_page_and_gesture_glyphs(tmp_path):
     play = (STATIC / "live.html").read_text(encoding="utf-8")
     assert '/js/glyphs.js' in play and '/js/glyphs.js' in idx
     assert set(re.findall(r'#g-([a-z0-9]+)', play)) <= glyphs
+
+
+def test_fx_return_meters_come_from_the_return(tmp_path):
+    """An FX return's VU reads its own return meter (fx N L/R in /meters/1), not -90."""
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}, {"name": "FX 2", "channels": [3]}]}, tmp_path / "s.json")
+    e.sources[1].kind, e.sources[1].channels = "fx", [2]       # FX return in slot 2
+    v = [-90.0] * 40
+    v[0], v[1] = -20.0, -18.0                                  # deck A L / R
+    v[X.XAIR_METER_RTN0 + 2], v[X.XAIR_METER_RTN0 + 3] = -30.0, -24.0   # fx2 return L / R
+    v[X.XAIR_METER_RTN0] = -5.0                                # fx1: another slot, must not show
+    e.meter_vals = v
+    fx = next(i for i, s in enumerate(e.sources) if s.kind == "fx")
+    src = e.meters_ui()["src"]
+    assert src[0] == -18.0 and src[fx] == -24.0

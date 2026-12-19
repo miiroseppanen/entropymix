@@ -164,6 +164,7 @@ EQ_LCUT, EQ_LSHV, EQ_PEQ, EQ_VEQ, EQ_HSHV, EQ_HCUT = range(6)
 # X Air /meters/1 (40 values): 16 channels pre, aux L/R + fx1-4 return L/R (10), buses 1-6 pre,
 # fx sends 1-4, L/R post, monitor L/R. Values int16 little-endian, 1/256 dB.
 XAIR_METER_BUS0, XAIR_METER_LR0 = 26, 36
+XAIR_METER_RTN0 = 18                 # fx1 return L; fx N return L/R = 18 + 2(N-1), +1
 
 
 def parse_meter_blob(blob: bytes) -> list[float]:
