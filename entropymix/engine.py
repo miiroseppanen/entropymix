@@ -50,6 +50,7 @@ from .testsound import TestSound
 from .spatial import PRESETS, ALGOS
 from .presets import all_presets, scn_text
 from . import routing
+from . import speakermodels as SM
 from .mixerstate import MixerState
 
 log = logging.getLogger("engine")
@@ -110,6 +111,12 @@ class Engine:
         self.booth_db: float = -6.0
         self.booth_hpf: float = 0.0
         self.presets = all_presets(scenes_path.parent / "local" / "presets.toml")
+        # speaker models (profiles): built-in + local/speaker_models.json + presets.toml [models.*]
+        self.models = SM.Library(scenes_path.parent / "local" / "speaker_models.json",
+                                 SM.toml_models(scenes_path.parent / "local" / "presets.toml"))
+        self.sub_model: str = ""                    # the sub's model id ("" = none: its EQ is left alone)
+        self.turn: dict | None = None               # a turn test in progress (measures a speaker model)
+        self.model_msg: dict | None = None          # the last save / import result, for the UI
         self.mixer_preset: str | None = None
         self.aux_routing: list | None = None         # AUX jack routing kept from a preset after the outputs were refitted
         self.mixer_configured: bool = False
@@ -613,6 +620,7 @@ class Engine:
             if "mixer_ip" in data:                      # the mixer picked in Setup wins over config.toml
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
+            self.sub_model = str(data.get("sub_model", "") or "")
             self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
             self.meas_log = [e for e in data.get("meas_log", []) if isinstance(e, dict) and "kind" in e][-self.MAX_LOG:]
             self.measured_old = [m for m in data.get("measured_old", []) if isinstance(m, dict) and "at" in m][-self.MAX_OLD:]
@@ -665,7 +673,7 @@ class Engine:
         return ({"speakers": self.speakers, "pan": self.pan, "sub": self.sub_bus or 0,
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset, "aux_routing": self.aux_routing,
-             "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim,
+             "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim, "sub_model": self.sub_model,
              "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "dj_inside": self.dj_inside,
              "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
@@ -775,7 +783,7 @@ class Engine:
                 sp.pop("aim", None)
             else:
                 sp["aim"] = round(float(aim) % 360, 1)
-        if beam is not None and int(beam) in self.BEAMS:
+        if beam is not None and 0 <= int(beam) <= 180:   # the chips offer BEAMS; a model can have any
             sp["beam"] = int(beam)
         if ev is not None:
             sp["ev"] = bool(ev)
@@ -787,7 +795,7 @@ class Engine:
             self._send_master()
         self._layout_changed()
 
-    BUS_KEYS = ("bus", "trim", "eq", "hpf", "room_eq", "model")   # what belongs to the cable, not the place
+    BUS_KEYS = ("bus", "trim", "eq", "hpf", "room_eq", "model", "model_auto")   # what belongs to the cable, not the place
 
     def reroute_speakers(self, buses: list):
         """Fix the routing to match the room: speaker i (a place and a name on the map) gets
@@ -841,6 +849,203 @@ class Engine:
         self._sent.clear()
         self._send_master()
         self._layout_changed()
+
+    # ------------------------------------------------------------- speaker models
+    def _apply_model(self, sp: dict, m: dict, beam: bool = True):
+        """A model's output settings on one speaker: the high-pass (the one for use with a sub
+        when a sub is in use), a low-pass for a sub model, EQ bands and, when picked, the beam.
+        Trim and the room correction stay: they belong to the place and the measurements."""
+        hpf = m["hpf_sub"] if (self.sub_bus or self.assign_lr) and m["kind"] == "top" else m["hpf"]
+        eq = ([[X.EQ_HCUT, m["lpf"], 0.0, 0.7]] if m["lpf"] else []) + SM.eq_for_mixer(m)
+        if hpf:
+            sp["hpf"] = float(hpf)
+        else:
+            sp.pop("hpf", None)
+        if eq:
+            sp["eq"] = eq[:5]
+        else:
+            sp.pop("eq", None)
+        if beam:
+            sp["beam"] = int(m["beam"])
+
+    def set_speaker_model(self, idx: int, mid: str):
+        """Picks a speaker's model ("" = none: its model EQ comes off, the beam stays)."""
+        if not 0 <= idx < len(self.speakers):
+            return
+        sp, mid = self.speakers[idx], str(mid or "")
+        m = self.models.get(mid) if mid else None
+        if mid and not m:
+            return
+        if m:
+            sp["model"], sp["model_auto"] = mid, True
+            self._apply_model(sp, m)
+        else:
+            for k in ("model", "model_auto", "hpf", "eq"):
+                sp.pop(k, None)
+        if self.mixer_configured:
+            self._send_speaker_eqs(flat=(sp["bus"],))
+        self._layout_changed()
+
+    def _refresh_models(self) -> list[int]:
+        """Speakers whose model was picked here follow it: the right high-pass for whether a
+        sub is in use now, and the model's current EQ. Returns the buses that changed."""
+        changed = []
+        for sp in self.speakers:
+            m = self.models.get(sp.get("model", "")) if sp.get("model_auto") else None
+            if m:
+                before = (sp.get("hpf"), sp.get("eq"))
+                self._apply_model(sp, m, beam=False)
+                if (sp.get("hpf"), sp.get("eq")) != before:
+                    changed.append(sp["bus"])
+        return changed
+
+    def set_sub_model(self, mid: str):
+        mid = str(mid or "")
+        if mid and not self.models.get(mid):
+            return
+        self.sub_model = mid
+        if self.mixer_configured and self.sub_bus:
+            if mid:
+                self._send_sub_eq()
+            else:
+                self._send_output_eq(f"/bus/{self.sub_bus}", 0, [])
+        self._layout_changed()
+
+    def _send_sub_eq(self):
+        """The sub's model on its AUX output: subsonic high-pass, low-pass, EQ bands. A sub fed
+        from Main L/R shares the speakers' EQ, so it gets nothing of its own."""
+        m = self.models.get(self.sub_model) if self.sub_model else None
+        if not m or not self.sub_bus:
+            return
+        eq = ([[X.EQ_HCUT, m["lpf"], 0.0, 0.7]] if m["lpf"] else []) + SM.eq_for_mixer(m)
+        self._send_output_eq(f"/bus/{self.sub_bus}", m["hpf"], eq[:5])
+
+    def _models_changed(self):
+        changed = self._refresh_models()
+        if self.mixer_configured:
+            if changed:
+                self._send_speaker_eqs(flat=tuple(changed))
+            self._send_sub_eq()
+        self._layout_changed()
+
+    def _model_say(self, ok: bool, text: str, mid: str = ""):
+        self.model_msg = {"ok": ok, "text": text, "id": mid, "t": int(time.time())}
+
+    def model_save(self, data: dict, mid: str | None = None) -> str | None:
+        """Saves your own model (a built-in one is saved as a copy). Speakers using it follow."""
+        try:
+            mid = self.models.save(data, mid)
+        except (ValueError, OSError) as err:
+            self._model_say(False, f"Not saved: {err}")
+            self._layout_changed(save=False)
+            return None
+        self._model_say(True, f"Saved {self.models.get(mid)['name']}.", mid)
+        self._models_changed()
+        return mid
+
+    def model_delete(self, mid: str):
+        if any(sp.get("model") == mid for sp in self.speakers) or self.sub_model == mid:
+            self._model_say(False, "In use: pick another model for those speakers first.", mid)
+        elif self.models.delete(mid):
+            self._model_say(True, "Deleted.")
+        self._layout_changed(save=False)
+
+    def model_import(self, text: str, filename: str = "") -> list[str]:
+        try:
+            models = SM.parse_import(str(text)[:400_000], str(filename))
+        except ValueError as err:
+            self._model_say(False, f"Couldn't import {filename or 'the file'}: {err}")
+            self._layout_changed(save=False)
+            return []
+        ids = [self.models.save(m) for m in models]
+        self._model_say(True, "Imported " + ", ".join(self.models.get(i)["name"] for i in ids) + ".", ids[-1])
+        self._layout_changed(save=False)
+        return ids
+
+    # turn test: speaker A turns step by step in front of the phone, speaker B (the reference)
+    # stays. A − B per angle is A's directivity, without knowing the phone's absolute level.
+    def turn_start(self, a: int, b: int, dist_a=None, dist_b=None, model: str = ""):
+        buses = self.speaker_buses
+        try:
+            a, b = int(a), int(b)
+        except (TypeError, ValueError):
+            return
+        if a == b or a not in buses or b not in buses:
+            return
+        dist = lambda v: round(min(30.0, max(0.2, float(v))), 2) if v not in (None, "", 0) else None
+        try:
+            da, db = dist(dist_a), dist(dist_b)
+        except (TypeError, ValueError):
+            da = db = None
+        self.turn = {"a": a, "b": b, "angle": 0, "pts": {}, "dist_a": da, "dist_b": db,
+                     "model": str(model or ""), "err": "", "t": int(time.time())}
+        self._layout_changed(save=False)
+
+    def turn_set(self, angle=None, drop=None):
+        if not self.turn:
+            return
+        if angle is not None and int(angle) in SM.TURN_ANGLES:
+            self.turn["angle"] = int(angle)
+        if drop is not None:
+            self.turn["pts"].pop(str(int(drop)), None)
+        self._layout_changed(save=False)
+
+    def turn_stop(self):
+        self.turn = None
+        self._layout_changed(save=False)
+
+    def _turn_point(self, spk: dict):
+        t = self.turn
+        try:
+            va, vb = spk[str(t["a"])], spk[str(t["b"])]
+            pt = {"rel": round(float(va["db"]) - float(vb["db"]), 1),
+                  "ms": round(float(va["ms"]) - float(vb["ms"]), 2)}
+            if isinstance(va.get("fr"), list) and len(va["fr"]) >= len(SM.FR_HZ):
+                pt["fr"] = [round(min(40.0, max(-40.0, float(x))), 1) for x in va["fr"][:len(SM.FR_HZ)]]
+        except (KeyError, TypeError, ValueError):
+            t["err"] = "That run didn't have both speakers in it: measure again."
+            self._layout_changed(save=False)
+            return
+        t["err"] = ""
+        t["pts"][str(t["angle"])] = pt
+        rest = [a for a in SM.TURN_ANGLES if str(a) not in t["pts"]]
+        if rest:                                      # the next angle not measured yet
+            later = [a for a in rest if a > t["angle"]]
+            t["angle"] = (later or rest)[0]
+        self._layout_changed(save=False)
+
+    def turn_save(self, mid: str = "", name: str = "") -> str | None:
+        """Puts the turn test's result in a model: your own one is updated, a built-in or new
+        one is saved as your own copy. Beam needs 3 angles; latency needs both distances."""
+        if not self.turn:
+            return None
+        r = SM.turn_result(self.turn)
+        if not r:
+            self._model_say(False, "Measure 0° first.")
+            self._layout_changed(save=False)
+            return None
+        base = self.models.get(mid) if mid else None
+        m = copy.deepcopy(base) if base else {"name": name or "Measured speaker", "kind": "top"}
+        if base and mid not in self.models.own:
+            m["name"] = (name or f"{base['name']} (measured)")[:28]
+        elif name:
+            m["name"] = name[:28]
+        if r["beam"] is not None and len(r["polar"]) >= 3:
+            m["beam"], m["polar"] = r["beam"], r["polar"]
+        if r["fr"]:
+            m["fr"] = r["fr"]
+            m["lo_hz"] = m.get("lo_hz") or r["lo_hz"]
+        if r["latency_sure"]:
+            ref = next((sp for sp in self.speakers if sp["bus"] == self.turn["b"]), {})
+            rm = self.models.get(ref.get("model", "")) or {}
+            m["latency_ms"] = round(r["latency_ms"] + (rm.get("latency_ms") or 0.0), 2)
+        m["source"] = "measured"
+        m["notes"] = (m.get("notes", "") + f" Turn test {time.strftime('%Y-%m-%d')}"
+                      + (f": coverage at −6 dB {r['cov6']}°." if r["cov6"] else ".")).strip()[:400]
+        target = mid if mid in self.models.own else None
+        if target is None:                    # measured again: update the copy made last time
+            target = next((k for k, v in self.models.own.items() if v["name"] == m["name"]), None)
+        return self.model_save(m, target)
 
     # ------------------------------------------------------------- mixer presets
     def apply_mixer_preset(self, name: str):
@@ -1167,6 +1372,9 @@ class Engine:
         (ms after the earliest), level (dB against the loudest), polarity (+1 / -1) and,
         when the phone sent it, "jit": how far the sweep's repeats disagreed (ms).
         A new one at (nearly) the same place replaces the old one."""
+        if self.turn is not None:                    # a turn test takes the run instead of the field
+            self._turn_point(spk)
+            return
         try:
             x, y = spatial.clamp(float(at["x"]), -1.5, 1.5), spatial.clamp(float(at["y"]), -1.5, 1.5)
             clean = {str(int(b)): {"ms": round(min(200.0, max(-200.0, float(v["ms"]))), 2),
@@ -1396,6 +1604,8 @@ class Engine:
         if self.sub_bus:
             send(f"/bus/{self.sub_bus}/config/name", "SUB")
             send(f"/bus/{self.sub_bus}/mix/on", 1)
+        self._refresh_models()
+        self._send_sub_eq()
         if self.booth_bus:
             send(f"/bus/{self.booth_bus}/config/name", "BOOTH")
             send(f"/bus/{self.booth_bus}/mix/on", 1)
@@ -2968,7 +3178,9 @@ class Engine:
                 "size_m": self.size_m, "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
-                "sub_trim": self.sub_trim,
+                "sub_trim": self.sub_trim, "sub_model": self.sub_model,
+                "speaker_models": self.models.all(), "model_msg": self.model_msg,
+                "turn": self.turn and dict(self.turn, result=SM.turn_result(self.turn), angles=list(SM.TURN_ANGLES)),
                 "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
                 "bpm": self.bpm, "tempo_src": self.tempo_src, "favs": self.favs, "profile": self.profile_name,
                 "profiles": [{"id": k, "label": v["label"], "favs": [clean_fav(f) for f in v["favs"]]} for k, v in PROFILES.items()],

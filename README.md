@@ -76,6 +76,35 @@ so they stay yours. Copy `local.example/` to `local/` to start. A preset there c
 
 Local presets appear in Setup → Mixer marked with ★.
 
+### Speaker models (Setup → Speakers → Speaker models)
+
+Optional: everything works without them. A model tells EntropyMix what a type of speaker
+is like, so the map's beam and the output EQ match it and the speaker test has fewer
+unknowns.
+
+- **Pick a model per speaker** in the speaker card (tap a speaker on the field). It sets
+  the beam and the output's high-pass / EQ (the high-pass "with a sub" while a sub is in
+  use). Trim and room correction stay as they were. The sub gets its own picker
+  (subsonic high-pass + low-pass on its AUX).
+- **Built in:** EV Everse 8 (datasheet), a generic top and a generic sub. Your own models
+  are saved in `local/speaker_models.json`; `[models.*]` from `local/presets.toml` show up too.
+- **Paste:** *Copy AI template*, give it to an AI with the speaker's datasheet, product
+  page or a photo of the spec sheet, and paste its answer (JSON, also inside a ``` block)
+  back. *Copy text* on a model copies it the other way. A frequency response as
+  `Hz, dB` lines (REW export, CSV, .frd) is imported as a model too.
+- **Measure a speaker:** a wizard for the turn test. The phone stays about 2 m in front of
+  speaker A; A turns 0°, 30°, 60°, 90°, 135°, 180° while speaker B stays put as the
+  reference, and the phone sweeps A and B at each angle. A − B gives A's directivity
+  without knowing the phone's absolute level; the result is the map's beam (fitted to
+  the same model the heatmap uses), the −6 dB coverage, the on-axis response (room
+  included) and A's latency against B (exact when both distances are typed in).
+
+File format (`"format": "entropymix-speaker", "version": 1`): `name`, `maker`, `kind`
+(`top`/`sub`), `beam` (°, 0 = omni), `lo_hz`, `hi_hz`, `max_spl`, `hpf`, `hpf_sub`, `lpf`,
+`eq` (`[type, Hz, dB, Q]`, up to 4, types peq lshv hshv veq lcut hcut), `latency_ms`,
+`fr` (`{"hz": [...], "db": [...]}` or `[[Hz, dB], ...]`), `polar` (`[[deg, dB], ...]`),
+`source`, `notes`.
+
 Prefer X-Air Edit? The same routing is in `presets/*.scn` (and **Setup → .scn ↓**
 downloads the current one). The .scn files contain the AUX routing only; channel
 links and post-fader sends are set by EntropyMix when it connects.
