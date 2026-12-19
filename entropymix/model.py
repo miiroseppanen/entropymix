@@ -15,6 +15,20 @@ TR_STYLES = ("stage", "behind", "left", "right", "spiral", "bloom")
 TR_POINTS = {"stage": (0.0, 1.0), "behind": (0.0, -1.0), "left": (-1.0, 0.0), "right": (1.0, 0.0)}
 KINDS = ("in", "fx")                  # input channel / FX return (XR18 /rtn/1-4)
 FX_SENDS = ("fx1", "fx2", "fx3", "fx4")
+# X Air effect types by /fx/N/type index (FX slots 1-4; order from pmaillot's X Air FX parser)
+FX_TYPES = ("Hall Reverb", "Ambience", "Rich Plate", "Room Reverb", "Chamber", "Plate Reverb",
+            "Vintage Reverb", "Vintage Room", "Gated Reverb", "Reverse Reverb", "Stereo Delay",
+            "3-Tap Delay", "4-Tap Delay", "Chorus", "Flanger", "Phaser", "Dimensional Chorus",
+            "Mood Filter", "Rotary Speaker", "Tremolo / Panner", "Sub Octaver", "Delay / Chamber",
+            "Chorus / Chamber", "Flanger / Chamber", "Delay / Chorus", "Delay / Flanger",
+            "Modulation Delay", "Dual GEQ", "Stereo GEQ", "Dual TrueEQ", "Stereo TrueEQ",
+            "Dual De-esser", "Stereo De-esser", "Program EQ", "Dual Program EQ", "Midrange EQ",
+            "Dual Midrange EQ", "Wave Designer", "Limiter", "Combinator", "Dual Combinator",
+            "Fair Compressor", "M/S Fair Compressor", "Dual Fair Compressor", "Leisure Compressor",
+            "Dual Leisure Comp", "Ultimo Compressor", "Dual Ultimo Comp", "Dual Enhancer",
+            "Enhancer", "Dual Exciter", "Exciter", "Stereo Imager", "Edison EX1", "Sound Maxer",
+            "Dual Guitar Amp", "Guitar Amp", "Dual Tube Stage", "Tube Stage", "Dual Pitch", "Pitch")
+FX_SPACE = frozenset(range(0, 13)) | frozenset(range(21, 27))   # reverbs, delays and their combos
 MAX_PATH = 24
 XF_ASSIGN = ("thru", "a", "b")
 # one-shot gestures: they start from where the sound is, and end there by themselves

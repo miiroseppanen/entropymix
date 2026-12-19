@@ -2868,6 +2868,13 @@ const SC_PARTS=[["place","Place"],["motion","Motion"],["sound","Sound"]];
 function scParts(){ let v=null; try{ v=localStorage.getItem("em-scparts"); }catch(e){}
   const p=(v||"place,motion,sound").split(",").filter(k=>SC_PARTS.some(([x])=>x===k)); return p.length?p:SC_PARTS.map(([k])=>k); }
 function renderScParts(box){ const on=scParts(); box.querySelectorAll("[data-part]").forEach(b=>b.classList.toggle("on",on.includes(b.dataset.part))); }
+function fxType(n){ return ((S.fx_types||{})[n])||""; }   // what the mixer says is in FX slot n
+function fxLabel(s){ const n=s.channels[0], ty=fxType(n); return (s.name===`FX ${n}`?s.name:`${s.name} · FX ${n}`)+(ty?` · ${ty}`:""); }
+function wizFxHint(){   // the mixer's FX slots as it reported them, or the plain rule before it has answered
+  const ty=S.fx_types||{}, ks=Object.keys(ty).map(Number).sort((a,b)=>a-b);
+  if(!ks.length) return "The effect itself is chosen in X-Air Edit (FX 1–4). Each Add takes the next free slot; change it in Setup → Inputs.";
+  return `The mixer has ${S.max_fx} FX slots: ${ks.map(n=>`FX ${n} ${ty[n]||"?"}`).join(" · ")}. Add takes a free reverb or delay first; change the slot in Setup → Inputs.`;
+}
 function fxSlots(){ return S.sources.filter(x=>x.kind==="fx").map(x=>[x.channels[0],x.name]).sort((a,b)=>a[0]-b[0]); }
 function buildSourcePanel(){
   const box=document.getElementById("panel"), s=S.sources[sel], stereo=s.channels.length===2, isFx=s.kind==="fx", slots=fxSlots();
@@ -2940,7 +2947,7 @@ function renderSourcePanel(){
   box.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   box.querySelector("#pname").textContent=s.name;
   box.querySelector("#pnum").textContent=String(sel+1).padStart(2,"0");
-  box.querySelector("#psub").textContent=s.kind==="fx"?`FX return ${s.channels[0]} · level and mute in the speaker sends`:`${s.usb?"USB":"CH"} ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
+  box.querySelector("#psub").textContent=s.kind==="fx"?`FX return ${s.channels[0]}${fxType(s.channels[0])?" ("+fxType(s.channels[0])+")":""} · level and mute in the speaker sends`:`${s.usb?"USB":"CH"} ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
   box.querySelector("#plvl").textContent=fmtDb(s.fader);
   srcRun();
   { const h=s.home, rb=box.querySelector("#pret"), hl=box.querySelector("#phomel");
@@ -3183,7 +3190,7 @@ function buildSpeakerPanel(){
         <span class="grow"></span><span class="chips"><button data-q="2">2</button><button data-q="4">4</button><button data-q="6">6</button></span></div>
       <div id="srclist">${S.sources.map((s,k)=>`<div class="spk" data-k="${k}"><span class="n" style="color:${col(k)}">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="16" value="${s.name.replace(/"/g,"")}" aria-label="Input ${k+1} name">
-        ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${[1,2,3,4].map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
+        ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${Array.from({length:S.max_fx||4},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}${fxType(n)?" · "+wesc(fxType(n)):""}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
       ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
       <div class="small" id="incheck"></div>
       <div id="mximp" class="mximp"></div>
@@ -4563,8 +4570,8 @@ function wizBody(key){
         ${S.can_fx&&g.cables?`<div class="wsec"><span class="lbl">Instruments or a band already set up on the mixer? Read its channels (or load a snapshot) – the mixer keeps its names, EQ and gain</span><div id="wmximp"></div></div>`:""}
         ${S.can_fx?`<div class="wsec">${todo(mx?3:2,"Optional: a reverb or delay you can move around")}
           <button data-act="fx" ${fx.length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button>
-          ${fx.length?`<span class="dim" style="margin-left:8px">${fx.map(s=>wesc(s.name)+" · FX "+s.channels[0]).join(", ")}</span>`:""}</div>`:""}`,
-      hint:S.can_fx?"The effect itself is chosen in X-Air Edit (FX 1–4). If it isn't in FX 1, pick its slot in Setup → Inputs.":""};
+          ${fx.length?`<span class="dim" style="margin-left:8px">${fx.map(s=>wesc(fxLabel(s))).join(", ")}</span>`:""}</div>`:""}`,
+      hint:S.can_fx?wizFxHint():""};
   }
   if(key==="ctl"){
     const dj=(S.ctl||{}).ddj||{}, xt=(S.ctl||{}).xtouch||{}, g=wizGear(), both=!!g.ctl===!!g.xt;

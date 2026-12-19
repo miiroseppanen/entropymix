@@ -736,6 +736,38 @@ def test_fx_return_moves_to_another_slot(tmp_path):
     assert any(a == "/ch/03/mix/08/level" and v[0] > 0.7 for a, v in sent)
 
 
+def test_fx_returns_numbered_by_slot_and_read_from_mixer(tmp_path):
+    """Each Add takes the next free slot and is named after it; the mixer's /fx/N/type
+    answers say how many slots there are and steer Add away from an EQ slot."""
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "scenes.json")
+    e.xair.send = lambda a, *v: None
+    e.add_fx(); e.add_fx()
+    assert [(s.name, s.channels) for s in e.sources[1:]] == [("FX 1", [1]), ("FX 2", [2])]
+    e.set_fx_slot(1, 4)                                                     # default name follows the slot
+    assert e.sources[1].name == "FX 4"
+    e.sources[1].name = "Verb"; e.set_fx_slot(1, 3)
+    assert e.sources[1].name == "Verb"                                      # a name of one's own stays
+
+    (tmp_path / "b").mkdir(); (tmp_path / "c").mkdir()
+    e = Engine({"source": [{"name": "A", "channels": [3, 4]}]}, tmp_path / "b" / "scenes.json")
+    sent = []
+    e.xair.send = lambda a, *v: sent.append((a, v))
+    e._read_fx()
+    assert [a for a, v in sent] == [f"/fx/{k}/type" for k in range(1, 5)]
+    for k, ty in ((1, 28), (2, 10), (3, 28), (4, 0)):                       # GEQ, Delay, GEQ, Hall
+        e._on_osc(f"/fx/{k}/type", [ty])
+    assert e.max_fx == 4 and e.state()["fx_types"][1] == "Stereo GEQ"
+    e.add_fx(); e.add_fx(); e.add_fx()
+    assert [s.channels[0] for s in e.sources[1:]] == [2, 4, 1]              # delay, hall, then the rest in order
+    assert [s.name for s in e.sources[1:]] == ["FX 2", "FX 4", "FX 1"]
+    e = Engine({}, tmp_path / "c" / "scenes.json")
+    e._on_osc("/fx/1/type", [0]); e._on_osc("/fx/2/type", [10])           # a mixer with two slots
+    assert e.max_fx == 2
+    e.add_fx(); e.add_fx(); e.add_fx()
+    assert sorted(s.channels[0] for s in e.sources if s.kind == "fx") == [1, 2]
+
+
 def test_path_motion_and_tempo_sync(tmp_path):
     from entropymix.model import path_point
     sq = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]
