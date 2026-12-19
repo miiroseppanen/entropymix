@@ -2097,3 +2097,22 @@ def test_live_page_only_sends_what_the_server_handles(tmp_path):
         assert f't == "{t}"' in web_src, t
     w = WebUI(Engine({}, tmp_path / "scenes.json"), cert_dir=tmp_path / "local")
     assert any(getattr(r.resource, "canonical", "") == "/live" for r in w.app.router.routes())
+
+
+def test_play_page_and_gesture_glyphs(tmp_path):
+    """v3: /play serves the Play view (and /live still works); every glyph a page asks for is drawn."""
+    import re
+    from entropymix.engine import Engine
+    from entropymix.model import SHOTS
+    from entropymix.web import WebUI, STATIC
+    w = WebUI(Engine({}, tmp_path / "scenes.json"), cert_dir=tmp_path / "local")
+    paths = {getattr(r.resource, "canonical", "") for r in w.app.router.routes()}
+    assert {"/play", "/live"} <= paths and any(p.startswith("/js") for p in paths)
+    glyphs = set(re.findall(r"^\s+(\w+):\s*'", (STATIC / "js" / "glyphs.js").read_text(encoding="utf-8"), re.M))
+    assert set(SHOTS) <= glyphs and {"in", "out", "hold", "ret", "everywhere", "map", "more", "play"} <= glyphs
+    idx = (STATIC / "index.html").read_text(encoding="utf-8")
+    used = set(re.findall(r'"g-([a-z0-9]+)"', idx)) | set(re.findall(r'#g-([a-z0-9]+)', idx))
+    assert used and used <= glyphs, used - glyphs
+    play = (STATIC / "live.html").read_text(encoding="utf-8")
+    assert '/js/glyphs.js' in play and '/js/glyphs.js' in idx
+    assert set(re.findall(r'#g-([a-z0-9]+)', play)) <= glyphs
