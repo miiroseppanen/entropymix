@@ -1090,7 +1090,13 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .mrow .mt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .mrow .mt span{font-size:12px;color:var(--dim);line-height:1.35}
 .mrow .mt i{font-style:normal;color:var(--ink)}
-.mrow>button{flex:0 0 104px}
+.mrow>button{flex:0 0 112px}
+.tlvlr{accent-color:var(--acc)}
+/* Speaker test action buttons: clearly buttons, the Next one filled */
+.group[data-pg="test"] :is(.mrow>button,.mres .mfx,.nowb button,.mis button){background:var(--key2);color:var(--ink);font-weight:650;box-shadow:inset 0 0 0 1.5px var(--ink);border-radius:8px;min-height:36px}
+.group[data-pg="test"] :is(.mrow>button,.mres .mfx,.nowb button,.mis button):hover:not(:disabled){background:var(--sel,var(--key2));filter:brightness(1.15)}
+.group[data-pg="test"] :is(.mrow.next>button,.nowb button.on,.mrow>button.on){background:var(--acc);color:#fff;box-shadow:none}
+.group[data-pg="test"] :is(.mrow>button,.mres .mfx,.nowb button):disabled{opacity:.45;box-shadow:inset 0 0 0 1px var(--dim)}
 /* speaker models (Setup → Speakers) */
 .mdlist{display:flex;flex-direction:column;gap:6px}
 .mdlist .mrow{flex-wrap:wrap}
@@ -1136,7 +1142,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .group.scope-quick .sc-guided,.group.scope-quick .sc-adv,.group.scope-quick .mdet,.group.scope-quick .mtrail-w,.group:not(.scope-adv) .sc-adv{display:none!important}
 .mrow .mwm{margin-top:4px}.mrow .mwm button{min-height:26px;padding:0 10px;font-size:11px}
 .mrow.next{box-shadow:inset 3px 0 0 var(--acc)}
-.mrow.next .mt b::after{content:"Next";margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--acc)}
+.mrow.next .mt>b::after{content:"Next";margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--acc)}
 .tnow{margin:6px 0 10px;padding:10px 12px;border-radius:8px;background:var(--key);box-shadow:inset 3px 0 0 var(--acc)}
 .tnow .mrun{margin-top:0}.tnow .abbar{margin-top:8px;padding:8px 0 0;background:none;border-top:1px solid var(--line);border-radius:0}
 .nowl{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:baseline;font-size:13px;line-height:1.4;margin:2px 0 6px}
@@ -3556,7 +3562,7 @@ function buildSpeakerPanel(){
       <div class="sprow"><span class="lbl">Test on</span><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select></div>
       <div class="sprow" id="tsndrow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
       <div class="small" id="tsndhint"></div>
-      <div class="sprow"><span class="lbl">Test level</span><input type="range" id="tlvlr" min="-60" max="${TL().max}" step="1" value="${TL().db}" style="flex:1" aria-label="Test level for listening by ear"><b id="tlvlv" style="margin-left:8px;font-family:var(--mono);min-width:52px;text-align:right"></b></div>
+      <div class="sprow"><span class="lbl">Test level</span><input type="range" id="tlvlr" class="tlvlr" min="-60" max="${TL().max}" step="1" value="${TL().db}" style="flex:1" aria-label="Test level for listening by ear"><b id="tlvlv" style="margin-left:8px;font-family:var(--mono);min-width:52px;text-align:right"></b></div>
       <div class="small" id="tlvlhint"></div>
       <div class="gh" style="margin-top:10px"><span class="t">Where you stand</span><span class="r lbl" id="tlpos"></span></div>
       <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
