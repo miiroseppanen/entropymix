@@ -3538,6 +3538,8 @@ function buildSpeakerPanel(){
       <div class="sprow"><span class="lbl">Test on</span><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select></div>
       <div class="sprow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
       <div class="small" id="tsndhint"></div>
+      <div class="sprow"><span class="lbl">Test level</span><span class="chips" id="tlvl"><button data-d="-3">${ic("minus")}3 dB</button><button data-d="3">${ic("plus")}3 dB</button></span><b id="tlvlv" style="margin-left:8px;font-family:var(--mono)"></b></div>
+      <div class="small" id="tlvlhint"></div>
       <div class="gh" style="margin-top:10px"><span class="t">Where you stand</span><span class="r lbl" id="tlpos"></span></div>
       <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
       <div class="small" id="tlhint">Tap or drag to where you stand with the phone – the Listen point. Measurements are saved there.</div>
@@ -3668,6 +3670,7 @@ function bindTest(box){
   box.querySelectorAll(".tout").forEach(row=>{ const b=+row.dataset.b;
     row.querySelector("button").onclick=()=>(S.test&&S.test.bus===b)?testStop():testTo(b);
     row.querySelector("input").onchange=e=>send({type:"output_trim",bus:b,db:+e.target.value}); });
+  box.querySelectorAll("#tlvl button").forEach(b=>b.onclick=()=>testLevel(TL().db+(+b.dataset.d)));
   box.querySelector("#tmeas").onclick=()=>measuring?(measuring=false):poseOpen("level",measureAll);
   box.querySelector("#tarr").onclick=()=>measuring?(measuring=false):poseOpen("arrival",measureArrival);
   box.querySelector("#twalk").onclick=()=>measuring?(measuring=false):poseOpen("walk",combWalk);
@@ -3889,6 +3892,11 @@ function renderTest(box){
     if(host.innerHTML!==h) host.innerHTML=h;
     const ah=fromComputer()?"":`Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.`;
     const ae=box.querySelector("#tarrsrc"); if(ae && ae.innerHTML!==ah) ae.innerHTML=ah; }
+  { const L=TL(), v=box.querySelector("#tlvlv"), h=box.querySelector("#tlvlhint");
+    if(v){ const t=`${L.db.toFixed(0)} dB`; if(v.textContent!==t) v.textContent=t;
+      const up=box.querySelector('#tlvl [data-d="3"]'); if(up) up.disabled=L.db>=L.max; }
+    const ht=`Hearing safety: a test starts quiet (${L.start} dB) and a measurement raises it only until the phone hears it clearly above the room. It never goes above ${L.max} dB. Keep ears away from the speakers while it plays.`;
+    if(h&&h.textContent!==ht) h.textContent=ht; }
   const tg=box.querySelector("#tgo"); if(!tg) return;
   tg.innerHTML=S.test?ic("square")+"Stop":ic("volume-2")+"Test"; tg.classList.toggle("on",!!S.test);
   testOuts().forEach(o=>{ const row=box.querySelector(`.tout[data-b="${o.bus}"]`); if(!row) return;
@@ -4033,6 +4041,24 @@ function testReady(say,file){
   const live=metersLive()&&!fromComputer(), v=live&&meters.src?meters.src[testSrc]:null;
   if(live && (v==null||v<=-60)){ say(`<b>Nothing is playing on ${name}.</b> Load ${link} on that deck in Mixxx (or a player on its input), play it on loop, then measure again.`); return false; }
   return true; }
+// ---- hearing safety: the test level (the test source's fader) starts quiet and a measurement
+// raises it in small steps only until the phone hears the test sound `target` dB above the room.
+// The server clamps every level under its hard cap (S.test_level.max), whatever is asked.
+const TL=()=>S.test_level||{db:-40,start:-40,max:-12};
+let lastAuto=null;      // the level the last run settled on: the next one (within 10 min) starts 9 dB under it
+function testLevel(db){ send({type:"test_level",db}); }
+async function testAutoLevel(bus,say,{target=20,floor=null,label=""}={}){
+  const L=TL();
+  if(floor===null){ say(label+"Measuring background noise…"); testStop(); await sleep(300); floor=await micLevel(1200); }
+  let db=lastAuto&&Date.now()-lastAuto.t<600e3?Math.max(L.start,lastAuto.db-9):L.start; db=Math.min(db,L.max);
+  testTo(bus); testLevel(db); await sleep(900);     // test on first: a test after a pause restarts at the quiet start
+  for(;;){ if(!measuring) return null;
+    const over=await micLevel(700)-floor; if(!measuring) return null;
+    say(`${label}finding the quietest level that measures: ${db.toFixed(0)} dB, ${Math.max(0,over).toFixed(0)} dB above the room…`);
+    if(over>=target){ lastAuto={db,t:Date.now()}; return {db,floor,ok:true}; }
+    if(db>=L.max) return {db,floor,ok:false};
+    db=Math.min(L.max,db+(over<3?6:3)); testLevel(db); await sleep(500); } }
+const capNote=lv=>lv&&!lv.ok?` The test level stopped at its safe maximum (${lv.db.toFixed(0)} dB): measure closer to the speakers or somewhere quieter.`:"";
 async function measureAll(){
   const st=document.getElementById("tmstat"), say=h=>{ st.dataset.msg=1; st.innerHTML=h; };
   if(!testReady(say,"noise")) return;
@@ -4042,6 +4068,7 @@ async function measureAll(){
   micBand(false);
   say("Measuring background noise…"); testStop(); await sleep(300);
   const floor=await micLevel(1500);
+  const lv=await testAutoLevel(outs[0].bus,say,{target:20,floor,label:`${outs[0].name}: `});
   for(const o of outs){ if(!measuring) break;
     micBand(!!o.sub); say(`${o.name}: noise on…`); testTo(o.bus); await sleep(1300);
     say(`${o.name}: measuring…`); const v=await micLevel(2500); if(!measuring) break;
@@ -4055,7 +4082,7 @@ async function measureAll(){
   const low=sp.length?Math.min(...sp):0;
   say(!done?"Stopped.":weak.length?`<b>No test sound reached the phone from ${weak.map(o=>o.name).join(", ")}</b> (under 10 dB above the room, ${floor.toFixed(0)} dB). `
       +(fromComputer()&&!(S.test_sound||{}).device?"The XR18 is not connected to this Mac over USB. ":"")
-      +"Check that the test sound plays (Test, then tap that speaker), that the speaker is on and its output is routed, then measure again."
+      +"Check that the test sound plays (Test, then tap that speaker), that the speaker is on and its output is routed, then measure again."+capNote(lv)
     :`Done. Spread ${(Math.max(...sp)-low).toFixed(1)} dB. Try trims lowers the louder speakers to match the quietest. The phone is not reliable below ~100 Hz, so set the sub by ear.`);
   if(done&&!weak.length&&sp.length>1){ const hi=Math.max(...sp); logRun("levels",outs.filter(o=>o.spk&&meas[o.bus]!==undefined).map(o=>`${o.name} ${(meas[o.bus]-hi).toFixed(1)} dB`).join(" · "),{spread:hi-low}); }
   render();
@@ -4132,6 +4159,8 @@ async function measureArrival(stEl,only){       // stEl: where to say how it goe
   try{ await micOpen(); micRecorder(); }catch(err){ say("No microphone access: "+(err.message||err)+(window.isSecureContext?"":" – open the https address.")); return; }
   const outs=testOuts().filter(o=>o.spk&&(!only||only.includes(o.bus))); if(outs.length<2){ say("Needs at least two speakers."); return; }
   measuring="arrival"; mrunStart("arrival"); render();
+  testKind="noise"; const lv=await testAutoLevel(outs[0].bus,say,{target:12,label:`${outs[0].name}: `});
+  if(!lv){ testStop(); measuring=false; say("Stopped."); render(); return; }
   // the sweep starts fresh, so the whole run fits in one play of the computer's sweep file
   testKind="sweep"; testStop(); await sleep(300);
   const sr=mic.ac.sampleRate, P=SWEEP.P*sr, inv=sweepInv(sr), at={...(localListen||S.listen)}, res=[], run=Date.now()%1e9;
@@ -4145,7 +4174,7 @@ async function measureArrival(stEl,only){       // stEl: where to say how it goe
   if(!done){ say("Stopped."); render(); return; }
   const {spk,html,weak}=arrivalSpk(res,sr,P,outs,at);
   send({type:"measured",at,spk});
-  say(html+(weak.length?`Weak: ${weak.join(", ")} – raise the sweep level and measure again.<br>`:"")
+  say(html+(weak.length?`Weak: ${weak.join(", ")} – `+(lv.ok?"measure again closer to the speakers or somewhere quieter.":capNote(lv).trim())+"<br>":"")
     +(S.turn?"Saved to the turn test.":measNotes({at,spk}).map(noteHTML).join("")+"Saved as a point on the field."));
   render(); }
 // one run's recordings → each speaker's arrival, level, polarity, timing check and response
@@ -4226,6 +4255,8 @@ async function combWalk(){
   const W=walkCtl={phase:"one",left:8,all:walkSecs(),got:0,stop:false};
   const take=async(arr,label)=>{ while(W.left>0&&measuring&&!W.stop){ const rec=await micRecord(1.0); if(!measuring||!rec) return;
       const r=rippleDb(rec.buf,sr); if(r!==null) arr.push(r); W.left--; W.got=arr.length; say(`${label} ${W.left} s · ripple ${r===null?"–":r.toFixed(1)+" dB"}`); } };
+  const lv=await testAutoLevel(outs[0].bus,say,{target:20,label:`${outs[0].name}: `});
+  if(lv&&!lv.ok) say(capNote(lv).trim());
   say(`${outs[0].name} alone: walk slowly around the listening area…`); testTo(outs[0].bus); await sleep(1200);
   await take(one,`<b>${outs[0].name} alone</b> – keep walking ·`);
   const deck=walkMode==="deck", nm=deck?`${wesc((S.sources[testSrc]||{}).name||"The deck")} through the panning`:"All speakers";
@@ -4924,6 +4955,7 @@ function wizBody(key){
         <div class="wsig" id="wsig"></div>
         ${todo(2,"<b>Tap a speaker</b> on the map – only that one plays")}
         ${todo(3,"Nothing? Check the source's fader and the master")}
+        <div class="wsub">Test level <b>${TL().db.toFixed(0)} dB</b> – starts quiet, never above ${TL().max} dB. Too quiet to hear? <button data-act="tlvl" data-v="3" ${TL().db>=TL().max?"disabled":""}>${ic("plus")}3 dB</button> <button data-act="tlvl" data-v="-3">${ic("minus")}3 dB</button></div>
         <div style="margin-top:12px"><button data-act="stop" ${S.test?"":"disabled"}>${ic("x")}Stop test</button></div></div>`,
     hint:"Wrong speaker? Swap its output in Setup → Outputs. Level them with Measure in Setup → Speaker test."};
 }
@@ -4956,6 +4988,7 @@ function renderWiz(){
       else if(a==="fx") send({type:"fx_add"});
       else if(a==="fxpre"){ const [n,k]=v.split(":"); send({type:"fx_preset",slot:+n,preset:k}); }
       else if(a==="test"){ if(S.test&&S.test.bus===+v) testStop(); else send({type:"test",source:testSrc,bus:+v}); }
+      else if(a==="tlvl") testLevel(TL().db+(+v));
       else if(a==="stop") testStop(); };
     w.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b||b.disabled||b.tagName==="SELECT") return; act(b); });
     w.addEventListener("change",e=>{ if(e.target.dataset.act==="tsrc"){ testSrc=+e.target.value; if(S.test) send({type:"test",source:testSrc,bus:S.test.bus}); renderWiz(); } });

@@ -117,3 +117,9 @@ name = "Artist"
 channels = [9, 10]
 headamp = true
 width = 1.0
+
+# Speaker test level (hearing safety). A test starts at -40 dB on the test source's fader and
+# the phone raises it only as far as a measurement needs; -12 dB is a hard cap. max_db can only
+# lower the cap, never raise it.
+# [test]
+# max_db = -18

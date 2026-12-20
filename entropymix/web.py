@@ -331,6 +331,8 @@ class WebUI:
         elif t == "test":
             e.set_test(m.get("source"), m.get("bus"), m.get("sound"))
             self.test_owner = ws if e.test else None
+        elif t == "test_level":
+            e.set_test_level(m.get("db"))
         elif t == "output_trim":
             e.set_output_trim(m["bus"], m["db"])
         elif t == "measured":

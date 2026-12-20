@@ -137,6 +137,14 @@ class Engine:
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # speaker test: {"source": id, "bus": n}
         self.test_sound = TestSound()             # test noise / sweep from this computer (macOS)
+        tc = cfg.get("test", {})
+        try:
+            cap = float(tc.get("max_db", self.TEST_MAX_DB))
+        except (TypeError, ValueError):
+            cap = self.TEST_MAX_DB
+        self.test_max_db: float = min(self.TEST_MAX_DB, max(self.TEST_MIN_DB, cap))   # config can only lower it
+        self.test_db: float = min(self.test_max_db, self.TEST_START_DB)
+        self._test_off_t: float = -1e9
         self.controls: dict = {}                 # learned controller buttons: {"tap": [ch, note], "master": [...]}
         self._knob_pos: dict = {}                # last position of each learned knob
         self._knob_picked = False                # the master knob has caught the master level
@@ -1145,14 +1153,39 @@ class Engine:
     def test_buses(self) -> list[int]:
         return self.speaker_buses + [b for b in (self.sub_bus, self.booth_bus) if b]
 
-    TEST_FADER_DB = 0.0                 # the test source plays at unity (pink noise at -18 dBFS)
+    # Test level = the test source's fader while it plays (pink noise at -18 dBFS, sweep peak -12).
+    # Hearing safety: a test starts quiet and never reaches unity. The phone raises it step by step
+    # only until the measurement hears it clearly (index.html testAutoLevel); TEST_MAX_DB is a hard
+    # cap nothing can pass (config [test] max_db can only lower it).
+    TEST_START_DB = -40.0               # where every new test starts
+    TEST_MAX_DB = -12.0                 # hard cap
+    TEST_MIN_DB = -70.0
+    TEST_RESET_S = 120.0                # off this long: the next test starts quiet again
+
+    def set_test_level(self, db: float):
+        """The test level (dB on the test source's fader), clamped under the hard cap."""
+        try:
+            db = float(db)
+        except (TypeError, ValueError):
+            return
+        if math.isnan(db):
+            return
+        db = round(min(self.test_max_db, max(self.TEST_MIN_DB, db)), 1)
+        if db == self.test_db:
+            return
+        self.test_db = db
+        src = self.source(self.test["source"]) if self.test else None
+        if src:
+            self._send_strip(src, "fader")
+            self._test_timer()               # someone is still at it
+        self._notify(None, "test_level", db, "ui")
 
     def testing(self, s: Source) -> bool:
         return bool(self.test) and self.test["source"] == s.id
 
     def fader_db(self, s: Source) -> float:
         """The fader level sent to the mixer: the test level while s is the test source."""
-        return self.TEST_FADER_DB if self.testing(s) else s.fader
+        return self.test_db if self.testing(s) else s.fader
 
     def muted(self, s: Source) -> bool:
         return False if self.testing(s) else s.mute
@@ -1166,6 +1199,9 @@ class Engine:
         guard and Everywhere decide the speakers (the crossfader and In / Out don't), so the phase
         guard and the panning can be judged with the test sound."""
         old, old_sound = self.test, self.test_sound.kind
+        # a test after a long pause (or the first one) starts quiet again
+        if old is None and time.monotonic() - self._test_off_t > self.TEST_RESET_S:
+            self.test_db = min(self.test_max_db, self.TEST_START_DB)
         if source is None or bus is None or not self.source(int(source)) or \
                 (int(bus) not in self.test_buses() and not (int(bus) in (0, self.SPATIAL) and len(self.speakers) > 1)):
             self.test = None
@@ -1181,12 +1217,14 @@ class Engine:
                         self.xair.send(f"{self.addr(s, ch)}/mix/lr", lr)
         src = self.source(self.test["source"]) if self.test else None
         self.test_sound.play(sound if src and src.kind == "in" else None, src.channels if src else [])
-        # the test source plays at TEST_FADER_DB, unmuted, whatever its own fader says (put back after)
+        # the test source plays at test_db, unmuted, whatever its own fader says (put back after)
         was_src = self.source(old["source"]) if old else None
         for s in {id(x): x for x in (was_src, src) if x}.values():
             if (was_src is not src) or (old is None) != (self.test is None):
                 self._send_strip(s, "fader"); self._send_strip(s, "mute")
         self._test_timer()
+        if old is not None and self.test is None:
+            self._test_off_t = time.monotonic()
         if self.test != old or self.test_sound.kind != old_sound:
             log.info("Speaker test: %s", self.test or "off")
             self._kick(*self.sources)
@@ -1540,7 +1578,9 @@ class Engine:
         if self.test:
             on = s.id == self.test["source"]
             tb = self.test["bus"]
-            return [{b: float(on and (b == tb or (tb == 0 and b in self.speaker_buses))) for b in self.test_buses()}
+            # bus 0 = every speaker at once: each lower, so all together are as loud as one
+            g = 1.0 / math.sqrt(max(1, len(self.speaker_buses))) if tb == 0 else 1.0
+            return [{b: g * float(on and (b == tb or (tb == 0 and b in self.speaker_buses))) for b in self.test_buses()}
                     for _ in s.channels]
         xg = s.xf_gain * s.tr_gain
         out = []
@@ -3171,7 +3211,8 @@ class Engine:
                                   for k, v in self.presets.items()],
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db, "routing": self.routing_plan(),
                 "dj_inside": self.dj_inside, "ab": self.ab and {k: self.ab.get(k) for k in ("kind", "label", "match", "side", "t")},
-                "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(), "listen": self.listen, "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
+                "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(),
+                "test_level": {"db": self.test_db, "start": min(self.test_max_db, self.TEST_START_DB), "max": self.test_max_db}, "listen": self.listen, "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "risk": self.source_risk(),
