@@ -308,10 +308,10 @@ def test_speaker_test_mode_and_trims(tmp_path):
     e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
     e.apply_mixer_preset("octo_main")
     lvl = lambda d, ch, b: X.fader_to_db(d[f"/ch/{ch:02d}/mix/{b:02d}/level"][0])
-    # test to aux 3: only source A, only bus 3, full level
+    # test to aux 3: only source A, only bus 3, the send at 0 dB (the fader sets the test level)
     e.set_test(0, 3)
     sent.clear(); [e._send_spatial(s) for s in e.sources]; d = dict(sent)
-    assert abs(lvl(d, 1, 3)) < 0.2 and lvl(d, 1, 1) < -80 and lvl(d, 3, 3) < -80
+    assert abs(lvl(d, 1, 3) - e.test_db) < 0.2 and lvl(d, 1, 1) < -80 and lvl(d, 3, 3) < -80
     assert d["/ch/01/mix/fader"] == (0.0,)                              # the Main pair silent
     # test to Main R: pan right, aux closed
     e.set_test(0, X.MAIN_R)
@@ -320,7 +320,7 @@ def test_speaker_test_mode_and_trims(tmp_path):
     # the Main L/R trim affects the send
     e.set_output_trim(X.MAIN_R, -6)
     sent.clear(); e._send_spatial(e.sources[0]); d = dict(sent)
-    assert abs(X.fader_to_db(d["/ch/01/mix/fader"][0]) + 6) < 0.3
+    assert abs(X.fader_to_db(d["/ch/01/mix/fader"][0]) - (e.test_db - 6)) < 0.3
     # aux trim goes to the bus fader, the listening point is saved
     sent.clear(); e.set_output_trim(2, -2.5); d = dict(sent)
     assert abs(X.fader_to_db(d["/bus/2/mix/fader"][0]) + 2.5) < 0.2
@@ -330,7 +330,8 @@ def test_speaker_test_mode_and_trims(tmp_path):
     # bus 0: every speaker at once (comb walk), sub and booth stay shut
     e.set_test(0, 0)
     t = e._targets(e.sources[0])[0]
-    assert all(t[b] == 1.0 for b in e.speaker_buses) and e._targets(e.sources[1])[0][3] == 0.0
+    n = len(e.speaker_buses)            # all at once: as loud together as one speaker alone
+    assert all(abs(t[b] - n ** -0.5) < 1e-9 for b in e.speaker_buses) and e._targets(e.sources[1])[0][3] == 0.0
     # stopping brings back normal panning
     e.set_test(None, None)
     assert e.test is None
@@ -1363,7 +1364,7 @@ def test_set_test_with_sound_off_platform(tmp_path):
     s.set("fader", -90); s.set("mute", True)
     e.test_sound.available = False
     e.set_test(0, e.speakers[0]["bus"])
-    assert e.fader_db(s) == e.TEST_FADER_DB and not e.muted(s)
+    assert e.fader_db(s) == e.TEST_START_DB and not e.muted(s)
     if not e.main_mode:
         assert any(a == "/ch/01/mix/on" and v == (1,) for a, v in sent)
     e._on_osc("/ch/01/mix/fader", [0.75])                 # mixer echoes the test level
@@ -2241,3 +2242,39 @@ def test_orbit_direction_synced_and_in_scenes(tmp_path):
     e.save_scene("ccw"); e.set_param(0, "motion_dir", 1)
     e.load_scene("ccw", parts=["motion"])
     assert s.motion_dir == -1
+
+
+def test_speaker_test_starts_quiet_and_never_passes_the_cap(tmp_path):
+    """Hearing safety: a test starts quiet, every level is clamped under a hard cap (config can
+    only lower it), and a test after a long pause starts quiet again."""
+    from entropymix.engine import Engine
+    from entropymix import xair as X
+    e = Engine({"xr18": {"ip": "127.0.0.1"}, "source": [{"name": "A", "channels": [1, 2], "fader": 0}]},
+               tmp_path / "scenes.json")
+    sent = []
+    e.xair.send = lambda addr, *a: sent.append((addr, a))
+    e.test_sound.available = False
+    s = e.sources[0]
+    assert e.TEST_START_DB <= -30 and e.TEST_MAX_DB < -6
+    e.set_test(0, e.speakers[0]["bus"])
+    assert e.fader_db(s) == e.TEST_START_DB                     # not the source's own 0 dB fader
+    for ask in (0.0, 10.0, -6.0, float("inf"), "x", None):      # nothing gets past the cap
+        e.set_test_level(ask)
+        assert e.fader_db(s) <= e.TEST_MAX_DB
+    faders = [X.fader_to_db(a[0]) for addr, a in sent if addr == "/ch/01/mix/fader"]
+    assert faders and max(faders) <= e.TEST_MAX_DB + 0.3
+    e.set_test_level(float("nan")); assert e.test_db == e.TEST_MAX_DB
+    e.set_test_level(-27); assert e.fader_db(s) == -27.0 and e.state()["test_level"]["db"] == -27.0
+    # a short stop between steps of a run keeps the level; a long pause starts quiet again
+    e.set_test(None, None); e.set_test(0, e.speakers[0]["bus"])
+    assert e.test_db == -27.0
+    e.set_test(None, None); e._test_off_t -= e.TEST_RESET_S + 1; e.set_test(0, e.speakers[0]["bus"])
+    assert e.test_db == e.TEST_START_DB
+    e.set_test(None, None)
+    # config can lower the cap, never raise it
+    lo = Engine({"xr18": {"ip": "127.0.0.1"}, "test": {"max_db": -20}, "source": [{"name": "A", "channels": [1]}]},
+                tmp_path / "s2.json")
+    hi = Engine({"xr18": {"ip": "127.0.0.1"}, "test": {"max_db": 6}, "source": [{"name": "A", "channels": [1]}]},
+                tmp_path / "s3.json")
+    lo.set_test_level(0); hi.set_test_level(0)
+    assert lo.test_db == -20.0 and hi.test_db == Engine.TEST_MAX_DB
