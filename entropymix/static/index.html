@@ -1151,7 +1151,9 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .rdyh{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:8px}.rdyh .ic{width:16px;height:16px}
 .rdyh.ok{color:var(--vu-g)}.rdyh.ok b{color:var(--ink)}
 .rdyg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}
-.rdy{display:grid;grid-template-columns:10px auto 1fr;gap:6px;align-items:center;font-size:12px}
+.rdy{display:grid;grid-template-columns:10px auto 1fr 12px;gap:6px;align-items:center;font-size:12px;width:100%;min-height:28px;padding:2px 6px;margin:0 -6px;border-radius:6px;background:none;box-shadow:none;color:var(--ink);text-align:left;cursor:pointer}
+.rdy{justify-content:stretch;justify-items:start;font-weight:400;gap:6px}.rdy>span:not(.lbl){white-space:nowrap}.rdy .lbl{justify-self:end;max-width:100%}
+.rdy:hover,.rdy:focus-visible{background:var(--key2)}.rdy>.ic{width:12px;height:12px;color:var(--dim)}
 .rdy .lbl{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rdy i{width:8px;height:8px;border-radius:4px;background:var(--vu-g)}
 .rdy.warn i{background:var(--vu-y)}.rdy.bad i{background:var(--vu-r)}.rdy.open i{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}.rdy.opt i{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
@@ -3552,9 +3554,9 @@ function buildSpeakerPanel(){
       <div id="tready" class="tready"></div>
       <div class="msec"><div class="msh"><b>1</b><span>Before you test</span><span class="r lbl">sound · level · where you stand</span></div>
       <div class="sprow"><span class="lbl">Test on</span><select id="tsrc" style="flex:1" aria-label="Test source">${S.sources.map((s,k)=>`<option value="${k}">${String(k+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</option>`).join("")}</select></div>
-      <div class="sprow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
+      <div class="sprow" id="tsndrow"><span class="lbl">Sound from</span><span class="chips" id="tsnd"><button data-s="computer">This computer</button><button data-s="deck">A deck</button></span></div>
       <div class="small" id="tsndhint"></div>
-      <div class="sprow"><span class="lbl">Test level</span><span class="chips" id="tlvl"><button data-d="-3">${ic("minus")}3 dB</button><button data-d="3">${ic("plus")}3 dB</button></span><b id="tlvlv" style="margin-left:8px;font-family:var(--mono)"></b></div>
+      <div class="sprow"><span class="lbl">Test level</span><input type="range" id="tlvlr" min="-60" max="${TL().max}" step="1" value="${TL().db}" style="flex:1" aria-label="Test level for listening by ear"><b id="tlvlv" style="margin-left:8px;font-family:var(--mono);min-width:52px;text-align:right"></b></div>
       <div class="small" id="tlvlhint"></div>
       <div class="gh" style="margin-top:10px"><span class="t">Where you stand</span><span class="r lbl" id="tlpos"></span></div>
       <canvas id="tlmap" style="width:100%;height:190px;display:block;touch-action:none;cursor:crosshair" aria-label="Listen point: tap or drag to where you stand"></canvas>
@@ -3685,7 +3687,7 @@ function bindTest(box){
   box.querySelectorAll(".tout").forEach(row=>{ const b=+row.dataset.b;
     row.querySelector("button").onclick=()=>(S.test&&S.test.bus===b)?testStop():testTo(b);
     row.querySelector("input").onchange=e=>send({type:"output_trim",bus:b,db:+e.target.value}); });
-  box.querySelectorAll("#tlvl button").forEach(b=>b.onclick=()=>testLevel(TL().db+(+b.dataset.d)));
+  { const r=box.querySelector("#tlvlr"); if(r){ r.oninput=()=>{ box.querySelector("#tlvlv").textContent=`${r.value} dB`; }; r.onchange=()=>testLevel(+r.value); } }
   box.querySelector("#tmeas").onclick=()=>measuring?(measuring=false):poseOpen("level",measureAll);
   box.querySelector("#tarr").onclick=()=>measuring?(measuring=false):poseOpen("arrival",measureArrival);
   box.querySelector("#twalk").onclick=()=>measuring?(measuring=false):poseOpen("walk",combWalk);
@@ -3750,7 +3752,9 @@ function renderMeasure(){
   // 4 What to do: the next step in one line, the fixes, then the trail of what was done and whether it held
   const tr=fixTrail(), open_=tr.filter(e=>e.k==="wait"), next=nextStep(fp,lv,open_);
   const iss=issues(fit,fp,rig,lv,eq).filter(it=>scope()!=="quick"||it.p<=1);   // Quick check: only clear faults
-  const rd=document.getElementById("tready"); if(rd) rd.innerHTML=readiness(fp,lv,lw,rig,tr,iss);
+  const rd=document.getElementById("tready"); if(rd){ rd.innerHTML=readiness(fp,lv,lw,rig,tr,iss);
+    rd.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ if(measuring||S.ab) return; const t=document.getElementById(TROWS[b.dataset.go].b);
+      if(t&&!t.disabled){ t.closest(".mrow").scrollIntoView({block:"center",behavior:"smooth"}); t.click(); } }); }
   // the next step follows the list: a run that went wrong first, then the most important fix
   if(!open_.length&&scope()!=="quick"&&ms.length&&!(fp&&fp.status.few)){ const ns=nextSpot();
     if(ns&&/ again/.test(ns.why)) Object.assign(next,{k:"warn",row:"positions",t:`Check positions at ${ns.why}.`});
@@ -3939,7 +3943,8 @@ function readiness(fp,lv,lw,rig,tr,iss=[]){
   const ready=need===R.length&&!wait, more=Math.max(O.filter(r=>r[1][0]==="warn").length,iss.length);
   const head=ready?(more?`Ready to play · ${more} optional improvement${more>1?"s":""}`:"Ready to play · no further changes recommended")
     :`${need} of ${R.length} checks done${wait?` · ${wait} fix${wait>1?"es":""} to check`:""}`;
-  const row=([n,[k,t]])=>`<div class="rdy ${k}"><i></i><span>${n}</span><span class="lbl">${t}</span></div>`;
+  const GO={Levels:"levels","Phase guard":"walk"}, row=([n,[k,t]])=>{ const r=GO[n]||"positions";
+    return `<button class="rdy ${k}" data-go="${r}" title="${TROWS[r].n}: ${k==="ok"?"test again":"measure it"}"><i></i><span>${n}</span><span class="lbl">${t}</span>${ic("chevron-right")}</button>`; };
   return `<div class="rdyh ${ready?"ok":""}">${ic(ready?"check":"circle-dot")}<b>${head}</b></div><div class="rdyg">${R.map(row).join("")}${O.map(row).join("")}</div>`; }
 function bindListenMap(box){
   const cv=box.querySelector("#tlmap"); if(!cv) return; let down=false;
@@ -3958,17 +3963,20 @@ function renderTest(box){
     box.querySelectorAll("#tsnd button").forEach(b=>{ b.classList.toggle("on",(b.dataset.s==="computer")===fromComputer()); if(b.dataset.s==="computer") b.disabled=!ts.available; });
     const chs=src?src.channels.join("–"):"", dev=ts.device, xr=dev&&/x\s?air|xr\s?1[268]|x18|behringer/i.test(dev);
     const noise='<a href="/pinknoise.wav" download style="color:inherit;text-decoration:underline">the pink noise</a>';
-    const h=!ts.available?`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input). Sound from this computer works when entropymix runs on a Mac.`
+    let h=!ts.available?`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input). Sound from this computer works when entropymix runs on a Mac.`
       :fromComputer()?(!dev?`<b>No XR18 sound device on the Mac.</b> Connect the mixer over USB – the computer plays the test sound into its USB channels.`
         :`The Mac plays the noise (or the sweep) into USB ${chs} of ${dev.replace(/</g,"")} – this source's channels. The Mac's sound output switches to the mixer during the test and back after.${ts.error?" <b>"+ts.error.replace(/</g,"")+"</b>":""}`)
       :`Play ${noise} on this source (a Mixxx deck on loop, or a player on its input), with its fader up.`;
+    // the computer plays every test sound when it can: the deck choice shows only when it can't, or in Advanced
+    const auto=ts.available&&fromComputer()&&scope()!=="advanced", rw=box.querySelector("#tsndrow"); if(rw) rw.hidden=auto;
+    if(auto&&dev) h=`Test sounds come from this computer, into USB ${chs} of the XR18.${ts.error?" <b>"+ts.error.replace(/</g,"")+"</b>":""}`;
     if(host.innerHTML!==h) host.innerHTML=h;
     const ah=fromComputer()?"":`Arrival: load <a href="/sweep.wav" download style="color:inherit;text-decoration:underline">the sweep</a> on the test source's deck instead of the noise and loop it.`;
     const ae=box.querySelector("#tarrsrc"); if(ae && ae.innerHTML!==ah) ae.innerHTML=ah; }
   { const L=TL(), v=box.querySelector("#tlvlv"), h=box.querySelector("#tlvlhint");
     if(v){ const t=`${L.db.toFixed(0)} dB`; if(v.textContent!==t) v.textContent=t;
-      const up=box.querySelector('#tlvl [data-d="3"]'); if(up) up.disabled=L.db>=L.max; }
-    const ht=`Hearing safety: a test starts quiet (${L.start} dB) and a measurement raises it only until the phone hears it clearly above the room. It never goes above ${L.max} dB. Keep ears away from the speakers while it plays.`;
+      const r=box.querySelector("#tlvlr"); if(r&&document.activeElement!==r){ r.max=L.max; r.value=L.db; } }
+    const ht=`Automatic in Check positions, Balance levels and Walk: each starts quiet (${L.start} dB) and goes up only until the phone hears it clearly above the room. The slider is for listening by ear (Check outputs). Never above ${L.max} dB – keep ears away from the speakers while it plays.`;
     if(h&&h.textContent!==ht) h.textContent=ht; }
   const tg=box.querySelector("#tgo"); if(!tg) return;
   tg.innerHTML=S.test?ic("square")+"Stop":ic("volume-2")+"Test"; tg.classList.toggle("on",!!S.test);
