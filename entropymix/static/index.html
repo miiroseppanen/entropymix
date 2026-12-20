@@ -1148,6 +1148,14 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .nowl{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:baseline;font-size:13px;line-height:1.4;margin:2px 0 6px}
 .nowl>.lbl{font-size:11px;text-transform:none}.nowl .nt{min-width:0}.nowl .nt b{font-weight:650}
 .nowl.ok .nt b{color:var(--vu-g)}.nowl.warn .nt b{color:var(--vu-y)}.nowl.bad .nt b{color:var(--vu-r)}
+.nowg{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:start}.nowg.nov{grid-template-columns:1fr}
+.nowv{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.nowf{margin:0;width:150px}.nowf svg{width:150px;height:150px;display:block}.nowf .vt{font-size:7px;fill:var(--dim);font-family:var(--mono)}
+.nowf figcaption span{white-space:nowrap}.nowf figcaption{font-size:10px;color:var(--dim);line-height:1.5;margin-top:2px}
+.vk{display:inline-block;width:7px;height:7px;border-radius:4px;margin:0 3px 0 4px;vertical-align:0}.vk.g{background:var(--vu-g)}.vk.y{box-shadow:inset 0 0 0 1.5px var(--vu-y)}.vk.n{box-shadow:inset 0 0 0 1.2px var(--acc)}
+.vbars{display:flex;flex-direction:column;gap:5px;padding-top:4px}.vb{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:6px;font-size:11px;align-items:center}
+.vb>span{grid-row:span 2;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vb>i{display:block;height:8px;border-radius:4px;min-width:3px}.vb>b{font-weight:600;font-size:10px;font-family:var(--mono)}
+@media (max-width:560px){ .nowg{grid-template-columns:1fr}.nowv{justify-content:flex-start} }
 .nowb{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 2px}.nowb button{flex:1 1 140px}
 .mres:empty{display:none}.mres{margin-top:4px}.mres .mnote{margin:2px 0}
 .mres .mfx{margin-top:4px;min-height:28px;padding:0 10px;font-size:12px}
@@ -1159,7 +1167,10 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .rdyg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}
 .rdy{display:grid;grid-template-columns:10px auto 1fr 12px;gap:6px;align-items:center;font-size:12px;width:100%;min-height:28px;padding:2px 6px;margin:0 -6px;border-radius:6px;background:none;box-shadow:none;color:var(--ink);text-align:left;cursor:pointer}
 .rdy{justify-content:stretch;justify-items:start;font-weight:400;gap:6px}.rdy>span:not(.lbl){white-space:nowrap}.rdy .lbl{justify-self:end;max-width:100%}
-.rdy:hover,.rdy:focus-visible{background:var(--key2)}.rdy>.ic{width:12px;height:12px;color:var(--dim)}
+.rdy:hover,.rdy:focus-visible{background:var(--key2)}
+.group[data-pg="test"] .tready button.rdy{display:grid;grid-template-columns:10px auto minmax(0,1fr) 12px;justify-content:stretch;justify-items:start;text-align:left;margin:0;padding:3px 6px;min-height:28px}
+.group[data-pg="test"] .tready button.rdy .lbl{justify-self:start;text-align:left}.group[data-pg="test"] .tready button.rdy>.ic{justify-self:end}
+.group[data-pg="test"] .tready .rdyg{gap:2px 10px}.rdy>.ic{width:12px;height:12px;color:var(--dim)}
 .rdy .lbl{text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rdy i{width:8px;height:8px;border-radius:4px;background:var(--vu-g)}
 .rdy.warn i{background:var(--vu-y)}.rdy.bad i{background:var(--vu-r)}.rdy.open i{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}.rdy.opt i{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
@@ -3812,6 +3823,27 @@ function rowVerdict(row,c){ const ms=c.ms;
 function lastTest(c){ const l=[], m=c.ms[c.ms.length-1], lv=lastRun("levels");
   if(m) l.push({row:"positions",t:m.t||0}); if(lv) l.push({row:"levels",t:lv.t}); if(c.lw) l.push({row:"walk",t:c.lw.t});
   return l.sort((a,b)=>b.t-a.t)[0]||null; }
+// small pictures for the Now box: where the speakers and points are, the levels, before → after
+function vizMap(c){ const spk=S.speakers; if(!spk.length) return "";
+  const nearest=new Set(c.ms.filter(m=>!measRead(m).unsure).map(m=>{ let b=null,v=-1e9; spk.forEach(s=>{ const x=m.spk[s.bus]; if(x&&x.db>v){ v=x.db; b=s.bus; } }); return b; }));
+  const X=x=>(x*VF()*44+50).toFixed(1), Y=y=>(50-y*VF()*44).toFixed(1), ns=scope()!=="quick"&&c.ms.length?nextSpot():null;
+  const pts=c.ms.map((m,i)=>`<rect x="${+X(m.at.x)-2.5}" y="${+Y(m.at.y)-2.5}" width="5" height="5" fill="none" stroke="var(--ink)" stroke-width="1"/><text x="${+X(m.at.x)+4}" y="${+Y(m.at.y)+3}" class="vt">${i+1}</text>`).join("");
+  const sp=spk.map(s=>{ const ok=nearest.has(s.bus), k=!c.ms.length?"var(--dim)":ok?"var(--vu-g)":"var(--vu-y)", up=s.y*VF()>0;
+    return `<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="4" fill="${ok||!c.ms.length?k:"none"}" stroke="${k}" stroke-width="1.6"/><text x="${X(s.x)}" y="${+Y(s.y)+(up?-7:11)}" text-anchor="middle" class="vt" fill="${k}">${wesc(s.name)}</text>`; }).join("");
+  const nx=ns?`<circle cx="${X(ns.at.x)}" cy="${Y(ns.at.y)}" r="6" fill="none" stroke="var(--acc)" stroke-width="1.4" stroke-dasharray="2 2"/>`:"";
+  return `<figure class="nowf"><svg viewBox="0 0 100 100" role="img" aria-label="Speakers and measured points"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)"/>${pts}${nx}${sp}</svg>
+    <figcaption>${c.ms.length?`<span><i class="vk g"></i>near point</span> <span><i class="vk y"></i>needs one</span>${ns?` <span><i class="vk n"></i>next spot</span>`:""}`:"Speakers on the map"}</figcaption></figure>`; }
+function vizBars(rows,cap,unit="dB"){ if(!rows.length) return ""; const mx=Math.max(1,...rows.map(r=>Math.abs(r.v)));
+  return `<figure class="nowf"><div class="vbars">${rows.map(r=>`<div class="vb"><span>${wesc(r.n)}</span><i style="width:${(Math.abs(r.v)/mx*100).toFixed(0)}%;background:var(${r.k||"--dim"})"></i><b>${r.t!=null?r.t:r.v.toFixed(1)+" "+unit}</b></div>`).join("")}</div><figcaption>${cap}</figcaption></figure>`; }
+function vizLevels(c){ if(!c.lv) return ""; const rows=[...c.lv.txt.matchAll(/(\S+) (-?\d+(?:\.\d)?) dB/g)].map(m=>({n:m[1],v:+m[2]}));
+  if(!rows.length) return ""; const lo=Math.min(...rows.map(r=>r.v));
+  return vizBars(rows.map(r=>({n:r.n,v:r.v-lo+0.2,t:`${r.v.toFixed(1)} dB`,k:r.v===0&&c.lv.spread>1.5?"--vu-y":"--vu-g"})),`Levels · ${c.lv.spread.toFixed(1)} dB apart`); }
+function vizFix(c,lf){ if(!lf) return ""; const v=lf.v||{};
+  if(lf.check==="levels"&&v.spread!=null){ const r=lastRun("levels",lf.t);
+    return vizBars([{n:"Before",v:v.spread,k:"--dim"},r?{n:"After",v:r.v.spread,k:r.v.spread<=1.5?"--vu-g":"--vu-y"}:{n:"After",v:0,t:"test again"}],"Level spread · lower is better"); }
+  if(lf.check==="walk"&&v.walk!=null){ const r=lastRun("walk",lf.t,v.wsp!=null?v.wsp:null);
+    return vizBars([{n:"Before",v:v.walk,k:"--dim"},r?{n:"After",v:r.v.mid,k:r.v.mid<=v.walk-1?"--vu-g":"--vu-y"}:{n:"After",v:0,t:"walk again"}],"Comb · lower is better"); }
+  return ""; }
 function renderNow(c){ const el=document.getElementById("tnow"); if(!el) return;
   const line=(lbl,k,t)=>`<div class="nowl ${k||""}"><span class="lbl">${lbl}</span><span class="nt">${t}</span></div>`, L=[], B=[];
   if(measuring==="helper") L.push(line("Testing","","<b>This device listens</b> along with the other one."));
@@ -3829,7 +3861,8 @@ function renderNow(c){ const el=document.getElementById("tnow"); if(!el) return;
     const it=nx.iss!=null?c.iss[nx.iss]:null;
     if(nx.row&&TROWS[nx.row]) B.unshift(`<button data-now="row" data-r="${nx.row}" class="on">${ic("chevron-right")}${TROWS[nx.row].n}</button>`);
     else if(it&&it.btn) B.unshift(`<button data-now="iss" data-i="${nx.iss}" class="on">${ic("check")}${wesc(it.btn.label)}</button>`); }
-  const h=L.join("")+(B.length?`<div class="nowb">${B.join("")}</div>`:"");
+  const lfx=c.tr[c.tr.length-1], V=measuring||S.ab?"":[c.ms.length||!lfx?vizMap(c):"",vizFix(c,lfx)||vizLevels(c)].filter(Boolean).join("");
+  const h=`<div class="nowg${V?"":" nov"}"><div>${L.join("")}</div>${V?`<div class="nowv">${V}</div>`:""}</div>`+(B.length?`<div class="nowb">${B.join("")}</div>`:"");
   if(el.innerHTML===h) return; el.innerHTML=h;
   el.querySelectorAll("[data-now]").forEach(b=>b.onclick=()=>{ const d=b.dataset;
     if(d.now==="stop") measuring=false;
