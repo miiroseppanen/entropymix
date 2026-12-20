@@ -2278,3 +2278,25 @@ def test_speaker_test_starts_quiet_and_never_passes_the_cap(tmp_path):
                 tmp_path / "s3.json")
     lo.set_test_level(0); hi.set_test_level(0)
     assert lo.test_db == -20.0 and hi.test_db == Engine.TEST_MAX_DB
+
+
+def test_guest_channels_routed_not_muted(tmp_path):
+    """Channels another app (Invisible Wall) plays on, listed in local/guest-channels.json, are not
+    closed as strays: each gets its USB return, 0 dB and a send only to its speaker's bus."""
+    import asyncio, json, types
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    (tmp_path / "local").mkdir()
+    (tmp_path / "local" / "guest-channels.json").write_text(json.dumps({"invisible-wall": {"channels": {
+        "9": {"bus": 1, "name": "IW FL"}, "10": {"bus": 2, "name": "IW FR"},
+        "1": {"bus": 3, "name": "taken"}}}}))
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    sent = []
+    e.xair = types.SimpleNamespace(connected=True, send=lambda addr, *a: sent.append((addr, a)))
+    e.apply_mixer_preset("quad_main")
+    d = dict(sent)
+    assert sorted(e.guests()) == [9, 10]                  # ch 1 is our own source's
+    assert d["/ch/09/mix/on"] == (1,) and d["/ch/09/preamp/rtnsw"] == (1,)
+    assert d["/ch/09/mix/01/level"] == (0.75,) and d["/ch/09/mix/02/level"] == (0.0,)
+    assert d["/ch/10/mix/02/level"] == (0.75,) and d["/ch/09/mix/lr"] == (0,)
+    assert d["/ch/11/mix/on"] == (0,)                     # other strays still closed

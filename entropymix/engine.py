@@ -123,6 +123,9 @@ class Engine:
         self._configuring = False
         self._foreign_muted: set = set()             # strips _clear_foreign muted: a source taking one over unmutes it
         self.layout_path = scenes_path.parent / "layout.json"
+        # other apps' channels on this mixer (Invisible Wall): routed by us, never closed as strays
+        self.guests_path = scenes_path.parent / "local" / "guest-channels.json"
+        self._guests_mtime = None
         self.sub_trim: float = float(bc.get("sub_trim_db", 0.0))
         self.listen = {"x": 0.0, "y": -0.35}   # the audience's average listening point
         self.dj_inside: bool | None = None       # Setup asks: does the DJ stand inside the field (None = not answered)
@@ -2221,11 +2224,14 @@ class Engine:
             return
         send = self.xair.send
         ours = {self.addr(s, ch) for s in self.sources for ch in s.channels}
+        guests = {f"/ch/{c:02d}" for c in self.guests()}
         keep = {b for b in self.speaker_buses if 1 <= b <= self.max_buses} | \
             {b for b in (self.sub_bus, self.booth_bus) if b}
         strips = [f"/ch/{c:02d}" for c in range(1, self.max_channels + 1)] + \
             ["/rtn/aux"] + [f"/rtn/{k}" for k in range(1, self.MAX_FX + 1)]
         for p in strips:
+            if p in guests and p not in ours:
+                continue                             # another app's channel: _apply_guests routes it
             if p in ours:
                 for bus in range(1, self.max_buses + 1):
                     if bus not in keep:
@@ -2242,6 +2248,59 @@ class Engine:
                 send(f"{p}/mix/{bus:02d}/level", 0.0)
         for k in range(1, 5):                        # no mute group left engaged
             send(f"/config/mute/{k}", 0)
+        self._apply_guests()
+
+    def guests(self) -> dict:
+        """{channel: (bus, name)} that other apps play on, from local/guest-channels.json
+        ({"invisible-wall": {"channels": {"9": {"bus": 1, "name": "IW FL"}, ...}}}). A channel one of
+        our own sources uses stays ours."""
+        try:
+            data = json.loads(self.guests_path.read_text())
+        except (OSError, ValueError):
+            return {}
+        ours = {ch for s in self.sources if s.kind != "fx" for ch in s.channels}
+        out = {}
+        for app in data.values():
+            for c, v in ((app or {}).get("channels") or {}).items():
+                try:
+                    c, bus = int(c), int(v["bus"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if 1 <= c <= self.max_channels and c not in ours:
+                    out[c] = (bus, str(v.get("name") or "")[:12])
+        return out
+
+    def _apply_guests(self):
+        """Each guest channel: its own USB return, on, fader 0 dB, sent at 0 dB (post fader) only to
+        its speaker's bus (101/102 = Main L/R, panned hard), unlinked, off Main L/R otherwise."""
+        if not (self.can_fx and self.xair.connected):
+            return
+        send = self.xair.send
+        g = self.guests()
+        for c, (bus, name) in g.items():
+            p = f"/ch/{c:02d}"
+            self._foreign_muted.discard(p)
+            send(f"{p}/config/rtnsrc", c - 1)            # 0-17 = USB 1-18
+            send(f"{p}/preamp/rtnsw", 1)
+            if name:
+                send(f"{p}/config/name", name)
+            pair = c - 1 if c % 2 == 0 else c
+            if pair + 1 <= self.max_channels:
+                send(f"/config/chlink/{pair}-{pair + 1}", 0)
+            send(f"{p}/mix/on", 1)
+            send(f"{p}/mix/fader", X.db_to_fader(0.0))
+            main = bus in (101, 102)
+            send(f"{p}/mix/lr", 1 if main else 0)
+            if main:
+                send(f"{p}/mix/pan", 0.0 if bus == 101 else 1.0)
+            for b in range(1, self.max_buses + 1):
+                send(f"{p}/mix/{b:02d}/level", X.db_to_fader(0.0) if b == bus else 0.0)
+                if b == bus:
+                    send(f"{p}/mix/{b:02d}/tap", X.XAIR_TAP_POST)
+            for k in range(1, self.MAX_FX + 1):           # no FX on them
+                send(f"{p}/mix/{self.max_buses + k:02d}/level", 0.0)
+        if g:
+            log.info("guest channels routed: %s", ", ".join(f"{c}→{'LR' if b > 100 else 'AUX %d' % b}" for c, (b, _n) in g.items()))
 
     def _schedule_verify(self, delay: float = 1.5):
         try:
@@ -3005,6 +3064,7 @@ class Engine:
             self._was_connected = conn
             if conn:
                 self._refresh_slice(dt)
+                self._guests_tick(now)
             changed = False
             ins = self.inputs()
             for s in self.sources:
@@ -3036,6 +3096,20 @@ class Engine:
         sb = self._src_beats.get(s.id, self.beats - dt * self.bpm / 60.0) + dt * bpm / 60.0
         self._src_beats[s.id] = sb
         return bpm, sb
+
+    def _guests_tick(self, now: float):
+        """Every 2 s: when another app changed its channels, route them now (configured mixer only)."""
+        if now - getattr(self, "_guests_t", 0.0) < 2.0:
+            return
+        self._guests_t = now
+        try:
+            m = self.guests_path.stat().st_mtime
+        except OSError:
+            m = None
+        if m != self._guests_mtime:
+            self._guests_mtime = m
+            if m is not None and (self.mixer_configured or getattr(self.xair, "demo", None)):
+                self._apply_guests()
 
     REFRESH_S = 2.0    # every cached send value is sent again within this time
 
