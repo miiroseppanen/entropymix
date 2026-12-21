@@ -822,6 +822,32 @@ See [ROADMAP.md](ROADMAP.md): delay/polarity measurement with the phone, per-spe
 delay fields, XR18 FX tests for outdoor gigs, and later a Live / Max for Live engine
 (Envelop for Live, IRCAM Spat 5) with EntropyMix as the controller.
 
+## No mixer: this computer plays the sound (stereo)
+
+Without a digital mixer entropymix can make the sound itself. Pick **Play through this
+computer** on the setup guide's first step (or **This computer** in Setup → Mixer). Nothing
+else is needed: the computer's own output (built-in speakers, headphone jack) becomes
+speakers **L** and **R**, and every source is panned between them with the same engine that
+drives a mixer – place, Blur, motion, glides, presets, scenes, the crossfader and the DDJ
+faders all work. Your rig's speaker layout is kept and comes back when you pick a mixer again.
+
+- **Sound from:** *Mixxx* – install the free virtual cable **BlackHole 16ch**, set it to
+  44100 Hz in Audio MIDI Setup and in Mixxx send Deck 1–4 → BlackHole 1–2 … 7–8 (like the XR18's
+  USB 1–8). Until BlackHole is installed, or with *Built-in loops*, four stereo loops (beat,
+  bass, pad, percussion) play on inputs 1–8, so the stereo field can be heard straight away.
+- **Speakers on:** the system output, or any sound device in the list. A device with four or
+  more outputs (a USB interface, a CM6206-type 7.1 USB card) plays four speakers: pick
+  **4 speakers (4-output device)**. Output *k* always plays AUX *k*.
+- **Speaker test:** the pink noise and the arrival sweep are made by entropymix and go straight
+  into the test source – nothing to play first.
+- **Cue:** Mixxx's headphones need a sound card of their own (DDJ-SB: channels 3–4).
+- **Not here:** EQ and filters, FX returns, preamps – those need a mixer.
+
+Install once: `.venv/bin/pip install -r requirements-audio.txt` (numpy + sounddevice;
+`./start.sh` does it). The sound runs in its own process with a watchdog; a 256-sample block
+adds about 6 ms, BlackHole's buffer about 17 ms. `[local]` in config.toml has the defaults.
+Code: `entropymix/localaudio.py`.
+
 ## Testing without a mixer
 
 The quickest way: pick **Demo mixer** in Setup → Mixer (or in the setup guide's mixer step,

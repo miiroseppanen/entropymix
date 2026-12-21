@@ -209,7 +209,7 @@ class XAir:
         self.meters = False          # True: subscribe to /meters/1 (X Air only)
         self.info: dict = {}         # /xinfo answer: ip, name, model, firmware
         self.found: dict[str, dict] = {}   # every mixer that answered on the network (ip -> info)
-        self.demo = None             # DemoMixer when ip = "demo": no network, simulated XR18
+        self.demo = None             # DemoMixer when ip = "demo" (simulated XR18), LocalMixer when "local"
         # pacing (see send): token bucket, and the queue of addresses waiting with their newest message
         self._tokens, self._tok_t = float(self.BURST), time.monotonic()
         self._q: deque[str] = deque()
@@ -306,14 +306,22 @@ class XAir:
         log.info("Mixer selection: %s", ip or "auto")
 
     def _use_demo(self):
-        """Start or stop the built-in demo mixer to match the selected address."""
+        """Start or stop the built-in demo mixer (or this computer's own sound) to match the
+        selected address."""
         from .demo import DemoMixer, DEMO_IP
-        if self.ip == DEMO_IP:
-            if not self.demo:
-                self.demo = DemoMixer(self._from_demo)
-        elif self.demo:
+        from .localaudio import LocalMixer, LOCAL_IP
+        want = {DEMO_IP: DemoMixer, LOCAL_IP: LocalMixer}.get(self.ip or "")
+        if self.demo and type(self.demo) is not want:
             self.demo.stop()
             self.demo = None
+        if want and not self.demo:
+            self.demo = want(self._from_demo)
+
+    @property
+    def local(self):
+        """LocalMixer when this computer plays the sound itself (ip "local"), else None."""
+        from .localaudio import LocalMixer
+        return self.demo if isinstance(self.demo, LocalMixer) else None
 
     def _from_demo(self, dgram: bytes):
         if self.demo:                            # a late reply after switching away is dropped
@@ -332,9 +340,12 @@ class XAir:
     def mixers(self) -> list[dict]:
         """Mixers found on the network (answered within 30 s)."""
         from .demo import DEMO_IP, DEMO_INFO
+        from .localaudio import LOCAL_IP, LOCAL_INFO
         now = time.monotonic()
-        found = [dict(v, ip=k) for k, v in sorted(self.found.items()) if now - v["t"] < 30 and k != DEMO_IP]
-        return found + [dict(DEMO_INFO, ip=DEMO_IP)]   # always offered, never picked by auto
+        found = [dict(v, ip=k) for k, v in sorted(self.found.items())
+                 if now - v["t"] < 30 and k not in (DEMO_IP, LOCAL_IP)]
+        # always offered, never picked by auto
+        return found + [dict(LOCAL_INFO, ip=LOCAL_IP), dict(DEMO_INFO, ip=DEMO_IP)]
 
     def _broadcast_info(self):
         try:

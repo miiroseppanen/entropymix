@@ -1,0 +1,250 @@
+"""This computer as the mixer (entropymix/localaudio.py): the gain matrix from OSC, the mix,
+drift correction, the audio process with a stand-in sound device, and the engine's side."""
+import math
+import queue
+import sys
+import threading
+import time
+import types
+
+import pytest
+
+np = pytest.importorskip("numpy")
+
+from entropymix import localaudio as LA  # noqa: E402
+from entropymix import xair as X  # noqa: E402
+
+
+class FakeHost:
+    def __init__(self, cfg=None):
+        self.g = self.b = self.r = None
+        self.source = "auto"
+        self.cfg = {}
+        self.tests = []
+        self.lv = [0.0] * (LA.NIN + LA.NMIX + LA.NOUT)
+
+    def set_gains(self, g, b, r):
+        self.g, self.b, self.r = g, b, r
+
+    def levels(self):
+        return self.lv
+
+    def set_source(self, c):
+        self.source = c
+
+    def set_output(self, name):
+        self.cfg["output"] = name
+
+    def play_test(self, kind, ch):
+        self.tests.append((kind, list(ch)))
+
+    def stop(self):
+        pass
+
+    def ui(self):
+        return {"ok": True, "out": "Fake out", "outs": 2, "source": "loops", "choice": self.source}
+
+
+def _osc(addr, *args):
+    b = X.OscMessageBuilder(addr)
+    for a in args:
+        b.add_arg(a)
+    return b.build().dgram
+
+
+def test_matrix_follows_faders_sends_mutes_and_routing():
+    m = LA.LocalMixer(lambda d: None, host=FakeHost())
+    g = lambda c, k: m.host.g[(c - 1) * LA.NMIX + k]           # noqa: E731
+    r = lambda k, out: m.host.r[k * LA.NOUT + out - 1]        # noqa: E731
+    m.receive(_osc("/ch/01/mix/01/level", 0.75))              # 0 dB send to bus 1
+    m.receive(_osc("/ch/01/mix/02/level", X.db_to_fader(-6.0)))
+    assert abs(g(1, 0) - 1.0) < 1e-6 and abs(g(1, 1) - 10 ** (-6 / 20)) < 1e-3
+    m.receive(_osc("/ch/01/mix/fader", X.db_to_fader(-10.0)))  # post-fader: the fader scales the send
+    assert abs(g(1, 0) - 10 ** (-10 / 20)) < 1e-3
+    m.receive(_osc("/ch/01/mix/01/tap", X.XAIR_TAP_PRE))       # pre-fader: it doesn't
+    assert abs(g(1, 0) - 1.0) < 1e-6
+    m.receive(_osc("/ch/01/mix/on", 0))                       # mute silences every send, pre too
+    assert g(1, 0) == 0 and g(1, 1) == 0
+    assert m.host.b[0] == 1.0 and r(0, 1) == 1.0 and r(1, 2) == 1.0   # AUX k plays bus k by default
+    m.receive(_osc("/bus/1/mix/on", 0))                       # master mute
+    assert m.host.b[0] == 0.0
+    m.receive(_osc("/routing/aux/01/src", 36))                # AUX 1 = Main L
+    assert r(LA.MAIN_L_IX, 1) == 1.0 and r(0, 1) == 0.0
+
+
+def test_main_lr_pans_constant_power():
+    m = LA.LocalMixer(lambda d: None, host=FakeHost())
+    m.receive(_osc("/ch/03/mix/lr", 1))
+    m.receive(_osc("/ch/03/mix/pan", 0.5))
+    gl, gr = (m.host.g[2 * LA.NMIX + k] for k in (LA.MAIN_L_IX, LA.MAIN_R_IX))
+    assert abs(gl - gr) < 1e-6 and abs(gl ** 2 + gr ** 2 - 1) < 1e-6
+
+
+def test_mix_block_ramps_without_jumps():
+    n = 256
+    x = np.ones((n, LA.NIN), dtype=np.float32) * 0.0
+    x[:, 0] = 1.0
+    g0 = np.zeros((LA.NIN, LA.NMIX), dtype=np.float32)
+    g1 = g0.copy(); g1[0, 0] = 1.0
+    b = np.ones(LA.NMIX, dtype=np.float32)
+    route = np.zeros((LA.NMIX, 2), dtype=np.float32); route[0, 0] = 1.0
+    y, mixes = LA.mix_block(np, x, g0, g1, b, b, route)
+    assert y.shape == (n, 2) and abs(y[-1, 0] - 1.0) < 1e-6 and y[0, 0] < 0.01
+    assert np.max(np.abs(np.diff(y[:, 0]))) < 2.0 / n          # a ramp, not a step
+    assert np.all(y[:, 1] == 0)
+
+
+def test_ring_keeps_its_fill_when_the_clocks_drift():
+    """Input runs 0.1 % fast against the output: the fill stays near the target and a sine
+    comes through clean (no drops or repeats)."""
+    ring = LA.Ring(np, 1, cap=44100, target=768)
+    f, rate = 441.0, 44100
+    t_in, outs, fills = 0, [], []
+    for blk in range(3000):
+        want_in = int(round((blk + 1) * 256 * 1.001)) - t_in   # the input clock is a hair fast
+        tt = (t_in + np.arange(want_in)) / rate
+        ring.write(np.sin(2 * np.pi * f * tt).astype(np.float32)[:, None])
+        t_in += want_in
+        outs.append(ring.read(256)[:, 0])
+        fills.append(ring.fill())
+    assert ring.under == 0
+    assert max(fills[1000:]) - min(fills[1000:]) < 400 and abs(np.mean(fills[-500:]) - 768) < 300
+    y = np.concatenate(outs[1000:])
+    d2 = np.diff(y, 2)                       # a sine's 2nd difference is tiny; a click is not
+    assert np.max(np.abs(d2)) < 0.01
+
+
+def test_loops_are_four_stereo_decks_below_full_scale():
+    sig = LA.make_loops(np)
+    assert sig.shape[1] == 8 and sig.shape[0] > LA.RATE
+    rms = 20 * np.log10(np.sqrt((sig ** 2).mean(axis=0)))
+    assert np.all(rms > -30) and np.all(rms < -12) and np.abs(sig).max() <= 0.61
+
+
+def test_meters_from_the_real_signal():
+    h = FakeHost()
+    m = LA.LocalMixer(lambda d: None, host=h)
+    h.lv[0] = 0.5                                             # input 1 at -6 dBFS
+    h.lv[LA.NIN + 1] = 0.25                                   # bus 2 at -12
+    vals = m.meters(0.0)
+    assert len(vals) == 40
+    assert abs(vals[0] + 6.02) < 0.05 and vals[1] == LA.SILENT
+    assert abs(vals[X.xair_meter_index(2)] + 12.04) < 0.05
+
+
+def test_audio_process_plays_loops_test_sound_and_follows_gains(monkeypatch):
+    """_audio_main with a stand-in sound device: the loops reach output 1 through bus 1, a mute
+    silences it, the test noise is added to its channels."""
+    blocks = []
+    started = threading.Event()
+
+    class OutStream:
+        def __init__(self, callback=None, channels=2, blocksize=256, **kw):
+            self.cb, self.ch, self.n, self.latency, self.go = callback, channels, blocksize, 0.005, False
+
+        def start(self):
+            self.go = True
+
+            def run():
+                while self.go:
+                    out = np.zeros((self.n, self.ch), dtype=np.float32)
+                    self.cb(out, self.n, None, None)
+                    blocks.append(out.copy())
+                    started.set()
+                    time.sleep(0.001)
+            threading.Thread(target=run, daemon=True).start()
+
+        def close(self):
+            self.go = False
+
+    fake = types.SimpleNamespace(
+        default=types.SimpleNamespace(device=(None, 0)),
+        query_devices=lambda dev=None, kind=None: (
+            {"name": "Fake speakers", "max_output_channels": 2, "max_input_channels": 0}
+            if dev is not None else [{"name": "Fake speakers", "max_output_channels": 2, "max_input_channels": 0}]),
+        OutputStream=OutStream, InputStream=None)
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    import multiprocessing as mp
+    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
+              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
+    mixer = LA.LocalMixer(lambda d: None, host=FakeHost())
+    for c in (1, 2):                                          # deck 1 → bus 1 (L) at 0 dB
+        mixer.receive(_osc(f"/ch/{c:02d}/mix/01/level", 0.75))
+    mixer.receive(_osc("/bus/1/mix/fader", 0.75))
+    h = mixer.host
+    shared["g"][:], shared["b"][:], shared["r"][:] = h.g, h.b, h.r
+    ctl, stat = queue.Queue(), queue.Queue()
+    th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, {"source": "loops"}), daemon=True)
+    th.start()
+    assert started.wait(5)
+    time.sleep(0.3)
+    st = stat.get(timeout=2)
+    while not stat.empty():
+        st = stat.get()
+    assert st["ok"] and st["out"] == "Fake speakers" and st["outs"] == 2 and st["source"] == "loops"
+    y = np.concatenate(blocks[-50:])
+    assert np.abs(y[:, 0]).max() > 0.1 and np.abs(y[:, 1]).max() == 0   # L plays, R silent
+    assert max(shared["lv"][0], shared["lv"][1]) > 0.005           # input meter (a kick: the moment varies)
+    mixer.receive(_osc("/ch/01/mix/on", 0)); mixer.receive(_osc("/ch/02/mix/on", 0))
+    shared["g"][:] = h.g
+    time.sleep(0.2)
+    n0 = len(blocks)
+    time.sleep(0.2)
+    assert np.abs(np.concatenate(blocks[n0:])).max() == 0          # muted
+    mixer.receive(_osc("/ch/01/mix/on", 1)); shared["g"][:] = h.g
+    ctl.put(("source", "none"))                               # not a choice: stays on the loops
+    ctl.put(("test", "noise", [1]))
+    time.sleep(2.5)                                           # the pink noise is made once (pure Python)
+    n0 = len(blocks)
+    time.sleep(0.2)
+    assert np.abs(np.concatenate(blocks[n0:])[:, 0]).max() > 0.05
+    ctl.put(("stop",))
+    th.join(5)
+    assert not th.is_alive()
+
+
+def test_engine_uses_the_stereo_layout_and_gives_the_rig_back(tmp_path, monkeypatch):
+    import asyncio
+    from entropymix.engine import Engine
+    monkeypatch.setattr(LA, "AudioHost", FakeHost)
+
+    async def run():
+        e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+        e.apply_mixer_preset("quad_sub")
+        e.move_speaker(0, -0.9, 0.95)                         # dragged to where it really stands
+        rig = [dict(sp) for sp in e.speakers]
+        assert "computer_stereo" not in [p["id"] for p in e.state()["mixer_presets"]]
+        x = e.xair
+        x.transport = object()
+        x.on_message = e._on_osc
+        e.select_mixer("local")
+        assert e.local and not e.can_fx and e.state()["local"]["out"] == "Fake out"
+        x.send("/xinfo")
+        await asyncio.sleep(0.05)
+        assert x.connected and x.info["model"] == LA.LOCAL_INFO["model"]
+        conn = x.connected
+        e._was_connected = False
+        if conn and getattr(x, "demo", None) and not (e.local and e._use_local_preset()):
+            e.configure_mixer()
+        assert e.mixer_preset == "computer_stereo" and e.pre_local["preset"] == "quad_sub"
+        assert [sp["bus"] for sp in e.speakers] == [1, 2] and not e.sub_bus
+        assert [p["id"] for p in e.state()["mixer_presets"]] == ["computer_stereo", "computer_quad"]
+        assert e.tx_ui()["local"] and not e.tx_ui()["demo"]
+        e.set_test(0, 1, "noise")                             # the test noise goes into the local mix
+        assert x.local.host.tests[-1] == ("noise", [1, 2])
+        e.set_test(None, None)
+        assert x.local.host.tests[-1] == (None, [])
+        e.set_local_source("loops")
+        assert x.local.host.source == "loops"
+        e.set_local_output("UMC404HD")
+        assert x.local.host.cfg["output"] == "UMC404HD"
+        import json
+        lay = json.loads((tmp_path / "layout.json").read_text())
+        assert lay["local_output"] == "UMC404HD" and lay["local_source"] == "loops" and lay["mixer_ip"] == "local"
+        e.select_mixer("demo")                                # away: the rig's own layout is back
+        assert not e.local and e.mixer_preset == "quad_sub" and e.sub_bus == 5
+        assert [(sp["bus"], round(sp["x"], 3), round(sp["y"], 3)) for sp in e.speakers] == \
+            [(sp["bus"], round(sp["x"], 3), round(sp["y"], 3)) for sp in rig]   # positions kept
+        x.demo.stop()
+
+    asyncio.run(run())

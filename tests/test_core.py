@@ -429,7 +429,7 @@ def test_mixer_discovery_and_select():
     x._on_packet(info("STAGE-A"), ("10.0.0.5", 10024))
     x._on_packet(info("STAGE-B"), ("10.0.0.6", 10024))
     assert x.ip == "10.0.0.5"                          # auto: first one
-    assert [m["name"] for m in x.mixers()] == ["STAGE-A", "STAGE-B", "Demo mixer"]   # + the demo mixer
+    assert [m["name"] for m in x.mixers()] == ["STAGE-A", "STAGE-B", "This computer", "Demo mixer"]   # + this computer, the demo
     x.select("10.0.0.6")
     assert x.ip == "10.0.0.6" and not x.auto and not x.connected
     x._on_packet(info("STAGE-A"), ("10.0.0.5", 10024))  # the other one keeps answering broadcasts
@@ -1061,7 +1061,7 @@ def test_demo_mixer_answers_and_meters_follow_sends():
 def test_demo_mixer_is_offered_but_never_picked_by_auto():
     x = X.XAir("auto")
     assert x.auto and x.ip is None and x.demo is None
-    assert [m["ip"] for m in x.mixers()] == ["demo"]
+    assert [m["ip"] for m in x.mixers()] == ["local", "demo"]
     x.select("demo")
     assert x.demo is not None and not x.auto
     x.select(None)

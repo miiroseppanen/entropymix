@@ -25,6 +25,22 @@ L, R = X.MAIN_L, X.MAIN_R
 MAIN_NOTE = " EntropyMix drives the channel faders and pans (Main L/R as speakers)."
 
 MIXER_PRESETS = {
+    # "computer": only offered while this computer plays the sound itself (Mixer: This computer)
+    "computer_stereo": {
+        "label": "Stereo (this computer)",
+        "about": "Two speakers, left and right: the computer's own speakers, its headphone jack or "
+                 "any stereo output. Sources pan between them.",
+        "speakers": [{"name": "L", "bus": 1, "x": -0.7, "y": 0.5},
+                     {"name": "R", "bus": 2, "x": 0.7, "y": 0.5}],
+        "sub": 0, "assign_lr": False, "aux": AUX_ALL, "computer": True,
+    },
+    "computer_quad": {
+        "label": "4 speakers (4-output device)",
+        "about": "A sound device with four or more outputs: outputs 1–4 play the four speakers. "
+                 "No sub.",
+        "layout": "square", "buses": [1, 2, 3, 4], "sub": 0, "assign_lr": False, "aux": AUX_ALL,
+        "computer": True,
+    },
     "stereo_test": {
         "label": "Stereo test (Main L/R)",
         "about": "Two speakers on Main L/R – the XR18's phones output plays them too, so monitors "

@@ -236,6 +236,10 @@ class WebUI:
             e.resend_all()
         elif t == "mixer_select":
             e.select_mixer(m.get("ip"))
+        elif t == "local_source":
+            e.set_local_source(str(m.get("value", "")))
+        elif t == "local_output":
+            e.set_local_output(str(m.get("value", "")))
         elif t == "master_mute":
             e.set_master_mute(m["value"])
         elif t == "xfade":

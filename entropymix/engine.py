@@ -47,6 +47,7 @@ from .model import Source, FX_SENDS, FX_TYPES, FX_SPACE, HOME_KEYS, PROFILES, MA
 from . import spatial
 from . import fxctl
 from .testsound import TestSound
+from . import localaudio
 from .spatial import PRESETS, ALGOS
 from .presets import all_presets, scn_text
 from . import routing
@@ -80,6 +81,8 @@ class Engine:
         self.profile = X.profile(xc.get("model", "xr18"))
         self.max_buses: int = self.profile["buses"]
         self.max_channels: int = self.profile["channels"]
+        localaudio.CONFIG.update(cfg.get("local", {}))   # this computer as the mixer (ip "local")
+        self.pre_local: dict | None = None   # the rig's layout (preset, speakers) before this computer took over
         self.xair = make_driver(self.profile, xc.get("ip", "192.168.1.1"),
                                 int(xc.get("port", self.profile["port"])))
         bc = cfg.get("buses", {})
@@ -141,6 +144,7 @@ class Engine:
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # speaker test: {"source": id, "bus": n}
         self.test_sound = TestSound()             # test noise / sweep from this computer (macOS)
+        self.test_sound.local = lambda: (self.local.host if self.local else None)   # or straight into the local mix
         tc = cfg.get("test", {})
         try:
             cap = float(tc.get("max_db", self.TEST_MAX_DB))
@@ -282,7 +286,45 @@ class Engine:
 
     @property
     def can_fx(self) -> bool:
-        return self.profile["name"] == "XR18"
+        return self.profile["name"] == "XR18" and not self.local
+
+    @property
+    def local(self):
+        """LocalMixer while this computer plays the sound itself (Mixer: This computer), else None."""
+        return getattr(self.xair, "local", None)
+
+    def _use_local_preset(self):
+        """This computer took over: its own speaker layout (stereo, or 4 outputs on a bigger sound
+        device), unless one of its layouts is already in use. The rig's layout is kept to put back."""
+        p = self.presets.get(self.mixer_preset or "") or {}
+        if p.get("computer"):
+            return False
+        self.pre_local = {"preset": self.mixer_preset, "speakers": copy.deepcopy(self.speakers),
+                          "sub": self.sub_bus or 0, "assign_lr": self.assign_lr, "booth": self.booth_bus or 0,
+                          "aux_routing": self.aux_routing}
+        self.apply_mixer_preset("computer_stereo")
+        return True
+
+    def _restore_rig_layout(self):
+        """A mixer again after this computer: the rig's own preset and speakers, as they stood
+        (where they were dragged on the map, names, trims, models)."""
+        r, self.pre_local = self.pre_local, None
+        if not isinstance(r, dict):
+            return
+        if r.get("preset") in self.presets:
+            self.apply_mixer_preset(r["preset"])
+        else:
+            self.mixer_preset = r.get("preset")
+        if r.get("speakers"):
+            self.speakers = copy.deepcopy(r["speakers"])
+        self.sub_bus = int(r.get("sub") or 0) or None
+        self.assign_lr = bool(r.get("assign_lr"))
+        self.booth_bus = int(r.get("booth") or 0) or None
+        aux = r.get("aux_routing")
+        self.aux_routing = [(str(k), int(n)) for k, n in aux] if isinstance(aux, list) else None
+        self._sent.clear()
+        self._send_master()
+        self._layout_changed()
 
     def inputs(self) -> list[Source]:
         return [s for s in self.sources if s.kind == "in"]
@@ -632,6 +674,11 @@ class Engine:
             aux = data.get("aux_routing")
             self.aux_routing = [(str(k), int(n)) for k, n in aux] if isinstance(aux, list) else None
             self.mixer_configured = bool(data.get("mixer_configured", False))
+            self.pre_local = data.get("pre_local") if isinstance(data.get("pre_local"), dict) else None
+            if data.get("local_source") in localaudio.INPUTS:
+                localaudio.CONFIG["source"] = data["local_source"]
+            if isinstance(data.get("local_output"), str):
+                localaudio.CONFIG["output"] = data["local_output"]
             if "mixer_ip" in data:                      # the mixer picked in Setup wins over config.toml
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
@@ -694,7 +741,10 @@ class Engine:
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim, "sub_model": self.sub_model,
              "listen": self.listen, "size_m": self.size_m, "area": self.area, "stage": self.stage, "dj_inside": self.dj_inside,
              "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
-             "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
+             "controls": self.controls, "pre_local": self.pre_local,
+             "local_source": self.local.host.source if self.local else localaudio.CONFIG.get("source", "auto"),
+             "local_output": self.local.host.cfg.get("output", "") if self.local else localaudio.CONFIG.get("output", ""),
+             "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     # ------------------------------------------------------------- setup file
     SETUP_VERSION = 1
@@ -2851,7 +2901,7 @@ class Engine:
         link, age = self.mixer_link()
         return {"type": "tx", "done": pr[0] if pr else 0, "total": pr[1] if pr else 0,
                 "sent": self.xair.sent_count, "link": link, "rx": round(age, 1),
-                "demo": bool(getattr(self.xair, "demo", None))}
+                "demo": bool(getattr(self.xair, "demo", None)) and not self.local, "local": bool(self.local)}
 
     async def _first_backup(self):
         """Before entropymix changes anything on a mixer it hasn't seen before, read it all back."""
@@ -2904,11 +2954,30 @@ class Engine:
                     self._setup_source(s)
         self._inputs_changed()
 
+    def set_local_source(self, choice: str):
+        """This computer as the mixer: play Mixxx (through BlackHole) or the built-in loops."""
+        if self.local and choice in localaudio.INPUTS:
+            self.local.host.set_source(choice)
+            localaudio.CONFIG["source"] = choice
+            self._save_layout()
+            self.version += 1
+
+    def set_local_output(self, name: str):
+        """This computer as the mixer: which sound output plays ("" = the system's default)."""
+        if self.local:
+            self.local.host.set_output(name)
+            localaudio.CONFIG["output"] = str(name or "")
+            self._save_layout()
+            self.version += 1
+
     def select_mixer(self, ip: str | None):
         ip = (ip or "").strip() or None
         if ip == (None if self.xair.auto else self.xair.ip):
             return
+        was_local = bool(self.local)
         self.xair.select(ip)
+        if was_local and not self.local and (self.presets.get(self.mixer_preset or "") or {}).get("computer"):
+            self._restore_rig_layout()               # back to the rig's own speakers
         self._was_connected = False                  # a new mixer gets the basic settings once it answers
         self.fx_types = {}
         self._fx_sent = {}
@@ -3082,7 +3151,8 @@ class Engine:
             conn = self.xair.connected
             if conn and not self._was_connected:
                 if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up
-                    self.configure_mixer()
+                    if not (self.local and self._use_local_preset()):   # (a new preset configures by itself)
+                        self.configure_mixer()
                 elif self.can_fx and not self.mstate.has_backup():
                     loop.create_task(self._first_backup())   # a mixer seen for the first time: keep how it was
                 else:
@@ -3091,6 +3161,8 @@ class Engine:
             if conn:
                 self._refresh_slice(dt)
                 self._guests_tick(now)
+            if self.local:
+                self._local_tick(now)
             changed = False
             ins = self.inputs()
             for s in self.sources:
@@ -3122,6 +3194,16 @@ class Engine:
         sb = self._src_beats.get(s.id, self.beats - dt * self.bpm / 60.0) + dt * bpm / 60.0
         self._src_beats[s.id] = sb
         return bpm, sb
+
+    def _local_tick(self, now: float):
+        """Twice a second: the audio device's status (opened, input found, dropouts) to the UI."""
+        if now - getattr(self, "_local_t", 0.0) < 0.5:
+            return
+        self._local_t = now
+        ui = self.local.host.ui()
+        if ui != getattr(self, "_local_ui", None):
+            self._local_ui = ui
+            self.version += 1
 
     def _guests_tick(self, now: float):
         """Every 2 s: when another app changed its channels, route them now (configured mixer only)."""
@@ -3308,7 +3390,8 @@ class Engine:
                 "mixer_presets": [{"id": k, "label": v["label"], "about": v["about"],
                                    "local": bool(v.get("local")), "sub": bool(v.get("sub") or v.get("assign_lr")),
                                    "booth": bool(v.get("booth")), "pts": preset_points(v)}
-                                  for k, v in self.presets.items()],
+                                  for k, v in self.presets.items() if bool(v.get("computer")) == bool(self.local)],
+                "local": self.local.host.ui() if self.local else None,
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db, "routing": self.routing_plan(),
                 "dj_inside": self.dj_inside, "ab": self.ab and {k: self.ab.get(k) for k in ("kind", "label", "match", "side", "t")},
                 "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(),

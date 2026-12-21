@@ -24,6 +24,7 @@ import tempfile
 import threading
 import time
 import wave
+from typing import Callable
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -188,6 +189,7 @@ class TestSound:
         self._restore: int | None = None           # the output to put back when the sound stops
         self.ca = CoreAudio() if self.available else None
         self.mixer: str | None = None                # the mixer's USB audio device, if connected
+        self.local: Callable[[], object] | None = None   # -> AudioHost while this computer is the mixer
         atexit.register(self.stop)  # never leave afplay running after entropymix quits
         if self.available:
             threading.Thread(target=self._watch, daemon=True).start()
@@ -201,7 +203,12 @@ class TestSound:
                 self.mixer = None
             time.sleep(5)
 
+    def _host(self):
+        return self.local() if self.local else None
+
     def info(self) -> dict:
+        if self._host():
+            return {"available": True, "playing": self.kind, "device": "this computer", "error": None}
         return {"available": self.available, "playing": self.kind, "device": self.mixer,
                 "error": self.error}
 
@@ -235,7 +242,17 @@ class TestSound:
 
     def play(self, kind: str | None, channels: list[int]):
         """Loop kind ("noise" / "sweep") on these 1-based channels of the mixer's USB audio;
-        None stops. Never plays to anything but the mixer (not the Mac's own speakers)."""
+        None stops. Never plays to anything but the mixer (not the Mac's own speakers).
+        While this computer is the mixer the sound goes straight into its mix instead."""
+        host = self._host()
+        if host is not None:
+            if kind == self.kind and channels == self.channels:
+                return                            # already playing: keep the sweep's phase
+            self.stop()
+            if kind in KINDS and channels:
+                host.play_test(kind, channels)
+                self.kind, self.channels = kind, list(channels)
+            return
         if kind not in KINDS or not channels or not self.available:
             return self.stop()
         if kind == self.kind and channels == self.channels and self._thread and self._thread.is_alive():
@@ -282,6 +299,9 @@ class TestSound:
         if self.kind:
             log.info("Test sound off")
         self.kind, self.channels = None, []
+        host = self._host()
+        if host is not None:
+            host.play_test(None, [])
         self._stop.set()
         p, self._proc = self._proc, None
         if p and p.poll() is None:

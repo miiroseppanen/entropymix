@@ -1,0 +1,5 @@
+# Optional: "This computer" as the mixer – entropymix plays the sound itself (stereo on the
+# computer's own output, or every output of a sound device). See README → No mixer.
+# macOS / Windows wheels include PortAudio. Linux / Raspberry Pi first: sudo apt install libportaudio2
+numpy>=1.24
+sounddevice>=0.4.6

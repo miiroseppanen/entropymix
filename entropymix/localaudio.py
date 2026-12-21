@@ -1,0 +1,515 @@
+"""This computer as the mixer: entropymix plays the sound itself, in stereo, with no extra hardware.
+
+Pick "This computer · stereo" in Setup → Mixer or in the Setup guide ("No mixer"). The X Air
+client then hands its OSC messages to LocalMixer instead of the network – the same canonical
+XR18 messages the engine sends to a real mixer – and LocalMixer turns them into a gain matrix:
+
+    16 input channels ──(channel fader × mute × send to bus 1–6, pan to Main L/R)──► 8 mixes
+    8 mixes ──(bus fader × on)──(/routing/aux/NN/src: AUX k plays bus k)──► the device's outputs
+
+So panning, glides, Everywhere, the crossfader, DDJ faders, scenes and the speaker test all
+work unchanged. The computer's own output (built-in speakers or the headphone jack) has two
+channels: the "This computer · stereo" preset puts speaker L on bus 1 and R on bus 2. A sound
+device with 4+ outputs (a USB interface) gets the 4-speaker preset; output k always plays AUX k.
+
+Where the sound comes from (16 input channels, channel n = input n):
+  - "mixxx": a virtual input device – BlackHole 16ch (free). Mixxx sends Deck 1–4 to
+    BlackHole 1–8, exactly like the XR18's USB 1–8. Picked by itself when it is installed.
+  - "loops": built-in loops on channels 1–8 (four stereo "decks": beat, bass, pad, percussion),
+    so the stereo field can be heard with nothing installed at all.
+The speaker test's noise and sweep are made here too and added to the test source's channels.
+
+The sound runs in its own process (sounddevice / PortAudio + numpy, requirements-audio.txt),
+so the web server, OSC and garbage collection never cause dropouts. The two share the gain
+matrix and the meters through shared memory; every change ramps over one audio block, so
+nothing clicks. If the audio process dies it is started again within a second, with the
+same gains. Input and output may be different devices (BlackHole and the built-in output run
+on different clocks): a small buffer between them is read slightly faster or slower to keep
+its fill steady (drift correction by resampling, ±0.2 %, inaudible).
+
+Not done here (an XR18 does them): channel / bus EQ, FX returns, preamps. Automatic search
+never picks this on its own.
+"""
+from __future__ import annotations
+
+import logging
+import math
+import multiprocessing as mp
+import queue
+import threading
+import time
+from typing import Callable
+
+from .demo import DemoMixer, CHANNELS, SILENT
+from .xair import fader_to_db, XAIR_TAP_POST
+
+log = logging.getLogger("localaudio")
+
+LOCAL_IP = "local"
+LOCAL_INFO = {"name": "This computer", "model": "This computer", "fw": "local audio"}
+RATE = 44100
+NIN = CHANNELS        # 16 input channels, like the XR18
+NMIX = 8              # buses 1–6, Main L, Main R
+MAIN_L_IX, MAIN_R_IX = 6, 7
+NOUT = 8              # at most this many device outputs are used
+# X Air /routing/aux/NN/src values: Bus1 = 26 … Bus6 = 31, L = 36, R = 37
+_SRC_MIX = {**{25 + b: b - 1 for b in range(1, 7)}, 36: MAIN_L_IX, 37: MAIN_R_IX}
+INPUTS = ("auto", "mixxx", "loops")
+CONFIG: dict = {}     # [local] from config.toml, set by the engine before the mixer is picked
+
+
+def _gain(f) -> float:
+    db = fader_to_db(float(f or 0))
+    return 0.0 if db == -math.inf else 10 ** (db / 20)
+
+
+# ---------------------------------------------------------------- the mix (numpy, audio side)
+def mix_block(np, x, g0, g1, b0, b1, route):
+    """One audio block. x: (n, NIN) input; g0 → g1: (NIN, NMIX) sends, ramped over the block;
+    b0 → b1: (NMIX,) mix gains (bus faders / on), ramped; route: (NMIX, nout) which mix plays
+    on each output. Returns (outputs (n, nout), mixes (n, NMIX) before the bus fader)."""
+    n = x.shape[0]
+    r = (np.arange(1, n + 1, dtype=np.float32) / n)[:, None]
+    m0, m1 = x @ g0, x @ g1
+    mixes = m0 + (m1 - m0) * r                    # linear ramp: no zipper noise, no clicks
+    bus = b0 + (b1 - b0) * r
+    return (mixes * bus) @ route, mixes
+
+
+class Ring:
+    """Input → output buffer between two devices on different clocks. Read with a rate a hair
+    above or below 1 (linear interpolation) so the fill stays near the target: no clicks from
+    dropped or repeated blocks, and the delay stays put."""
+
+    def __init__(self, np, nch: int, cap: int = RATE, target: int = 768):
+        self.np, self.cap, self.target = np, cap, target
+        self.buf = np.zeros((cap, nch), dtype=np.float32)
+        self.w = 0                 # samples written so far
+        self.r = 0.0               # read position (fractional)
+        self.fema = float(target)  # smoothed fill
+        self.under = 0             # underruns (input missing): for the status line
+        self.started = False
+
+    def write(self, x):
+        np, n = self.np, len(x)
+        idx = (self.w + np.arange(n)) % self.cap
+        self.buf[idx] = x
+        self.w += n
+
+    def fill(self) -> float:
+        return self.w - self.r
+
+    def read(self, n: int):
+        np = self.np
+        f = self.fill()
+        if not self.started:                       # wait for the first target worth of input
+            if f < self.target:
+                return np.zeros((n, self.buf.shape[1]), dtype=np.float32)
+            self.started, self.r, self.fema = True, float(self.w - self.target), float(self.target)
+            f = self.target
+        if f < n + 2 or f > self.cap - 2 * n:       # input stopped or a big jump: start over
+            self.under += 1
+            self.started = False
+            return np.zeros((n, self.buf.shape[1]), dtype=np.float32)
+        self.fema += 0.01 * (f - self.fema)
+        ratio = 1.0 + max(-0.002, min(0.002, (self.fema - self.target) * 2e-6))
+        pos = self.r + np.arange(n) * ratio
+        i0 = np.floor(pos).astype(np.int64)
+        frac = (pos - i0).astype(np.float32)[:, None]
+        a, b = self.buf[i0 % self.cap], self.buf[(i0 + 1) % self.cap]
+        self.r += n * ratio
+        return a + (b - a) * frac
+
+
+def make_loops(np, rate: int = RATE, bpm: float = 124.0, bars: int = 4):
+    """Built-in loops: 8 channels = four stereo 'decks' (beat, bass, pad, percussion), each at
+    about -18…-26 dBFS RMS, a few seconds long, seamless."""
+    beat = 60.0 / bpm
+    n = int(round(bars * 4 * beat * rate))
+    t = np.arange(n) / rate
+    rng = np.random.default_rng(3)
+    out = np.zeros((n, 8), dtype=np.float32)
+
+    def env(pos, length, decay):              # repeating exponential hits
+        ph = (t - pos) % length
+        return np.exp(-ph / decay)
+
+    # deck 1: kick on every beat, open hat on the off-beat
+    ph = t % beat
+    kick = np.sin(2 * np.pi * (45 * ph + 90 * 0.03 * (1 - np.exp(-ph / 0.03)))) * np.exp(-ph / 0.18)
+    hat = rng.standard_normal(n) * env(beat / 2, beat, 0.03)
+    hat = hat - np.concatenate(([0], hat[:-1]))   # brighter: first difference
+    out[:, 0] = 0.4 * kick + 0.08 * hat
+    out[:, 1] = 0.4 * kick + 0.08 * np.roll(hat, 40)
+    # deck 2: bass – a sawtooth riff on 16ths, softened
+    notes = [36, 36, 48, 36, 39, 36, 43, 41] * (bars * 2)
+    step = beat / 4
+    k = np.minimum((t / step).astype(int), len(notes) * 4 - 1) % len(notes)
+    f = 440 * 2 ** ((np.array(notes)[k] - 69) / 12)
+    phase = 2 * np.pi * np.cumsum(f / rate)
+    tone = np.sin(phase) + 0.45 * np.sin(2 * phase) + 0.2 * np.sin(3 * phase)   # a soft saw: 3 harmonics
+    bass = 0.22 * tone * np.exp(-((t % step) / 0.09))
+    out[:, 2] = out[:, 3] = bass
+    # deck 3: pad – a minor chord, detuned left and right, breathing over the bars
+    swell = 0.5 - 0.5 * np.cos(2 * np.pi * t / (bars * 4 * beat))
+    for side, det in ((4, 0.997), (5, 1.003)):
+        s = sum(np.sin(2 * np.pi * 440 * 2 ** ((m - 69) / 12) * det * t) for m in (57, 60, 64, 69))
+        out[:, side] = 0.09 * s * (0.4 + 0.6 * swell)
+    # deck 4: percussion – a clap on 2 and 4 and a shaker on 16ths, panned apart
+    clap = rng.standard_normal(n) * env(beat, 2 * beat, 0.06)
+    shaker = rng.standard_normal(n) * env(0, beat / 4, 0.015)
+    out[:, 6] = 0.4 * clap + 0.1 * shaker
+    out[:, 7] = 0.4 * np.roll(clap, 120) + 0.1 * np.roll(shaker, 300)
+    out[:, 6:8] = 0.5 * np.tanh(3 * out[:, 6:8])      # soft-clipped: a clap with less crest
+    out *= np.minimum(1.0, 0.6 / np.maximum(np.abs(out).max(axis=0), 1e-9))   # peaks at most -4.4 dBFS
+    fade = 64                                     # the loop's seam
+    out[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)[:, None]
+    out[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)[:, None]
+    return out
+
+
+class Loop:
+    def __init__(self, sig):
+        self.sig, self.pos = sig, 0
+
+    def read(self, np, n: int):
+        idx = (self.pos + np.arange(n)) % len(self.sig)
+        self.pos = (self.pos + n) % len(self.sig)
+        return self.sig[idx]
+
+
+# ---------------------------------------------------------------- the audio process
+def _find(sd, want: str, kind: str):
+    """A device index by part of its name (case-insensitive), with channels of that kind."""
+    key = "max_input_channels" if kind == "input" else "max_output_channels"
+    for i, d in enumerate(sd.query_devices()):
+        if want.lower() in d["name"].lower() and d[key] > 0:
+            return i
+    return None
+
+
+def _audio_main(shared: dict, ctl, stat, cfg: dict):
+    """Runs in the audio process: opens the devices and mixes until told to stop."""
+    import numpy as np
+    import sounddevice as sd
+
+    block = int(cfg.get("blocksize", 256))
+    G = np.ctypeslib.as_array(shared["g"]).reshape(NIN, NMIX)
+    B = np.ctypeslib.as_array(shared["b"])
+    R = np.ctypeslib.as_array(shared["r"]).reshape(NMIX, NOUT)
+    lv = np.ctypeslib.as_array(shared["lv"])
+    st = {"ok": False, "error": "", "out": "", "outs": 0, "in": "", "source": "", "under": 0,
+          "rate": RATE, "block": block, "latency_ms": 0.0}
+
+    def report(**kw):
+        st.update(kw)
+        try:
+            stat.put_nowait(dict(st))
+        except Exception:                          # noqa: BLE001
+            pass
+
+    # output: [local] output = part of a device name, "" = the system's default output
+    try:
+        outs_all = [{"name": d["name"], "outs": int(d["max_output_channels"])}
+                    for d in sd.query_devices() if d["max_output_channels"] > 0]
+        report(devices=outs_all)
+    except Exception:                               # noqa: BLE001
+        pass
+    try:
+        want = str(cfg.get("output", "") or "")
+        dev_out = _find(sd, want, "output") if want else sd.default.device[1]
+        info = sd.query_devices(dev_out, "output")
+    except Exception as e:                          # noqa: BLE001
+        report(error=f"no sound output: {e}")
+        return
+    nout = max(1, min(NOUT, int(info["max_output_channels"])))
+    loops = Loop(make_loops(np))
+    test = {"sig": None, "ch": [], "pos": 0}
+    tsig: dict = {}
+    src = {"kind": "", "ring": None, "stream": None}
+    g_prev, b_prev = G.copy(), B.copy()
+    peak = np.zeros(NIN + NMIX + NOUT, dtype=np.float32)
+
+    def open_input(choice: str):
+        if src["stream"] is not None:
+            try:
+                src["stream"].close()
+            except Exception:                       # noqa: BLE001
+                pass
+        src.update(kind="", ring=None, stream=None)
+        dev = None
+        if choice in ("auto", "mixxx"):
+            dev = _find(sd, str(cfg.get("input", "") or "BlackHole"), "input")
+        if dev is None:
+            msg = "" if choice != "mixxx" else "BlackHole not found – playing the built-in loops"
+            src["kind"] = "loops"
+            report(source="loops", **{"in": "Built-in loops"}, error=msg)
+            return
+        di = sd.query_devices(dev, "input")
+        nin = min(NIN, int(di["max_input_channels"]))
+        ring = Ring(np, NIN, target=3 * block)
+
+        def cb(indata, frames, t, status):
+            x = np.zeros((frames, NIN), dtype=np.float32)
+            x[:, :nin] = indata[:, :nin]
+            ring.write(x)
+        try:
+            s = sd.InputStream(device=dev, channels=nin, samplerate=RATE, blocksize=block,
+                               dtype="float32", callback=cb, latency="low")
+            s.start()
+        except Exception as e:                      # noqa: BLE001
+            src["kind"] = "loops"
+            report(source="loops", **{"in": "Built-in loops"}, error=f"{di['name']}: {e}")
+            return
+        src.update(kind="mixxx", ring=ring, stream=s)
+        report(source="mixxx", **{"in": di["name"]}, error="")
+
+    def callback(outdata, frames, t, status):
+        nonlocal g_prev, b_prev
+        if src["kind"] == "mixxx" and src["ring"] is not None:
+            x = src["ring"].read(frames)
+        else:
+            x = np.zeros((frames, NIN), dtype=np.float32)
+            x[:, :8] = loops.read(np, frames)
+        sig = test["sig"]
+        if sig is not None:                         # the speaker test's noise / sweep
+            idx = (test["pos"] + np.arange(frames)) % len(sig)
+            test["pos"] = (test["pos"] + frames) % len(sig)
+            for c in test["ch"]:
+                if 1 <= c <= NIN:
+                    x[:, c - 1] += sig[idx]
+        g1, b1 = G.copy(), B.copy()
+        y, mixes = mix_block(np, x, g_prev, g1, b_prev, b1, R[:, :nout])
+        g_prev, b_prev = g1, b1
+        np.clip(y, -1.0, 1.0, out=y)               # never wrap around: a hard ceiling at 0 dBFS
+        outdata[:] = y
+        p = np.concatenate((np.abs(x).max(axis=0), np.abs(mixes).max(axis=0),
+                            np.pad(np.abs(y).max(axis=0), (0, NOUT - nout))))
+        np.maximum(p, peak * 0.7, out=peak)       # peak hold with a quick fall
+        lv[:] = peak
+
+    try:
+        out = sd.OutputStream(device=dev_out, channels=nout, samplerate=RATE, blocksize=block,
+                              dtype="float32", callback=callback, latency="low")
+        open_input(str(cfg.get("source", "auto")))
+        out.start()
+    except Exception as e:                          # noqa: BLE001
+        report(error=f"{info['name']}: {e}")
+        return
+    report(ok=True, out=info["name"], outs=nout, latency_ms=round(1000 * out.latency, 1))
+    while True:
+        try:
+            msg = ctl.get(timeout=1.0)
+        except queue.Empty:
+            ring = src["ring"]
+            if ring is not None and ring.under != st["under"]:
+                report(under=ring.under)
+            continue
+        if msg[0] == "stop":
+            break
+        if msg[0] == "source":
+            open_input(msg[1])
+        elif msg[0] == "test":
+            kind, chans = msg[1], list(msg[2])
+            if kind is None:
+                test["sig"] = None
+            else:
+                if kind not in tsig:
+                    from .testsound import pink_signal, sweep_loop
+                    tsig[kind] = np.asarray(pink_signal() if kind == "noise" else sweep_loop(),
+                                            dtype=np.float32)
+                test.update(ch=chans, pos=0)
+                test["sig"] = tsig[kind]
+    out.close()
+    if src["stream"] is not None:
+        src["stream"].close()
+
+
+class AudioHost:
+    """Starts the audio process and keeps it running. Owns the shared gains and meters."""
+
+    def __init__(self, cfg: dict | None = None):
+        self.cfg = dict(cfg or {})
+        self.ctx = mp.get_context("spawn")
+        self.shared = {"g": self.ctx.RawArray("f", NIN * NMIX), "b": self.ctx.RawArray("f", NMIX),
+                       "r": self.ctx.RawArray("f", NMIX * NOUT), "lv": self.ctx.RawArray("f", NIN + NMIX + NOUT)}
+        self.status: dict = {"ok": False, "error": "starting…", "out": "", "outs": 0, "in": "",
+                             "source": "", "under": 0}
+        self.source = str(self.cfg.get("source", "auto"))
+        self.test: tuple = (None, [])
+        self.missing = ""
+        self.proc = None
+        self.ctl = self.stat = None
+        self._stop = threading.Event()
+        self.restarts = 0
+        try:
+            import numpy  # noqa: F401
+            import sounddevice  # noqa: F401
+        except Exception as e:                      # noqa: BLE001 – incl. PortAudio missing (OSError)
+            self.missing = "pip install -r requirements-audio.txt"
+            self.status["error"] = f"sound needs numpy and sounddevice: {self.missing}"
+            log.warning("Local audio not available (%s): %s", e, self.missing)
+            return
+        threading.Thread(target=self._watch, daemon=True, name="localaudio").start()
+
+    # the engine's side
+    def set_gains(self, g: list[float], b: list[float], r: list[float]):
+        self.shared["g"][:] = g
+        self.shared["b"][:] = b
+        self.shared["r"][:] = r
+
+    def levels(self) -> list[float]:
+        return list(self.shared["lv"])
+
+    def set_source(self, choice: str):
+        if choice not in INPUTS:
+            return
+        self.source = choice
+        self._send(("source", choice))
+
+    def play_test(self, kind: str | None, channels: list[int]):
+        self.test = (kind, list(channels))
+        self._send(("test", kind, list(channels)))
+
+    def stop(self):
+        self._stop.set()
+        self._send(("stop",))
+
+    def _send(self, msg):
+        if self.ctl is not None:
+            try:
+                self.ctl.put_nowait(msg)
+            except Exception:                       # noqa: BLE001
+                pass
+
+    def _start(self):
+        self.ctl, self.stat = self.ctx.Queue(), self.ctx.Queue()
+        cfg = dict(self.cfg, source=self.source)
+        self.proc = self.ctx.Process(target=_audio_main, args=(self.shared, self.ctl, self.stat, cfg),
+                                     daemon=True, name="entropymix-audio")
+        self.proc.start()
+        if self.test[0]:
+            self._send(("test", *self.test))
+
+    def _watch(self):
+        """Keeps the audio process alive: a crash is silence, so start it again at once (the
+        gains are in shared memory and survive). Gives up retrying fast after 5 quick failures."""
+        quick = 0
+        while not self._stop.is_set():
+            t0 = time.monotonic()
+            self._start()
+            while self.proc.is_alive() and not self._stop.is_set():
+                try:
+                    self.status = self.stat.get(timeout=0.5)
+                except queue.Empty:
+                    pass
+            if self._stop.is_set():
+                break
+            self.status = dict(self.status, ok=False)
+            quick = quick + 1 if time.monotonic() - t0 < 5 else 0
+            self.restarts += 1
+            log.warning("Audio process ended (%s), starting again", self.status.get("error") or "no error")
+            self._stop.wait(0.5 if quick < 5 else 5.0)
+
+    def ui(self) -> dict:
+        s = self.status
+        return {"ok": bool(s.get("ok")), "error": s.get("error", ""), "out": s.get("out", ""),
+                "outs": int(s.get("outs", 0)), "in": s.get("in", ""), "source": s.get("source", ""),
+                "choice": self.source, "under": int(s.get("under", 0)), "restarts": self.restarts,
+                "latency_ms": s.get("latency_ms", 0.0), "missing": self.missing,
+                "output": self.cfg.get("output", "") or "", "devices": s.get("devices", [])}
+
+    def set_output(self, name: str):
+        """Another sound output ("" = the system default): the audio process starts again on it."""
+        name = str(name or "")
+        if name == (self.cfg.get("output", "") or ""):
+            return
+        self.cfg["output"] = name
+        self.status = dict(self.status, ok=False, error="opening " + (name or "the default output") + "…")
+        self._send(("stop",))                       # the watchdog starts it again with the new output
+
+
+# ---------------------------------------------------------------- the mixer the engine talks to
+class LocalMixer(DemoMixer):
+    """Answers like an XR18 (state, queries, /meters/1) and plays what it is told to."""
+
+    def __init__(self, deliver: Callable[[bytes], None], host: AudioHost | None = None):
+        super().__init__(deliver)
+        self.host = host if host is not None else AudioHost(CONFIG)
+        self._dirty = False
+        self.push()
+
+    def receive(self, dgram: bytes):
+        from pythonosc.osc_message import OscMessage
+        try:
+            a = OscMessage(dgram).address
+        except Exception:                           # noqa: BLE001
+            return
+        if a == "/xinfo":
+            self._reply("/xinfo", LOCAL_IP, LOCAL_INFO["name"], LOCAL_INFO["model"], LOCAL_INFO["fw"])
+            return
+        if a == "/-snap/load":                      # no snapshots in this computer
+            return
+        super().receive(dgram)
+        if a.startswith(("/ch/", "/bus/", "/lr/", "/routing/aux/")) and not self._dirty:
+            self._dirty = True
+            try:
+                import asyncio
+                asyncio.get_running_loop().call_soon(self.push)
+            except RuntimeError:                    # no loop (tests): right away
+                self.push()
+
+    def matrix(self) -> tuple[list[float], list[float], list[float]]:
+        """(sends NIN×NMIX, mix gains NMIX, routing NMIX×NOUT) from the OSC state, row-major."""
+        get = self._get
+        g = [0.0] * (NIN * NMIX)
+        for c in range(1, NIN + 1):
+            p = f"/ch/{c:02d}/mix"
+            if not int(get(f"{p}/on") or 0):
+                continue                            # mute silences the channel's every send
+            fader = _gain(get(f"{p}/fader"))
+            for b in range(1, 7):
+                lvl = _gain(get(f"{p}/{b:02d}/level"))
+                if lvl:
+                    post = int(get(f"{p}/{b:02d}/tap") or XAIR_TAP_POST) == XAIR_TAP_POST
+                    g[(c - 1) * NMIX + b - 1] = lvl * (fader if post else 1.0)
+            if int(get(f"{p}/lr") or 0) and fader:   # Main L/R: constant-power pan
+                pan = min(1.0, max(0.0, float(get(f"{p}/pan"))))
+                g[(c - 1) * NMIX + MAIN_L_IX] = fader * math.cos(pan * math.pi / 2)
+                g[(c - 1) * NMIX + MAIN_R_IX] = fader * math.sin(pan * math.pi / 2)
+        b = [0.0] * NMIX
+        for k in range(1, 7):
+            if int(get(f"/bus/{k}/mix/on") or 0):
+                b[k - 1] = _gain(get(f"/bus/{k}/mix/fader"))
+        if int(get("/lr/mix/on") or 0):
+            b[MAIN_L_IX] = b[MAIN_R_IX] = _gain(get("/lr/mix/fader"))
+        r = [0.0] * (NMIX * NOUT)
+        for k in range(1, NOUT + 1):                # AUX k plays what /routing/aux/k/src says (bus k by default)
+            if k <= 6:
+                src = int(self.state.get(f"/routing/aux/{k:02d}/src", 25 + k) or 0)
+                m = _SRC_MIX.get(src)
+            else:
+                m = (MAIN_L_IX, MAIN_R_IX)[k - 7]   # outputs 7–8 (a big interface): Main L/R
+            if m is not None:
+                r[m * NOUT + k - 1] = 1.0
+        return g, b, r
+
+    def push(self):
+        self._dirty = False
+        self.host.set_gains(*self.matrix())
+
+    def stop(self):
+        super().stop()
+        self.host.stop()
+
+    def meters(self, t: float) -> list[float]:
+        """X Air /meters/1 from the real signal: inputs (pre-fader), buses 1–6 (before the bus
+        fader), Main L/R; FX returns and sends silent."""
+        lv = self.host.levels()
+
+        def db(v: float) -> float:
+            return max(SILENT, min(0.0, 20 * math.log10(v))) if v > 1e-5 else SILENT
+        ch = [db(v) for v in lv[:NIN]]
+        mixes = [db(v) for v in lv[NIN:NIN + NMIX]]
+        vals = ch + [SILENT] * 2 + [SILENT] * 8 + mixes[:6] + [SILENT] * 4 + mixes[6:8] + [SILENT] * 2
+        return vals
