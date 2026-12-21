@@ -189,9 +189,17 @@ def test_everse_12_and_old_everse_8_id(tmp_path):
     assert lib.get("ev-everse-8")["name"] == "EV Everse 12"     # old id still finds the model
 
 
-def test_beam_reach(tmp_path):
+def test_beam_any_width(tmp_path):
     e = _eng(tmp_path)
-    e.edit_speaker(0, beam=75, reach=9.5)
-    assert e.speakers[0]["beam"] == 75 and e.speakers[0]["reach"] == 9.5
-    e.edit_speaker(0, reach=0)
-    assert "reach" not in e.speakers[0]
+    e.edit_speaker(0, beam=75)
+    assert e.speakers[0]["beam"] == 75
+
+
+def test_area_width_and_length(tmp_path):
+    e = _eng(tmp_path)
+    assert e.area_wl() == [e.size_m, e.size_m]
+    e.set_area_wl(13.5, 7.2)
+    assert e.area_wl() == [13.5, 7.2] and e.size_m == 13.5
+    e.set_area(27)                               # Fix the map scales the field: the area keeps its shape
+    assert e.area_wl() == [27.0, 14.4] and e.size_m == 27
+    assert e._snapshot()["area"] == [27.0, 14.4]

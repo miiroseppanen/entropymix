@@ -137,6 +137,7 @@ class Engine:
         self.measured_old: list[dict] = []    # points a newer run at the same spot replaced: the history
         fc = cfg.get("field", {})
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
+        self.area = None        # the performance area [width, length] in metres; size_m = the longer side
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # speaker test: {"source": id, "bus": n}
         self.test_sound = TestSound()             # test noise / sweep from this computer (macOS)
@@ -642,6 +643,8 @@ class Engine:
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             self.size_m = float(data.get("size_m", self.size_m))
+            a = data.get("area")
+            self.area = [float(a[0]), float(a[1])] if isinstance(a, list) and len(a) == 2 else None
             self.controls = {k: [int(v[0]), int(v[1])] for k, v in data.get("controls", {}).items()
                              if k in self.LEARNABLE}
             if data.get("dj_inside") is not None:
@@ -689,7 +692,7 @@ class Engine:
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset, "aux_routing": self.aux_routing,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim, "sub_model": self.sub_model,
-             "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "dj_inside": self.dj_inside,
+             "listen": self.listen, "size_m": self.size_m, "area": self.area, "stage": self.stage, "dj_inside": self.dj_inside,
              "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
@@ -789,7 +792,7 @@ class Engine:
     BEAMS = (0, 60, 80, 90, 100, 120)   # horizontal coverage in degrees; 0 = omni (sub)
 
     def edit_speaker(self, idx: int, name: str | None = None, bus: int | None = None,
-                     ev: bool | None = None, aim=None, beam=None, reach=None):
+                     ev: bool | None = None, aim=None, beam=None):
         if not 0 <= idx < len(self.speakers):
             return
         sp = self.speakers[idx]
@@ -800,12 +803,6 @@ class Engine:
                 sp["aim"] = round(float(aim) % 360, 1)
         if beam is not None and 0 <= int(beam) <= 180:   # the chips offer BEAMS; a model can have any
             sp["beam"] = int(beam)
-        if reach is not None:            # how far the beam is drawn, metres; 0 = automatic (about 6 m)
-            r = float(reach)
-            if r <= 0:
-                sp.pop("reach", None)
-            elif r <= 100:
-                sp["reach"] = round(r, 1)
         if ev is not None:
             sp["ev"] = bool(ev)
         if name is not None:
@@ -1279,8 +1276,25 @@ class Engine:
 
     STAGES = {"stage": (8.0, 5.0), "dj": (3.0, 1.5), "performer": (1.2, 1.2)}   # w x h in metres
 
+    def area_wl(self) -> list[float]:
+        """The performance area, width (left–right) × length (front–back) in metres."""
+        return list(self.area) if self.area else [self.size_m, self.size_m]
+
     def set_area(self, size_m: float):
-        self.size_m = round(min(200.0, max(4.0, float(size_m))), 1)
+        """The field's size (its longer side); a width × length area keeps its shape."""
+        new = round(min(200.0, max(4.0, float(size_m))), 1)
+        if self.area:
+            f = new / max(self.area)
+            self.area = [round(self.area[0] * f, 1), round(self.area[1] * f, 1)]
+        self.size_m = new
+        self._layout_changed()
+
+    def set_area_wl(self, w: float, l: float):
+        """Width and length of the performance area, any value 2–200 m. The field (grid,
+        distances, panning ring) is as big as the longer side; the area is drawn inside it."""
+        w, l = (round(min(200.0, max(2.0, float(v))), 1) for v in (w, l))
+        self.area = [w, l]
+        self.size_m = max(4.0, w, l)
         self._layout_changed()
 
     def set_dj_inside(self, inside):
@@ -1496,7 +1510,7 @@ class Engine:
         self._layout_changed()
 
     MAX_VERSIONS = 10
-    SNAP_KEYS = ("name", "bus", "x", "y", "trim", "room_eq", "ev", "aim", "beam", "reach", "model")
+    SNAP_KEYS = ("name", "bus", "x", "y", "trim", "room_eq", "ev", "aim", "beam", "model")
 
     def _snapshot(self) -> dict:
         """The settings a calibration fix can change, as they are before it: speakers (place,
@@ -1516,7 +1530,7 @@ class Engine:
                             sp["room_eq"] = [[X.EQ_PEQ, *b] for b in bands]
                         else:
                             sp.pop("room_eq", None)
-        return {"speakers": spk, "guard": guard, "size_m": self.size_m}
+        return {"speakers": spk, "guard": guard, "size_m": self.size_m, "area": self.area}
 
     def restore_version(self, index: int):
         """Back to the settings from before fix number index (an entry of meas_log). Speakers
@@ -1542,6 +1556,8 @@ class Engine:
         self.speakers = new
         self.pan.update({k: v for k, v in (snap.get("guard") or {}).items() if k in self.GUARD_KEYS and v is not None})
         self.size_m = float(snap.get("size_m", self.size_m))
+        if "area" in snap:
+            self.area = snap["area"]
         if self.mixer_configured:
             self._send_speaker_eqs(flat=flat)
         self._kick(*self.sources)
@@ -3300,7 +3316,7 @@ class Engine:
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "risk": self.source_risk(),
-                "size_m": self.size_m, "stage": self.stage,
+                "size_m": self.size_m, "area": self.area_wl(), "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim, "sub_model": self.sub_model,
