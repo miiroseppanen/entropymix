@@ -1940,9 +1940,10 @@ function drawNow(){
     ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
     ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
     drawArea(d); drawStage(d); }
-  // Setup always shows the phase (comb) map of the speaker layout instead of the level heatmap
-  if(LY.heat && !editMode) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
-  if(LY.comb || editMode) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w,8,editMode);
+  // Setup always shows the phase (comb) map of the speaker layout instead of the level heatmap,
+  // except while the heatmap tolerance is being set (then the heatmap shows, on or off)
+  if(heatPreview || (LY.heat && !editMode)) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
+  if(!heatPreview && (LY.comb || editMode)) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w,8,editMode);
   if(LY.risk && !editMode) drawRisk(ctx,cx0,cy0,R);
   if(LY.meas) drawMeasured(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
@@ -2186,6 +2187,10 @@ function setLayer(k,on){ LY[k]=on; syncLayers(); try{ localStorage.setItem("em-l
 // 0 dB = 2 m in front of a speaker playing −18 dBFS (nominal level). Glyph = level against that:
 // · from −24 dB, ╱ from −15, + from −9 (VU yellow), ● from −3 (VU red). A sub (no beam) is left out.
 const HEAT_R0=2, HEAT_REF=-18, HEAT_STEPS=[-24,-15,-9,-3];
+// tolerance (Setup → Display, this device only): dB added to the reference, so + needs more
+// level before a place turns yellow / red, − shows it sooner
+let heatTol=0, heatPreview=0; try{ heatTol=Math.max(-12,Math.min(12,+localStorage.getItem("em-heat-tol")||0)); }catch(e){}
+const fmtTol=t=>(t>0?"+":t<0?"−":"±")+Math.abs(t)+" dB";
 function heatSpeakers(spk){
   const live=metersLive();
   return spk.map((sp,k)=>{ if(!spkBeam(sp)) return null;
@@ -2206,7 +2211,7 @@ function cachedLayer(name,key,w,h,paint){
 let heatCache={key:null,ops:[]};
 function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
   const hs=heatSpeakers(spk); if(!hs.length) return;
-  const key=JSON.stringify([hs,cx0,cy0,SC,w,hgt,pitch,d,VF(),mpu(),theme.ink,theme["--vu-y"],theme["--vu-r"]]);
+  const key=JSON.stringify([hs,heatTol,cx0,cy0,SC,w,hgt,pitch,d,VF(),mpu(),theme.ink,theme["--vu-y"],theme["--vu-r"]]);
   if(heatCache.key!==key) heatCache={key,ops:heatShapes(d,hs,cx0,cy0,SC,w,hgt,pitch)};
   g.save(); g.lineCap="round";
   for(const o of heatCache.ops){ g.fillStyle=g.strokeStyle=o.col; if(o.lw){ g.lineWidth=o.lw; g.stroke(o.path); } else g.fill(o.path); }
@@ -2225,7 +2230,7 @@ function heatShapes(d,hs,cx0,cy0,SC,w,hgt,pitch){
       let off=Math.abs(((Math.atan2(dy,dx)-s.aim)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);
       const dir=off<=s.half?1:Math.pow(10,-1.2*Math.min(1,(off-s.half)/Math.max(0.3,Math.PI-s.half)));
       I+=s.pw*dir*r02/(dm2+r02); }
-    const db=10*Math.log10(I+1e-12)-HEAT_REF; let lv=-1; for(let q=0;q<4;q++) if(db>=HEAT_STEPS[q]) lv=q;
+    const db=10*Math.log10(I+1e-12)-HEAT_REF-heatTol; let lv=-1; for(let q=0;q<4;q++) if(db>=HEAT_STEPS[q]) lv=q;
     if(lv>=0) buckets[lv].push(px,py); }
   const ops=[];
   buckets.forEach((b,lv)=>{ if(!b.length) return; const P=new Path2D(); let lw=0;
@@ -3629,7 +3634,7 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
     pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
     test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
-    file:"Export · import · "+THEME_NAMES[curTheme()]}[k]||""; }
+    file:"Export · import · "+THEME_NAMES[curTheme()]+(heatTol?" · heatmap "+fmtTol(heatTol):"")}[k]||""; }
 // move each section's groups into its accordion; a group heading that only repeats the section name is dropped
 function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   host.innerHTML=SETUP_LIST.map(([g,rows])=>`<div class="sgh">${g}</div>`+rows.map(([k,t])=>`<section class="acc" data-acc="${k}">
@@ -3817,7 +3822,9 @@ function buildSpeakerPanel(){
         <button id="simport" style="flex:1">${ic("folder-open")}Import</button><input type="file" id="sfile" accept=".json,application/json" hidden></div>
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
     <div class="group" data-pg="file"><div class="gh"><span class="t">Display</span></div>
-      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div></div>`;
+      <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div>
+      <div class="bsl"><span class="lbl">Heatmap tolerance</span><input type="range" id="heattol" min="-12" max="12" step="1" value="${heatTol}" aria-label="Heatmap tolerance in dB"><b id="heattolv">${fmtTol(heatTol)}</b></div>
+      <div class="small">How much level a place takes before the heatmap turns yellow and red. Higher: more headroom before it warns; lower: warns sooner. The map shows the heatmap while you drag. This device only.</div></div>`;
   box.querySelector("#spkmap").onclick=()=>setView("map");
   box.querySelector("#feelslot").appendChild(feelNode());
   buildSetupAcc(box);
@@ -3829,6 +3836,8 @@ function buildSpeakerPanel(){
     const done=x=>{ send({type:"area",w:+w.value,l:+l.value}); x.blur(); setTimeout(()=>{ localArea=null; draw(); },500); };
     if(w&&l){ w.oninput=l.oninput=live; w.onchange=()=>done(w); l.onchange=()=>done(l); } }
   box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
+  { const t=box.querySelector("#heattol"); if(t){ t.oninput=()=>{ heatTol=+t.value; clearTimeout(heatPreview); heatPreview=setTimeout(()=>{ heatPreview=0; draw(); },2500); box.querySelector("#heattolv").textContent=fmtTol(heatTol); draw(); };
+    t.onchange=()=>{ try{ localStorage.setItem("em-heat-tol",String(heatTol)); }catch(e){} t.blur(); }; } }
   box.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>send({type:"stage",kind:b.dataset.stage||null}));
   box.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{ if(confirm("Replace the current layout?")) send({type:"layout_preset",name:b.dataset.preset}); });
   box.querySelectorAll("#spklist .spk").forEach(row=>{
