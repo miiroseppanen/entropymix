@@ -666,12 +666,15 @@ class LocalMixer(DemoMixer):
 
     def meters(self, t: float) -> list[float]:
         """X Air /meters/1 from the real signal: inputs (pre-fader), buses 1–6 (before the bus
-        fader), Main L/R; FX returns and sends silent."""
+        fader), Main L/R (after its fader); FX returns and sends silent."""
         lv = self.host.levels()
 
         def db(v: float) -> float:
             return max(SILENT, min(0.0, 20 * math.log10(v))) if v > 1e-5 else SILENT
         ch = [db(v) for v in lv[:NIN]]
         mixes = [db(v) for v in lv[NIN:NIN + NMIX]]
+        lr = _gain(self._get("/lr/mix/fader")) if int(self._get("/lr/mix/on") or 0) else 0.0
+        for k in (6, 7):                            # Main L/R after its fader, like the XR18
+            mixes[k] = db(lv[NIN + k] * lr)
         vals = ch + [SILENT] * 2 + [SILENT] * 8 + mixes[:6] + [SILENT] * 4 + mixes[6:8] + [SILENT] * 2
         return vals
