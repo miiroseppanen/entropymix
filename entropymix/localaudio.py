@@ -253,6 +253,40 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     test = {"sig": None, "ch": [], "pos": 0}
     tsig: dict = {}
     src = {"kind": "", "ring": None, "stream": None}
+    live = {"decks": set(int(n) for n in (cfg.get("live") or [])), "ring": None, "stream": None, "nch": 0}
+
+    def open_live():
+        """The Mac's own input (built-in mic, line in or any input device): opened while a deck
+        uses it (Files & loops mode), channel 1 → the deck's L, channel 2 (or 1 again) → R."""
+        want = bool(live["decks"]) and src["kind"] == "loops"
+        if not want:
+            if live["stream"] is not None:
+                try:
+                    live["stream"].close()
+                except Exception:                   # noqa: BLE001
+                    pass
+            live.update(ring=None, stream=None, nch=0)
+            report(live_in="")
+            return
+        if live["stream"] is not None:
+            return
+        try:
+            name = str(cfg.get("live_input", "") or "")
+            dev = _find(sd, name, "input") if name else sd.default.device[0]
+            di = sd.query_devices(dev, "input")
+            nch = min(2, int(di["max_input_channels"]))
+            ring = Ring(np, 2, target=3 * block)
+
+            def cb(indata, frames, t, status):
+                x = indata[:, :nch]
+                ring.write(x if nch == 2 else np.repeat(x, 2, axis=1))
+            s = sd.InputStream(device=dev, channels=nch, samplerate=RATE, blocksize=block,
+                               dtype="float32", callback=cb, latency="low")
+            s.start()
+            live.update(ring=ring, stream=s, nch=nch)
+            report(live_in=di["name"])
+        except Exception as e:                      # noqa: BLE001
+            report(live_in="", error=f"input: {e} – on a Mac allow the microphone for the Terminal / Python")
     g_prev, b_prev = G.copy(), B.copy()
     peak = np.zeros(NIN + NMIX + NOUT, dtype=np.float32)
 
@@ -297,8 +331,13 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         else:
             x = np.zeros((frames, NIN), dtype=np.float32)
             for k, d in enumerate(decks):
-                if d is not None:
+                if d is not None and k + 1 not in live["decks"]:
                     x[:, 2 * k:2 * k + 2] = d.read(np, frames)
+            if live["ring"] is not None:
+                li = live["ring"].read(frames)
+                for n in live["decks"]:
+                    if 1 <= n <= NDECKS:
+                        x[:, 2 * n - 2:2 * n] = li
         sig = test["sig"]
         if sig is not None:                         # the speaker test's noise / sweep
             idx = (test["pos"] + np.arange(frames)) % len(sig)
@@ -320,6 +359,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         out = sd.OutputStream(device=dev_out, channels=nout, samplerate=RATE, blocksize=block,
                               dtype="float32", callback=callback, latency="low")
         open_input(str(cfg.get("source", "auto")))
+        open_live()
         out.start()
     except Exception as e:                          # noqa: BLE001
         report(error=f"{info['name']}: {e}")
@@ -337,6 +377,10 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             break
         if msg[0] == "source":
             open_input(msg[1])
+            open_live()
+        elif msg[0] == "live":
+            live["decks"] = set(int(n) for n in msg[1])
+            open_live()
         elif msg[0] == "file":
             load_file(int(msg[1]), msg[2])
         elif msg[0] == "test":
@@ -375,6 +419,7 @@ class AudioHost:
                              "source": "", "under": 0}
         self.source = str(self.cfg.get("source", "auto"))
         self.files: dict[int, dict] = {}            # deck -> {"path", "name"}: own files (see set_file)
+        self.live: list[int] = []                   # decks that play this computer's input (mic / line in)
         self._load_files()
         self.test: tuple = (None, [])
         self.missing = ""
@@ -417,6 +462,10 @@ class AudioHost:
         d = self._dir()
         if not d or not d.is_dir():
             return
+        try:
+            self.live = sorted(int(n) for n in json.loads((d / "live.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            self.live = []
         for n in range(1, NDECKS + 1):
             pcm, meta = d / f"deck{n}.pcm", d / f"deck{n}.json"
             if pcm.exists():
@@ -451,6 +500,22 @@ class AudioHost:
         self._send(("file", n, self.files[n]["path"] if n in self.files else None))
         return True
 
+    def set_live(self, n: int, on: bool) -> bool:
+        """Deck n plays this computer's input (built-in mic or line in) instead of its file / loop."""
+        import json
+        if not 1 <= n <= NDECKS:
+            return False
+        self.live = sorted(set(self.live) - {n} | ({n} if on else set()))
+        d = self._dir()
+        if d is not None:
+            try:
+                d.mkdir(parents=True, exist_ok=True)
+                (d / "live.json").write_text(json.dumps(self.live), encoding="utf-8")
+            except OSError:
+                pass
+        self._send(("live", list(self.live)))
+        return True
+
     def play_test(self, kind: str | None, channels: list[int]):
         self.test = (kind, list(channels))
         self._send(("test", kind, list(channels)))
@@ -468,7 +533,8 @@ class AudioHost:
 
     def _start(self):
         self.ctl, self.stat = self.ctx.Queue(), self.ctx.Queue()
-        cfg = dict(self.cfg, source=self.source, files={n: f["path"] for n, f in self.files.items()})
+        cfg = dict(self.cfg, source=self.source, files={n: f["path"] for n, f in self.files.items()},
+                   live=list(self.live))
         self.proc = self.ctx.Process(target=_audio_main, args=(self.shared, self.ctl, self.stat, cfg),
                                      daemon=True, name="entropymix-audio")
         self.proc.start()
@@ -503,11 +569,13 @@ class AudioHost:
                 "latency_ms": s.get("latency_ms", 0.0), "missing": self.missing,
                 "output": self.cfg.get("output", "") or "", "devices": s.get("devices", []),
                 "files": {str(n): {"name": f["name"], "bpm": f.get("bpm")} for n, f in sorted(self.files.items())},
-                "builtin": list(BUILTIN)}
+                "builtin": list(BUILTIN), "live": list(self.live), "live_in": s.get("live_in", "")}
 
     def deck_bpm(self, n: int) -> float | None:
         """Files & loops: deck n's tempo – its file's (found when it was loaded), the built-in
-        loops' on decks 1–4, None for a silent deck."""
+        loops' on decks 1–4, None for a silent deck or one on the computer's input."""
+        if n in self.live:
+            return None                             # a microphone has no tempo of its own
         f = self.files.get(n)
         if f:
             return f.get("bpm")

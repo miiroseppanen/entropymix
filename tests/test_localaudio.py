@@ -216,6 +216,7 @@ def test_engine_uses_the_stereo_layout_and_gives_the_rig_back(tmp_path, monkeypa
         e.apply_mixer_preset("quad_sub")
         e.move_speaker(0, -0.9, 0.95)                         # dragged to where it really stands
         rig = [dict(sp) for sp in e.speakers]
+        e.set_master(0.0)
         assert "computer_stereo" not in [p["id"] for p in e.state()["mixer_presets"]]
         x = e.xair
         x.transport = object()
@@ -231,6 +232,7 @@ def test_engine_uses_the_stereo_layout_and_gives_the_rig_back(tmp_path, monkeypa
             e.configure_mixer()
         assert e.mixer_preset == "computer_stereo" and e.pre_local["preset"] == "quad_sub"
         assert [sp["bus"] for sp in e.speakers] == [1, 2] and not e.sub_bus
+        assert e.master == -12.0                              # never starts at full level
         assert [p["id"] for p in e.state()["mixer_presets"]] == ["computer_stereo", "computer_quad"]
         assert e.tx_ui()["local"] and not e.tx_ui()["demo"]
         e._loops_tempo()                                      # files & loops: their tempo, Tap hidden
@@ -251,7 +253,7 @@ def test_engine_uses_the_stereo_layout_and_gives_the_rig_back(tmp_path, monkeypa
         lay = json.loads((tmp_path / "layout.json").read_text())
         assert lay["local_output"] == "UMC404HD" and lay["local_source"] == "loops" and lay["mixer_ip"] == "local"
         e.select_mixer("demo")                                # away: the rig's own layout is back
-        assert not e.local and e.mixer_preset == "quad_sub" and e.sub_bus == 5
+        assert not e.local and e.mixer_preset == "quad_sub" and e.sub_bus == 5 and e.master == 0.0
         assert [(sp["bus"], round(sp["x"], 3), round(sp["y"], 3)) for sp in e.speakers] == \
             [(sp["bus"], round(sp["x"], 3), round(sp["y"], 3)) for sp in rig]   # positions kept
         x.demo.stop()

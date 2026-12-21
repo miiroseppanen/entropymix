@@ -840,6 +840,13 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
   `local/loops/`) or a built-in loop on decks 1–4 (beat, bass, pad, percussion at 124 BPM).
   Each deck runs at its file's tempo (guessed when the file is loaded, exact for loops of
   whole bars), so Tap is hidden, as with Mixxx.
+- **Source tab → Sound:** the picked deck's file, built-in loop or **Mac input** (built-in mic or
+  line in; use headphones, the laptop speakers feed back into the mic). macOS asks once for
+  microphone access for Terminal / Python.
+- **Mixxx check:** with *Mixxx*, the box shows whether BlackHole is found, each deck's signal,
+  whether Mixxx sends its tempo, and dropouts.
+- **Volume:** the master starts at −12 dB when this computer takes over (the rig's master comes
+  back with its layout); the guide's Music and Test steps have a Master slider.
 - **Speakers on:** the system output, or any sound device in the list. A device with four or
   more outputs (a USB interface, a CM6206-type 7.1 USB card) plays four speakers: pick
   **4 speakers (4-output device)**. Output *k* always plays AUX *k*.

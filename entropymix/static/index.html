@@ -300,7 +300,10 @@ body.xp .strip .mute{display:block}
 .lstat{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 .lstat code{font-size:12px}
 .ldecks{display:flex;flex-direction:column;gap:6px}
-.ldeck{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto auto;align-items:center;gap:8px;font-size:13px}
+.ldeck{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto auto auto;align-items:center;gap:8px;font-size:13px}
+.ldeck.one{grid-template-columns:1fr auto auto auto}
+.lchk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.lchk>span{display:inline-flex;align-items:center;gap:6px}
 .ldeck .dim{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lstat .wdot{width:8px;height:8px;border-radius:50%;background:var(--vu-y);flex:none}
 .lstat .wdot.ok{background:var(--accent,#7c3)}
@@ -1654,7 +1657,9 @@ function lum(hex){ const h=hex.replace("#",""); if(h.length<6) return .5; const 
 
 // real bus meters from the mixer (dBFS), with VU-style fall-off
 let wsUp=false, meters=null, meterT=0, meterRaf=0;
+let lmxT=0;
 function onMeters(m){ const now=performance.now(), dt=Math.min(0.5,(now-(meterT||now))/1000); meterT=now;
+  if(S&&S.local&&S.local.source==="mixxx"&&now-lmxT>500){ lmxT=now; setTimeout(()=>document.querySelectorAll("#lmxchk").forEach(el=>{ const h=mixxxCheck().replace(/^<div[^>]*>|<\/div>$/g,""); if(el.innerHTML!==h) el.innerHTML=h; }),0); }
   const fall=20*dt;   // dB per second
   const prev=meters&&meters.spk||[];
   const ps=meters&&meters.src||[];
@@ -3032,6 +3037,7 @@ function buildSourcePanel(){
     <div class="phead"><span class="pchip" id="pnum"></span><div><div class="big" id="pname"></div><div class="sub" id="psub"></div></div>
       <div class="lvl"><b id="plvl"></b><span class="lbl">Level dB</span><br><span class="muted-badge" id="pmuted">Muted</span></div></div>
     <div class="phold" id="phold"><button id="phld" title="Hold: stop motion and In / Out where the sound is now. Level does not change">${ic("g-hold")}Hold</button><button id="pret" title="Return: glide back home. Fader, mute, EQ and crossfader stay as they are">${ic("g-ret")}Return</button><button class="ghbtn" id="phome" title="Make the place it has now its home for Return">${ic("g-home")}Set home</button><span class="lbl" id="phomel"></span></div>
+    <div id="psound"></div>
     <div class="prun" id="prun" hidden><span class="t"></span><button class="ghbtn" id="prunx" title="Hold it where it is" aria-label="Hold the running preset">${ic("square")}Hold</button></div></div>
     <div class="group" id="gmore"><div class="gh fold" id="ghmore"><span class="t">Motion and space</span><span class="chev">${ic("chevron-down")}</span><span class="r sum" id="pmoresum"></span></div><div class="gbody">
     <div class="group"><div class="gh"><span class="t">Motion</span><span class="ghsw" id="psync" role="group" aria-label="Motion speed: free or synced to the tapped tempo"><button data-sync="0" class="ghbtn" title="Free: the Rate knob sets the speed">Free</button><button data-sync="1" class="ghbtn" title="Sync: laps follow the tapped tempo – the Lap knob picks how many beats a lap">${ic("refresh-cw")}Sync</button></span></div><div class="seg" id="pmotion">${MOTIONS.map(([k,t,i])=>`<button data-m="${k}">${ic(i)}${t}</button>`).join("")}</div>
@@ -3109,6 +3115,10 @@ function renderSourcePanel(){
   box.querySelector("#pnum").textContent=String(sel+1).padStart(2,"0");
   box.querySelector("#psub").textContent=s.kind==="fx"?`FX return ${s.channels[0]}${fxType(s.channels[0])?" ("+fxType(s.channels[0])+")":""} · level and mute in the speaker sends`:`${s.usb?"USB":"CH"} ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
   box.querySelector("#plvl").textContent=fmtDb(s.fader);
+  { const ps=box.querySelector("#psound"), L=S.local||{}, n=deckOf(s);   // this computer plays: what this deck plays
+    const h=S.local&&n?(L.choice==="loops"?`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">this computer</span></div><div class="ldeck one">${deckRow(n,"").replace('<div class="ldeck">',"").replace(/<\/div>$/,"")}</div></div>`
+      :`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">Mixxx deck ${n} → BlackHole ${2*n-1}–${2*n}</span></div><div class="small">Plays what Mixxx sends. Own files, loops or the Mac's input: <button class="inl" data-act="lsrc2" data-v="loops">Files & loops</button></div></div>`):"";
+    if(ps&&ps.dataset.h!==h){ ps.dataset.h=h; ps.innerHTML=h; } }
   srcRun();
   { const h=s.home, rb=box.querySelector("#pret"), hl=box.querySelector("#phomel");
     rb.disabled=!h; const t=!h?"No home yet":(h.everywhere?"Home: everywhere":"Home: "+homeWhere(h))+(h.pinned?" · set":"");
@@ -3513,12 +3523,32 @@ const LSRC=[["auto","Mixxx","Mixxx's decks through BlackHole 16ch (Deck 1–4 �
 // a deck's own file: the browser decodes any format it can play, resamples to 44.1 kHz stereo and
 // sends 16-bit PCM; entropymix keeps it in local/loops/ and loops it on that deck's channels
 const deckLoad={};    // deck -> "Loading…" / error text while a file is on its way
-function deckRows(){ const L=S.local||{}, files=L.files||{}, esc=t=>String(t||"").replace(/[<>&"]/g,"");
-  const ins=S.sources.filter(x=>x.kind==="in"&&x.channels[0]%2===1&&x.channels[0]<=15);
-  if(!ins.length) return "";
-  return `<div class="ldecks">${ins.map(x=>{ const n=(x.channels[0]+1)/2, f=files[n], st=deckLoad[n];
-    return `<div class="ldeck"><b>${esc(x.name)}</b><span class="dim">${st?esc(st):f?esc(f.name)+(f.bpm?` · ${Math.round(f.bpm)} BPM`:" · tempo unknown"):((L.builtin||[])[n-1]?L.builtin[n-1]+" · 124 BPM":"Silent")}</span>
-      <button data-act="lfile" data-v="${n}" class="inl">${ic("download")}${f?"Other file":"Load file"}</button>${f?`<button data-act="lclear" data-v="${n}" class="inl" title="Back to the built-in loop" aria-label="Remove the file">${ic("x")}</button>`:""}</div>`; }).join("")}</div>`; }
+const BUILTIN_NAMES=["Built-in beat","Built-in bass","Built-in pad","Built-in percussion"];
+// what one deck plays (Files & loops): this computer's input, its own file, its built-in loop or nothing
+function deckWhat(n){ const L=S.local||{}, f=(L.files||{})[n], esc=t=>String(t||"").replace(/[<>&"]/g,"");
+  if(deckLoad[n]) return esc(deckLoad[n]);
+  if((L.live||[]).includes(n)) return `Mac input${L.live_in?" · "+esc(L.live_in):""}`;
+  if(f) return esc(f.name)+(f.bpm?` · ${Math.round(f.bpm)} BPM`:" · tempo unknown");
+  const b=(L.builtin||BUILTIN_NAMES)[n-1]; return b?b+" · 124 BPM":"Silent"; }
+function deckRow(n,label){ const L=S.local||{}, f=(L.files||{})[n], on=(L.live||[]).includes(n), esc=t=>String(t||"").replace(/[<>&"]/g,"");
+  return `<div class="ldeck">${label?`<b>${esc(label)}</b>`:""}<span class="dim">${deckWhat(n)}</span>
+    <button data-act="lfile" data-v="${n}" class="inl">${ic("download")}${f?"Other file":"Load file"}</button>
+    <button data-act="llive" data-v="${n}" class="inl${on?" on":""}" aria-pressed="${on}" title="Play this computer's microphone or line input on this deck">${ic("mic")}Mac input</button>
+    ${f||on?`<button data-act="lclear" data-v="${n}" class="inl" title="Back to the built-in loop" aria-label="Back to the built-in loop">${ic("x")}</button>`:"<span></span>"}</div>`; }
+const deckOf=x=>x&&x.kind==="in"&&x.channels[0]%2===1&&x.channels[0]<=15?(x.channels[0]+1)/2:0;
+function deckRows(){ const ins=S.sources.filter(deckOf);
+  return ins.length?`<div class="ldecks">${ins.map(x=>deckRow(deckOf(x),x.name)).join("")}</div>
+    ${(S.local.live||[]).length?`<div class="small">Mac input: with the laptop's own speakers a microphone howls – use headphones, or a line source.</div>`:""}`:""; }
+// Mixxx through BlackHole: is it all there? BlackHole found, a signal on every deck, Mixxx's tempo, no dropouts
+function mixxxCheck(){ const L=S.local||{}, mx=(S.ctl||{}).mixxx||{}, live=metersLive()&&meters&&meters.src, esc=t=>String(t||"").replace(/[<>&"]/g,"");
+  const bh=L.source==="mixxx", ins=S.sources.map((x,i)=>[x,i]).filter(([x])=>deckOf(x));
+  const dot=ok=>`<span class="wdot${ok?" ok":""}"></span>`;
+  const rows=[`<div class="lstat">${dot(bh)}${bh?`<b>${esc(L.in)}</b> found`:"<b>BlackHole 16ch</b> not found – install it, then restart entropymix"}</div>`];
+  if(bh) rows.push(`<div class="lchk">${ins.map(([x,i])=>{ const v=live?meters.src[i]:null, ok=v!=null&&v>-60;
+      return `<span>${dot(ok)}${esc(x.name)} <span class="dim">${ok?Math.round(v)+" dB":"no signal"}</span></span>`; }).join("")}</div>`,
+    `<div class="lstat">${dot(!!mx.live)}${mx.live?"Mixxx tempo comes in":"No tempo from Mixxx yet (Setup → Controller → Mixxx mapping)"}${L.under?` · <span class="dim">${L.under} dropouts – try blocksize 512</span>`:""}</div>`,
+    `<div class="small">No signal on a deck that plays? In Mixxx → Sound Hardware that deck must go to BlackHole ${"{2n−1}–{2n}"}.</div>`.replace("{2n−1}–{2n}","1–2, 3–4, 5–6 or 7–8"));
+  return `<div class="ldecks" id="lmxchk">${rows.join("")}</div>`; }
 async function deckFile(n){ const inp=document.createElement("input"); inp.type="file"; inp.accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac,.ogg";
   inp.onchange=async()=>{ const file=inp.files[0]; if(!file) return;
     const done=t=>{ if(t) deckLoad[n]=t; else delete deckLoad[n]; renderLocal(); if(wizStep>=0) renderWiz(); };
@@ -3544,8 +3574,15 @@ function guessBpm(a,b,dur){ const hop=441, nf=Math.floor(a.length/hop); if(nf<30
   if(bars>=1&&bars<=64){ const exact=bars*4*60/dur; if(Math.abs(exact-bpm)/bpm<0.03) bpm=exact; }
   return bpm; }
 function deckClear(n){ fetch(`/local/deck/${n}?pin=${encodeURIComponent(savedPin()||"")}`,{method:"DELETE"}); }
-document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=lfile],[data-act=lclear]"); if(!b) return;
-  if(b.dataset.act==="lfile") deckFile(+b.dataset.v); else deckClear(+b.dataset.v); });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=lfile],[data-act=lclear],[data-act=llive]"); if(!b) return;
+  const n=+b.dataset.v, L=S.local||{};
+  if(b.dataset.act==="lfile") deckFile(n);
+  else if(b.dataset.act==="llive") send({type:"local_live",deck:n,on:!(L.live||[]).includes(n)});
+  else { if((L.live||[]).includes(n)) send({type:"local_live",deck:n,on:false}); if((L.files||{})[n]) deckClear(n); } });
+// Master in the setup guide when this computer plays: turn it down before anything sounds
+function wizMaster(){ const db=S.master_mute?-60:Math.max(-60,Math.min(6,Math.round(S.master??0)));
+  return `<div class="bsl"><span class="lbl">Master</span><input type="range" data-act="wmaster" min="-60" max="6" step="1" value="${db}" aria-label="Master volume in dB"><b>${S.master_mute?"Mute":fmtDb(db)+" dB"}</b></div>
+    <div class="small">Starts at −12 dB. The computer's own volume keys work too.</div>`; }
 function localBox(act="lsrc"){ const L=S.local||{}, esc=t=>String(t||"").replace(/[<>&"]/g,"");
   const st=L.missing?`<span class="wdot"></span>Sound needs two packages: <code>.venv/bin/pip install -r requirements-audio.txt</code>, then restart entropymix`
     :L.ok?`<span class="wdot ok"></span>Plays on <b>${esc(L.out)}</b> · ${L.outs} output${L.outs===1?"":"s"}${L.latency_ms?` · ${Math.round(L.latency_ms)} ms`:""}`
@@ -3555,12 +3592,12 @@ function localBox(act="lsrc"){ const L=S.local||{}, esc=t=>String(t||"").replace
     ${L.missing||!(L.devices||[]).length?"":`<label class="lstat"><span class="dim">Speakers on</span><select data-act="lout" aria-label="Sound output">
       <option value="">System output${L.output?"":` (${esc(L.out)})`}</option>${(L.devices||[]).map(d=>`<option value="${esc(d.name)}" ${L.output===d.name?"selected":""}>${esc(d.name)} · ${d.outs} out</option>`).join("")}</select></label>`}
     ${L.missing?"":`<div class="chips lsrc" role="group" aria-label="Sound from">${LSRC.map(([k,t,sub])=>`<button data-act="${act}" data-v="${k}" class="${(L.choice==="loops"?"loops":"auto")===k?"on":""}" title="${sub}">${t}</button>`).join("")}</div>`}
-    ${L.ok&&L.choice==="loops"?deckRows():""}
+    ${L.ok&&L.choice==="loops"?deckRows():L.ok?mixxxCheck():""}
     ${L.ok&&L.error?`<div class="small">${esc(L.error)}</div>`:""}
     ${L.ok&&L.outs>=4&&S.mixer_preset==="computer_stereo"?`<div class="small">This sound device has ${L.outs} outputs: pick <b>4 speakers</b> above to use them.</div>`:""}`; }
 function renderLocal(){ const el=document.getElementById("localbox"); if(!el||!S||!S.local) return;
   const h=localBox(); if(el.dataset.h!==h){ el.dataset.h=h; el.innerHTML=h; } }
-document.addEventListener("click",e=>{ const b=e.target.closest("#localbox [data-act=lsrc]"); if(b) send({type:"local_source",value:b.dataset.v}); });
+document.addEventListener("click",e=>{ const b=e.target.closest("#localbox [data-act=lsrc],[data-act=lsrc2]"); if(b) send({type:"local_source",value:b.dataset.v}); });
 document.addEventListener("change",e=>{ const t=e.target; if(t.matches("[data-act=lout]")) send({type:"local_output",value:t.value}); });
 // Setup = five groups under small headings; each section folds open in place (an accordion) and
 // shows how it stands now in its header. All closed when the page opens; what you open stays open until a reload.
@@ -5205,8 +5242,9 @@ function wizBody(key){
       art:illMusic(m,true,true),
       body:`<div class="wsec">${todo(1,"<b>Sound from</b>")}${localBox("lsrc")}</div>
         <div class="wsec">${todo(2,"<b>Tap one</b>")}<div class="wcards two">
-          ${card("music","mixxx4","4 decks","Four balls on the map",/\D4$/.test(m))+card("music","mixxx2","2 decks","Two balls on the map",/\D2$/.test(m))}</div></div>
-        ${(S.local||{}).choice!=="loops"?`<div class="wsec">${todo(3,"Mixxx through BlackHole")}<ol class="wsteps">
+          ${card("music","mixxx2","2 decks","Two balls on the map",/\D2$/.test(m))+card("music","mixxx4","4 decks","Four balls on the map",/\D4$/.test(m))}</div></div>
+        <div class="wsec">${todo(3,"<b>Volume</b>")}${wizMaster()}</div>
+        ${(S.local||{}).choice!=="loops"?`<div class="wsec">${todo(4,"Mixxx through BlackHole")}<ol class="wsteps">
           <li>Install <b>BlackHole 16ch</b> (free, existential.audio/blackhole), then restart entropymix</li>
           <li>Audio MIDI Setup: BlackHole 16ch at <b>44100 Hz</b></li>
           <li>Mixxx → Preferences → Sound Hardware: 44100 Hz · ${[1,2,3,4].slice(0,m==="mixxx2"?2:4).map(d=>`Deck ${d} → <b>BlackHole ${2*d-1}–${2*d}</b>`).join(" · ")}</li>
@@ -5216,7 +5254,7 @@ function wizBody(key){
       lead:"Each deck becomes a ball on the map. Without a digital mixer the sound plays from Mixxx as usual; entropymix shows the decks and follows their tempo.",
       art:illMusic(m,true),
       body:`${g.mixxx?`<div class="wsec">${todo(1,"<b>Tap one</b>")}<div class="wcards two">
-          ${card("music","mixxx4","Mixxx · 4 decks","Four balls on the map",m==="mixxx4")+card("music","mixxx2","Mixxx · 2 decks","Two balls on the map",m==="mixxx2")}</div></div>
+          ${card("music","mixxx2","Mixxx · 2 decks","Two balls on the map",m==="mixxx2")+card("music","mixxx4","Mixxx · 4 decks","Four balls on the map",m==="mixxx4")}</div></div>
         <div class="wsec">${todo(2,"In Mixxx: <b>Preferences → Sound Hardware</b>")}<ol class="wsteps">
           <li>Main → ${g.ctl?"the controller's own sound card (DDJ-SB: channels 1–2) or ":""}this Mac's headphone / line out</li>
           ${g.ctl?"<li>Headphones → the controller's sound card (DDJ-SB: channels 3–4)</li>":""}
@@ -5282,6 +5320,7 @@ ${S.local?"":`<div class="wsub">Best: pink noise. <a href="/pinknoise.wav" downl
         ${todo(2,"<b>Tap a speaker</b> on the map – only that one plays")}
         ${todo(3,"Nothing? Check the source's fader and the master")}
         <div class="wsub">Test level <b>${TL().db.toFixed(0)} dB</b> – starts quiet, never above ${TL().max} dB. Too quiet to hear? <button data-act="tlvl" data-v="3" ${TL().db>=TL().max?"disabled":""}>${ic("plus")}3 dB</button> <button data-act="tlvl" data-v="-3">${ic("minus")}3 dB</button></div>
+        ${S.local?`<div style="margin-top:12px">${wizMaster()}</div>`:""}
         <div style="margin-top:12px"><button data-act="stop" ${S.test?"":"disabled"}>${ic("x")}Stop test</button></div></div>`,
     hint:"Wrong speaker? Swap its output in Setup → Outputs. Level them with Measure in Setup → Speaker test."};
 }
@@ -5319,6 +5358,9 @@ function renderWiz(){
       else if(a==="tlvl") testLevel(TL().db+(+v));
       else if(a==="stop") testStop(); };
     w.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b||b.disabled||b.tagName==="SELECT") return; act(b); });
+    w.addEventListener("input",e=>{ const t=e.target; if(t.dataset.act!=="wmaster") return;   // master: heard as you drag
+      if(S.master_mute) send({type:"master_mute",value:false});
+      t.nextElementSibling.textContent=fmtDb(+t.value)+" dB"; send({type:"master",value:+t.value}); });
     w.addEventListener("input",e=>{ const t=e.target; if(t.dataset.act!=="warea") return;   // the area sliders: live on the map, sent on release
       const [a,b]=[...w.querySelectorAll("[data-act=warea]")]; localArea=[+a.value,+b.value]; t.nextElementSibling.textContent=fmtM(+t.value); draw(); });
     w.addEventListener("change",e=>{ if(e.target.dataset.act==="warea"){ const [a,b]=[...w.querySelectorAll("[data-act=warea]")];

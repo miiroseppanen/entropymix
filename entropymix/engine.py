@@ -57,6 +57,7 @@ from .mixerstate import MixerState
 log = logging.getLogger("engine")
 
 TICK_HZ = 30
+LOCAL_START_MASTER_DB = -12.0   # master when this computer takes over: no sudden full level
 STRIP_PARAMS = {"fader", "mute", "cue", "trim", "eq_low", "eq_mid", "eq_high", "filter",
                 "fx1", "fx2", "fx3", "fx4"}
 OWNABLE = {"trim", "eq_low", "eq_mid", "eq_high", "filter",
@@ -303,8 +304,10 @@ class Engine:
             return False
         self.pre_local = {"preset": self.mixer_preset, "speakers": copy.deepcopy(self.speakers),
                           "sub": self.sub_bus or 0, "assign_lr": self.assign_lr, "booth": self.booth_bus or 0,
-                          "aux_routing": self.aux_routing}
+                          "aux_routing": self.aux_routing, "master": self.master}
         self.apply_mixer_preset("computer_stereo")
+        self.master = min(self.master, LOCAL_START_MASTER_DB)   # laptop/hi-fi speakers: never start loud
+        self._send_master()
         return True
 
     def _restore_rig_layout(self):
@@ -324,6 +327,8 @@ class Engine:
         self.booth_bus = int(r.get("booth") or 0) or None
         aux = r.get("aux_routing")
         self.aux_routing = [(str(k), int(n)) for k, n in aux] if isinstance(aux, list) else None
+        if isinstance(r.get("master"), (int, float)):
+            self.master = min(10.0, max(-90.0, float(r["master"])))
         self._sent.clear()
         self._send_master()
         self._layout_changed()
@@ -2985,6 +2990,11 @@ class Engine:
             return False
         self.version += 1
         return True
+
+    def set_local_live(self, deck: int, on: bool):
+        """This computer as the mixer: deck n plays the computer's input (mic / line in)."""
+        if self.local and self.local.host.set_live(int(deck), bool(on)):
+            self.version += 1
 
     def set_local_output(self, name: str):
         """This computer as the mixer: which sound output plays ("" = the system's default)."""

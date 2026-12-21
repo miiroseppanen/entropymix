@@ -255,6 +255,8 @@ class WebUI:
             e.select_mixer(m.get("ip"))
         elif t == "local_source":
             e.set_local_source(str(m.get("value", "")))
+        elif t == "local_live":
+            e.set_local_live(int(m.get("deck", 0)), bool(m.get("on")))
         elif t == "local_output":
             e.set_local_output(str(m.get("value", "")))
         elif t == "master_mute":
