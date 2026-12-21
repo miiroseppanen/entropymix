@@ -616,6 +616,9 @@ class Engine:
                 return
             sp_list = [dict(sp, name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
                             y=float(sp["y"])) for sp in data["speakers"]]
+            for sp in sp_list:                          # a model id that was renamed (EV Everse 8 → 12)
+                if sp.get("model") in SM.LEGACY:
+                    sp["model"] = SM.LEGACY[sp["model"]]
             self.speakers = [sp for sp in sp_list if sp["bus"] in self.all_outputs()] or self.speakers
             self.pan.update({k: v for k, v in data.get("pan", {}).items() if k in self.pan})
             if "sub" in data:
@@ -632,6 +635,7 @@ class Engine:
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
             self.sub_model = str(data.get("sub_model", "") or "")
+            self.sub_model = SM.LEGACY.get(self.sub_model, self.sub_model)
             self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
             self.meas_log = [e for e in data.get("meas_log", []) if isinstance(e, dict) and "kind" in e][-self.MAX_LOG:]
             self.measured_old = [m for m in data.get("measured_old", []) if isinstance(m, dict) and "at" in m][-self.MAX_OLD:]
@@ -785,7 +789,7 @@ class Engine:
     BEAMS = (0, 60, 80, 90, 100, 120)   # horizontal coverage in degrees; 0 = omni (sub)
 
     def edit_speaker(self, idx: int, name: str | None = None, bus: int | None = None,
-                     ev: bool | None = None, aim=None, beam=None):
+                     ev: bool | None = None, aim=None, beam=None, reach=None):
         if not 0 <= idx < len(self.speakers):
             return
         sp = self.speakers[idx]
@@ -796,6 +800,12 @@ class Engine:
                 sp["aim"] = round(float(aim) % 360, 1)
         if beam is not None and 0 <= int(beam) <= 180:   # the chips offer BEAMS; a model can have any
             sp["beam"] = int(beam)
+        if reach is not None:            # how far the beam is drawn, metres; 0 = automatic (about 6 m)
+            r = float(reach)
+            if r <= 0:
+                sp.pop("reach", None)
+            elif r <= 100:
+                sp["reach"] = round(r, 1)
         if ev is not None:
             sp["ev"] = bool(ev)
         if name is not None:
@@ -1486,7 +1496,7 @@ class Engine:
         self._layout_changed()
 
     MAX_VERSIONS = 10
-    SNAP_KEYS = ("name", "bus", "x", "y", "trim", "room_eq", "ev", "aim", "beam", "model")
+    SNAP_KEYS = ("name", "bus", "x", "y", "trim", "room_eq", "ev", "aim", "beam", "reach", "model")
 
     def _snapshot(self) -> dict:
         """The settings a calibration fix can change, as they are before it: speakers (place,

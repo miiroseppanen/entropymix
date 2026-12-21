@@ -1,5 +1,5 @@
 """Speaker models (profiles): what a type of speaker is like, so each speaker on the map can
-say "I am an EV Everse 8" and get the right beam and output EQ.
+say "I am an EV Everse 12" and get the right beam and output EQ.
 
 A model holds the datasheet facts (beam, frequency range, max SPL), the output settings it
 wants (high-pass with and without a sub, a low-pass for subs, up to 4 EQ bands) and, when
@@ -35,12 +35,12 @@ TURN_ANGLES = (0, 30, 60, 90, 135, 180)
 SPEED_OF_SOUND = 343.0
 
 BUILTIN = {
-    "ev-everse-8": {
-        "name": "EV Everse 8", "maker": "Electro-Voice", "kind": "top", "beam": 100,
-        "lo_hz": 60, "hi_hz": 20000, "max_spl": 121, "hpf": 0, "hpf_sub": 100, "lpf": 0,
+    "ev-everse-12": {
+        "name": "EV Everse 12", "maker": "Electro-Voice", "kind": "top", "beam": 100, "beam_v": 60,
+        "lo_hz": 55, "hi_hz": 20000, "max_spl": 126, "hpf": 0, "hpf_sub": 100, "lpf": 0,
         "eq": [], "latency_ms": None, "fr": None, "polar": [], "source": "datasheet",
-        "notes": "Datasheet: 60 Hz–20 kHz (−3 dB), 50 Hz (−10 dB), coverage 100°, 121 dB max. "
-                 "Its DSP latency isn't published: measure it with the turn test against another speaker.",
+        "notes": "Datasheet: 12\" two-way, 55 Hz–20 kHz (−3 dB), 45 Hz (−10 dB), coverage 100° × 60°, "
+                 "126 dB max. Its DSP latency isn't published: measure it with the turn test against another speaker.",
     },
     "generic-top": {
         "name": "Generic top", "maker": "", "kind": "top", "beam": 90,
@@ -55,6 +55,9 @@ BUILTIN = {
         "notes": "Subsonic high-pass 30 Hz, low-pass 100 Hz (match the tops' high-pass).",
     },
 }
+# ids that were built in once: a speaker or file that still names one gets the model that replaced it
+# (EV Everse 8 was a mistake – the rig's speakers are Everse 12)
+LEGACY = {"ev-everse-8": "ev-everse-12"}
 
 
 def _num(v, lo: float, hi: float, default: float = 0.0) -> float:
@@ -96,6 +99,7 @@ def clean(d: dict) -> dict:
     hz = lambda k, lo, hi, dflt=0: int(round(_num(d.get(k, dflt), 0, hi))) if _num(d.get(k, dflt), 0, hi) >= lo else 0
     m = {"name": name, "maker": str(d.get("maker") or "").strip()[:28], "kind": kind,
          "beam": int(round(_num(d.get("beam", 0 if kind == "sub" else 90), 0, 180))),
+         "beam_v": int(round(_num(d.get("beam_v", 0), 0, 180))),
          "lo_hz": hz("lo_hz", 15, 2000), "hi_hz": hz("hi_hz", 50, 24000),
          "max_spl": int(round(_num(d.get("max_spl"), 0, 160))),
          "hpf": hz("hpf", 20, 400), "hpf_sub": hz("hpf_sub", 20, 400), "lpf": hz("lpf", 40, 400),
@@ -326,7 +330,7 @@ class Library:
                 log.warning("Speaker model %s in %s skipped", k, path.name)
 
     def get(self, mid: str) -> dict | None:
-        return self.own.get(mid) or self.toml.get(mid) or BUILTIN.get(mid)
+        return self.own.get(mid) or self.toml.get(mid) or BUILTIN.get(LEGACY.get(mid, mid))
 
     def all(self) -> dict:
         out = {}

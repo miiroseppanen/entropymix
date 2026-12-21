@@ -86,7 +86,7 @@ unknowns.
   the beam and the output's high-pass / EQ (the high-pass "with a sub" while a sub is in
   use). Trim and room correction stay as they were. The sub gets its own picker
   (subsonic high-pass + low-pass on its AUX).
-- **Built in:** EV Everse 8 (datasheet), a generic top and a generic sub. Your own models
+- **Built in:** EV Everse 12 (datasheet: 55 Hz–20 kHz, 100° × 60°, 126 dB), a generic top and a generic sub. Your own models
   are saved in `local/speaker_models.json`; `[models.*]` from `local/presets.toml` show up too.
 - **Paste:** *Copy AI template*, give it to an AI with the speaker's datasheet, product
   page or a photo of the spec sheet, and paste its answer (JSON, also inside a ``` block)

@@ -276,7 +276,7 @@ class WebUI:
         elif t == "speaker_reroute":
             e.reroute_speakers(m.get("buses", []))
         elif t == "speaker_edit":
-            e.edit_speaker(int(m["idx"]), m.get("name"), m.get("bus"), m.get("ev"), m.get("aim"), m.get("beam"))
+            e.edit_speaker(int(m["idx"]), m.get("name"), m.get("bus"), m.get("ev"), m.get("aim"), m.get("beam"), m.get("reach"))
         elif t == "speaker_model":                       # a speaker's model ("" = none)
             e.set_speaker_model(int(m["idx"]), m.get("id", ""))
         elif t == "sub_model":
