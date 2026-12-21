@@ -824,8 +824,10 @@ delay fields, XR18 FX tests for outdoor gigs, and later a Live / Max for Live en
 
 ## No mixer: this computer plays the sound (stereo)
 
-Without a digital mixer entropymix can make the sound itself. Pick **Play through this
-computer** on the setup guide's first step (or **This computer** in Setup → Mixer). Nothing
+Without a digital mixer entropymix can make the sound itself. On the setup guide's first step
+answer *How does the sound reach the speakers?* with **This computer** (or pick it in Setup →
+Mixer). The guide's later steps follow that answer and the gear you tap (no mixer: no mixer
+or cable steps; no controller: cue and controller steps are left out). Nothing
 else is needed: the computer's own output (built-in speakers, headphone jack) becomes
 speakers **L** and **R**, and every source is panned between them with the same engine that
 drives a mixer – place, Blur, motion, glides, presets, scenes, the crossfader and the DDJ
