@@ -304,11 +304,25 @@ class Engine:
             return False
         self.pre_local = {"preset": self.mixer_preset, "speakers": copy.deepcopy(self.speakers),
                           "sub": self.sub_bus or 0, "assign_lr": self.assign_lr, "booth": self.booth_bus or 0,
-                          "aux_routing": self.aux_routing, "master": self.master}
-        self.apply_mixer_preset("computer_stereo")
+                          "aux_routing": self.aux_routing, "master": self.master,
+                          "area": self.area, "size_m": self.size_m}
+        self.apply_mixer_preset(self.local_layout_for() or "computer_stereo")
         self.master = min(self.master, LOCAL_START_MASTER_DB)   # laptop/hi-fi speakers: never start loud
         self._send_master()
         return True
+
+    def local_layout_for(self, out: str | None = None) -> str | None:
+        """The layout that fits this computer's sound output, by its name: headphones,
+        the laptop's own speakers, or None (any other stereo output)."""
+        if out is None:
+            loc = getattr(self.xair, "local", None)
+            out = loc.host.ui().get("out", "") if loc else ""
+        n = (out or "").lower()
+        if re.search(r"headphone|airpods|buds|beats|kuuloke|bluetooth", n):
+            return "computer_headphones" if "computer_headphones" in self.presets else None
+        if re.search(r"macbook|built-in|internal speaker", n):
+            return "computer_laptop" if "computer_laptop" in self.presets else None
+        return None
 
     def _restore_rig_layout(self):
         """A mixer again after this computer: the rig's own preset and speakers, as they stood
@@ -327,6 +341,8 @@ class Engine:
         self.booth_bus = int(r.get("booth") or 0) or None
         aux = r.get("aux_routing")
         self.aux_routing = [(str(k), int(n)) for k, n in aux] if isinstance(aux, list) else None
+        if r.get("size_m"):
+            self.area, self.size_m = r.get("area"), float(r["size_m"])
         if isinstance(r.get("master"), (int, float)):
             self.master = min(10.0, max(-90.0, float(r["master"])))
         self._sent.clear()
@@ -1149,6 +1165,12 @@ class Engine:
         self._sent.clear()
         if p.get("speakers"):
             self.speakers = copy.deepcopy(p["speakers"])
+            for sp in self.speakers:
+                if sp.get("model"):
+                    sp["model_auto"] = True
+            if isinstance(p.get("area"), list) and len(p["area"]) == 2:
+                self.area = [float(v) for v in p["area"]]
+                self.size_m = max(4.0, *self.area)
             self._send_master()
             self._layout_changed()
         else:

@@ -233,7 +233,14 @@ def test_engine_uses_the_stereo_layout_and_gives_the_rig_back(tmp_path, monkeypa
         assert e.mixer_preset == "computer_stereo" and e.pre_local["preset"] == "quad_sub"
         assert [sp["bus"] for sp in e.speakers] == [1, 2] and not e.sub_bus
         assert e.master == -12.0                              # never starts at full level
-        assert [p["id"] for p in e.state()["mixer_presets"]] == ["computer_stereo", "computer_quad"]
+        assert [p["id"] for p in e.state()["mixer_presets"]] == \
+            ["computer_stereo", "computer_laptop", "computer_headphones", "computer_quad"]
+        assert e.local_layout_for("MacBook Pro Speakers") == "computer_laptop"
+        assert e.local_layout_for("External Headphones") == "computer_headphones"
+        assert e.local_layout_for("AirPods Pro") == "computer_headphones" and e.local_layout_for("UMC404HD") is None
+        e.apply_mixer_preset("computer_headphones")           # ears: omni, small area
+        assert [sp["beam"] for sp in e.speakers] == [0, 0] and e.area == [2.0, 2.0]
+        e.apply_mixer_preset("computer_stereo")
         assert e.tx_ui()["local"] and not e.tx_ui()["demo"]
         e._loops_tempo()                                      # files & loops: their tempo, Tap hidden
         assert e.tempo_from == "loops" and e.tempo_src == "mixxx" and e.deck_bpm == [124.0] and e.bpm == 124.0
