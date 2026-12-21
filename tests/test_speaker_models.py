@@ -18,7 +18,7 @@ def _eng(tmp_path):
 
 
 def test_builtin_everse_is_clean():
-    m = SM.clean(SM.BUILTIN["ev-everse-8"])
+    m = SM.clean(SM.BUILTIN["ev-everse-12"])
     assert m["beam"] == 100 and m["hpf_sub"] == 100 and m["kind"] == "top"
     for k, v in SM.BUILTIN.items():
         assert SM.clean(v)["name"] == v["name"], k
@@ -79,20 +79,20 @@ def test_beam_fit():
 
 def test_library_saves_own_and_keeps_builtin(tmp_path):
     lib = SM.Library(tmp_path / "local" / "speaker_models.json")
-    mid = lib.save(dict(SM.BUILTIN["ev-everse-8"], beam=90), "ev-everse-8")
-    assert mid != "ev-everse-8" and lib.get("ev-everse-8")["beam"] == 100 and lib.get(mid)["beam"] == 90
+    mid = lib.save(dict(SM.BUILTIN["ev-everse-12"], beam=90), "ev-everse-12")
+    assert mid != "ev-everse-12" and lib.get("ev-everse-12")["beam"] == 100 and lib.get(mid)["beam"] == 90
     lib2 = SM.Library(tmp_path / "local" / "speaker_models.json", {"main_top": {"hpf": 45}})
     allm = lib2.all()
     assert allm[mid]["origin"] == "own" and allm["main-top"]["origin"] == "toml" and allm["generic-sub"]["origin"] == "builtin"
-    assert lib2.delete(mid) and not lib2.delete("ev-everse-8")
+    assert lib2.delete(mid) and not lib2.delete("ev-everse-12")
 
 
 def test_speaker_model_sets_beam_and_hpf_with_sub(tmp_path):
     e = _eng(tmp_path)
     e.sub_bus = 5
-    e.set_speaker_model(0, "ev-everse-8")
+    e.set_speaker_model(0, "ev-everse-12")
     sp = e.speakers[0]
-    assert sp["model"] == "ev-everse-8" and sp["beam"] == 100 and sp["hpf"] == 100.0 and "eq" not in sp
+    assert sp["model"] == "ev-everse-12" and sp["beam"] == 100 and sp["hpf"] == 100.0 and "eq" not in sp
     e.sub_bus, e.assign_lr = None, False          # no sub: the Everse runs full range
     e._refresh_models()
     assert "hpf" not in sp
@@ -135,7 +135,7 @@ def test_model_import_message(tmp_path):
 def test_turn_test(tmp_path):
     e = _eng(tmp_path)
     a, b = e.speakers[0]["bus"], e.speakers[1]["bus"]
-    e.turn_start(a, b, dist_a=2.0, dist_b=3.0, model="ev-everse-8")
+    e.turn_start(a, b, dist_a=2.0, dist_b=3.0, model="ev-everse-12")
     n = len(e.measured)
     # A − B per angle: flat to 45°, then falling; A's electronics 1.2 ms later than B's
     rel = {0: 0, 30: 0, 60: -1.5, 90: -4.5, 135: -8, 180: -12}
@@ -149,9 +149,9 @@ def test_turn_test(tmp_path):
     r = e.state()["turn"]["result"]
     assert [p[0] for p in r["polar"]] == list(SM.TURN_ANGLES) and abs(r["latency_ms"] - 1.2) < 0.02
     assert 80 <= r["beam"] <= 115
-    mid = e.turn_save("ev-everse-8")
+    mid = e.turn_save("ev-everse-12")
     m = e.models.get(mid)
-    assert mid != "ev-everse-8" and m["source"] == "measured" and m["name"] == "EV Everse 8 (measured)"
+    assert mid != "ev-everse-12" and m["source"] == "measured" and m["name"] == "EV Everse 12 (measured)"
     assert m["latency_ms"] == pytest.approx(1.2, abs=0.02) and m["fr"] == fr and len(m["polar"]) == 6
     # a run without speaker B is refused, not saved
     e.add_measurement({"x": 0, "y": 0}, {str(a): {"ms": 0, "db": 0}})
@@ -177,5 +177,29 @@ def test_turn_save_twice_updates_the_same_copy(tmp_path):
     for _ in range(2):
         e.turn_start(a, b)
         e.add_measurement({"x": 0, "y": 0}, {str(a): {"ms": 1, "db": 0}, str(b): {"ms": 0, "db": 0}})
-        ids.append(e.turn_save("ev-everse-8"))
+        ids.append(e.turn_save("ev-everse-12"))
     assert ids[0] == ids[1] and len(e.models.own) == 1
+
+
+def test_everse_12_and_old_everse_8_id(tmp_path):
+    m = SM.BUILTIN["ev-everse-12"]
+    assert (m["lo_hz"], m["max_spl"], m["beam"], m["beam_v"]) == (55, 126, 100, 60)
+    assert "ev-everse-8" not in SM.BUILTIN
+    lib = SM.Library(tmp_path / "m.json")
+    assert lib.get("ev-everse-8")["name"] == "EV Everse 12"     # old id still finds the model
+
+
+def test_beam_any_width(tmp_path):
+    e = _eng(tmp_path)
+    e.edit_speaker(0, beam=75)
+    assert e.speakers[0]["beam"] == 75
+
+
+def test_area_width_and_length(tmp_path):
+    e = _eng(tmp_path)
+    assert e.area_wl() == [e.size_m, e.size_m]
+    e.set_area_wl(13.5, 7.2)
+    assert e.area_wl() == [13.5, 7.2] and e.size_m == 13.5
+    e.set_area(27)                               # Fix the map scales the field: the area keeps its shape
+    assert e.area_wl() == [27.0, 14.4] and e.size_m == 27
+    assert e._snapshot()["area"] == [27.0, 14.4]

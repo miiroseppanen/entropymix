@@ -298,7 +298,10 @@ class WebUI:
             else:
                 e.turn_set(m.get("angle"), m.get("drop"))
         elif t == "area":
-            e.set_area(m["value"])
+            if "w" in m:
+                e.set_area_wl(m["w"], m["l"])
+            else:
+                e.set_area(m["value"])
         elif t == "stage":
             e.set_stage(m.get("kind"), m.get("x"), m.get("y"))
         elif t == "speaker_add":

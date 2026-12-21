@@ -1098,7 +1098,7 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .group[data-pg="test"] :is(.mrow.next>button,.nowb button.on,.mrow>button.on){background:var(--acc);color:#fff;box-shadow:none}
 .group[data-pg="test"] :is(.mrow>button,.mres .mfx,.nowb button):disabled{opacity:.45;box-shadow:inset 0 0 0 1px var(--dim)}
 /* speaker models (Setup → Speakers) */
-.mdlist{display:flex;flex-direction:column;gap:6px}
+.mdlist{display:flex;flex-direction:column;gap:0}
 .mdlist .mrow{flex-wrap:wrap}
 .mdlist .mrow .mt{flex:1 1 100%}
 .mdlist .mbtns{display:flex;gap:6px;flex-wrap:wrap}
@@ -1112,6 +1112,46 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .frsvg{display:block;margin:6px 0;color:var(--ink)}
 #turnang{margin-top:8px;flex-wrap:wrap}
 #mdlta{background:var(--key);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+/* speaker card: beam sliders, close; Outputs rows pick the speaker to edit */
+.spk{grid-template-columns:22px 1fr 96px 34px 34px 34px}
+.spk .spe{width:34px;height:34px;min-height:34px;aspect-ratio:1;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+.spk{cursor:pointer;border-radius:8px}
+.spk .sum{grid-column:2/-1;font-size:11px;color:var(--dim);margin:-6px 0 2px 9px}
+.spk.sel{box-shadow:0 0 0 1.5px var(--acc);background:var(--key)}
+.spk.sel .spe{background:var(--acc);color:#fff}
+.spk.sel .n{color:var(--acc)}
+#spklist>#spkdet .spkcard{margin:2px 0 12px 30px;border-left:2px solid var(--acc)}
+.spkcard .gh .spkx{margin-left:8px;width:28px;height:28px;min-height:28px;background:none}
+.bsl{display:grid;grid-template-columns:96px 1fr 56px;align-items:center;gap:10px;margin:8px 0}
+.bsl[hidden]{display:none}
+.bsl input[type=range]{width:100%}
+.bsl b{font:600 12px/1 var(--mono);text-align:right}
+.spkmb{gap:6px}.spkmb button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;font-size:12px}
+button.lnk{background:none;box-shadow:none;padding:0;min-height:0;color:var(--acc);text-decoration:underline;font:inherit}
+/* Speaker models: one line in Setup, the library in a dialog */
+.mdsum{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mdsum .t{font:600 13px/1.2 var(--display)}
+.mdsum .mdu{flex:1;min-width:0;font-size:12px;color:var(--dim)}.mdsum .mdu b{color:var(--ink);font-weight:600}
+.mdsum button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;font-size:12px}
+#mdlbox{position:fixed;inset:0;z-index:71;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#mdlbox[hidden]{display:none}
+#mdlbox .tbox{background:var(--panel);color:var(--ink);border-radius:16px;width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.45);overflow:hidden}
+#mdlbox .thead{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+#mdlbox .thead .t{font:600 13px/1 var(--display)}
+#mdlbox .thead .lbl{font-size:11px}
+#mdlbox .thead .tx{margin-left:auto;width:32px;height:32px;min-height:32px;padding:0}
+#mdlbox .tbody{overflow:auto;padding:14px 20px 18px}
+.mdtop{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.mdtop button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;font-size:12px}
+.mdlist .mdl{border-top:1px solid var(--line)}
+.mdlist .mdl:last-child{border-bottom:1px solid var(--line)}
+.mdlist .mdh{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto 14px;gap:10px;align-items:center;text-align:left;background:none;box-shadow:none;padding:9px 2px;min-height:40px;border-radius:0}
+.mdlist .mdh b{font-weight:600;white-space:nowrap}
+.mdlist .mdf{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mdlist .mdon{font-size:11px;color:var(--acc);white-space:nowrap}
+.mdlist .mdh .ic{width:14px;height:14px;color:var(--dim)}
+.mdlist .mdl.open .mdf{white-space:normal}
+.mdlist .mbtns{padding:0 2px 10px}.mdlist .mbtns .small{flex:1 1 100%;margin:0 0 4px}
+@media (max-width:640px){ #mdlbox{padding:0} #mdlbox .tbox{border-radius:0;height:100%;width:100%} #mdlbox .thead .lbl{display:none} .mdlist .mdh{grid-template-columns:minmax(0,1fr) auto 14px} .mdlist .mdf{grid-column:1/-1;grid-row:2} .spk{grid-template-columns:22px 1fr 84px 34px 34px 34px} #spklist>#spkdet .spkcard{margin-left:0} }
 /* turn test wizard */
 #twiz{position:fixed;inset:0;z-index:72;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 #twiz[hidden]{display:none}
@@ -1823,6 +1863,9 @@ function drawGuides(s,i,cx,cy,rad,d,ptsPx,sR){
 // ---- field 2.0: metres, grid, speaker aim / beam, stage
 const AREAS=[4,6,8,12,16,24,32,48];   // field sizes offered (m); a measured size shows as its own chip
 const mpu=()=>((S&&S.size_m)||24)/2;                         // metres per field unit (field radius = 1)
+let localArea=null;                                           // [w, l] while a Space slider is dragged
+const areaWL=()=>(S&&S.area)||[(S&&S.size_m)||24,(S&&S.size_m)||24];   // performance area, metres
+const fmtM=v=>(Math.round(v*10)/10)+" m";
 function spkAim(sp){ return sp.aim!=null?sp.aim*Math.PI/180:(Math.hypot(sp.x,sp.y)<1e-3?Math.PI/2:Math.atan2(-sp.y,-sp.x)); }
 function spkBeam(sp){ return sp.beam!=null?sp.beam:90; }
 // a speaker's level (linear) towards (x, y): 1 inside its beam, down to −12 dB straight behind; omni = 1
@@ -1848,6 +1891,11 @@ function drawGrid(d,cx0,cy0,R){
   ctx.moveTo(bx,by-3*d); ctx.lineTo(bx,by); ctx.lineTo(bx+bm*pm,by); ctx.lineTo(bx+bm*pm,by-3*d); ctx.stroke();
   ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px "Inter Variable",Inter,system-ui,sans-serif`; ctx.textAlign="left"; ctx.fillText(bm+" m",bx+bm*pm+5*d,by+1*d); ctx.textAlign="center";
 }
+// the performance area (width × length) when it isn't the whole square field: a thin outline, outside dimmed
+function drawArea(d){ const [aw,al]=localArea||areaWL(), M=Math.max(4,aw,al); if(!localArea&&aw===al&&aw>=M-0.05) return;
+  const pm=scale()/mpu()*(localArea?(S.size_m||24)/M:1), [cx,cy]=toPx(0,0), ww=aw*pm, hh=al*pm;
+  ctx.save(); ctx.fillStyle=hexA(theme.ink,0.035); ctx.beginPath(); ctx.rect(0,0,cv.width,cv.height||cv.width); ctx.rect(cx-ww/2,cy-hh/2,ww,hh); ctx.fill("evenodd");
+  ctx.strokeStyle=hexA(theme.ink,editMode?0.45:0.22); ctx.lineWidth=1.2*d; ctx.strokeRect(cx-ww/2,cy-hh/2,ww,hh); ctx.restore(); }
 function drawStage(d){
   const st=localStage||S.stage; if(!st) return;
   const [x,y]=toPx(st.x,st.y), pm=scale()/mpu(), ww=Math.max(st.w*pm,14*d), hh=Math.max(st.h*pm,14*d), MONO=uiFont();
@@ -1871,14 +1919,14 @@ function drawNow(){
     // panning area: only a faint hairline, the real listening area can be any shape
     ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
     ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
-    drawStage(d); }
+    drawArea(d); drawStage(d); }
   // Setup always shows the phase (comb) map of the speaker layout instead of the level heatmap
   if(LY.heat && !editMode) drawHeat(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w);
   if(LY.comb || editMode) drawComb(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R,w,cv.height||w,8,editMode);
   if(LY.risk && !editMode) drawRisk(ctx,cx0,cy0,R);
   if(LY.meas) drawMeasured(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
-  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; ctx.fillText("Ø "+(S.size_m||24)+" m",12*d,20*d);
+  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; { const [aw,al]=localArea||areaWL(); ctx.fillText(aw===al?"Ø "+(Math.round(aw*10)/10)+" m":(Math.round(aw*10)/10)+" × "+(Math.round(al*10)/10)+" m",12*d,20*d); }
   ctx.textAlign="right";
   { const ln=linkLine(); if(ln||!S.connected){ ctx.fillStyle=theme.acc; ctx.fillText(ln||"Mixer offline",w-12*d,20*d); }
   else ctx.fillText(S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT",w-12*d,20*d); }
@@ -3098,37 +3146,53 @@ function renderFxEffect(box,n){   // Source panel → Effect: preset chips, Size
 // ======================= right panel: speakers =======================
 // Setup → Space: area size, stage, and the speaker tapped on the field (aim, beam, distance)
 function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S) return;
-  box.querySelectorAll("[data-area]").forEach(b=>b.classList.toggle("on",+b.dataset.area===S.size_m));
+  { const [aw,al]=localArea||areaWL(), w=box.querySelector("#arw"), l=box.querySelector("#arl");
+    if(w&&document.activeElement!==w){ w.value=aw; } if(l&&document.activeElement!==l){ l.value=al; }
+    const wv=box.querySelector("#arwv"), lv=box.querySelector("#arlv"); if(wv) wv.textContent=fmtM(w?+w.value:aw); if(lv) lv.textContent=fmtM(l?+l.value:al); }
   box.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("on",(b.dataset.view==="dj")===viewDJ));
   box.querySelectorAll("[data-stage]").forEach(b=>b.classList.toggle("on",(b.dataset.stage||null)===(S.stage?S.stage.kind:null)));
   const el=document.getElementById("spkdet"); if(!el) return;
   const sp=S.speakers[spkSel];
   let html;
-  if(!sp) html=`<div class="small">Tap a speaker on the field to aim it and set its beam. Drag it to move (snaps to 0.5 m); drag the orange dot to turn it, double-tap the dot to aim it at the centre again.</div>`;
-  else { const a=arrivals(S.speakers,S.listen)[spkSel], b=spkBeam(sp), brg=Math.round(((90-spkAim(sp)*180/Math.PI)%360+360)%360);
-    html=`<div class="spkcard"><div class="gh"><span class="t">${sp.name.replace(/</g,"")} · ${busName(sp.bus)}</span><span class="r lbl">${(sp.x*mpu()).toFixed(1)} m, ${(sp.y*mpu()).toFixed(1)} m</span></div>
-      <div class="sprow"><span class="lbl">Beam</span><span class="chips">${[60,80,90,100,120,0].map(v=>`<button data-beam="${v}" class="${b===v?"on":""}">${v?v+"°":"Omni"}</button>`).join("")}</span></div>
-      <div class="sprow"><span class="lbl">Aim</span><span class="chips"><button data-aim="auto" class="${sp.aim==null?"on":""}">At centre</button></span><span class="lbl" style="margin-left:auto">${b?brg+"°":"–"}</span></div>
+  if(!sp) html=`<div class="small">Tap a speaker in Outputs above or on the field to edit it: beam, aim and model. Drag it on the field to move it (snaps to 0.5 m); drag the orange dot to turn it, double-tap the dot to aim it at the centre again.</div>`;
+  else { const a=arrivals(S.speakers,S.listen)[spkSel], b=spkBeam(sp), brg=Math.round(((90-spkAim(sp)*180/Math.PI)%360+360)%360), m=sp.model&&mdls()[sp.model];
+    html=`<div class="spkcard"><div class="gh"><span class="t">${wesc(sp.name)} · ${busName(sp.bus)}</span><span class="r lbl">${(sp.x*mpu()).toFixed(1)} m, ${(sp.y*mpu()).toFixed(1)} m</span><button class="icon spkx" id="spkx" title="Close" aria-label="Close">${ic("x")}</button></div>
       <div class="sprow"><span class="lbl">Model</span><select id="spkmdl" style="flex:1" aria-label="Speaker model">${mdlOpts(sp.model||"")}</select></div>
-      ${sp.model&&mdls()[sp.model]?`<div class="small">${wesc(mdlFacts(mdls()[sp.model]))}. Picking a model sets the beam and the output's high-pass / EQ; trim and room correction stay.</div>`:""}
-      <div class="small">To Listen ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. Beam and aim are drawn on the field; they don't change the panning yet.</div></div>`; }
-  if(el.dataset.h!==html){ el.dataset.h=html; el.innerHTML=html;
-    el.querySelectorAll("[data-beam]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,beam:+x.dataset.beam}));
+      ${m?`<div class="small">${wesc(mdlFacts(m))}</div>`:`<div class="small">No model: the beam below is a guess. Pick the speaker's model, or add one in Speaker models.</div>`}
+      <div class="bsl"><span class="lbl">Beam width</span><input type="range" id="spkbw" min="0" max="180" step="5" value="${b}" aria-label="Beam width in degrees, 0 = omni"><b id="spkbwv">${b?b+"°":"Omni"}</b></div>
+      ${m&&m.beam!==b?`<div class="small">${wesc(m.name)}: ${m.beam?m.beam+"°":"omni"}${m.beam_v?" × "+m.beam_v+"° (vertical)":""} – <button class="lnk" id="spkbm">use the model's</button></div>`:m&&m.beam_v?`<div class="small">${wesc(m.name)}: ${m.beam}° wide × ${m.beam_v}° high.</div>`:""}
+      <div class="sprow"><span class="lbl">Aim</span><span class="chips"><button data-aim="auto" class="${sp.aim==null?"on":""}">At centre</button></span><span class="lbl" style="margin-left:auto">${b?brg+"°":"–"}</span></div>
+      <div class="sprow spkmb"><button id="spkmeas" title="Turn test: measures this speaker's real beam, response and latency with the phone">${ic("mic")}Measure this speaker…</button><button id="spkmlib" class="ghbtn" title="Add a new model, edit or import models">Speaker models…</button></div>
+      <div class="small">To Listen ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. The beam is drawn on the field and shapes the heatmap; They don't change the panning yet.</div></div>`; }
+  // the card opens right under its row in Outputs; with nothing picked it waits in its own place
+  const row=sp&&document.querySelector(`#spklist .spk[data-k="${spkSel}"]`), home=document.getElementById("gspkdet");
+  document.querySelectorAll("#spklist .spk").forEach(r=>r.classList.toggle("sel",+r.dataset.k===spkSel));
+  if(row){ if(el.previousElementSibling!==row) row.after(el); } else if(home&&el.parentNode!==home) home.appendChild(el);
+  if(home) home.hidden=!!row;
+  if(el.dataset.h!==html && !el.contains(document.activeElement&&document.activeElement.type==="range"?document.activeElement:null)){ el.dataset.h=html; el.innerHTML=html;
     el.querySelectorAll("[data-aim]").forEach(x=>x.onclick=()=>send({type:"speaker_edit",idx:spkSel,aim:"auto"}));
-    const ms=el.querySelector("#spkmdl"); if(ms) ms.onchange=()=>send({type:"speaker_model",idx:spkSel,id:ms.value}); } }
+    const k=spkSel, live=(o)=>{ localSpk[k]={...(localSpk[k]||{}),...o}; draw(); };
+    const bw=el.querySelector("#spkbw");
+    if(bw){ bw.oninput=()=>{ const v=+bw.value; el.querySelector("#spkbwv").textContent=v?v+"°":"Omni"; live({beam:v}); };
+      bw.onchange=()=>{ send({type:"speaker_edit",idx:k,beam:+bw.value}); bw.blur(); setTimeout(()=>{ delete localSpk[k]; draw(); },400); }; }
+    const bm=el.querySelector("#spkbm"); if(bm) bm.onclick=()=>send({type:"speaker_edit",idx:k,beam:mdls()[sp.model].beam});
+    const x=el.querySelector("#spkx"); if(x) x.onclick=()=>{ spkSel=-1; el.dataset.h=""; renderSpace(); draw(); };
+    const me=el.querySelector("#spkmeas"); if(me) me.onclick=()=>twOpen(sp.bus);
+    const mo=el.querySelector("#spkmlib"); if(mo) mo.onclick=()=>mdlOpen();
+    const ms=el.querySelector("#spkmdl"); if(ms) ms.onchange=()=>{ if(ms.value==="+new"){ ms.value=sp.model||""; mdlOpen(); return; } send({type:"speaker_model",idx:spkSel,id:ms.value}); }; } }
 // ======================= speaker models (profiles) =======================
 // Setup → Speakers: a model per speaker (beam + output EQ), your own models, import / export,
 // and the turn test that measures a model's beam, response and latency with the phone.
 let mdlEdit=null;                // {id, m}: the model being edited (a draft); null = the list
 let mdlPaste=false, mdlPasteText="";
-const MDL_BLANK={name:"",maker:"",kind:"top",beam:90,lo_hz:0,hi_hz:0,max_spl:0,hpf:0,hpf_sub:100,lpf:0,eq:[],latency_ms:null,fr:null,polar:[],source:"own",notes:""};
+const MDL_BLANK={name:"",maker:"",kind:"top",beam:90,beam_v:0,lo_hz:0,hi_hz:0,max_spl:0,hpf:0,hpf_sub:100,lpf:0,eq:[],latency_ms:null,fr:null,polar:[],source:"own",notes:""};
 const MDL_FR_HZ=Array.from({length:21},(_,k)=>100*Math.pow(2,k/3));   // the sweep's bands (frHz)
 function mdls(){ return (S&&S.speaker_models)||{}; }
 function mdlName(id){ const m=mdls()[id]; return m?m.name:(id||""); }
-function mdlOpts(sel){ return `<option value="">No model</option>`+Object.values(mdls()).map(m=>
-  `<option value="${wesc(m.id)}"${m.id===sel?" selected":""}>${wesc(m.name)}${m.origin==="own"?" ★":""}${m.kind==="sub"?" (sub)":""}</option>`).join(""); }
+function mdlOpts(sel,add=true){ return `<option value="">No model</option>`+Object.values(mdls()).map(m=>
+  `<option value="${wesc(m.id)}"${m.id===sel?" selected":""}>${wesc(m.name)}${m.origin==="own"?" ★":""}${m.kind==="sub"?" (sub)":""}</option>`).join("")+(add?`<option value="+new">Add a model…</option>`:""); }
 function mdlFacts(m){ const k=v=>v>=1000?(v/1000)+" kHz":v+" Hz";
-  return [m.beam?m.beam+"° beam":"omni", m.lo_hz||m.hi_hz?`${m.lo_hz?k(m.lo_hz):"?"}–${m.hi_hz?k(m.hi_hz):"?"}`:"", m.max_spl?m.max_spl+" dB max":"",
+  return [m.beam?m.beam+(m.beam_v?"° × "+m.beam_v:"")+"° beam":"omni", m.lo_hz||m.hi_hz?`${m.lo_hz?k(m.lo_hz):"?"}–${m.hi_hz?k(m.hi_hz):"?"}`:"", m.max_spl?m.max_spl+" dB max":"",
     m.kind==="top"?(m.hpf?"HPF "+m.hpf:"")+(m.hpf_sub?(m.hpf?", ":"")+"with sub "+m.hpf_sub:""):(m.hpf?"HPF "+m.hpf:""), m.lpf?"LPF "+m.lpf:"",
     m.eq&&m.eq.length?m.eq.length+" EQ band"+(m.eq.length>1?"s":""):"", m.latency_ms!=null?"latency "+m.latency_ms+" ms":"",
     {datasheet:"from the datasheet",measured:"measured",imported:"imported"}[m.source]||""].filter(Boolean).join(" · "); }
@@ -3150,7 +3214,7 @@ function mdlEditor(){ const {id,m}=mdlEdit, own=id&&(mdls()[id]||{}).origin==="o
     <label class="mfld"><span class="lbl">Name</span><input type="text" data-k="name" maxlength="28" value="${wesc(m.name)}"></label>
     <label class="mfld"><span class="lbl">Maker</span><input type="text" data-k="maker" maxlength="28" value="${wesc(m.maker)}"></label>
     <div class="sprow"><span class="lbl">Type</span><span class="chips"><button data-kind="top" class="${m.kind==="top"?"on":""}">Top / full range</button><button data-kind="sub" class="${m.kind==="sub"?"on":""}">Sub</button></span></div>
-    ${num("beam","Beam, horizontal","° · 0 = omni")}${num("lo_hz","Low end (−3 dB)","Hz")}${num("hi_hz","High end","Hz")}${num("max_spl","Max SPL","dB")}
+    ${num("beam","Beam, horizontal","° · 0 = omni")}${m.kind==="top"?num("beam_v","Beam, vertical","° · 0 = not known"):""}${num("lo_hz","Low end (−3 dB)","Hz")}${num("hi_hz","High end","Hz")}${num("max_spl","Max SPL","dB")}
     <div class="gh" style="margin-top:10px"><span class="t">Output EQ</span><span class="r lbl">on the speaker's bus</span></div>
     ${m.kind==="top"?num("hpf","High-pass, no sub","Hz · 0 = off")+num("hpf_sub","High-pass with a sub","Hz"):num("hpf","Subsonic high-pass","Hz")+num("lpf","Low-pass","Hz")}
     <div class="small">Up to 4 bands: type, Hz, dB, Q. Leave Hz empty for an unused band.</div>${eqRows}
@@ -3159,22 +3223,37 @@ function mdlEditor(){ const {id,m}=mdlEdit, own=id&&(mdls()[id]||{}).origin==="o
     ${m.polar&&m.polar.length?`<div class="small">Off axis: ${m.polar.map(([a,d])=>`${a}° ${d>0?"+":""}${d} dB`).join(" · ")}</div>`:""}
     <label class="mfld"><span class="lbl">Notes</span><input type="text" data-k="notes" maxlength="400" value="${wesc(m.notes)}"></label>
     <div style="display:flex;gap:6px;margin-top:10px"><button id="mdlsave" class="on" ${m.name.trim()?"":"disabled"}>Save</button><button id="mdlcancel">Cancel</button></div></div>`; }
-function renderModels(){ const el=document.getElementById("spkmodels"); if(!el||!S) return;
+// the one line left in Setup → Speakers: which models are in use, and the way into the library
+function renderMdlSum(){ const el=document.getElementById("mdsum"); if(!el||!S) return;
+  const M=mdls(), use={}; S.speakers.forEach(sp=>{ const k=sp.model&&M[sp.model]?M[sp.model].name:"No model"; (use[k]=use[k]||[]).push(sp.name); });
+  if(S.sub_bus) (use[S.sub_model&&M[S.sub_model]?M[S.sub_model].name:"No model"]=use[S.sub_model&&M[S.sub_model]?M[S.sub_model].name:"No model"]||[]).push("SUB");
+  const txt=Object.entries(use).map(([n,v])=>`<b>${wesc(n)}</b> ${wesc(v.join(", "))}`).join(" · ");
+  const html=`<span class="t">Speaker models</span><span class="mdu">${txt}</span><button id="mdlopen" class="ghbtn">${ic("speaker")}Models${S.turn?" · measuring":""}</button>`;
+  if(el.dataset.h===html) return; el.dataset.h=html; el.innerHTML=html; el.querySelector("#mdlopen").onclick=()=>mdlOpen(); }
+let mdlRow=null;                  // the model whose actions are shown in the list
+function mdlOpen(){ let w=document.getElementById("mdlbox");
+  if(!w){ w=document.createElement("div"); w.id="mdlbox"; document.body.appendChild(w);
+    w.innerHTML=`<div class="tbox" role="dialog" aria-modal="true" aria-label="Speaker models"><div class="thead"><span class="t">Speaker models</span><span class="lbl">add a new speaker type · check or measure the ones you have</span><button class="tx" aria-label="Close">${ic("x")}</button></div><div class="tbody" id="spkmodels"></div></div>`;
+    w.querySelector(".tx").onclick=()=>mdlClose(); w.onclick=e=>{ if(e.target===w) mdlClose(); }; }
+  w.hidden=false; const el=document.getElementById("spkmodels"); el.dataset.h=""; renderModels(); }
+function mdlClose(){ const w=document.getElementById("mdlbox"); if(w) w.hidden=true; mdlEdit=null; mdlPaste=false; }
+document.addEventListener("keydown",e=>{ const w=document.getElementById("mdlbox"); if(e.key==="Escape"&&w&&!w.hidden) mdlClose(); });
+function renderModels(){ renderMdlSum(); const el=document.getElementById("spkmodels"); if(!el||!S||el.closest("[hidden]")) return;
   const M=mdls(), msg=S.model_msg;
   let html;
   if(mdlEdit) html=mdlEditor();
-  else { html=`<div class="mdlist">${Object.values(M).map(m=>{ const used=S.speakers.filter(sp=>sp.model===m.id).map(sp=>sp.name).concat(S.sub_model===m.id?["SUB"]:[]);
-      return `<div class="mrow" data-id="${wesc(m.id)}"><div class="mt"><b>${wesc(m.name)}${m.maker?` <span class="lbl">${wesc(m.maker)}</span>`:""}</b><span>${wesc(mdlFacts(m))}${used.length?" · on "+wesc(used.join(", ")):""}</span></div>
-        <div class="mbtns"><button data-act="edit" title="${m.origin==="own"?"Edit":"Edit a copy (the built-in one stays)"}">${m.origin==="own"?"Edit":"Edit a copy"}</button><button data-act="copy" title="Copy as text, to paste into an AI chat or another entropymix">Copy text</button><button data-act="export" title="Download as a file">Export</button>${m.origin==="own"?`<button data-act="del" title="Delete" aria-label="Delete ${wesc(m.name)}">${ic("x")}</button>`:""}</div></div>`; }).join("")}</div>`;
-    if(S.sub_bus) html+=`<div class="sprow" style="margin-top:8px"><span class="lbl">Sub · ${busName(S.sub_bus)}</span><select id="submdl" style="flex:1" aria-label="Sub model">${mdlOpts(S.sub_model||"")}</select></div>`;
-    html+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button id="mdlnew">${ic("plus")}New model</button><button id="mdlpaste" class="${mdlPaste?"on":""}">Paste…</button><button id="mdlimp">Import file…</button><button id="turnopen" class="${S.turn?"on":""}">${S.turn?"Turn test running: open":"Measure a speaker…"}</button><input type="file" id="mdlfile" accept=".json,.csv,.txt,.toml,.frd" hidden></div>
-      <div class="small">Everything works without models. A model makes the beam and output EQ right for that speaker and takes guesses out of the speaker test.</div>`;
+  else { html=`<div class="mdtop"><button id="mdlnew">${ic("plus")}New model</button><button id="mdlpaste" class="${mdlPaste?"on":""}">Paste from AI…</button><button id="mdlimp">Import file…</button><button id="turnopen" class="${S.turn?"on":""}">${ic("mic")}${S.turn?"Turn test running: open":"Measure a speaker…"}</button><input type="file" id="mdlfile" accept=".json,.csv,.txt,.toml,.frd" hidden></div>`;
     if(msg&&Date.now()/1000-msg.t<120) html+=`<div class="mnote ${msg.ok?"ok":"warn"}">${wesc(msg.text)}</div>`;
     if(mdlPaste) html+=`<div class="spkcard"><div class="gh"><span class="t">Paste a model</span><span class="r lbl">JSON · CSV · TOML</span></div>
       <div class="small">Have an AI fill one in: copy the template, give it to the AI with the speaker's datasheet, a link or a photo of its spec sheet, then paste its answer here. A model you copied from another entropymix works too, as does a frequency response as Hz, dB lines.</div>
       <div style="display:flex;gap:6px;margin:8px 0"><button id="mdltpl">Copy AI template</button></div>
       <textarea id="mdlta" rows="8" style="width:100%;font:12px/1.4 var(--mono,monospace)" placeholder='{"name": "…", "beam": 100, …}' aria-label="Pasted model">${wesc(mdlPasteText)}</textarea>
-      <div style="display:flex;gap:6px;margin-top:8px"><button id="mdladd" class="on">Add model</button><button id="mdlpx">Close</button></div></div>`; }
+      <div style="display:flex;gap:6px;margin-top:8px"><button id="mdladd" class="on">Add model</button><button id="mdlpx">Close</button></div></div>`;
+    html+=`<div class="mdlist">${Object.values(M).map(m=>{ const used=S.speakers.filter(sp=>sp.model===m.id).map(sp=>sp.name).concat(S.sub_model===m.id?["SUB"]:[]), open=mdlRow===m.id;
+      return `<div class="mdl${open?" open":""}${used.length?" used":""}" data-id="${wesc(m.id)}"><button class="mdh" aria-expanded="${open}"><b>${wesc(m.name)}</b><span class="mdf">${wesc(mdlFacts(m))}</span><span class="mdon">${used.length?"on "+wesc(used.join(", ")):""}</span>${ic(open?"chevron-up":"chevron-down")}</button>
+        ${open?`<div class="mbtns">${m.notes?`<div class="small">${wesc(m.notes)}</div>`:""}<button data-act="edit">${m.origin==="own"?"Edit":"Edit a copy"}</button><button data-act="meas">${ic("mic")}Measure</button><button data-act="copy" title="Copy as text, to paste into an AI chat or another entropymix">Copy text</button><button data-act="export" title="Download as a file">Export</button>${m.origin==="own"?`<button data-act="del">Delete</button>`:""}</div>`:""}</div>`; }).join("")}</div>`;
+    if(S.sub_bus) html+=`<div class="sprow" style="margin-top:8px"><span class="lbl" style="white-space:nowrap;flex:none;width:auto">Sub · ${busName(S.sub_bus)}</span><select id="submdl" style="flex:1" aria-label="Sub model">${mdlOpts(S.sub_model||"",false)}</select></div>`;
+    html+=`<div class="small">Everything works without models. Pick a speaker's model in its card (Outputs → tap the speaker). A model sets the beam and the output's high-pass / EQ, and takes guesses out of the speaker test.</div>`; }
   if(el.dataset.h===html) return;
   el.dataset.h=html; el.innerHTML=html;
   const $=q=>el.querySelector(q), rer=()=>{ el.dataset.h=""; renderModels(); };
@@ -3188,7 +3267,9 @@ function renderModels(){ const el=document.getElementById("spkmodels"); if(!el||
     $("#mdlsave").onclick=()=>{ const own=mdlEdit.id&&(mdls()[mdlEdit.id]||{}).origin==="own"; send({type:"model_save",id:own?mdlEdit.id:null,model:m}); mdlEdit=null; rer(); };
     $("#mdlcancel").onclick=()=>{ mdlEdit=null; rer(); };
     return; }
+  el.querySelectorAll(".mdlist .mdh").forEach(b=>b.onclick=()=>{ const id=b.closest("[data-id]").dataset.id; mdlRow=mdlRow===id?null:id; rer(); });
   el.querySelectorAll(".mdlist [data-act]").forEach(b=>b.onclick=()=>{ const id=b.closest("[data-id]").dataset.id, m=M[id]; if(!m) return;
+    if(b.dataset.act==="meas"){ const on=S.speakers.find(sp=>sp.model===id); mdlClose(); if(tw&&!S.turn) tw.model=id; twOpen(on?on.bus:undefined); if(tw&&!S.turn) tw.model=id; renderTwiz(true); return; }
     if(b.dataset.act==="edit"){ const c=JSON.parse(JSON.stringify(m)); delete c.id; delete c.origin; if(m.origin!=="own") c.name=(m.name+" (own)").slice(0,28); mdlEdit={id,m:c}; rer(); }
     else if(b.dataset.act==="export") mdlExport(m);
     else if(b.dataset.act==="copy") clipCopy(JSON.stringify(mdlFile(m),null,2),b);
@@ -3198,7 +3279,7 @@ function renderModels(){ const el=document.getElementById("spkmodels"); if(!el||
   const f=$("#mdlfile"); $("#mdlimp").onclick=()=>f.click();
   f.onchange=async()=>{ const file=f.files[0]; if(!file) return; if(file.size>400000){ alert("That file is too big for a speaker model (over 400 kB)."); return; }
     send({type:"model_import",name:file.name,text:await file.text()}); f.value=""; };
-  $("#turnopen").onclick=()=>twOpen();
+  $("#turnopen").onclick=()=>{ mdlClose(); twOpen(); };
   $("#mdlpaste").onclick=()=>{ mdlPaste=!mdlPaste; rer(); };
   if(mdlPaste){ const ta=$("#mdlta"); ta.oninput=()=>{ mdlPasteText=ta.value; };
     $("#mdltpl").onclick=e=>clipCopy(MDL_AI_TEMPLATE,e.target);
@@ -3216,6 +3297,7 @@ Fields:
 - name: maker + model, at most 28 characters. maker: the maker.
 - kind: "top" (any full-range box) or "sub".
 - beam: horizontal coverage in degrees; 0 for a sub (omni).
+- beam_v: vertical coverage in degrees; 0 if not given.
 - lo_hz: low end at −3 dB in Hz (or the lowest number given). hi_hz: high end in Hz.
 - max_spl: maximum SPL in dB (peak if that is the only one).
 - hpf: high-pass in Hz when it plays without a sub (0 = off); for a sub its subsonic filter.
@@ -3228,15 +3310,17 @@ Fields:
 - source: "datasheet". notes: where the numbers came from, one sentence.
 
 Example:
-${JSON.stringify({format:"entropymix-speaker",version:1,name:"EV Everse 8",maker:"Electro-Voice",kind:"top",beam:100,lo_hz:60,hi_hz:20000,max_spl:121,hpf:0,hpf_sub:100,lpf:0,eq:[],latency_ms:null,fr:null,polar:[],source:"datasheet",notes:"electrovoice.com product page: 60 Hz–20 kHz (−3 dB), 100°, 121 dB max."},null,2)}`;
+${JSON.stringify({format:"entropymix-speaker",version:1,name:"EV Everse 12",maker:"Electro-Voice",kind:"top",beam:100,beam_v:60,lo_hz:55,hi_hz:20000,max_spl:126,hpf:0,hpf_sub:100,lpf:0,eq:[],latency_ms:null,fr:null,polar:[],source:"datasheet",notes:"electrovoice.com product page: 55 Hz–20 kHz (−3 dB), 100° × 60°, 126 dB max."},null,2)}`;
 
 // ---- turn test wizard: measures one speaker's beam, response and latency, step by step.
 // Speaker A turns in front of the phone, B (the reference) stays: A − B per angle is A's
 // directivity, without knowing the phone's absolute level. Runs the phone's sweep (measureArrival).
 let tw=null;                     // {step, a, b, da, db, model, name, apply:{bus:true}}
 const TW_STEPS=["Choose","Set up","Turn & measure","Result"];
-function twOpen(){ const spk=S.speakers;
-  if(!tw) tw={step:S.turn?2:0,a:spk[0]?spk[0].bus:null,b:spk[1]?spk[1].bus:null,da:"",db:"",model:"ev-everse-8",name:"",apply:{}};
+function twOpen(bus){ const spk=S.speakers;
+  if(!tw) tw={step:S.turn?2:0,a:spk[0]?spk[0].bus:null,b:spk[1]?spk[1].bus:null,da:"",db:"",model:"ev-everse-12",name:"",apply:{}};
+  if(bus!=null && !S.turn && spk.some(x=>x.bus===bus)){ const own=spk.find(x=>x.bus===bus);   // "Measure this speaker": it turns, another one is the reference
+    tw.a=bus; if(tw.b===bus||tw.b==null) tw.b=(spk.find(x=>x.bus!==bus)||{}).bus??null; if(own.model) tw.model=own.model; tw.step=0; }
   if(!mdls()[tw.model]) tw.model="";
   if(S.turn) tw.step=Math.max(tw.step,2);
   let w=document.getElementById("twiz"); if(!w){ w=document.createElement("div"); w.id="twiz"; document.body.appendChild(w);
@@ -3271,7 +3355,7 @@ function renderTwiz(force){ const w=document.getElementById("twiz"); if(!w||w.hi
       <p class="tlead">You need two speakers that play (one is measured, the other is a steady reference), the phone, and about 5 minutes somewhere fairly quiet. You turn the measured speaker six times; the phone runs a short sweep at each angle.</p>
       <div class="sprow"><span class="lbl">Measure (A)</span><select id="twa" style="flex:1">${opt(tw.a)}</select></div>
       <div class="sprow"><span class="lbl">Reference (B)</span><select id="twb" style="flex:1">${opt(tw.b)}</select></div>
-      <div class="sprow"><span class="lbl">It is a</span><select id="twm" style="flex:1">${mdlOpts(tw.model).replace("No model","New model")}</select></div>
+      <div class="sprow"><span class="lbl">It is a</span><select id="twm" style="flex:1">${mdlOpts(tw.model,false).replace("No model","New model")}</select></div>
       <div class="small">The result goes into that model (a built-in one is saved as your own copy). The reference can be any speaker that stays put.</div>
       ${tw.a===tw.b?`<div class="mnote warn">Pick two different speakers.</div>`:""}`;
     foot=`<button id="twnext" class="on" ${tw.a==null||tw.a===tw.b?"disabled":""}>Next</button>`; }
@@ -3301,7 +3385,7 @@ function renderTwiz(force){ const w=document.getElementById("twiz"); if(!w||w.hi
       body=`<div class="tgrid"><div><h2 class="tq">${wesc(twName(T.a))}: ${r.beam!=null&&r.polar.length>=3?(r.beam?r.beam+"° beam":"omni"):"result"}</h2>
         <p class="tlead">${r.beam!=null&&r.polar.length>=3?`The map's beam model fits within ±${r.rms} dB${r.cov6?(r.cov6<180?`; the level is 6 dB down at ±${Math.round(r.cov6/2)}° (coverage ${r.cov6}°)`:`; it is only 6 dB down past ±90°, towards the back`):"; it never falls 6 dB inside the measured angles"}. `:""}Latency against ${wesc(twName(T.b))}: <b>${r.latency_ms>0?"+":""}${r.latency_ms} ms</b>${r.latency_sure?"":" (path difference included: no distances given, so it isn't saved)"}.${r.rms!=null&&r.rms>3?` <b>The points scatter (±${r.rms} dB)</b>: measure the odd angle again, or keep the room quieter.`:""}</p>
         ${r.fr?`<div class="small" style="margin-top:10px">On-axis response, room included (2 ms before to 80 ms after the direct sound):</div>${frSVG(r.fr)}`:""}
-        <div class="sprow" style="margin-top:12px"><span class="lbl">Save into</span><select id="twm2" style="flex:1">${mdlOpts(tw.model).replace("No model","New model")}</select></div>
+        <div class="sprow" style="margin-top:12px"><span class="lbl">Save into</span><select id="twm2" style="flex:1">${mdlOpts(tw.model,false).replace("No model","New model")}</select></div>
         <label class="mfld"><span class="lbl">Name</span><input type="text" id="twnm" maxlength="28" value="${wesc(tw.name)}" placeholder="${wesc(tw.model?(own?mdlName(tw.model):mdlName(tw.model)+" (measured)"):"Measured speaker")}"></label>
         <div class="lbl" style="margin-top:10px">Use it on</div>
         <div class="chips" id="twuse" style="flex-wrap:wrap">${spk.map(sp=>`<button data-b="${sp.bus}" class="${tw.apply[sp.bus]?"on":""}">${wesc(sp.name)}</button>`).join("")}</div></div>
@@ -3425,7 +3509,7 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
   return {mixer:[S.mixer,S.connected?"Online":"Offline",mp?mp.label:""].filter(Boolean).join(" · "),
     phone:S.pin_on?"PIN on":"No PIN",
     speakers:`${S.speakers.length} speakers`+(S.sub_bus?" + sub":S.assign_lr?" · sub on Main":""),
-    space:`${S.size_m} m`+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):"")+(viewDJ?" · DJ view":""),
+    space:(a=>a[0]===a[1]?a[0]+" m":a[0]+" × "+a[1]+" m")(areaWL())+(S.stage?" · "+({stage:"Stage",dj:"DJ",performer:"Artist"}[S.stage.kind]||""):"")+(viewDJ?" · DJ view":""),
     monitor:(S.dj_inside==null?"Not set":S.dj_inside?"DJ inside":"DJ outside")+(S.booth_bus?" · booth":""),
     inputs:`${nIn()} inputs`+(nfx?` · ${nfx} FX`:""),
     moments:(S.favs||[]).length?(S.favs||[]).map(f=>momentName(f.kind)).join(", "):"None",
@@ -3538,15 +3622,18 @@ function buildSpeakerPanel(){
     <div class="group" data-pg="speakers"><div class="gh"><span class="t">Layouts</span></div>
       <div class="chips">${PRESETS.map(([k,t,n])=>`<button data-preset="${k}" ${n>outCap()?"disabled title=\"Needs "+n+" outputs\"":""}>${t}</button>`).join("")}</div>
       <div class="small">${S.mixer}: ${outCap()} outputs available${S.sub_bus?" (sub on AUX "+S.sub_bus+")":S.assign_lr?" (sub on Main L/R)":""}${S.main_pair&&!S.assign_lr?" – AUX 1–6 plus Main L/R":""}. ${S.main_mode?"Main L/R in use as speakers: EntropyMix drives the channel faders and pans.":"More speakers need a mixer with more buses, e.g. X32/M32 (16)."}</div></div>
-    <div class="group" data-pg="speakers"><div class="gh"><span class="t">Outputs</span><span class="r lbl">name · bus · everywhere · drag on the field</span></div>
-      <div id="spklist">${S.speakers.map((sp,k)=>`${(sp.model||sp.trim||sp.hpf)?`<div class="small" style="margin:8px 0 -2px 30px">${[sp.model?mdlName(sp.model):"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</div>`:""}<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
+    <div class="group" data-pg="speakers"><div class="gh"><span class="t">Outputs</span><span class="r lbl">tap a speaker to edit it</span></div>
+      <div id="spklist">${S.speakers.map((sp,k)=>`<div class="spk" data-k="${k}"><span class="n">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="8" value="${sp.name.replace(/"/g,"")}" aria-label="Speaker ${k+1} name">
         <select aria-label="Speaker ${k+1} output">${[sp.bus,...S.free_buses].sort((a,b)=>a-b).map(opt).join("")}</select>
         <button class="evb${sp.ev===false?"":" on"}" title="Plays Everywhere sources">${ic("orbit")}</button>
-        <button class="rm" title="Remove">${ic("x")}</button></div>`).join("")}</div>
+        <button class="spe" title="Edit ${wesc(sp.name)}: beam, aim, model" aria-label="Edit ${wesc(sp.name)}">${ic("sliders-horizontal")}</button>
+        <button class="rm" title="Remove">${ic("x")}</button>${(sp.model||sp.trim||sp.hpf)?`<span class="sum">${[sp.model?mdlName(sp.model):"",sp.trim?(sp.trim>0?"+":"")+sp.trim+" dB":"",sp.hpf?"HPF "+sp.hpf+" Hz":"",sp.eq?sp.eq.length+" EQ band"+(sp.eq.length>1?"s":""):""].filter(Boolean).join(" · ")}</span>`:""}</div>`).join("")}</div>
       <div style="margin-top:8px;display:flex;gap:6px"><button id="addspk" ${S.free_buses.length?"":"disabled"}>${ic("plus")}Add speaker</button><button id="spkmap" class="phone-only">${ic("locate-fixed")}Place on the map</button></div></div>
     <div class="group" data-pg="space"><div class="gh"><span class="t">Space</span><span class="r lbl">grid 1 m · snap 0.5 m</span></div>
-      <div class="sprow"><span class="lbl">Size</span><span class="chips" id="areach">${AREAS.concat(AREAS.includes(S.size_m)?[]:[S.size_m]).sort((a,b)=>a-b).map(m=>`<button data-area="${m}">${m} m</button>`).join("")}</span></div>
+      <div class="bsl"><span class="lbl">Width</span><input type="range" id="arw" min="2" max="${Math.max(60,Math.ceil(areaWL()[0]))}" step="0.5" aria-label="Width of the area in metres, left to right"><b id="arwv"></b></div>
+      <div class="bsl"><span class="lbl">Length</span><input type="range" id="arl" min="2" max="${Math.max(60,Math.ceil(areaWL()[1]))}" step="0.5" aria-label="Length of the area in metres, front to back"><b id="arlv"></b></div>
+      <div class="small">The performance area: width left–right, length front–back, any size. Grid and distances follow the longer side.</div>
       <div class="sprow"><span class="lbl">Stage</span><span class="chips" id="stagech">${[["","None"],["stage","Stage 8×5 m"],["dj","DJ 3×1.5 m"],["performer","Artist"]].map(([k,t])=>`<button data-stage="${k}">${t}</button>`).join("")}</span></div>
       <div class="sprow"><span class="lbl">View from</span><span class="chips" id="vfrom" title="This device only: which way up the map is"><button data-view="audience">Audience</button><button data-view="dj">DJ / stage</button></span></div>
       </div>
@@ -3554,8 +3641,7 @@ function buildSpeakerPanel(){
       <div class="sprow"><span class="lbl">The DJ stands</span><span class="chips" id="djin"><button data-in="0">Outside the field</button><button data-in="1">Inside the field</button></span></div>
       <div id="monlist"></div></div>
     <div class="group" data-pg="speakers" id="gspkdet"><div id="spkdet"></div></div>
-    <div class="group" data-pg="speakers" id="gmodels"><div class="gh"><span class="t">Speaker models</span><span class="r lbl">beam · output EQ · measured response</span></div>
-      <div id="spkmodels"></div></div>
+    <div class="group" data-pg="speakers" id="gmodels"><div class="mdsum" id="mdsum"></div></div>
     <div class="group" data-pg="pan"><div class="gh"><span class="t">Panning</span></div>
       <div class="seg" id="algos"><button data-a="dbap">DBAP · distance</button><button data-a="vbap">VBAP · direction</button></div>
       <div class="small" id="algohint"></div><div id="feelslot"></div></div>
@@ -3625,7 +3711,10 @@ function buildSpeakerPanel(){
   box.querySelectorAll("[data-xc]").forEach(b=>b.onclick=()=>send({type:"xf_curve",value:b.dataset.xc}));
   for(const k in knobEls) delete knobEls[k];
   box.querySelectorAll("#algos button").forEach(b=>b.onclick=()=>send({type:"pan",param:"algo",value:b.dataset.a}));
-  box.querySelectorAll("[data-area]").forEach(b=>b.onclick=()=>send({type:"area",value:+b.dataset.area}));
+  { const w=box.querySelector("#arw"), l=box.querySelector("#arl");
+    const live=()=>{ localArea=[+w.value,+l.value]; box.querySelector("#arwv").textContent=fmtM(+w.value); box.querySelector("#arlv").textContent=fmtM(+l.value); draw(); };
+    const done=x=>{ send({type:"area",w:+w.value,l:+l.value}); x.blur(); setTimeout(()=>{ localArea=null; draw(); },500); };
+    if(w&&l){ w.oninput=l.oninput=live; w.onchange=()=>done(w); l.onchange=()=>done(l); } }
   box.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setFieldView(b.dataset.view==="dj"));
   box.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>send({type:"stage",kind:b.dataset.stage||null}));
   box.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{ if(confirm("Replace the current layout?")) send({type:"layout_preset",name:b.dataset.preset}); });
@@ -3636,6 +3725,8 @@ function buildSpeakerPanel(){
     row.querySelector("input").onchange=e=>send({type:"speaker_edit",idx:k,name:e.target.value});
     row.querySelector(".evb").onclick=()=>send({type:"speaker_edit",idx:k,ev:sp.ev===false});
     row.querySelector(".rm").onclick=()=>{ if(confirm(`Remove ${sp.name}?`)) send({type:"speaker_remove",idx:k}); };
+    row.querySelector(".spe").onclick=()=>{ spkSel=spkSel===k?-1:k; renderSpace(); draw(); };
+    row.onclick=e=>{ if(e.target.closest("button")||spkSel===k) return; spkSel=k; renderSpace(); draw(); };
   });
   box.querySelector("#addspk").onclick=()=>send({type:"speaker_add",x:0,y:0});
   box.querySelectorAll("[data-mp]").forEach(b=>b.onclick=()=>{ if(b.dataset.mp===S.mixer_preset || confirm("Switch to “"+b.textContent+"”? This replaces the speaker layout"+(S.connected?" and sets up the XR18 routing.":"."))) send({type:"mixer_preset",name:b.dataset.mp}); });

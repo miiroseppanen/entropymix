@@ -137,6 +137,7 @@ class Engine:
         self.measured_old: list[dict] = []    # points a newer run at the same spot replaced: the history
         fc = cfg.get("field", {})
         self.size_m = float(fc.get("size_m", 24.0))   # the field's diameter in metres (grid, distances)
+        self.area = None        # the performance area [width, length] in metres; size_m = the longer side
         self.stage: dict | None = None                # {"kind": "stage"|"dj"|"performer", x, y, w, h (m)}
         self.test: dict | None = None            # speaker test: {"source": id, "bus": n}
         self.test_sound = TestSound()             # test noise / sweep from this computer (macOS)
@@ -616,6 +617,9 @@ class Engine:
                 return
             sp_list = [dict(sp, name=str(sp["name"]), bus=int(sp["bus"]), x=float(sp["x"]),
                             y=float(sp["y"])) for sp in data["speakers"]]
+            for sp in sp_list:                          # a model id that was renamed (EV Everse 8 → 12)
+                if sp.get("model") in SM.LEGACY:
+                    sp["model"] = SM.LEGACY[sp["model"]]
             self.speakers = [sp for sp in sp_list if sp["bus"] in self.all_outputs()] or self.speakers
             self.pan.update({k: v for k, v in data.get("pan", {}).items() if k in self.pan})
             if "sub" in data:
@@ -632,12 +636,15 @@ class Engine:
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
             self.sub_model = str(data.get("sub_model", "") or "")
+            self.sub_model = SM.LEGACY.get(self.sub_model, self.sub_model)
             self.measured = [m for m in data.get("measured", []) if isinstance(m, dict) and "at" in m]
             self.meas_log = [e for e in data.get("meas_log", []) if isinstance(e, dict) and "kind" in e][-self.MAX_LOG:]
             self.measured_old = [m for m in data.get("measured_old", []) if isinstance(m, dict) and "at" in m][-self.MAX_OLD:]
             if "listen" in data:
                 self.listen = {"x": float(data["listen"]["x"]), "y": float(data["listen"]["y"])}
             self.size_m = float(data.get("size_m", self.size_m))
+            a = data.get("area")
+            self.area = [float(a[0]), float(a[1])] if isinstance(a, list) and len(a) == 2 else None
             self.controls = {k: [int(v[0]), int(v[1])] for k, v in data.get("controls", {}).items()
                              if k in self.LEARNABLE}
             if data.get("dj_inside") is not None:
@@ -685,7 +692,7 @@ class Engine:
              "booth": self.booth_bus or 0, "booth_db": self.booth_db, "booth_hpf": self.booth_hpf,
              "assign_lr": self.assign_lr, "mixer_preset": self.mixer_preset, "aux_routing": self.aux_routing,
              "mixer_configured": self.mixer_configured, "sub_trim": self.sub_trim, "sub_model": self.sub_model,
-             "listen": self.listen, "size_m": self.size_m, "stage": self.stage, "dj_inside": self.dj_inside,
+             "listen": self.listen, "size_m": self.size_m, "area": self.area, "stage": self.stage, "dj_inside": self.dj_inside,
              "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
              "controls": self.controls, "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
@@ -1269,8 +1276,25 @@ class Engine:
 
     STAGES = {"stage": (8.0, 5.0), "dj": (3.0, 1.5), "performer": (1.2, 1.2)}   # w x h in metres
 
+    def area_wl(self) -> list[float]:
+        """The performance area, width (left–right) × length (front–back) in metres."""
+        return list(self.area) if self.area else [self.size_m, self.size_m]
+
     def set_area(self, size_m: float):
-        self.size_m = round(min(200.0, max(4.0, float(size_m))), 1)
+        """The field's size (its longer side); a width × length area keeps its shape."""
+        new = round(min(200.0, max(4.0, float(size_m))), 1)
+        if self.area:
+            f = new / max(self.area)
+            self.area = [round(self.area[0] * f, 1), round(self.area[1] * f, 1)]
+        self.size_m = new
+        self._layout_changed()
+
+    def set_area_wl(self, w: float, l: float):
+        """Width and length of the performance area, any value 2–200 m. The field (grid,
+        distances, panning ring) is as big as the longer side; the area is drawn inside it."""
+        w, l = (round(min(200.0, max(2.0, float(v))), 1) for v in (w, l))
+        self.area = [w, l]
+        self.size_m = max(4.0, w, l)
         self._layout_changed()
 
     def set_dj_inside(self, inside):
@@ -1506,7 +1530,7 @@ class Engine:
                             sp["room_eq"] = [[X.EQ_PEQ, *b] for b in bands]
                         else:
                             sp.pop("room_eq", None)
-        return {"speakers": spk, "guard": guard, "size_m": self.size_m}
+        return {"speakers": spk, "guard": guard, "size_m": self.size_m, "area": self.area}
 
     def restore_version(self, index: int):
         """Back to the settings from before fix number index (an entry of meas_log). Speakers
@@ -1532,6 +1556,8 @@ class Engine:
         self.speakers = new
         self.pan.update({k: v for k, v in (snap.get("guard") or {}).items() if k in self.GUARD_KEYS and v is not None})
         self.size_m = float(snap.get("size_m", self.size_m))
+        if "area" in snap:
+            self.area = snap["area"]
         if self.mixer_configured:
             self._send_speaker_eqs(flat=flat)
         self._kick(*self.sources)
@@ -3290,7 +3316,7 @@ class Engine:
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "risk": self.source_risk(),
-                "size_m": self.size_m, "stage": self.stage,
+                "size_m": self.size_m, "area": self.area_wl(), "stage": self.stage,
                 "pre_fader_sends": len(self.tap_pre), "linked": sorted(self.linked),
                 "searching": time.monotonic() < self.searching_until,
                 "sub_trim": self.sub_trim, "sub_model": self.sub_model,
