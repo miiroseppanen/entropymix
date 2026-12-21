@@ -2214,6 +2214,31 @@ def test_fx_return_meters_come_from_the_return(tmp_path):
     assert src[0] == -18.0 and src[fx] == -24.0
 
 
+def test_master_meters_split_mix_before_and_out_after_the_master(tmp_path):
+    """Master section: Mix = loudest speaker bus before the master fader, Out = after it
+    (master + trim). Main L/R meters after its fader, so the master is taken back out."""
+    import asyncio
+    from entropymix.engine import Engine
+    asyncio.set_event_loop(asyncio.new_event_loop())
+    e = Engine({"source": [{"name": "A", "channels": [1, 2]}]}, tmp_path / "s.json")
+    e.speakers = [{"bus": 1, "trim": 0.0, "x": 0, "y": 1}, {"bus": 2, "trim": -3.0, "x": 0, "y": -1}]
+    e.master, e.master_mute = -10.0, False
+    v = [-90.0] * 40
+    v[X.xair_meter_index(1)], v[X.xair_meter_index(2)] = -12.0, -20.0
+    e.meter_vals = v
+    m = e.meters_ui()
+    assert m["pre"] == [-12.0, -20.0] and m["mix"] == -12.0
+    assert m["out"] == -22.0                                 # -12 + master -10; bus 2: -20 - 10 - 3 = -33
+    e.master_mute = True
+    m = e.meters_ui()
+    assert m["mix"] == -12.0 and m["out"] == -90.0           # the mix still shows while the master is muted
+    e.master_mute = False
+    e.speakers = [{"bus": X.MAIN_L, "x": -1, "y": 0}, {"bus": X.MAIN_R, "x": 1, "y": 0}]
+    v[X.XAIR_METER_LR0], v[X.XAIR_METER_LR0 + 1] = -25.0, -30.0
+    m = e.meters_ui()
+    assert m["out"] == -25.0 and m["mix"] == -15.0
+
+
 def test_orbit_direction_turns_round_without_a_jump():
     s = Source(id=0, name="t", channels=[1], motion="orbit", motion_size=0.6, motion_speed=0.25)
     s.tick(1.0)                                       # a quarter lap from the front: clockwise = to the right

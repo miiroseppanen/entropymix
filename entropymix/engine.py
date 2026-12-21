@@ -75,6 +75,11 @@ EQ_LOW_HZ, EQ_MID_HZ, EQ_HIGH_HZ = 100.0, 1000.0, 8000.0
 FILTER_LP_MIN_HZ, FILTER_HP_MAX_HZ = 150.0, 5000.0
 
 
+def _loudest(vals: list) -> float | None:
+    vals = [v for v in vals if v is not None]
+    return max(vals) if vals else None
+
+
 class Engine:
     def __init__(self, cfg: dict, scenes_path: Path):
         # [mixer] (new) or [xr18] (old name for the same table)
@@ -2298,10 +2303,36 @@ class Engine:
             if s.kind == "fx":
                 return rtn(s.channels[0]) if s.channels else -90.0
             return max([ch(c) for c in s.channels] or [-90.0])
-        return {"type": "meters", "spk": [at(sp["bus"]) for sp in self.speakers],
+        spk = [at(sp["bus"]) for sp in self.speakers]
+        pre, out = self._master_split(spk)
+        return {"type": "meters", "spk": spk,
                 "sub": at(self.sub_bus),
+                # the master section: "mix" = the loudest speaker mix before the master fader
+                # (what the sources sum to), "out" = the loudest after it; per speaker in "pre"
+                "pre": pre, "mix": _loudest(pre), "out": _loudest(out),
                 # the source's level: an input pre-fader (the louder side of a stereo source), an FX return's own meter
                 "src": [round(lvl(s), 1) for s in self.sources]}
+
+    def _master_split(self, spk: list) -> tuple[list, list]:
+        """Each speaker's meter split around the master: (before the master fader, after it).
+        Buses 1–6 meter before their fader (master + trim sits there); Main L/R meters after it."""
+        pre, out = [], []
+        m = self.master
+        for sp, v in zip(self.speakers, spk):
+            if v is None:
+                pre.append(None)
+                out.append(None)
+                continue
+            if sp["bus"] in (X.MAIN_L, X.MAIN_R):
+                # after the master: take it back out (nothing to read while muted or fully down)
+                p = None if self.master_mute or m <= -80 else min(0.0, v - m)
+                pre.append(None if p is None else round(max(-90.0, p), 1))
+                out.append(v)
+                continue
+            g = m + float(sp.get("trim", 0.0)) + self.ab_trim.get(sp["bus"], 0.0)
+            pre.append(v)
+            out.append(-90.0 if self.master_mute else round(max(-90.0, min(0.0, v + g)), 1))
+        return pre, out
 
     # --------------------------------------------------------------- start
     async def start(self):
