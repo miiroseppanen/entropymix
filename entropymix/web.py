@@ -62,7 +62,7 @@ class WebUI:
         engine.pin_on = bool(self.pin)
         self.clients: set[web.WebSocketResponse] = set()
         self._pin_fails: dict[str, tuple[int, float]] = {}   # address -> (wrong PINs in a row, last time)
-        self.app = web.Application()
+        self.app = web.Application(client_max_size=120 * 1024 * 1024)   # a deck's own file (10 min of 16-bit stereo)
         self.app.router.add_get("/", self.index)
         self.app.router.add_get("/play", self.live)   # Play (v3): only what a DJ needs mid-set
         self.app.router.add_get("/live", self.live)   # the Live v2 address keeps working
@@ -71,6 +71,8 @@ class WebUI:
         self.app.router.add_get("/setup.json", self.setup_json)
         self.app.router.add_get("/pinknoise.wav", self.pinknoise)
         self.app.router.add_get("/sweep.wav", self.sweep)
+        self.app.router.add_post("/local/deck/{n}", self.local_deck)      # this computer: a deck's own file
+        self.app.router.add_delete("/local/deck/{n}", self.local_deck)
         self.app.router.add_static("/fonts/", STATIC / "fonts")
         self.app.router.add_static("/icons/", STATIC / "icons")
         self.app.router.add_static("/images/", STATIC / "images")
@@ -113,6 +115,21 @@ class WebUI:
         return web.Response(text=json.dumps(self.engine.export_setup(), indent=2, ensure_ascii=False),
                             content_type="application/json",
                             headers={"Content-Disposition": 'attachment; filename="entropymix-setup.json"'})
+
+    async def local_deck(self, request):
+        """POST: 16-bit little-endian stereo PCM at 44.1 kHz (the browser decodes the file), name in
+        ?name=. DELETE: back to the built-in loop. Only while this computer is the mixer."""
+        if not self._authorized(request) or not self._same_origin(request):
+            return web.Response(status=403, text="PIN needed")
+        try:
+            n = int(request.match_info["n"])
+        except ValueError:
+            return web.Response(status=400, text="deck?")
+        data = await request.read() if request.method == "POST" else None
+        if request.method == "POST" and not data:
+            return web.Response(status=400, text="empty file")
+        ok = self.engine.set_local_file(n, data, request.query.get("name", ""), request.query.get("bpm"))
+        return web.Response(status=200 if ok else 409, text="ok" if ok else "this computer is not the mixer")
 
     _pink: bytes | None = None
 

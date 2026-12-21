@@ -304,7 +304,7 @@ function render(){ if(!S) return; renderHeader(); renderLinks(); strips(true); s
 function renderHeader(){
   const mx=(S.ctl||{}).mixxx, fromMixxx=S.tempo_src==="mixxx";
   $("bpm").textContent=(S.bpm||120).toFixed(1);
-  $("bpmsrc").textContent=fromMixxx?"BPM · Mixxx":"BPM · tapped";
+  $("bpmsrc").textContent=fromMixxx?(S.tempo_from==="loops"?"BPM · files":"BPM · Mixxx"):"BPM · tapped";
   $("tap").hidden=fromMixxx;                                  // UX 11: the manual way only while Mixxx is missing
   const b=$("mm"); if(!b.classList.contains("armed")){ b.textContent=S.master_mute?"Muted":"Mute"; b.classList.toggle("on",!!S.master_mute); }
   $("fsize").textContent=`${Math.round(S.size_m||24)} m`; }

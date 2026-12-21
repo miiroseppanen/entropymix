@@ -835,15 +835,18 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
 
 - **Sound from:** *Mixxx* – install the free virtual cable **BlackHole 16ch**, set it to
   44100 Hz in Audio MIDI Setup and in Mixxx send Deck 1–4 → BlackHole 1–2 … 7–8 (like the XR18's
-  USB 1–8). Until BlackHole is installed, or with *Built-in loops*, four stereo loops (beat,
-  bass, pad, percussion) play on inputs 1–8, so the stereo field can be heard straight away.
+  USB 1–8). Until BlackHole is installed, or with *Files & loops*, every deck plays a file you
+  load (*Load file*: any format the browser can play, up to 10 min, looped; kept in
+  `local/loops/`) or a built-in loop on decks 1–4 (beat, bass, pad, percussion at 124 BPM).
+  Each deck runs at its file's tempo (guessed when the file is loaded, exact for loops of
+  whole bars), so Tap is hidden, as with Mixxx.
 - **Speakers on:** the system output, or any sound device in the list. A device with four or
   more outputs (a USB interface, a CM6206-type 7.1 USB card) plays four speakers: pick
   **4 speakers (4-output device)**. Output *k* always plays AUX *k*.
 - **Speaker test:** the pink noise and the arrival sweep are made by entropymix and go straight
   into the test source – nothing to play first.
 - **Cue:** Mixxx's headphones need a sound card of their own (DDJ-SB: channels 3–4).
-- **Not here:** EQ and filters, FX returns, preamps – those need a mixer.
+- **Not here yet:** EQ and filters, FX returns (reverb, delay), preamps – those need a mixer.
 
 Install once: `.venv/bin/pip install -r requirements-audio.txt` (numpy + sounddevice;
 `./start.sh` does it). The sound runs in its own process with a watchdog; a 256-sample block

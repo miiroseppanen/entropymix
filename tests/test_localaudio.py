@@ -35,6 +35,9 @@ class FakeHost:
     def set_output(self, name):
         self.cfg["output"] = name
 
+    def deck_bpm(self, n):
+        return LA.BUILTIN_BPM if n <= 4 else None
+
     def play_test(self, kind, ch):
         self.tests.append((kind, list(ch)))
 
@@ -230,7 +233,13 @@ def test_engine_uses_the_stereo_layout_and_gives_the_rig_back(tmp_path, monkeypa
         assert [sp["bus"] for sp in e.speakers] == [1, 2] and not e.sub_bus
         assert [p["id"] for p in e.state()["mixer_presets"]] == ["computer_stereo", "computer_quad"]
         assert e.tx_ui()["local"] and not e.tx_ui()["demo"]
+        e._loops_tempo()                                      # files & loops: their tempo, Tap hidden
+        assert e.tempo_from == "loops" and e.tempo_src == "mixxx" and e.deck_bpm == [124.0] and e.bpm == 124.0
+        e.set_deck_tempo([None], [False])                     # Mixxx (not running) can't take it away
+        assert e.tempo_from == "loops" and e.bpm == 124.0
+        e.test_db = -40.0
         e.set_test(0, 1, "noise")                             # the test noise goes into the local mix
+        assert e.test_db == -20.0                             # 2 outputs (the computer's own): starts at -20
         assert x.local.host.tests[-1] == ("noise", [1, 2])
         e.set_test(None, None)
         assert x.local.host.tests[-1] == (None, [])
@@ -248,3 +257,63 @@ def test_engine_uses_the_stereo_layout_and_gives_the_rig_back(tmp_path, monkeypa
         x.demo.stop()
 
     asyncio.run(run())
+
+
+def test_a_decks_own_file_plays_on_its_channels(tmp_path, monkeypatch):
+    """A 16-bit stereo PCM file for deck 5 (inputs 9–10) replaces silence there; AudioHost keeps
+    it in files_dir with its name and finds it again after a restart."""
+    sine = (np.sin(2 * np.pi * 1000 * np.arange(LA.RATE) / LA.RATE) * 16000).astype("<i2")
+    pcm = np.repeat(sine, 2).tobytes()                         # L = R
+    blocks = []
+
+    class OutStream:
+        def __init__(self, callback=None, channels=2, blocksize=256, **kw):
+            self.cb, self.ch, self.n, self.latency, self.go = callback, channels, blocksize, 0.005, False
+
+        def start(self):
+            self.go = True
+
+            def run():
+                while self.go:
+                    out = np.zeros((self.n, self.ch), dtype=np.float32)
+                    self.cb(out, self.n, None, None)
+                    blocks.append(out.copy())
+                    time.sleep(0.001)
+            threading.Thread(target=run, daemon=True).start()
+
+        def close(self):
+            self.go = False
+
+    dev = {"name": "Fake", "max_output_channels": 2, "max_input_channels": 0}
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(
+        default=types.SimpleNamespace(device=(None, 0)),
+        query_devices=lambda d=None, kind=None: dev if d is not None else [dev], OutputStream=OutStream))
+    # the host side: saved with its name, found again
+    host = LA.AudioHost.__new__(LA.AudioHost)
+    host.cfg, host.files, host.ctl = {"files_dir": str(tmp_path / "loops")}, {}, None
+    assert host.set_file(5, pcm, "sine.wav")
+    again = LA.AudioHost.__new__(LA.AudioHost)
+    again.cfg, again.files = dict(host.cfg), {}
+    again._load_files()
+    assert again.files[5]["name"] == "sine.wav"
+    # the audio side
+    import multiprocessing as mp
+    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
+              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
+    shared["g"][8 * LA.NMIX + 1] = 1.0                        # input 9 → bus 2 (R) only
+    shared["b"][1] = 1.0
+    shared["r"][1 * LA.NOUT + 1] = 1.0
+    ctl, stat = queue.Queue(), queue.Queue()
+    cfg = {"source": "loops", "files": {5: host.files[5]["path"]}}
+    th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, cfg), daemon=True)
+    th.start()
+    time.sleep(0.4)
+    y = np.concatenate(blocks[-40:])
+    assert np.abs(y[:, 0]).max() == 0 and 0.4 < np.abs(y[:, 1]).max() < 0.5   # the sine, on R only
+    ctl.put(("file", 5, None))                                # removed: deck 5 has no loop → silent
+    time.sleep(0.3)
+    n0 = len(blocks)
+    time.sleep(0.2)
+    assert np.abs(np.concatenate(blocks[n0:])).max() == 0
+    ctl.put(("stop",))
+    th.join(5)

@@ -299,6 +299,9 @@ body.xp .strip .mute{display:block}
 .localbox{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .lstat{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 .lstat code{font-size:12px}
+.ldecks{display:flex;flex-direction:column;gap:6px}
+.ldeck{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto auto;align-items:center;gap:8px;font-size:13px}
+.ldeck .dim{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lstat .wdot{width:8px;height:8px;border-radius:50%;background:var(--vu-y);flex:none}
 .lstat .wdot.ok{background:var(--accent,#7c3)}
 .mpreset button{text-align:left;padding:10px;line-height:1.3;white-space:normal}
@@ -3506,7 +3509,43 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
     if(!confirm(ip==="local"?"Play through this computer? entropymix makes the sound itself, in stereo on this computer's output (or on every output of a sound device). Your speaker layout is kept and comes back when you pick a mixer again.":ip==="demo"?"Use the demo mixer? No hardware: input and speaker levels are simulated, nothing is sent to a real mixer.":ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
     send({type:"mixer_select",ip}); }; }
 // ---- this computer as the mixer: where the sound goes, where it comes from, its health
-const LSRC=[["auto","Mixxx","Mixxx's decks through BlackHole 16ch (Deck 1–4 → BlackHole 1–8); the loops play until BlackHole is installed"],["loops","Built-in loops","Four stereo decks, nothing to install"]];
+const LSRC=[["auto","Mixxx","Mixxx's decks through BlackHole 16ch (Deck 1–4 → BlackHole 1–8); the loops play until BlackHole is installed"],["loops","Files & loops","Each deck plays a file you load, or a built-in loop"]];
+// a deck's own file: the browser decodes any format it can play, resamples to 44.1 kHz stereo and
+// sends 16-bit PCM; entropymix keeps it in local/loops/ and loops it on that deck's channels
+const deckLoad={};    // deck -> "Loading…" / error text while a file is on its way
+function deckRows(){ const L=S.local||{}, files=L.files||{}, esc=t=>String(t||"").replace(/[<>&"]/g,"");
+  const ins=S.sources.filter(x=>x.kind==="in"&&x.channels[0]%2===1&&x.channels[0]<=15);
+  if(!ins.length) return "";
+  return `<div class="ldecks">${ins.map(x=>{ const n=(x.channels[0]+1)/2, f=files[n], st=deckLoad[n];
+    return `<div class="ldeck"><b>${esc(x.name)}</b><span class="dim">${st?esc(st):f?esc(f.name)+(f.bpm?` · ${Math.round(f.bpm)} BPM`:" · tempo unknown"):((L.builtin||[])[n-1]?L.builtin[n-1]+" · 124 BPM":"Silent")}</span>
+      <button data-act="lfile" data-v="${n}" class="inl">${ic("download")}${f?"Other file":"Load file"}</button>${f?`<button data-act="lclear" data-v="${n}" class="inl" title="Back to the built-in loop" aria-label="Remove the file">${ic("x")}</button>`:""}</div>`; }).join("")}</div>`; }
+async function deckFile(n){ const inp=document.createElement("input"); inp.type="file"; inp.accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac,.ogg";
+  inp.onchange=async()=>{ const file=inp.files[0]; if(!file) return;
+    const done=t=>{ if(t) deckLoad[n]=t; else delete deckLoad[n]; renderLocal(); if(wizStep>=0) renderWiz(); };
+    done("Loading "+file.name+"…");
+    try{ const ac=new (window.AudioContext||window.webkitAudioContext)(), buf=await ac.decodeAudioData(await file.arrayBuffer()); ac.close();
+      const len=Math.ceil(Math.min(buf.duration,600)*44100), off=new OfflineAudioContext(2,len,44100), src=off.createBufferSource();
+      src.buffer=buf; src.connect(off.destination); src.start(); const r=await off.startRendering();
+      const a=r.getChannelData(0), b=r.getChannelData(1), pcm=new Int16Array(len*2);
+      for(let i=0;i<len;i++){ pcm[2*i]=Math.max(-32767,Math.min(32767,a[i]*32767)); pcm[2*i+1]=Math.max(-32767,Math.min(32767,b[i]*32767)); }
+      const bpm=guessBpm(a,b,r.duration);
+      const res=await fetch(`/local/deck/${n}?name=${encodeURIComponent(file.name)}${bpm?"&bpm="+bpm.toFixed(2):""}&pin=${encodeURIComponent(savedPin()||"")}`,{method:"POST",body:pcm.buffer});
+      done(res.ok?"":"Not loaded: "+await res.text());
+    }catch(e){ done("Can't read this file ("+(e&&e.message||e)+")"); } };
+  inp.click(); }
+// A file's tempo: the beat period from the onset envelope's autocorrelation (90–180 BPM); a
+// loop is usually whole bars, so when a bar count fits within 3 % its exact tempo wins.
+function guessBpm(a,b,dur){ const hop=441, nf=Math.floor(a.length/hop); if(nf<300) return 0;
+  const e=new Float32Array(nf); for(let f=0;f<nf;f++){ let s=0; for(let i=f*hop;i<(f+1)*hop;i++) s+=a[i]*a[i]+b[i]*b[i]; e[f]=Math.log(1e-9+s); }
+  const o=new Float32Array(nf); for(let f=1;f<nf;f++) o[f]=Math.max(0,e[f]-e[f-1]);
+  let best=0, bl=0; for(let lag=33;lag<=67;lag++){ let c=0; for(let f=lag;f<nf;f++) c+=o[f]*o[f-lag]; c/=(nf-lag); if(c>best){ best=c; bl=lag; } }
+  if(!bl) return 0;
+  let bpm=6000/bl; const beats=dur*bpm/60, bars=Math.round(beats/4);
+  if(bars>=1&&bars<=64){ const exact=bars*4*60/dur; if(Math.abs(exact-bpm)/bpm<0.03) bpm=exact; }
+  return bpm; }
+function deckClear(n){ fetch(`/local/deck/${n}?pin=${encodeURIComponent(savedPin()||"")}`,{method:"DELETE"}); }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=lfile],[data-act=lclear]"); if(!b) return;
+  if(b.dataset.act==="lfile") deckFile(+b.dataset.v); else deckClear(+b.dataset.v); });
 function localBox(act="lsrc"){ const L=S.local||{}, esc=t=>String(t||"").replace(/[<>&"]/g,"");
   const st=L.missing?`<span class="wdot"></span>Sound needs two packages: <code>.venv/bin/pip install -r requirements-audio.txt</code>, then restart entropymix`
     :L.ok?`<span class="wdot ok"></span>Plays on <b>${esc(L.out)}</b> · ${L.outs} output${L.outs===1?"":"s"}${L.latency_ms?` · ${Math.round(L.latency_ms)} ms`:""}`
@@ -3516,6 +3555,7 @@ function localBox(act="lsrc"){ const L=S.local||{}, esc=t=>String(t||"").replace
     ${L.missing||!(L.devices||[]).length?"":`<label class="lstat"><span class="dim">Speakers on</span><select data-act="lout" aria-label="Sound output">
       <option value="">System output${L.output?"":` (${esc(L.out)})`}</option>${(L.devices||[]).map(d=>`<option value="${esc(d.name)}" ${L.output===d.name?"selected":""}>${esc(d.name)} · ${d.outs} out</option>`).join("")}</select></label>`}
     ${L.missing?"":`<div class="chips lsrc" role="group" aria-label="Sound from">${LSRC.map(([k,t,sub])=>`<button data-act="${act}" data-v="${k}" class="${(L.choice==="loops"?"loops":"auto")===k?"on":""}" title="${sub}">${t}</button>`).join("")}</div>`}
+    ${L.ok&&L.choice==="loops"?deckRows():""}
     ${L.ok&&L.error?`<div class="small">${esc(L.error)}</div>`:""}
     ${L.ok&&L.outs>=4&&S.mixer_preset==="computer_stereo"?`<div class="small">This sound device has ${L.outs} outputs: pick <b>4 speakers</b> above to use them.</div>`:""}`; }
 function renderLocal(){ const el=document.getElementById("localbox"); if(!el||!S||!S.local) return;
@@ -5160,12 +5200,13 @@ function wizBody(key){
     const m=wizMusic(), fx=S.sources.filter(s=>s.kind==="fx"), mx=m.startsWith("mixxx"), g=wizGear(), both=g.mixxx===g.cables;
     const cue=g.ctl?"Headphones → the controller's sound card (DDJ-SB: channels 3–4)":"Headphones (cue): a second sound card if you have one – otherwise skip it";
     if(S.local) return {q:"Where does the music come from?",   // no mixer: this computer plays, in stereo
-      lead:"This computer makes the sound: each deck becomes a ball on the map and is panned between the speakers. Mixxx's decks reach entropymix through BlackHole, a free virtual sound cable; until then the built-in loops play.",
+      lead:(S.local||{}).choice==="loops"?"This computer makes the sound: each deck plays a file you load (or a built-in loop), becomes a ball on the map and is panned between the speakers."
+        :"This computer makes the sound: each deck becomes a ball on the map and is panned between the speakers. Mixxx's decks reach entropymix through BlackHole, a free virtual sound cable; until then the built-in loops play.",
       art:illMusic(m,true,true),
       body:`<div class="wsec">${todo(1,"<b>Sound from</b>")}${localBox("lsrc")}</div>
         <div class="wsec">${todo(2,"<b>Tap one</b>")}<div class="wcards two">
-          ${card("music","mixxx4","4 decks","Four balls on the map",m==="mixxx4")+card("music","mixxx2","2 decks","Two balls on the map",m==="mixxx2")}</div></div>
-        ${g.mixxx||(S.local||{}).choice!=="loops"?`<div class="wsec">${todo(3,"Mixxx through BlackHole")}<ol class="wsteps">
+          ${card("music","mixxx4","4 decks","Four balls on the map",/\D4$/.test(m))+card("music","mixxx2","2 decks","Two balls on the map",/\D2$/.test(m))}</div></div>
+        ${(S.local||{}).choice!=="loops"?`<div class="wsec">${todo(3,"Mixxx through BlackHole")}<ol class="wsteps">
           <li>Install <b>BlackHole 16ch</b> (free, existential.audio/blackhole), then restart entropymix</li>
           <li>Audio MIDI Setup: BlackHole 16ch at <b>44100 Hz</b></li>
           <li>Mixxx → Preferences → Sound Hardware: 44100 Hz · ${[1,2,3,4].slice(0,m==="mixxx2"?2:4).map(d=>`Deck ${d} → <b>BlackHole ${2*d-1}–${2*d}</b>`).join(" · ")}</li>
@@ -5404,6 +5445,8 @@ const IN_BEATS=8;
 function srcBpm(i){ const mx=(S.ctl||{}).mixxx, n=S.sources.filter(x=>x.kind!=="fx").indexOf(S.sources[i]);
   const b=mx&&mx.live&&mx.bpm&&n>=0?mx.bpm[n]:null;
   const t=S.bpm||120;
+  if(S.tempo_from==="loops"){ const lb=(S.deck_bpm||[])[n];   // this computer's files and loops
+    return lb?[lb,`${lb.toFixed(1)} BPM: deck ${n+1}'s file`]:[t,`${t.toFixed(1)} BPM from the leading deck`]; }
   return b?[b,`${b.toFixed(1)} BPM from Mixxx deck ${n+1}`]:S.tempo_src==="mixxx"?[t,`${t.toFixed(1)} BPM from the leading Mixxx deck`]:[t,`tapped ${Math.round(t)} BPM: no tempo from Mixxx`]; }
 const momentName=k=>(CMP_MOMENT.find(m=>m[0]===k)||[])[1]||"Moment";
 function arcWhy(x,kind){ if(!x) return "No source"; if(x.shot) return momentName(x.shot.kind)+" running: × holds it where it is";

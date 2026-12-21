@@ -82,6 +82,7 @@ class Engine:
         self.max_buses: int = self.profile["buses"]
         self.max_channels: int = self.profile["channels"]
         localaudio.CONFIG.update(cfg.get("local", {}))   # this computer as the mixer (ip "local")
+        localaudio.CONFIG.setdefault("files_dir", str(scenes_path.parent / "local" / "loops"))   # decks' own files
         self.pre_local: dict | None = None   # the rig's layout (preset, speakers) before this computer took over
         self.xair = make_driver(self.profile, xc.get("ip", "192.168.1.1"),
                                 int(xc.get("port", self.profile["port"])))
@@ -223,6 +224,7 @@ class Engine:
         self._src_beats: dict = {}               # source id -> its own beat clock (its deck's tempo)
         self.deck_play: list = []
         self.tempo_src = "tap"                   # "mixxx" while Mixxx gives a tempo: Tap is then hidden
+        self.tempo_from = "mixxx"                # who gives the decks' tempos: "mixxx", or "loops" (this computer's files)
         self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
         self.learning: str | None = None
         # Low latency: changes go out right away (batched, at most ~60 Hz)
@@ -1221,6 +1223,16 @@ class Engine:
     TEST_MAX_DB = -12.0                 # hard cap
     TEST_MIN_DB = -70.0
     TEST_RESET_S = 120.0                # off this long: the next test starts quiet again
+    TEST_START_LOCAL_DB = -20.0         # this computer's own two outputs: its volume key is the safety
+
+    @property
+    def test_start_db(self) -> float:
+        """-40 dB on a PA. On this computer's own stereo output (laptop speakers, headphones) -40
+        is next to silent, so the test starts at -20 there; a sound device with more outputs
+        (likely a PA) starts at -40 again. Never above the cap."""
+        loc = self.local
+        start = self.TEST_START_LOCAL_DB if loc and 0 < loc.host.ui().get("outs", 0) <= 2 else self.TEST_START_DB
+        return min(self.test_max_db, start)
 
     def set_test_level(self, db: float):
         """The test level (dB on the test source's fader), clamped under the hard cap."""
@@ -1260,8 +1272,9 @@ class Engine:
         guard and the panning can be judged with the test sound."""
         old, old_sound = self.test, self.test_sound.kind
         # a test after a long pause (or the first one) starts quiet again
-        if old is None and time.monotonic() - self._test_off_t > self.TEST_RESET_S:
-            self.test_db = min(self.test_max_db, self.TEST_START_DB)
+        if old is None and (time.monotonic() - self._test_off_t > self.TEST_RESET_S
+                            or (self.local and self.test_db < self.test_start_db)):   # laptop: not inaudibly quiet
+            self.test_db = self.test_start_db
         if source is None or bus is None or not self.source(int(source)) or \
                 (int(bus) not in self.test_buses() and not (int(bus) in (0, self.SPATIAL) and len(self.speakers) > 1)):
             self.test = None
@@ -2637,10 +2650,14 @@ class Engine:
             self._notify(None, "favs", self.favs, "ui")
 
     # ------------------------------------------------------------- tempo per deck
-    def set_deck_tempo(self, bpms: list, play: list | None = None):
+    def set_deck_tempo(self, bpms: list, play: list | None = None, origin: str = "mixxx"):
         """Mixxx's BPM per deck (None = not known); deck N is input source N, as with the DDJ-SB.
         While Mixxx knows a tempo it also runs the shared beat clock (synced motion, In / Out):
-        the loudest playing deck leads, so Tap isn't needed and is hidden."""
+        the loudest playing deck leads, so Tap isn't needed and is hidden.
+        origin "loops": this computer plays files and loops – their tempos win over Mixxx's."""
+        if origin == "mixxx" and self.tempo_from == "loops":
+            return
+        self.tempo_from = origin if any(bpms) else "mixxx"
         self.deck_bpm, self.deck_play = list(bpms), list(play or [])
         ins = self.inputs()
         known = [(i, b) for i, b in enumerate(self.deck_bpm) if b]
@@ -2962,6 +2979,13 @@ class Engine:
             self._save_layout()
             self.version += 1
 
+    def set_local_file(self, deck: int, data: bytes | None, name: str = "", bpm=None) -> bool:
+        """This computer as the mixer: deck n plays its own file (None = its built-in loop)."""
+        if not self.local or not self.local.host.set_file(int(deck), data, name, bpm):
+            return False
+        self.version += 1
+        return True
+
     def set_local_output(self, name: str):
         """This computer as the mixer: which sound output plays ("" = the system's default)."""
         if self.local:
@@ -3204,6 +3228,19 @@ class Engine:
         if ui != getattr(self, "_local_ui", None):
             self._local_ui = ui
             self.version += 1
+        self._loops_tempo(ui)
+
+    def _loops_tempo(self, ui: dict | None = None):
+        """Files & loops on this computer: every deck runs at its file's (or loop's) tempo, the
+        shared clock follows the loudest, and Tap is hidden – as with Mixxx. Off: back to Tap."""
+        ui = ui if ui is not None else (self.local.host.ui() if self.local else {})
+        on = bool(self.local) and ui.get("source") == "loops"
+        bpms = [self.local.host.deck_bpm((s.channels[0] + 1) // 2) if on and s.channels[0] % 2 else None
+                for s in self.inputs()] if on else []
+        if on and bpms != self.deck_bpm:
+            self.set_deck_tempo(bpms, [True] * len(bpms), origin="loops")
+        elif not on and self.tempo_from == "loops":
+            self.set_deck_tempo([], [], origin="loops")
 
     def _guests_tick(self, now: float):
         """Every 2 s: when another app changed its channels, route them now (configured mixer only)."""
@@ -3395,7 +3432,7 @@ class Engine:
                 "booth_bus": self.booth_bus, "booth_db": self.booth_db, "routing": self.routing_plan(),
                 "dj_inside": self.dj_inside, "ab": self.ab and {k: self.ab.get(k) for k in ("kind", "label", "match", "side", "t")},
                 "max_channels": self.max_channels, "test": self.test, "test_sound": self.test_sound.info(),
-                "test_level": {"db": self.test_db, "start": min(self.test_max_db, self.TEST_START_DB), "max": self.test_max_db}, "listen": self.listen, "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
+                "test_level": {"db": self.test_db, "start": self.test_start_db, "max": self.test_max_db}, "listen": self.listen, "measured": self.measured, "meas_log": self.meas_log, "measured_old": self.measured_old,
                 "meas_run": getattr(self, "run_step", None),
                 "probe": self.probe_gains(), "guard": self.guard_scores(),
                 "risk": self.source_risk(),
@@ -3406,7 +3443,7 @@ class Engine:
                 "speaker_models": self.models.all(), "model_msg": self.model_msg,
                 "turn": self.turn and dict(self.turn, result=SM.turn_result(self.turn), angles=list(SM.TURN_ANGLES)),
                 "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
-                "bpm": self.bpm, "tempo_src": self.tempo_src, "favs": self.favs, "profile": self.profile_name,
+                "bpm": self.bpm, "tempo_src": self.tempo_src, "tempo_from": self.tempo_from, "deck_bpm": self.deck_bpm, "favs": self.favs, "profile": self.profile_name,
                 "profiles": [{"id": k, "label": v["label"], "favs": [clean_fav(f) for f in v["favs"]]} for k, v in PROFILES.items()],
                 "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.max_fx,

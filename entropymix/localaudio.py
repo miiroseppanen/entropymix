@@ -15,8 +15,10 @@ device with 4+ outputs (a USB interface) gets the 4-speaker preset; output k alw
 Where the sound comes from (16 input channels, channel n = input n):
   - "mixxx": a virtual input device – BlackHole 16ch (free). Mixxx sends Deck 1–4 to
     BlackHole 1–8, exactly like the XR18's USB 1–8. Picked by itself when it is installed.
-  - "loops": built-in loops on channels 1–8 (four stereo "decks": beat, bass, pad, percussion),
-    so the stereo field can be heard with nothing installed at all.
+  - "loops": files and loops – each deck (stereo pair 2n-1/2n) plays its own audio file if one was
+    loaded (Setup → Mixer → Load file; the browser decodes any format to 44.1 kHz 16-bit stereo),
+    else a built-in loop on decks 1–4 (beat, bass, pad, percussion), so the stereo field can be
+    heard with nothing installed at all.
 The speaker test's noise and sweep are made here too and added to the test source's channels.
 
 The sound runs in its own process (sounddevice / PortAudio + numpy, requirements-audio.txt),
@@ -55,6 +57,10 @@ NOUT = 8              # at most this many device outputs are used
 # X Air /routing/aux/NN/src values: Bus1 = 26 … Bus6 = 31, L = 36, R = 37
 _SRC_MIX = {**{25 + b: b - 1 for b in range(1, 7)}, 36: MAIN_L_IX, 37: MAIN_R_IX}
 INPUTS = ("auto", "mixxx", "loops")
+NDECKS = NIN // 2
+BUILTIN = ("Built-in beat", "Built-in bass", "Built-in pad", "Built-in percussion")
+BUILTIN_BPM = 124.0   # the built-in loops' tempo (make_loops)
+FILE_MAX_S = 600      # an own file plays at most 10 minutes (then loops)
 CONFIG: dict = {}     # [local] from config.toml, set by the engine before the mixer is picked
 
 
@@ -223,7 +229,27 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         report(error=f"no sound output: {e}")
         return
     nout = max(1, min(NOUT, int(info["max_output_channels"])))
-    loops = Loop(make_loops(np))
+    built = make_loops(np)
+    decks = [Loop(built[:, 2 * k:2 * k + 2]) if k < 4 else None for k in range(NDECKS)]
+
+    def load_file(n: int, path: str | None):
+        """Deck n (1-based) plays this file (16-bit stereo PCM, 44.1 kHz), or its built-in loop."""
+        k = n - 1
+        if not 0 <= k < NDECKS:
+            return
+        if path:
+            try:
+                raw = np.fromfile(path, dtype="<i2")[:FILE_MAX_S * RATE * 2]
+                sig = (raw[:len(raw) // 2 * 2].reshape(-1, 2).astype(np.float32) / 32768.0)
+                if len(sig) > RATE // 10:
+                    decks[k] = Loop(sig)
+                    return
+            except Exception as e:                  # noqa: BLE001
+                report(error=f"deck {n}: {e}")
+        decks[k] = Loop(built[:, 2 * k:2 * k + 2]) if k < 4 else None
+
+    for n, path in (cfg.get("files") or {}).items():
+        load_file(int(n), path)
     test = {"sig": None, "ch": [], "pos": 0}
     tsig: dict = {}
     src = {"kind": "", "ring": None, "stream": None}
@@ -241,9 +267,9 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         if choice in ("auto", "mixxx"):
             dev = _find(sd, str(cfg.get("input", "") or "BlackHole"), "input")
         if dev is None:
-            msg = "" if choice != "mixxx" else "BlackHole not found – playing the built-in loops"
+            msg = "" if choice != "mixxx" else "BlackHole not found – playing the files and loops"
             src["kind"] = "loops"
-            report(source="loops", **{"in": "Built-in loops"}, error=msg)
+            report(source="loops", **{"in": "Files and loops"}, error=msg)
             return
         di = sd.query_devices(dev, "input")
         nin = min(NIN, int(di["max_input_channels"]))
@@ -259,7 +285,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             s.start()
         except Exception as e:                      # noqa: BLE001
             src["kind"] = "loops"
-            report(source="loops", **{"in": "Built-in loops"}, error=f"{di['name']}: {e}")
+            report(source="loops", **{"in": "Files and loops"}, error=f"{di['name']}: {e}")
             return
         src.update(kind="mixxx", ring=ring, stream=s)
         report(source="mixxx", **{"in": di["name"]}, error="")
@@ -270,7 +296,9 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             x = src["ring"].read(frames)
         else:
             x = np.zeros((frames, NIN), dtype=np.float32)
-            x[:, :8] = loops.read(np, frames)
+            for k, d in enumerate(decks):
+                if d is not None:
+                    x[:, 2 * k:2 * k + 2] = d.read(np, frames)
         sig = test["sig"]
         if sig is not None:                         # the speaker test's noise / sweep
             idx = (test["pos"] + np.arange(frames)) % len(sig)
@@ -309,6 +337,8 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             break
         if msg[0] == "source":
             open_input(msg[1])
+        elif msg[0] == "file":
+            load_file(int(msg[1]), msg[2])
         elif msg[0] == "test":
             kind, chans = msg[1], list(msg[2])
             if kind is None:
@@ -325,6 +355,14 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         src["stream"].close()
 
 
+def _bpm(v) -> float | None:
+    try:
+        b = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(b, 2) if 40 <= b <= 250 else None
+
+
 class AudioHost:
     """Starts the audio process and keeps it running. Owns the shared gains and meters."""
 
@@ -336,6 +374,8 @@ class AudioHost:
         self.status: dict = {"ok": False, "error": "starting…", "out": "", "outs": 0, "in": "",
                              "source": "", "under": 0}
         self.source = str(self.cfg.get("source", "auto"))
+        self.files: dict[int, dict] = {}            # deck -> {"path", "name"}: own files (see set_file)
+        self._load_files()
         self.test: tuple = (None, [])
         self.missing = ""
         self.proc = None
@@ -367,6 +407,50 @@ class AudioHost:
         self.source = choice
         self._send(("source", choice))
 
+    def _dir(self):
+        from pathlib import Path
+        d = self.cfg.get("files_dir")
+        return Path(d) if d else None
+
+    def _load_files(self):
+        import json
+        d = self._dir()
+        if not d or not d.is_dir():
+            return
+        for n in range(1, NDECKS + 1):
+            pcm, meta = d / f"deck{n}.pcm", d / f"deck{n}.json"
+            if pcm.exists():
+                try:
+                    m = json.loads(meta.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    m = {}
+                self.files[n] = {"path": str(pcm), "name": m.get("name") or f"deck{n}", "bpm": _bpm(m.get("bpm"))}
+
+    def set_file(self, n: int, data: bytes | None, name: str = "", bpm=None) -> bool:
+        """Deck n's own file: 16-bit little-endian stereo PCM at 44.1 kHz (None = back to the
+        built-in loop). Kept in local/loops/ so it plays again after a restart."""
+        import json
+        d = self._dir()
+        if not 1 <= n <= NDECKS or d is None:
+            return False
+        pcm, meta = d / f"deck{n}.pcm", d / f"deck{n}.json"
+        if data:
+            d.mkdir(parents=True, exist_ok=True)
+            tmp = pcm.with_suffix(".tmp")
+            tmp.write_bytes(data[:FILE_MAX_S * RATE * 4])
+            tmp.replace(pcm)
+            meta.write_text(json.dumps({"name": str(name)[:120], "bpm": _bpm(bpm)}), encoding="utf-8")
+            self.files[n] = {"path": str(pcm), "name": str(name)[:120] or f"deck{n}", "bpm": _bpm(bpm)}
+        else:
+            for f in (pcm, meta):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+            self.files.pop(n, None)
+        self._send(("file", n, self.files[n]["path"] if n in self.files else None))
+        return True
+
     def play_test(self, kind: str | None, channels: list[int]):
         self.test = (kind, list(channels))
         self._send(("test", kind, list(channels)))
@@ -384,7 +468,7 @@ class AudioHost:
 
     def _start(self):
         self.ctl, self.stat = self.ctx.Queue(), self.ctx.Queue()
-        cfg = dict(self.cfg, source=self.source)
+        cfg = dict(self.cfg, source=self.source, files={n: f["path"] for n, f in self.files.items()})
         self.proc = self.ctx.Process(target=_audio_main, args=(self.shared, self.ctl, self.stat, cfg),
                                      daemon=True, name="entropymix-audio")
         self.proc.start()
@@ -417,7 +501,17 @@ class AudioHost:
                 "outs": int(s.get("outs", 0)), "in": s.get("in", ""), "source": s.get("source", ""),
                 "choice": self.source, "under": int(s.get("under", 0)), "restarts": self.restarts,
                 "latency_ms": s.get("latency_ms", 0.0), "missing": self.missing,
-                "output": self.cfg.get("output", "") or "", "devices": s.get("devices", [])}
+                "output": self.cfg.get("output", "") or "", "devices": s.get("devices", []),
+                "files": {str(n): {"name": f["name"], "bpm": f.get("bpm")} for n, f in sorted(self.files.items())},
+                "builtin": list(BUILTIN)}
+
+    def deck_bpm(self, n: int) -> float | None:
+        """Files & loops: deck n's tempo – its file's (found when it was loaded), the built-in
+        loops' on decks 1–4, None for a silent deck."""
+        f = self.files.get(n)
+        if f:
+            return f.get("bpm")
+        return BUILTIN_BPM if 1 <= n <= len(BUILTIN) else None
 
     def set_output(self, name: str):
         """Another sound output ("" = the system default): the audio process starts again on it."""
