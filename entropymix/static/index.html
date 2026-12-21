@@ -474,9 +474,8 @@ body.xp .strip.muted .eqline{background:#5a5953}
 .vu i{position:absolute;inset:0;border-radius:2px;clip-path:inset(100% 0 0 0)}
 
 .hfader .vu i{clip-path:inset(0 100% 0 0)}
-/* master: two lines, Mix (sources summed, before the master fader) over Out (after it) */
-#master .vu.mix{top:8px}
-#master .vu.out{top:13px}
+/* master: Mix (sources summed, before the master fader) above the track, Out (after it) below */
+#master .vu.out{top:26px}
 
 
 /* field zoom reset (shown only when zoomed) */
@@ -1557,7 +1556,7 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
   <h1>entropy<span class="h1m">mix</span><small id="mixmodel">XR18</small><span class="links" role="status" aria-live="polite"><i data-l="srv"><svg class="ic"><use href="#i-monitor-smartphone"/></svg></i><i data-l="mix"><svg class="ic"><use href="#i-sliders-vertical"/></svg></i><b class="demo" hidden>Demo</b><span class="lt"></span></span></h1>
   <button id="playbtn" class="led" title="Play: only what you need mid-set – decks, favourites, Hold and Return (opens /play)"><svg class="ic g"><use href="#g-play"/></svg>Play</button>
   <button id="minibtn" title="Companion view: map, decks and presets only" aria-label="Companion view">Mini</button>
-  <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master" title="Upper line: Mix, all sources summed before the master. Lower line: Out, after the master."><div class="vu mix"><i></i></div><div class="vu out"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
+  <div class="master"><span class="lbl">Master</span><button class="vol" id="mmute" aria-label="Mute master" title="Mute master"><svg class="ic"><use href="#i-volume-2"/></svg></button><output id="masterv" title="Tap to mute"></output><div class="hfader" id="master" title="Line above the fader: Mix, all sources summed before the master. Line below: Out, after the master."><div class="vu mix"><i></i></div><div class="vu out"><i></i></div><div class="fill"></div><div class="cap"></div></div></div>
   <button id="cmpbtn" class="icon desk" title="Compact view: a narrow column beside Mixxx" aria-label="Compact view"><svg class="ic"><use href="#i-panel-right"/></svg></button>
   <button class="led desk" id="editbtn"><svg class="ic"><use href="#i-speaker"/></svg>Setup</button>
   <span class="grow"></span>
