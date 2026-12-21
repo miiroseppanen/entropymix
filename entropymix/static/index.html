@@ -3624,7 +3624,7 @@ function buildSpeakerPanel(){
     <div class="group" data-pg="mixer"><div class="gh"><span class="t">Mixer</span><span class="r lbl">${S.local?"This computer":S.mixer}</span></div>
       <div class="mixpick"><span class="lbl">Connected to</span><select id="mixsel" aria-label="Mixer to control"></select><button id="mixsearch" class="icon" title="Search the network for mixers" aria-label="Search for mixers">${ic("search")}</button></div>
       <div class="outplan" id="outplan" aria-live="polite"></div>
-      ${S.mixer==="XR18"?`<div class="mpreset">${S.mixer_presets.map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
+      ${S.mixer==="XR18"?`<div class="mpreset">${mpresets().map(p=>`<button data-mp="${p.id}" title="${p.about.replace(/"/g,"")}">${p.local?ic("star"):""}${p.label}</button>`).join("")}</div>
       <div class="small" id="mpabout"></div>
       ${S.local?`<div id="localbox" class="localbox">${localBox()}</div>`:`<div class="mstat"><button id="mconf" style="flex:1">Configure XR18</button><a href="/preset.scn" class="lbl" style="color:var(--dim);display:inline-flex;gap:5px;align-items:center">${ic("download")}.scn</a></div>
       <div class="small" id="mconfstat"></div><button id="mresend">${ic("refresh-cw")}Send settings to the mixer again</button>
@@ -4587,7 +4587,7 @@ function chanOptions(s,k){
   return (curOk?"":`<option value="${cur}">${cur}</option>`)+`<optgroup label="Stereo">${st}</optgroup><optgroup label="Mono">${mo}</optgroup>`;
 }
 function renderSpeakerPanel(){
-  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,S.mixer_presets.length]);
+  const sig="spk"+JSON.stringify([S.speakers.map(s=>[s.name,s.bus,s.model,s.trim,s.ev]),S.free_buses,S.sources.map(s=>[s.name,s.channels,s.kind,s.usb]),S.mixer,S.sub_bus,S.booth_bus,mpresets().map(p=>p.id).join(),!!S.local]);
   if(builtFor!==sig){ buildSpeakerPanel(); builtFor=sig; }
   renderMixerState(); renderMixStat(); renderLocal(); renderSpace(); renderModels(); twAfterState(); renderTwiz(); renderMonitor(); renderAB(); renderInCheck(); renderPhone(); renderSetupList(); renderFeel(); renderMoments();
   const box=document.getElementById("panel"), dbap=S.pan.algo==="dbap";
@@ -5009,6 +5009,9 @@ function wizMusic(){                                          // which choice ma
   const ins=S.sources.filter(s=>s.kind==="in"), n=ins.length;
   if(!ins.every((s,k)=>s.channels.join()===[2*k+1,2*k+2].join())) return "";
   return ins.every(s=>s.usb)?"mixxx"+n:ins.every(s=>!s.usb)?"line"+n:""; }
+// presets that fit what plays now: this computer's 4-speaker layout only on a device with 4+ outputs
+function mpresets(){ const n=(S.local||{}).outs||0;
+  return (S.mixer_presets||[]).filter(p=>p.id!=="computer_quad"||n>=4||S.mixer_preset===p.id); }
 function wizPreset(){ return (S.mixer_presets||[]).find(p=>p.id===S.mixer_preset); }
 // what each step needs before it counts as done ("" = nothing to choose)
 function wizDone(key){
@@ -5142,12 +5145,14 @@ function wizBody(key){
   if(key==="speakers"){
     const xr=S.mixer==="XR18"&&(S.mixer_presets||[]).length, cur=wizPreset();
     return {q:"How are your speakers wired?",
-      lead:S.local?"This computer: stereo on its own output, or four speakers on a sound device with four outputs.":xr?"The drawing on each choice shows the speakers from above, the sub below the circle.":"Pick a layout; each speaker gets one of the mixer's buses.",
-      body:`<div class="wsec">${todo(1,"<b>Tap the rig</b> that matches your cables. It sets the outputs on the mixer right away")}
-        ${xr?`<div class="wcards">${S.mixer_presets.map(p=>card("mpreset",p.id,wesc(p.label),wesc(p.about.split(/(?<=[.:])\s/)[0].replace(/[.:]$/,"")),S.mixer_preset===p.id,illMap(p.pts,p.sub,p.booth,56))).join("")}</div>
+      lead:S.local?((S.local.outs||0)>=4?`This sound device has ${S.local.outs} outputs: stereo, or four speakers on outputs 1–4.`:"This computer has two outputs: speakers L and R. A sound device with four outputs (Setup → Mixer) adds a four-speaker layout."):xr?"The drawing on each choice shows the speakers from above, the sub below the circle.":"Pick a layout; each speaker gets one of the mixer's buses.",
+      body:`<div class="wsec">${todo(1,S.local&&mpresets().length<2?"<b>Two speakers</b>, left and right – drag them on the map to where they stand":"<b>Tap the rig</b> that matches your cables. It sets the outputs right away")}
+        ${xr?`<div class="wcards">${mpresets().map(p=>card("mpreset",p.id,wesc(p.label),wesc(p.about.split(/(?<=[.:])\s/)[0].replace(/[.:]$/,"")),S.mixer_preset===p.id,illMap(p.pts,p.sub,p.booth,56))).join("")}</div>
           ${cur&&cur.about.split(/(?<=[.:])\s/).length>1?`<div class="wnote">${wesc(cur.about)}</div>`:""}`
           :`<div class="wcards">${PRESETS.filter(([k,t,n])=>n<=outCap()).map(([k,t,n])=>card("layout",k,t,n+" speakers",false)).join("")}</div>`}</div>
-        <div class="wpair"><div class="wsec">${todo(2,"Size of the area")}<div class="chips">${AREAS.map(m=>`<button data-act="area" data-v="${m}" class="${S.size_m===m?"on":""}">${m} m</button>`).join("")}</div></div>
+        <div class="wpair"><div class="wsec">${todo(2,"Size of the area")}${(([aw,al])=>`
+          <div class="bsl"><span class="lbl">Width</span><input type="range" data-act="warea" data-k="w" min="2" max="${Math.max(60,Math.ceil(aw))}" step="0.5" value="${aw}" aria-label="Width of the area in metres, left to right"><b>${fmtM(aw)}</b></div>
+          <div class="bsl"><span class="lbl">Length</span><input type="range" data-act="warea" data-k="l" min="2" max="${Math.max(60,Math.ceil(al))}" step="0.5" value="${al}" aria-label="Length of the area in metres, front to back"><b>${fmtM(al)}</b></div>`)(areaWL())}</div>
         <div class="wsec">${todo(3,"Where you play from <span class=dim>(optional)</span>")}<div class="chips">${[["","Not shown"],["dj","DJ booth"],["stage","Stage"],["performer","Artist"]].map(([k,t])=>`<button data-act="stage" data-v="${k}" class="${((S.stage&&S.stage.kind)||"")===k?"on":""}">${t}</button>`).join("")}</div></div></div>`,
       hint:"Later, drag each speaker on the map to where it really stands. Names and outputs are in Setup → Outputs."};
   }
@@ -5273,7 +5278,11 @@ function renderWiz(){
       else if(a==="tlvl") testLevel(TL().db+(+v));
       else if(a==="stop") testStop(); };
     w.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b||b.disabled||b.tagName==="SELECT") return; act(b); });
-    w.addEventListener("change",e=>{ if(e.target.dataset.act==="tsrc"){ testSrc=+e.target.value; if(S.test) send({type:"test",source:testSrc,bus:S.test.bus}); renderWiz(); } });
+    w.addEventListener("input",e=>{ const t=e.target; if(t.dataset.act!=="warea") return;   // the area sliders: live on the map, sent on release
+      const [a,b]=[...w.querySelectorAll("[data-act=warea]")]; localArea=[+a.value,+b.value]; t.nextElementSibling.textContent=fmtM(+t.value); draw(); });
+    w.addEventListener("change",e=>{ if(e.target.dataset.act==="warea"){ const [a,b]=[...w.querySelectorAll("[data-act=warea]")];
+        send({type:"area",w:+a.value,l:+b.value}); setTimeout(()=>{ localArea=null; draw(); },500); return; }
+      if(e.target.dataset.act==="tsrc"){ testSrc=+e.target.value; if(S.test) send({type:"test",source:testSrc,bus:S.test.bus}); renderWiz(); } });
     w.addEventListener("keydown",e=>{ if(e.key==="Escape") wizClose(false);
       else if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("wspk")){ e.preventDefault(); act(e.target); } });
   }
