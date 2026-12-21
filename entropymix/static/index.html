@@ -499,7 +499,7 @@ body.xp .strip.muted .eqline{background:#5a5953}
   .phone-only{display:inline-flex!important}
   /* every tab but Map uses the whole height: the field only shows on the Map tab */
   body:not(.v-map) .fieldwrap,body:not(.v-map) .fcap,body:not(.v-map) #hint{display:none}
-  #layers button:not([data-l=src]):not([data-l=spk]):not([data-l=motion]){display:none}
+  #layers button:not([data-l=src]):not([data-l=spk]):not([data-l=motion]):not(#mapfs){display:none}
 }
 .mlay{display:flex;flex-wrap:wrap;gap:4px}
 /* Setup: small group headings, each section an accordion with its state in the header */
@@ -1306,6 +1306,16 @@ body.light :is(#cmp,#presetsView) .clay button[aria-pressed=true]{color:#0d0d0d}
 #layers button:hover{color:var(--ink)}
 body.light #layers button{color:#9a958a}
 body.light #layers button[aria-pressed=true]{color:#0d0d0d;background:var(--key)}
+/* fullscreen map (visual): the field card covers the whole screen; the toolbar fades until touched */
+#layers .lsep{width:1px;margin:6px 2px;background:var(--line,rgba(255,255,255,.12))}
+#layers button#mapfs svg{stroke-width:1.9}
+body.mapfs{overflow:hidden}
+body.mapfs .fieldwrap .card{position:fixed!important;inset:0!important;z-index:1000;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;border-radius:0!important;background:var(--bg,#111)!important}
+body.mapfs .fieldwrap #field{width:100%!important;height:100%!important;aspect-ratio:auto!important}
+body.mapfs #layers{opacity:.18;transition:opacity .4s}
+body.mapfs #layers:hover,body.mapfs #layers:focus-within{opacity:1}
+body.mapfs #banner{display:none}
+body.mapfs.mapfs-idle,body.mapfs.mapfs-idle #field{cursor:none}
 /* ================= graphic – the "graphic" theme =================
    Poster-style pass on a photo: the motion-blur image (static/images/bg_motionblur.jpg)
    sits behind everything with a little film grain; the controls are dark tinted glass
@@ -2170,7 +2180,29 @@ const LAYERS_T=LAYERS.filter(l=>!["src","spk","bg"].includes(l[0]));
   box.querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); setLayer(b.dataset.l,!LY[b.dataset.l]); });
   ["pointerdown","pointerup","dblclick"].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
   syncLayers(); }
-function syncLayers(){ document.querySelectorAll("#layers button,#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l])); }
+// fullscreen map: the whole screen shows the field, e.g. as a visual on a second screen or projector.
+// Uses the browser's real fullscreen where it can (hides tabs and bars); where it can't (iPhone), the
+// map still covers the page. Esc or the same button returns.
+{ const box=document.getElementById("layers"), card=document.querySelector(".fieldwrap .card");
+  box.insertAdjacentHTML("beforeend",'<span class="lsep" aria-hidden="true"></span><button id="mapfs" title="Fullscreen map (Esc to return)" aria-label="Fullscreen map" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-maximize-2"/></svg></button>');
+  const btn=document.getElementById("mapfs"); let idleT=0;
+  const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+  const poke=()=>{ document.body.classList.remove("mapfs-idle"); clearTimeout(idleT);
+    if(document.body.classList.contains("mapfs")) idleT=setTimeout(()=>document.body.classList.add("mapfs-idle"),2500); };
+  function setFs(on){ document.body.classList.toggle("mapfs",on); btn.setAttribute("aria-pressed",on);
+    btn.title=on?"Exit fullscreen (Esc)":"Fullscreen map (Esc to return)";
+    btn.querySelector("use").setAttribute("href",on?"#i-minimize-2":"#i-maximize-2"); poke();
+    requestAnimationFrame(()=>{ size(); }); }
+  btn.onclick=e=>{ e.stopPropagation();
+    if(!document.body.classList.contains("mapfs")){ setFs(true);
+      const rq=card.requestFullscreen||card.webkitRequestFullscreen;
+      if(rq){ try{ const r=rq.call(card); if(r&&r.catch) r.catch(()=>{}); }catch(err){} } }
+    else { if(fsEl()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); } setFs(false); } };
+  const onFsChange=()=>{ if(!fsEl()&&document.body.classList.contains("mapfs")) setFs(false); };
+  document.addEventListener("fullscreenchange",onFsChange); document.addEventListener("webkitfullscreenchange",onFsChange);
+  addEventListener("keydown",e=>{ if(e.key==="Escape"&&document.body.classList.contains("mapfs")&&!fsEl()) setFs(false); });
+  ["pointermove","pointerdown"].forEach(ev=>addEventListener(ev,poke,{passive:true})); }
+function syncLayers(){ document.querySelectorAll("#layers button[data-l],#clay button").forEach(b=>b.setAttribute("aria-pressed",!!LY[b.dataset.l])); }
 function setLayer(k,on){ LY[k]=on; syncLayers(); try{ localStorage.setItem("em-layers",JSON.stringify(LY)); }catch(e){} draw(); }
 
 // ---- heatmap: summed level by place, drawn as glyphs like a VU meter in 2D.
