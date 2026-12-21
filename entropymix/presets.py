@@ -27,11 +27,30 @@ MAIN_NOTE = " EntropyMix drives the channel faders and pans (Main L/R as speaker
 MIXER_PRESETS = {
     # "computer": only offered while this computer plays the sound itself (Mixer: This computer)
     "computer_stereo": {
-        "label": "Stereo (this computer)",
-        "about": "Two speakers, left and right: the computer's own speakers, its headphone jack or "
-                 "any stereo output. Sources pan between them.",
+        "label": "Stereo pair",
+        "about": "Two speakers, left and right, on any stereo output: hi-fi, monitors, a sound card. "
+                 "Sources pan between them.",
         "speakers": [{"name": "L", "bus": 1, "x": -0.7, "y": 0.5},
                      {"name": "R", "bus": 2, "x": 0.7, "y": 0.5}],
+        "sub": 0, "assign_lr": False, "aux": AUX_ALL, "computer": True,
+    },
+    "computer_laptop": {
+        "label": "MacBook speakers",
+        "about": "The laptop's own two speakers. A desk-sized area, so sources move between "
+                 "left and right without long trips.",
+        "speakers": [{"name": "L", "bus": 1, "x": -0.5, "y": 0.3, "model": "macbook-speakers", "beam": 150},
+                     {"name": "R", "bus": 2, "x": 0.5, "y": 0.3, "model": "macbook-speakers", "beam": 150}],
+        "area": [2.0, 2.0],
+        "sub": 0, "assign_lr": False, "aux": AUX_ALL, "computer": True,
+    },
+    "computer_headphones": {
+        "label": "Headphones",
+        "about": "Wired or Bluetooth: left ear and right ear, you in the middle. "
+                 "Left on the map is the left ear; front, back and distance only change the level. "
+                 "Bluetooth adds about 0.2 s of delay.",
+        "speakers": [{"name": "L", "bus": 1, "x": -0.9, "y": -0.35, "model": "headphones", "beam": 0},
+                     {"name": "R", "bus": 2, "x": 0.9, "y": -0.35, "model": "headphones", "beam": 0}],
+        "area": [2.0, 2.0],
         "sub": 0, "assign_lr": False, "aux": AUX_ALL, "computer": True,
     },
     "computer_quad": {

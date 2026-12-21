@@ -847,6 +847,11 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
   whether Mixxx sends its tempo, and dropouts.
 - **Volume:** the master starts at −12 dB when this computer takes over (the rig's master comes
   back with its layout); the guide's Music and Test steps have a Master slider.
+- **Layouts:** *Stereo pair* (any two speakers), *MacBook speakers* (the laptop's own pair,
+  desk-sized area) and *Headphones* (left ear / right ear, you in the middle: left on the map is
+  the left ear; front, back and distance only change the level – there is no room, so no beam
+  or comb effects; Bluetooth adds ~0.2 s). Taking over picks the one that fits the output's
+  name, and the Mixer box offers a switch when the output changes (e.g. headphones plugged in).
 - **Speakers on:** the system output, or any sound device in the list. A device with four or
   more outputs (a USB interface, a CM6206-type 7.1 USB card) plays four speakers: pick
   **4 speakers (4-output device)**. Output *k* always plays AUX *k*.

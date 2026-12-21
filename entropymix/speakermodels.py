@@ -42,6 +42,20 @@ BUILTIN = {
         "notes": "Datasheet: 12\" two-way, 55 Hz–20 kHz (−3 dB), 45 Hz (−10 dB), coverage 100° × 60°, "
                  "126 dB max. Its DSP latency isn't published: measure it with the turn test against another speaker.",
     },
+    "macbook-speakers": {
+        "name": "MacBook speakers", "maker": "Apple", "kind": "top", "beam": 150, "beam_v": 120,
+        "lo_hz": 100, "hi_hz": 20000, "max_spl": 0, "hpf": 0, "hpf_sub": 0, "lpf": 0,
+        "eq": [], "latency_ms": None, "fr": None, "polar": [], "source": "own",
+        "notes": "A laptop's built-in pair, about 25–30 cm apart, facing up and out: wide and even, "
+                 "little below ~100 Hz. Rough values, not a datasheet – measure to make them exact.",
+    },
+    "headphones": {
+        "name": "Headphones", "maker": "", "kind": "top", "beam": 0,
+        "lo_hz": 20, "hi_hz": 20000, "max_spl": 0, "hpf": 0, "hpf_sub": 0, "lpf": 0,
+        "eq": [], "latency_ms": None, "fr": None, "polar": [], "source": "own",
+        "notes": "One driver at each ear: no beam and no room, so the map is a left–right image "
+                 "(distance only makes a source quieter).",
+    },
     "generic-top": {
         "name": "Generic top", "maker": "", "kind": "top", "beam": 90,
         "lo_hz": 70, "hi_hz": 18000, "max_spl": 0, "hpf": 0, "hpf_sub": 100, "lpf": 0,
