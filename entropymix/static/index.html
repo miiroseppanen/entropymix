@@ -1129,10 +1129,11 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 .spk .spe{width:34px;height:34px;min-height:34px;aspect-ratio:1;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
 .spk{cursor:pointer;border-radius:8px}
 .spk .sum{grid-column:2/-1;font-size:11px;color:var(--dim);margin:-6px 0 2px 9px}
-.spk.sel{box-shadow:0 0 0 1.5px var(--acc);background:var(--key)}
-.spk.sel .spe{background:var(--acc);color:#fff}
-.spk.sel .n{color:var(--acc)}
-#spklist>#spkdet .spkcard{margin:2px 0 12px 30px;border-left:2px solid var(--acc)}
+/* the picked row and its card read as one block: same fill, no frame or side line */
+.spk.sel{background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:10px 10px 0 0;padding:6px;margin:6px -6px 0}
+.spk.sel .spe{background:var(--acc);color:#fff;box-shadow:none}
+.spk.sel .n{color:var(--ink)}
+#spklist>#spkdet .spkcard{margin:0 -6px 10px;padding:4px 12px 12px;border:0;box-shadow:none;border-radius:0 0 10px 10px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .spkcard .gh .spkx{margin-left:8px;width:28px;height:28px;min-height:28px;background:none}
 .bsl{display:grid;grid-template-columns:96px 1fr 56px;align-items:center;gap:10px;margin:8px 0}
 .bsl[hidden]{display:none}
@@ -1163,7 +1164,7 @@ button.lnk{background:none;box-shadow:none;padding:0;min-height:0;color:var(--ac
 .mdlist .mdh .ic{width:14px;height:14px;color:var(--dim)}
 .mdlist .mdl.open .mdf{white-space:normal}
 .mdlist .mbtns{padding:0 2px 10px}.mdlist .mbtns .small{flex:1 1 100%;margin:0 0 4px}
-@media (max-width:640px){ #mdlbox{padding:0} #mdlbox .tbox{border-radius:0;height:100%;width:100%} #mdlbox .thead .lbl{display:none} .mdlist .mdh{grid-template-columns:minmax(0,1fr) auto 14px} .mdlist .mdf{grid-column:1/-1;grid-row:2} .spk{grid-template-columns:22px 1fr 84px 34px 34px 34px} #spklist>#spkdet .spkcard{margin-left:0} }
+@media (max-width:640px){ #mdlbox{padding:0} #mdlbox .tbox{border-radius:0;height:100%;width:100%} #mdlbox .thead .lbl{display:none} .mdlist .mdh{grid-template-columns:minmax(0,1fr) auto 14px} .mdlist .mdf{grid-column:1/-1;grid-row:2} .spk{grid-template-columns:22px 1fr 84px 34px 34px 34px}  }
 /* turn test wizard */
 #twiz{position:fixed;inset:0;z-index:72;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 #twiz[hidden]{display:none}
@@ -3182,7 +3183,7 @@ function renderSpace(){ const box=document.getElementById("panel"); if(!box||!S)
       ${m&&m.beam!==b?`<div class="small">${wesc(m.name)}: ${m.beam?m.beam+"°":"omni"}${m.beam_v?" × "+m.beam_v+"° (vertical)":""} – <button class="lnk" id="spkbm">use the model's</button></div>`:m&&m.beam_v?`<div class="small">${wesc(m.name)}: ${m.beam}° wide × ${m.beam_v}° high.</div>`:""}
       <div class="sprow"><span class="lbl">Aim</span><span class="chips"><button data-aim="auto" class="${sp.aim==null?"on":""}">At centre</button></span><span class="lbl" style="margin-left:auto">${b?brg+"°":"–"}</span></div>
       <div class="sprow spkmb"><button id="spkmeas" title="Turn test: measures this speaker's real beam, response and latency with the phone">${ic("mic")}Measure this speaker…</button><button id="spkmlib" class="ghbtn" title="Add a new model, edit or import models">Speaker models…</button></div>
-      <div class="small">To Listen ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. The beam is drawn on the field and shapes the heatmap; They don't change the panning yet.</div></div>`; }
+      <div class="small">To Listen ${a.m.toFixed(1)} m · arrives ${a.ms.toFixed(1)} ms after the nearest speaker. The beam is drawn on the field and shapes the heatmap; it doesn't change the panning yet.</div></div>`; }
   // the card opens right under its row in Outputs; with nothing picked it waits in its own place
   const row=sp&&document.querySelector(`#spklist .spk[data-k="${spkSel}"]`), home=document.getElementById("gspkdet");
   document.querySelectorAll("#spklist .spk").forEach(r=>r.classList.toggle("sel",+r.dataset.k===spkSel));
