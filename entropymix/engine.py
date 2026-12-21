@@ -3266,7 +3266,7 @@ class Engine:
         """Files & loops on this computer: every deck runs at its file's (or loop's) tempo, the
         shared clock follows the loudest, and Tap is hidden – as with Mixxx. Off: back to Tap."""
         ui = ui if ui is not None else (self.local.host.ui() if self.local else {})
-        on = bool(self.local) and ui.get("source") == "loops"
+        on = bool(self.local) and ui.get("source") in ("loops", "visual")
         bpms = [self.local.host.deck_bpm((s.channels[0] + 1) // 2) if on and s.channels[0] % 2 else None
                 for s in self.inputs()] if on else []
         if on and bpms != self.deck_bpm:

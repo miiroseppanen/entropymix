@@ -326,3 +326,116 @@ def test_a_decks_own_file_plays_on_its_channels(tmp_path, monkeypatch):
     assert np.abs(np.concatenate(blocks[n0:])).max() == 0
     ctl.put(("stop",))
     th.join(5)
+
+
+def _music(bpm=126.0, secs=8.0, rate=LA.RATE):
+    """A kick on every beat (55 Hz) and a hi-hat between (noise burst above 5 kHz), stereo."""
+    t = np.arange(int(secs * rate)) / rate
+    beat = 60.0 / bpm
+    ph = t % beat
+    kick = np.sin(2 * np.pi * 55 * t) * np.exp(-ph * 18)
+    rng = np.random.default_rng(1)
+    hh = np.diff(rng.standard_normal(len(t) + 1)) * np.exp(-((t + beat / 2) % beat) * 60) * 0.3
+    m = (0.6 * kick + hh).astype(np.float32)
+    return np.stack([m, m], axis=1)
+
+
+def test_visualizer_splits_bands_with_own_gain_and_finds_the_beat():
+    v = LA.Visualizer(np, 256)
+    sig = _music() * 0.05                                     # quiet: the automatic gain fills the meters
+    peaks = np.zeros(8)
+    for i in range(0, len(sig) - 256, 256):
+        x = v.process(sig[i:i + 256])
+        peaks = np.maximum(peaks, np.abs(x).max(axis=0))
+    assert np.all(peaks > 0.5) and np.all(peaks <= 1.0 + 1e-6)   # every deck reaches its own top
+    b = v.tempo()
+    assert b is not None and abs(b - 126.0) < 2.5, b
+    silent = v.process(np.zeros((256, 2), dtype=np.float32))
+    assert np.abs(silent).max() == 0
+
+
+def test_visual_only_draws_but_never_plays(monkeypatch):
+    """Visual only: the Mac's sound comes in (BlackHole), the meters move, the output stays silent."""
+    blocks, started = [], threading.Event()
+    sig = _music(secs=3.0)
+
+    class InStream:
+        def __init__(self, callback=None, channels=2, blocksize=256, **kw):
+            self.cb, self.n, self.go, self.pos = callback, blocksize, False, 0
+
+        def start(self):
+            self.go = True
+
+            def run():
+                while self.go:
+                    a = sig[self.pos:self.pos + self.n]
+                    if len(a) < self.n:
+                        self.pos, a = 0, sig[:self.n]
+                    self.pos += self.n
+                    self.cb(a.copy(), self.n, None, None)
+                    time.sleep(0.001)
+            threading.Thread(target=run, daemon=True).start()
+
+        def close(self):
+            self.go = False
+
+    class OutStream(InStream):
+        latency = 0.005
+
+        def __init__(self, callback=None, channels=2, blocksize=256, **kw):
+            super().__init__(callback, channels, blocksize)
+            self.ch = channels
+
+        def start(self):
+            self.go = True
+
+            def run():
+                while self.go:
+                    out = np.ones((self.n, self.ch), dtype=np.float32)
+                    self.cb(out, self.n, None, None)
+                    blocks.append(out.copy())
+                    started.set()
+                    time.sleep(0.002)
+            threading.Thread(target=run, daemon=True).start()
+
+    devs = [{"name": "Fake speakers", "max_output_channels": 2, "max_input_channels": 0},
+            {"name": "BlackHole 2ch", "max_output_channels": 2, "max_input_channels": 2}]
+    fake = types.SimpleNamespace(
+        default=types.SimpleNamespace(device=(1, 0)),
+        query_devices=lambda dev=None, kind=None: devs[dev] if dev is not None else devs,
+        OutputStream=OutStream, InputStream=InStream)
+    monkeypatch.setitem(sys.modules, "sounddevice", fake)
+    import multiprocessing as mp
+    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
+              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
+    mixer = LA.LocalMixer(lambda d: None, host=FakeHost())
+    for c in range(1, 9):                                     # every deck → bus 1 at 0 dB
+        mixer.receive(_osc(f"/ch/{c:02d}/mix/01/level", 0.75))
+    mixer.receive(_osc("/bus/1/mix/fader", 0.75))
+    h = mixer.host
+    shared["g"][:], shared["b"][:], shared["r"][:] = h.g, h.b, h.r
+    ctl, stat = queue.Queue(), queue.Queue()
+    th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, {"source": "visual"}), daemon=True)
+    th.start()
+    assert started.wait(5)
+    time.sleep(0.5)
+    st = stat.get(timeout=2)
+    while not stat.empty():
+        st = stat.get()
+    assert st["ok"] and st["source"] == "visual" and st["in"] == "BlackHole 2ch"
+    assert np.abs(np.concatenate(blocks[-50:])).max() == 0    # nothing plays
+    lv = list(shared["lv"])
+    assert max(lv[:8]) > 0.05                                 # the decks' meters move
+    assert lv[LA.NIN] > 0.05                                  # and bus 1 (the speakers on the map)
+    ctl.put(("stop",))
+    th.join(5)
+    assert not th.is_alive()
+
+
+def test_host_gives_the_found_beat_to_decks_1_to_4():
+    h = LA.AudioHost.__new__(LA.AudioHost)
+    h.source, h.live, h.files = "visual", [], {}
+    h.status = {"source": "visual", "bpm": 126.4}
+    assert [h.deck_bpm(n) for n in (1, 4, 5)] == [126.4, 126.4, None]
+    h.status = {"source": "visual", "bpm": None}
+    assert h.deck_bpm(1) is None

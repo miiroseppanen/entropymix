@@ -63,7 +63,9 @@ main_pan_law = "power" # 8-speaker Main L/R mode only: the mixer's pan law – "
 # No mixer: this computer plays the sound (Mixer: This computer). Needs requirements-audio.txt.
 # Usually set in Setup → Mixer; these are the defaults.
 # output = ""          # part of a sound device's name; "" = the system's default output (2 outputs = stereo)
-# source = "auto"      # "auto": Mixxx through BlackHole 16ch if installed, else the built-in loops; "loops"
+# source = "auto"      # "auto": Mixxx through BlackHole 16ch if installed, else the built-in loops; "loops";
+#                      # "visual": visual only – listens to the computer's sound and draws it, nothing plays
+# visual_input = "BlackHole"  # visual only: part of the input's name (not found = the default input, the mic)
 # input = "BlackHole"  # part of the virtual input's name (Mixxx Deck 1–4 → its channels 1–8)
 # blocksize = 256      # samples per audio block (5.8 ms); 512 if it crackles
 

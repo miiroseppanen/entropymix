@@ -3149,7 +3149,8 @@ function renderSourcePanel(){
   box.querySelector("#psub").textContent=s.kind==="fx"?`FX return ${s.channels[0]}${fxType(s.channels[0])?" ("+fxType(s.channels[0])+")":""} · level and mute in the speaker sends`:`${s.usb?"USB":"CH"} ${s.channels.map(c=>String(c).padStart(2,"0")).join("/")} · ${s.channels.length===2?"stereo":"mono"}`;
   box.querySelector("#plvl").textContent=fmtDb(s.fader);
   { const ps=box.querySelector("#psound"), L=S.local||{}, n=deckOf(s);   // this computer plays: what this deck plays
-    const h=S.local&&n?(L.choice==="loops"?`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">this computer</span></div><div class="ldeck one">${deckRow(n,"").replace('<div class="ldeck">',"").replace(/<\/div>$/,"")}</div></div>`
+    const h=S.local&&n&&L.choice==="visual"?`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">visual only</span></div><div class="small">${n<=4?`Shows the computer's sound: <b>${VIS_DECKS[n-1][0].toLowerCase()}</b>`:"Silent: visual only uses decks 1–4"}. Nothing plays.</div></div>`
+      :S.local&&n?(L.choice==="loops"?`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">this computer</span></div><div class="ldeck one">${deckRow(n,"").replace('<div class="ldeck">',"").replace(/<\/div>$/,"")}</div></div>`
       :`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">Mixxx deck ${n} → BlackHole ${2*n-1}–${2*n}</span></div><div class="small">Plays what Mixxx sends. Own files, loops or the Mac's input: <button class="inl" data-act="lsrc2" data-v="loops">Files & loops</button></div></div>`):"";
     if(ps&&ps.dataset.h!==h){ ps.dataset.h=h; ps.innerHTML=h; } }
   srcRun();
@@ -3552,7 +3553,26 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
     if(!confirm(ip==="local"?"Play through this computer? entropymix makes the sound itself, in stereo on this computer's output (or on every output of a sound device). Your speaker layout is kept and comes back when you pick a mixer again.":ip==="demo"?"Use the demo mixer? No hardware: input and speaker levels are simulated, nothing is sent to a real mixer.":ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
     send({type:"mixer_select",ip}); }; }
 // ---- this computer as the mixer: where the sound goes, where it comes from, its health
-const LSRC=[["auto","Mixxx","Mixxx's decks through BlackHole 16ch (Deck 1–4 → BlackHole 1–8); the loops play until BlackHole is installed"],["loops","Files & loops","Each deck plays a file you load, or a built-in loop"]];
+const LSRC=[["auto","Mixxx","Mixxx's decks through BlackHole 16ch (Deck 1–4 → BlackHole 1–8); the loops play until BlackHole is installed"],["loops","Files & loops","Each deck plays a file you load, or a built-in loop"],["visual","Visual only","Listens to the computer's sound (through BlackHole) or the microphone and only draws it on the map: nothing plays"]];
+// Visual only: what each deck shows (localaudio.Visualizer) and the motion it gets from Start the visual
+const VIS_DECKS=[["Bass","orbit",16,0.5,1],["Mids","fig8",16,0.75,0],["Highs","drift",8,0.9,0],["Everything","orbit",32,0.95,-1]];
+function visualRows(){ const L=S.local||{}, esc=t=>String(t||"").replace(/[<>&"]/g,""), bh=/blackhole/i.test(L.in||"");
+  return `<div class="lstat"><span class="dim">Listening to <b>${esc(L.in)||"–"}</b>${L.bpm?` · beat <b>${L.bpm.toFixed(1)} BPM</b>`:" · finding the beat…"}</span></div>
+    <div class="small">${VIS_DECKS.map(([t],i)=>`Deck ${i+1} = ${t.toLowerCase()}`).join(" · ")}. Each deck gets its own automatic level, so quiet sound fills the map too. Nothing plays from entropymix.</div>
+    ${bh?"":`<div class="small">No BlackHole found: the microphone listens. For the Mac's own sound install BlackHole (below).</div>`}
+    <div style="margin-top:8px"><button data-act="vstart">${ic("expand")}Start the visual</button></div>`; }
+// Start the visual: heatmap on, each deck its own synced Flow (the beat found in the sound), map fullscreen
+function startVisual(){ if(!S) return; setLayer("heat",true); setLayer("motion",true); const msgs=[];
+  S.sources.forEach((s,i)=>{ const n=deckOf(s); if(!n||n>4) return; const [,m,beats,size,dir]=VIS_DECKS[n-1], set={motion:CMP_MOTION[m],sync:beats};
+    if(m==="orbit") set.motion_dir=dir;
+    if(m==="drift"||m==="orbit") set.motion_size=size;
+    if(m==="fig8") set.path=FIG8.map(([x,y])=>[+(x*0.65*size).toFixed(3),+(y*0.65*size).toFixed(3)]);
+    if(s.everywhere) set.everywhere=false;
+    for(const [k,v] of Object.entries(set)) msgs.push({type:"set",source:i,param:k,value:v}); });
+  if(msgs.length) send({type:"go",ease:0,msgs});
+  if(wizStep>=0) wizClose(false);
+  const b=document.getElementById("mapfs"); if(b&&!document.body.classList.contains("mapfs")) b.click(); }
+document.addEventListener("click",e=>{ if(e.target.closest("[data-act=vstart]")) startVisual(); });
 // a deck's own file: the browser decodes any format it can play, resamples to 44.1 kHz stereo and
 // sends 16-bit PCM; entropymix keeps it in local/loops/ and loops it on that deck's channels
 const deckLoad={};    // deck -> "Loading…" / error text while a file is on its way
@@ -3621,14 +3641,15 @@ function layoutFor(out){ const n=String(out||"").toLowerCase();
   return /headphone|airpods|buds|beats|kuuloke|bluetooth/.test(n)?"computer_headphones":/macbook|built-in|internal speaker/.test(n)?"computer_laptop":null; }
 function localBox(act="lsrc"){ const L=S.local||{}, esc=t=>String(t||"").replace(/[<>&"]/g,"");
   const st=L.missing?`<span class="wdot"></span>Sound needs two packages: <code>.venv/bin/pip install -r requirements-audio.txt</code>, then restart entropymix`
+    :L.ok&&L.choice==="visual"?`<span class="wdot ok"></span>Visual only: nothing plays`
     :L.ok?`<span class="wdot ok"></span>Plays on <b>${esc(L.out)}</b> · ${L.outs} output${L.outs===1?"":"s"}${L.latency_ms?` · ${Math.round(L.latency_ms)} ms`:""}`
     :`<span class="wdot"></span>${esc(L.error)||"Opening the sound output…"}`;
   const from=L.ok?`<span class="dim">Sound from: <b>${esc(L.in)||"–"}</b>${L.source==="mixxx"&&L.under?` · ${L.under} dropouts`:""}${L.restarts?` · restarted ${L.restarts}×`:""}</span>`:"";
   return `<div class="lstat">${st}</div>${from?`<div class="lstat">${from}</div>`:""}
-    ${L.missing||!(L.devices||[]).length?"":`<label class="lstat"><span class="dim">Speakers on</span><select data-act="lout" aria-label="Sound output">
+    ${L.missing||!(L.devices||[]).length||L.choice==="visual"?"":`<label class="lstat"><span class="dim">Speakers on</span><select data-act="lout" aria-label="Sound output">
       <option value="">System output${L.output?"":` (${esc(L.out)})`}</option>${(L.devices||[]).map(d=>`<option value="${esc(d.name)}" ${L.output===d.name?"selected":""}>${esc(d.name)} · ${d.outs} out</option>`).join("")}</select></label>`}
-    ${L.missing?"":`<div class="chips lsrc" role="group" aria-label="Sound from">${LSRC.map(([k,t,sub])=>`<button data-act="${act}" data-v="${k}" class="${(L.choice==="loops"?"loops":"auto")===k?"on":""}" title="${sub}">${t}</button>`).join("")}</div>`}
-    ${L.ok&&L.choice==="loops"?deckRows():L.ok?mixxxCheck():""}
+    ${L.missing?"":`<div class="chips lsrc" role="group" aria-label="Sound from">${LSRC.map(([k,t,sub])=>`<button data-act="${act}" data-v="${k}" class="${(L.choice==="loops"||L.choice==="visual"?L.choice:"auto")===k?"on":""}" title="${sub}">${t}</button>`).join("")}</div>`}
+    ${L.ok&&L.choice==="visual"?visualRows():L.ok&&L.choice==="loops"?deckRows():L.ok?mixxxCheck():""}
     ${L.ok&&L.error?`<div class="small">${esc(L.error)}</div>`:""}
     ${(f=>L.ok&&f&&S.mixer_preset!==f&&/^computer_(stereo|laptop|headphones)$/.test(S.mixer_preset||"")?`<div class="small">${f==="computer_headphones"?"Headphones are on":"Playing on the laptop's own speakers"}: <button data-act="lfit" data-v="${f}" class="inl">${ic("check")}Use the ${f==="computer_headphones"?"Headphones":"MacBook speakers"} layout</button></div>`:"")(layoutFor(L.out))}
     ${L.ok&&L.outs>=4&&S.mixer_preset==="computer_stereo"?`<div class="small">This sound device has ${L.outs} outputs: pick <b>4 speakers</b> above to use them.</div>`:""}`; }
@@ -5275,14 +5296,20 @@ function wizBody(key){
     const m=wizMusic(), fx=S.sources.filter(s=>s.kind==="fx"), mx=m.startsWith("mixxx"), g=wizGear(), both=g.mixxx===g.cables;
     const cue=g.ctl?"Headphones → the controller's sound card (DDJ-SB: channels 3–4)":"Headphones (cue): a second sound card if you have one – otherwise skip it";
     if(S.local) return {q:"Where does the music come from?",   // no mixer: this computer plays, in stereo
-      lead:(S.local||{}).choice==="loops"?"This computer makes the sound: each deck plays a file you load (or a built-in loop), becomes a ball on the map and is panned between the speakers."
+      lead:(S.local||{}).choice==="visual"?"Visual only: entropymix listens to this computer's sound and draws it – bass, mids, highs and everything as four balls that move with the beat. Nothing plays from entropymix."
+        :(S.local||{}).choice==="loops"?"This computer makes the sound: each deck plays a file you load (or a built-in loop), becomes a ball on the map and is panned between the speakers."
         :"This computer makes the sound: each deck becomes a ball on the map and is panned between the speakers. Mixxx's decks reach entropymix through BlackHole, a free virtual sound cable; until then the built-in loops play.",
       art:illMusic(m,true,true),
       body:`<div class="wsec">${todo(1,"<b>Sound from</b>")}${localBox("lsrc")}</div>
         <div class="wsec">${todo(2,"<b>Tap one</b>")}<div class="wcards two">
           ${card("music","mixxx2","2 decks","Two balls on the map",/\D2$/.test(m))+card("music","mixxx4","4 decks","Four balls on the map",/\D4$/.test(m))}</div></div>
-        <div class="wsec">${todo(3,"<b>Volume</b>")}${wizMaster()}</div>
-        ${(S.local||{}).choice!=="loops"?`<div class="wsec">${todo(4,"Mixxx through BlackHole")}<ol class="wsteps">
+        ${(S.local||{}).choice==="visual"?`<div class="wsec">${todo(3,"The Mac's sound to entropymix")}<ol class="wsteps">
+          <li>Install <b>BlackHole 2ch</b> (free, existential.audio/blackhole), then restart entropymix</li>
+          <li>Audio MIDI Setup → <b>+</b> → Create Multi-Output Device: tick your speakers or headphones (first) and <b>BlackHole</b></li>
+          <li>System Settings → Sound → Output: the <b>Multi-Output Device</b>. You hear the music as before, and entropymix sees it</li>
+          <li>Pick <b>4 decks</b> above for all four bands, then Start the visual</li></ol></div>`
+        :`<div class="wsec">${todo(3,"<b>Volume</b>")}${wizMaster()}</div>`}
+        ${(S.local||{}).choice!=="loops"&&(S.local||{}).choice!=="visual"?`<div class="wsec">${todo(4,"Mixxx through BlackHole")}<ol class="wsteps">
           <li>Install <b>BlackHole 16ch</b> (free, existential.audio/blackhole), then restart entropymix</li>
           <li>Audio MIDI Setup: BlackHole 16ch at <b>44100 Hz</b></li>
           <li>Mixxx → Preferences → Sound Hardware: 44100 Hz · ${[1,2,3,4].slice(0,m==="mixxx2"?2:4).map(d=>`Deck ${d} → <b>BlackHole ${2*d-1}–${2*d}</b>`).join(" · ")}</li>

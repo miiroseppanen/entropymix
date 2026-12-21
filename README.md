@@ -400,6 +400,10 @@ The small symbols in the field's bottom-right corner show or hide the layers: he
 sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows),
 routing (the selected source's sends), comb, source risk and measured points. The choice is kept per device.
 
+The last button on that toolbar puts the **map fullscreen**, to use it as a visual on a second
+screen or projector: the browser's real fullscreen where it can (the map covers the page on an
+iPhone), the toolbar fades and the cursor hides after 2.5 s, Esc or the same button returns.
+
 ### Phase guard and the Comb risk layer
 When one source plays from two speakers at similar levels, the copies reach a listener at
 different times and comb-filter (deep notches, a hollow or phasey sound). Outdoors there is no
@@ -858,6 +862,16 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
 - **Speaker test:** the pink noise and the arrival sweep are made by entropymix and go straight
   into the test source – nothing to play first.
 - **Cue:** Mixxx's headphones need a sound card of their own (DDJ-SB: channels 3–4).
+- **Visual only:** a third *Sound from* choice. entropymix listens to the computer's sound and
+  only draws it – nothing plays from entropymix. The sound is split into four decks: Deck 1 =
+  bass, Deck 2 = mids, Deck 3 = highs, Deck 4 = everything, each with its own automatic level
+  (quiet sound fills the map too). The beat is found from the sound, so synced motion follows the
+  music without Mixxx or Tap. To feed the Mac's own sound (Spotify, a browser, any app): install
+  **BlackHole 2ch**, make a *Multi-Output Device* in Audio MIDI Setup (your speakers or headphones
+  first, plus BlackHole) and pick it as the Mac's sound output; you hear the music as before.
+  Without BlackHole the microphone listens. **Start the visual** turns the heatmap on, gives each
+  deck its own synced Flow (bass orbits, mids a figure 8, highs drift, everything a wide orbit the
+  other way) and puts the map fullscreen. `[local] visual_input` picks another input by name.
 - **Not here yet:** EQ and filters, FX returns (reverb, delay), preamps – those need a mixer.
 
 Install once: `.venv/bin/pip install -r requirements-audio.txt` (numpy + sounddevice;

@@ -19,6 +19,12 @@ Where the sound comes from (16 input channels, channel n = input n):
     loaded (Setup → Mixer → Load file; the browser decodes any format to 44.1 kHz 16-bit stereo),
     else a built-in loop on decks 1–4 (beat, bass, pad, percussion), so the stereo field can be
     heard with nothing installed at all.
+  - "visual": visual only – entropymix listens to the computer's sound and only draws it; nothing
+    plays. The Mac's sound reaches it through BlackHole (a Multi-Output Device: speakers +
+    BlackHole), else the default input (the microphone) is heard. The stereo signal is split by
+    frequency into four decks: Deck 1 = bass, Deck 2 = mids, Deck 3 = highs, Deck 4 = everything,
+    each with its own automatic level (it fills the meters whatever the volume), and the tempo is
+    found from the beat (onset autocorrelation), so synced motion follows the music.
 The speaker test's noise and sweep are made here too and added to the test source's channels.
 
 The sound runs in its own process (sounddevice / PortAudio + numpy, requirements-audio.txt),
@@ -56,7 +62,7 @@ MAIN_L_IX, MAIN_R_IX = 6, 7
 NOUT = 8              # at most this many device outputs are used
 # X Air /routing/aux/NN/src values: Bus1 = 26 … Bus6 = 31, L = 36, R = 37
 _SRC_MIX = {**{25 + b: b - 1 for b in range(1, 7)}, 36: MAIN_L_IX, 37: MAIN_R_IX}
-INPUTS = ("auto", "mixxx", "loops")
+INPUTS = ("auto", "mixxx", "loops", "visual")
 NDECKS = NIN // 2
 BUILTIN = ("Built-in beat", "Built-in bass", "Built-in pad", "Built-in percussion")
 BUILTIN_BPM = 124.0   # the built-in loops' tempo (make_loops)
@@ -184,6 +190,87 @@ class Loop:
         return self.sig[idx]
 
 
+class Visualizer:
+    """Visual only: the computer's stereo sound → four deck signals for the meters and the map.
+
+    Each block the last WIN samples are analysed (FFT, Hann window) into bass / mids / highs; each
+    band and the whole signal get their own slowly falling peak, so every deck reaches 0 dBFS at
+    its recent loudest whatever the volume (an automatic gain). The deck signal is the sound
+    itself scaled to that level, so the meters move with the music. The beat: an onset curve
+    (rises in bass + overall level) over the last ~6 s, autocorrelated; the strongest lag between
+    80 and 170 BPM is the tempo (None until it is clear)."""
+
+    WIN = 2048
+    BANDS = ((20.0, 150.0), (150.0, 2000.0), (2000.0, 16000.0))
+    BPM_MIN, BPM_MAX = 80.0, 170.0
+
+    def __init__(self, np, block: int, rate: int = RATE):
+        self.np, self.block, self.rate = np, block, rate
+        self.hist = np.zeros(self.WIN, dtype=np.float32)
+        self.win = np.hanning(self.WIN).astype(np.float32)
+        f = np.fft.rfftfreq(self.WIN, 1.0 / rate)
+        self.masks = [(f >= lo) & (f < hi) for lo, hi in self.BANDS]
+        self.peak = np.full(4, 1e-4)
+        self.fps = rate / block                     # onset frames per second
+        self.env = np.zeros(int(6 * self.fps), dtype=np.float32)
+        self.ei = 0
+        self.prev = 0.0
+        self.bpm: float | None = None
+
+    def process(self, s):
+        """s: (frames, 2) float32 → (frames, 8): decks 1–4 as stereo pairs."""
+        np = self.np
+        n = len(s)
+        mono = s.mean(axis=1)
+        if n >= self.WIN:
+            self.hist[:] = mono[-self.WIN:]
+        else:
+            self.hist = np.roll(self.hist, -n)
+            self.hist[-n:] = mono
+        spec = np.abs(np.fft.rfft(self.hist * self.win)) ** 2
+        amps = np.array([math.sqrt(float(spec[m].sum())) for m in self.masks] + [math.sqrt(float(spec.sum()))])
+        fall = 0.9995 ** (n / 256)                  # about −0.7 dB a second
+        self.peak = np.maximum(amps, np.maximum(self.peak * fall, 1e-4))
+        lv = np.where(amps > 1e-3, amps / self.peak, 0.0)   # 0..1, silence stays silent
+        o = 0.5 * lv[0] + 0.5 * lv[3]               # onset: rises in bass and overall level
+        self.env[self.ei % len(self.env)] = max(0.0, o - self.prev)
+        self.ei += 1
+        self.prev = o
+        pk = float(np.abs(s).max())
+        x = np.zeros((n, 8), dtype=np.float32)
+        if pk > 1e-5:
+            for k in range(4):
+                x[:, 2 * k:2 * k + 2] = s * (lv[k] / pk)
+        return x
+
+    def tempo(self) -> float | None:
+        """The beat in BPM from the onset curve (call about once a second)."""
+        np = self.np
+        if self.ei < len(self.env):
+            return self.bpm
+        e = np.roll(self.env, -(self.ei % len(self.env))).astype(np.float64)
+        e -= e.mean()
+        if e.std() < 1e-4:
+            self.bpm = None
+            return None
+        m = len(e)
+        fe = np.fft.rfft(e, 2 * m)
+        ac = np.fft.irfft(fe * np.conj(fe))[:m]
+        lo, hi = int(60 * self.fps / self.BPM_MAX), int(60 * self.fps / self.BPM_MIN) + 1
+        k = lo + int(np.argmax(ac[lo:hi]))
+        if ac[k] < 0.15 * ac[0]:                    # no clear beat
+            return self.bpm
+        if 1 <= k < m - 1:                          # parabolic peak for a finer lag
+            a, b, c = ac[k - 1], ac[k], ac[k + 1]
+            d = (a - 2 * b + c)
+            k = k + (0.5 * (a - c) / d if d else 0.0)
+        bpm = 60 * self.fps / k
+        if self.bpm and abs(bpm - self.bpm) / self.bpm < 0.04:
+            bpm = self.bpm + 0.3 * (bpm - self.bpm)   # steady: small changes glide
+        self.bpm = round(bpm, 1)
+        return self.bpm
+
+
 # ---------------------------------------------------------------- the audio process
 def _find(sd, want: str, kind: str):
     """A device index by part of its name (case-insensitive), with channels of that kind."""
@@ -252,7 +339,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         load_file(int(n), path)
     test = {"sig": None, "ch": [], "pos": 0}
     tsig: dict = {}
-    src = {"kind": "", "ring": None, "stream": None}
+    src = {"kind": "", "ring": None, "stream": None, "vis": None}
     live = {"decks": set(int(n) for n in (cfg.get("live") or [])), "ring": None, "stream": None, "nch": 0}
 
     def open_live():
@@ -296,8 +383,31 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                 src["stream"].close()
             except Exception:                       # noqa: BLE001
                 pass
-        src.update(kind="", ring=None, stream=None)
+        src.update(kind="", ring=None, stream=None, vis=None)
         dev = None
+        if choice == "visual":                      # visual only: the Mac's sound in, nothing out
+            want = str(cfg.get("visual_input", "") or "BlackHole")
+            dev = _find(sd, want, "input")
+            try:
+                dev = dev if dev is not None else sd.default.device[0]
+                di = sd.query_devices(dev, "input")
+                nch = min(2, int(di["max_input_channels"]))
+                ring = Ring(np, 2, target=3 * block)
+
+                def vcb(indata, frames, t, status):
+                    x = indata[:, :nch]
+                    ring.write(x if nch == 2 else np.repeat(x, 2, axis=1))
+                s = sd.InputStream(device=dev, channels=nch, samplerate=RATE, blocksize=block,
+                                   dtype="float32", callback=vcb, latency="low")
+                s.start()
+            except Exception as e:                  # noqa: BLE001
+                src["kind"] = "visual"
+                report(source="visual", **{"in": ""}, bpm=None,
+                       error=f"input: {e} – on a Mac allow the microphone for the Terminal / Python")
+                return
+            src.update(kind="visual", ring=ring, stream=s, vis=Visualizer(np, block))
+            report(source="visual", **{"in": di["name"]}, bpm=None, error="")
+            return
         if choice in ("auto", "mixxx"):
             dev = _find(sd, str(cfg.get("input", "") or "BlackHole"), "input")
         if dev is None:
@@ -328,6 +438,10 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         nonlocal g_prev, b_prev
         if src["kind"] == "mixxx" and src["ring"] is not None:
             x = src["ring"].read(frames)
+        elif src["kind"] == "visual":
+            x = np.zeros((frames, NIN), dtype=np.float32)
+            if src["vis"] is not None:
+                x[:, :8] = src["vis"].process(src["ring"].read(frames))
         else:
             x = np.zeros((frames, NIN), dtype=np.float32)
             for k, d in enumerate(decks):
@@ -349,7 +463,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         y, mixes = mix_block(np, x, g_prev, g1, b_prev, b1, R[:, :nout])
         g_prev, b_prev = g1, b1
         np.clip(y, -1.0, 1.0, out=y)               # never wrap around: a hard ceiling at 0 dBFS
-        outdata[:] = y
+        outdata[:] = 0.0 if src["kind"] == "visual" else y   # visual only: drawn, never played
         p = np.concatenate((np.abs(x).max(axis=0), np.abs(mixes).max(axis=0),
                             np.pad(np.abs(y).max(axis=0), (0, NOUT - nout))))
         np.maximum(p, peak * 0.7, out=peak)       # peak hold with a quick fall
@@ -372,6 +486,10 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             ring = src["ring"]
             if ring is not None and ring.under != st["under"]:
                 report(under=ring.under)
+            if src["vis"] is not None:
+                b = src["vis"].tempo()
+                if b != st.get("bpm"):
+                    report(bpm=b)
             continue
         if msg[0] == "stop":
             break
@@ -569,11 +687,14 @@ class AudioHost:
                 "latency_ms": s.get("latency_ms", 0.0), "missing": self.missing,
                 "output": self.cfg.get("output", "") or "", "devices": s.get("devices", []),
                 "files": {str(n): {"name": f["name"], "bpm": f.get("bpm")} for n, f in sorted(self.files.items())},
-                "builtin": list(BUILTIN), "live": list(self.live), "live_in": s.get("live_in", "")}
+                "builtin": list(BUILTIN), "live": list(self.live), "live_in": s.get("live_in", ""),
+                "bpm": s.get("bpm") if s.get("source") == "visual" else None}
 
     def deck_bpm(self, n: int) -> float | None:
         """Files & loops: deck n's tempo – its file's (found when it was loaded), the built-in
         loops' on decks 1–4, None for a silent deck or one on the computer's input."""
+        if self.source == "visual":                 # visual only: the beat found in the sound, decks 1–4
+            return _bpm(self.status.get("bpm")) if 1 <= n <= 4 else None
         if n in self.live:
             return None                             # a microphone has no tempo of its own
         f = self.files.get(n)
