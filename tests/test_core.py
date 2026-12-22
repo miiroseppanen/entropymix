@@ -8,7 +8,7 @@ from entropymix import xair as X
 from entropymix.spatial import gains, stereo_points, ALGOS, PRESETS
 PRESETS_XY = {k: [(x, y) for _, _, x, y in v] for k, v in PRESETS.items()}
 from entropymix.engine import filter_to_eq
-from entropymix.model import Source
+from entropymix.model import COAST_MAX, Source
 
 
 SQUARE = [(-0.707, 0.707), (0.707, 0.707), (-0.707, -0.707), (0.707, -0.707)]
@@ -1556,8 +1556,10 @@ def test_hold_and_return_home(tmp_path):
     a.tick(1.7)
     e.set_param(0, "fader", -9); e.set_param(0, "eq_low", 4)
     moved = (a.eff_x, a.eff_y)
-    e.hold(0)                                       # stays where the motion had it, level unchanged
-    assert a.motion == "off" and abs(a.x - moved[0]) < 1e-3 and abs(a.y - moved[1]) < 1e-3
+    e.hold(0)                                       # brakes to rest right where the motion had it, level unchanged
+    assert a.motion == "off" and math.hypot(a.x - moved[0], a.y - moved[1]) <= COAST_MAX + 1e-3
+    a.tick(0)
+    assert (a.eff_x, a.eff_y) == moved              # no jump at the press
     assert a.fader == -9
     e.return_home(0)                                # back home; fader and EQ are not touched
     a.tick(0.01)
@@ -2247,12 +2249,11 @@ def test_orbit_direction_turns_round_without_a_jump():
     assert s.set("motion_dir", -1) and not s.set("motion_dir", -5)   # any negative = counter-clockwise, same value again = no change
     s.tick(0)
     assert abs(s.eff_x - x0) < 1e-6 and abs(s.eff_y - y0) < 1e-6   # turned round where it was
-    s.tick(1.0)                                       # and now goes back the way it came: to the front
-    assert abs(s.eff_x) < 1e-3 and s.eff_y > 0.5
+    for _ in range(50 * 8 + 50):                      # brakes, turns and goes back the way it came (4 s laps)
+        s.tick(0.02)
+    assert s.blend is None and abs(s.eff_x) < 1e-3 and s.eff_y > 0.5   # after 2 laps and a quarter: at the front
     assert s.to_scene()["motion_dir"] == -1 and "turn_off" in s.to_motion()
     assert not s.set("motion_dir", "x")
-    s.set("motion", "off"); s.set("motion", "orbit"); s.tick(0)    # a new orbit starts from the front again
-    assert abs(s.eff_x) < 1e-6 and s.eff_y > 0.5
 
 
 def test_orbit_direction_synced_and_in_scenes(tmp_path):
@@ -2262,7 +2263,9 @@ def test_orbit_direction_synced_and_in_scenes(tmp_path):
     e = Engine({"source": [{"name": "A", "channels": [1]}]}, tmp_path / "s.json")
     s = e.sources[0]
     e.set_param(0, "motion", "orbit"); e.set_param(0, "sync", 4); e.set_param(0, "motion_dir", -1)
-    s.tick(0, beats=1.0)                              # a quarter lap counter-clockwise: to the left
+    for k in range(1, 50 * 20 + 1):                   # eased in; then on the beat clock
+        s.tick(0.02, beats=k * 0.02 * 2)
+    s.tick(0.02, beats=41.0)                          # a quarter lap counter-clockwise: to the left
     assert s.eff_x < -0.3
     e.save_scene("ccw"); e.set_param(0, "motion_dir", 1)
     e.load_scene("ccw", parts=["motion"])
@@ -2325,3 +2328,109 @@ def test_guest_channels_routed_not_muted(tmp_path):
     assert d["/ch/09/mix/01/level"] == (0.75,) and d["/ch/09/mix/02/level"] == (0.0,)
     assert d["/ch/10/mix/02/level"] == (0.75,) and d["/ch/09/mix/lr"] == (0,)
     assert d["/ch/11/mix/on"] == (0,)                     # other strays still closed
+
+
+def _run(s, secs, clock, bps=2.0, dt=0.02):
+    """Ticks like the engine's loop; returns the places (x, y, rotation) it went through."""
+    out = []
+    for _ in range(round(secs / dt)):
+        clock[0] += dt * bps
+        s.tick(dt, beats=clock[0])
+        out.append((s.eff_x, s.eff_y, s.eff_rot))
+    return out
+
+
+def test_continuous_motion_never_jumps():
+    """Starting, switching, changing and stopping a motion: no jump in place, angle or speed."""
+    from entropymix.model import MOTIONS
+    fig8 = [[0.5 * math.sin(k / 12 * 2 * math.pi), 0.35 * math.sin(k / 6 * 2 * math.pi)] for k in range(12)]
+    dt = 0.02
+    moves = [m for m in MOTIONS if m != "off"]
+    for a in moves:
+        for b in moves + ["off", "sync", "free", "size", "turn"]:
+            for lap in (8, 32, 128):
+                s = Source(id=0, name="t", channels=[1, 2], x=0.2, y=-0.15, rotation=20, path=fig8)
+                s._seed = 3.0
+                clock = [101.3]
+                s.tick(0)
+                track = [(s.eff_x, s.eff_y, s.eff_rot)] * 2
+                s.set("motion", a); s.set("sync", lap); s.set("motion_size", 0.3)   # small enough to stay off the edge
+                track += _run(s, 1.3, clock)                    # changed again while still easing in
+                if b == "off":
+                    s.freeze_motion(); s.set("motion", "off")
+                elif b in moves:
+                    s.set("motion", b)
+                elif b == "sync":
+                    s.set("sync", lap * 2)
+                elif b == "free":
+                    s.set("sync", 0); s.set("motion_speed", 0.1)
+                elif b == "size":
+                    s.set("motion_size", 0.5)
+                else:
+                    s.set("motion_dir", -1)
+                track += _run(s, 8, clock)
+                assert s.blend is None
+                top = max(2.0, 2 * math.pi * 0.9 / (lap / 2) * 3)          # field units per s
+                turn = max(200.0, 360 / (lap / 2) * 3)
+                step = [((q[0] - p[0]) / dt, (q[1] - p[1]) / dt, ((q[2] - p[2] + 180) % 360 - 180) / dt)
+                        for p, q in zip(track, track[1:])]
+                assert max(math.hypot(v[0], v[1]) for v in step) < top, (a, b, lap)
+                assert max(abs(v[2]) for v in step) < turn, (a, b, lap)
+                if a != "path" and b != "path":                 # (a drawn path has corners of its own)
+                    kick = max(math.hypot(w[0] - v[0], w[1] - v[1]) for v, w in zip(step, step[1:]))
+                    assert kick < 0.2, (a, b, lap, kick)
+                    assert max(abs(w[2] - v[2]) for v, w in zip(step, step[1:])) < 20, (a, b, lap)
+
+
+def test_continuous_orbit_joins_its_ring_where_the_sound_is():
+    s = Source(id=0, name="t", channels=[1], x=0.0, y=-0.5)     # at the back
+    clock = [64.0]                                              # the lap clock itself is at the front
+    s.tick(0)
+    s.set("motion", "orbit"); s.set("sync", 64); s.set("motion_size", 0.7)
+    s.tick(0)
+    assert (s.eff_x, s.eff_y) == (0.0, -0.5)
+    track = _run(s, 7, clock)
+    assert max(y for _, y, _ in track) < 0                       # never cuts across the middle
+    assert s.blend is None and abs(math.hypot(s.eff_x, s.eff_y) - 0.7) < 1e-6
+    q = s.turn_off / (math.pi / 4)
+    assert abs(q - round(q)) < 1e-6                              # still passes the front on a beat
+    # a scene keeps the sources' order on the ring: no aiming
+    t = Source(id=1, name="u", channels=[1], x=0.0, y=-0.5)
+    t.tick(0); t.set("motion", "orbit", glide=True); t.set("sync", 64, glide=True)
+    _run(t, 7, [64.0])
+    assert t.turn_off == 0.0
+
+
+def test_hold_brakes_softly_and_a_drag_wins():
+    s = Source(id=0, name="t", channels=[1], motion="orbit", motion_size=0.8, sync=8)
+    clock = [0.0]
+    _run(s, 3, clock)
+    x0, y0 = s.eff_x, s.eff_y
+    s.freeze_motion(); s.set("motion", "off")
+    track = _run(s, 1.2, clock)
+    assert s.blend is None and (s.eff_x, s.eff_y) == (s.x, s.y)
+    assert 0 < math.hypot(s.x - x0, s.y - y0) <= COAST_MAX + 1e-3
+    assert max(math.hypot(x - x0, y - y0) for x, y, _ in track) <= COAST_MAX + 1e-3
+    s.set("motion", "orbit"); _run(s, 3, clock)
+    s.freeze_motion(); s.set("motion", "off"); s.tick(0.02)
+    s.set("x", 0.1); s.set("y", 0.2); s.tick(0)                  # the finger has it: at once
+    assert (s.eff_x, s.eff_y) == (0.1, 0.2)
+    s.set("motion", "swing"); s.tick(0.02)
+    assert math.hypot(s.eff_x - 0.1, s.eff_y - 0.2) < 0.005      # and no old speed left over
+
+
+def test_hold_during_a_moment_on_a_moving_sound_does_not_jump(tmp_path):
+    from entropymix.engine import Engine
+    e = Engine({"source": [{"name": "A", "channels": [1]}]}, tmp_path / "s.json")
+    s = e.sources[0]
+    e.set_param(0, "x", 0.3); e.set_param(0, "motion", "swing"); e.set_param(0, "sync", 32)
+    clock = [0.0]
+    _run(s, 8, clock)
+    assert e.shot(0, "arc", 16) is None
+    for _ in range(100):
+        s.advance_shot(0.02); _run(s, 0.02, clock)
+    x0, y0 = s.eff_x, s.eff_y
+    e.hold(0); s.tick(0.02)
+    assert math.hypot(s.eff_x - x0, s.eff_y - y0) < 0.02
+    _run(s, 1.5, clock)
+    assert math.hypot(s.eff_x - x0, s.eff_y - y0) <= COAST_MAX + 0.01
