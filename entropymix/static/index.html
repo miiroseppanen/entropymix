@@ -1619,7 +1619,7 @@ function orbitPush(i,a,b){ const s=S.sources[i]; if(!s||s.motion!=="orbit"||s.ev
   const along=(a[0]*dy-a[1]*dx)/r;                     // + = counter-clockwise (y is the front)
   if(Math.abs(along)<0.6*m) return false;              // mostly towards / away from the centre: not a push round
   const d=along>0?-1:1; if((s.motion_dir||1)!==d) queue(i,"motion_dir",d); return true; }
-const MOTIONS=[["off","Off","g-still"],["orbit","Orbit","g-orbit"],["drift","Drift","g-drift"],["swing","Swing","g-swing"],["spin","Spin","g-spin"],["path","Path","g-path"]];   // same order and names as Presets → Flow
+const MOTIONS=[["off","Off","g-still"],["orbit","Orbit","g-orbit"],["drift","Drift","g-drift"],["swing","Swing","g-swing"],["spin","Spin","g-spin"],["path","Path","g-path"]];   // same order and names as Presets → Continuous
 const SYNCS=[[0,"Free"],[1,"1"],[2,"2"],[4,"4"],[8,"8"],[16,"16"],[32,"32"],[64,"64"],[128,"128"],[256,"256"],[512,"512"]];   // beats per lap
 const PRESETS=[["square","Square",4],["diamond","Diamond",4],["stereo_rear","Stereo + rear",4],["five","5.0",5],["hexagon","Hexagon",6],["octagon","Octagon",8]];
 let S=null, sel=0, ws=null, editMode=false, cmpOn=false;
@@ -3572,7 +3572,7 @@ function visualRows(){ const L=S.local||{}, esc=t=>String(t||"").replace(/[<>&"]
     <div class="small">${VIS_DECKS.map(([t],i)=>`Deck ${i+1} = ${t.toLowerCase()}`).join(" · ")}. Each deck gets its own automatic level, so quiet sound fills the map too. Nothing plays from entropymix.</div>
     ${bh?"":`<div class="small">No BlackHole found: the microphone listens. For the Mac's own sound install BlackHole (below).</div>`}
     <div style="margin-top:8px"><button data-act="vstart">${ic("expand")}Start the visual</button></div>`; }
-// Start the visual: heatmap on, each deck its own synced Flow (the beat found in the sound), map fullscreen
+// Start the visual: heatmap on, each deck its own synced Continuous motion (the beat found in the sound), map fullscreen
 function startVisual(){ if(!S) return; setLayer("heat",true); setLayer("motion",true); const msgs=[];
   S.sources.forEach((s,i)=>{ const n=deckOf(s); if(!n||n>4) return; const [,m,beats,size,dir]=VIS_DECKS[n-1], set={motion:CMP_MOTION[m],sync:beats};
     if(m==="orbit") set.motion_dir=dir;
@@ -5528,14 +5528,15 @@ const FIG8=Array.from({length:12},(_,k)=>{ const a=k/12*2*Math.PI; return [+(Mat
 const CMP_MOVE=[["still","Still","g-still"],["orbit","Orbit","g-orbit"],["drift","Drift","g-drift"],
                 ["sway","Swing","g-swing"],["spin","Spin","g-spin"],["fig8","Figure 8","g-fig8"]];   // names of running motions (Source → Motion)
 // Moments: one-shots that come back where they started by themselves (Pace = the whole trip, way back included).
-// Flow: a continuous motion synced to the tempo (laps of Pace beats), running until Hold; also in Source → Motion.
+// Continuous ("flow" in the code): a motion synced to the tempo (laps of Pace beats), running until Hold; also in Source → Motion.
+// The server eases it in from where the sound is, and brakes it softly on Hold.
 const CMP_FLOW=CMP_MOVE.filter(m=>m[0]!=="still");
 const CMP_MOTION={drift:"drift",orbit:"orbit",sway:"swing",spin:"spin",fig8:"path"};
 const CMP_MOMENT=[["arc","Arc","g-arc"],["orbit","Orbit","g-orbit"],["sweep","Sweep","g-sweep"],["bloom","Bloom","g-bloom"],["throw","Throw","g-throw"]];   // Throw: an FX return's echo flies off
 const CMP_PACE=[16,32,64,128,256,512];
 const CMP_FLOOR=[-90,-24,-12,-6];   // Away level: how loud it is when away (out, or before an In): silent, far back, background, a bit down
 const CMP_START=[[0,"Now"],[4,"Bar"],[16,"4 bars"],[32,"8 bars"]];   // ease in from Go, landing on the next … of the beat clock
-const CA={mode:"move",io:"in",inS:"stage",outS:"stage",move:"arc",flow:"orbit",beats:128,size:0.75,floor:-90,start:0,odir:1};   // odir: Orbit's way round (Moment and Flow)
+const CA={mode:"move",io:"in",inS:"stage",outS:"stage",move:"arc",flow:"orbit",beats:128,size:0.75,floor:-90,start:0,odir:1};   // odir: Orbit's way round (Moment and Continuous)
 try{ Object.assign(CA,JSON.parse(localStorage.getItem("em-cmp-act")||"{}")); }catch(e){}
 if(!CMP_MOMENT.some(m=>m[0]===CA.move)) CA.move="arc";   // an old saved choice (Drift, Sway …) is no longer a Moment
 if(!CMP_FLOW.some(m=>m[0]===CA.flow)) CA.flow="orbit";
@@ -5624,9 +5625,9 @@ function cmpSteps(){ const main=CA.mode==="fader"?["mode","dir","style"]   // he
     :CA.mode==="flow"?["mode","flow","pace"]:["mode","dir","style","pace"];
   return [...main,...(presetOpts?cmpOptSteps():[]),"deck"]; }
 function cmpOptSum(){ return cmpOptSteps().map(k=>k==="level"?(CA.floor<=-89?"silent away":CA.floor+" dB away"):cmpLabel(k)).filter(Boolean).join(" · "); }
-const cmpStepName=k=>({mode:"What",dir:"How",flow:"Flow",style:CA.mode==="out"?"To":"From",move:"Moment",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
+const cmpStepName=k=>({mode:"What",dir:"How",flow:"Continuous",style:CA.mode==="out"?"To":"From",move:"Moment",pace:"Pace",size:"Size",level:"Away level",start:"Start",deck:"Deck"})[k]||"";
 function cmpAdvance(){ const st=cmpSteps(), n=st.indexOf(cmpStep); cmpStep=st[Math.min(st.length-1,n+1)]; rerenderPresets(); }
-function cmpLabel(k){ return {mode:{in:"In / Out",out:"In / Out",move:"Moment",fader:"In / Out",flow:"Flow"}[CA.mode], dir:{in:"In",out:"Out",fader:"Fader"}[CA.mode],
+function cmpLabel(k){ return {mode:{in:"In / Out",out:"In / Out",move:"Moment",fader:"In / Out",flow:"Continuous"}[CA.mode], dir:{in:"In",out:"Out",fader:"Fader"}[CA.mode],
   flow:((CMP_FLOW.find(p=>p[0]===CA.flow)||[])[1]||"")+(CA.flow==="orbit"?" "+turnArrow(CA.odir):""), style:(CMP_TR.find(p=>p[0]===(CA.mode==="out"?CA.outS:CA.inS))||[])[1],
   move:momentName(CA.move)+(CA.move==="orbit"?" "+turnArrow(CA.odir):""), pace:String(CA.beats), size:Math.round(CA.size*100)+"%",
   level:CA.floor<=-89?"Off":CA.floor+" dB", start:(CMP_START.find(p=>p[0]===CA.start)||[])[1], deck:""}[k]||""; }
@@ -5679,9 +5680,9 @@ function buildCmp(){
 // ---- the presets flow: shared by the compact view and the Presets tab of the full view
 function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k="${k}" title="${t}">${ic(i)}<span>${t}</span></button>`).join("");
   return `
-      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c3" id="cMode">${[["move","Moment","g-moment"],["flow","Flow","g-flow"],["io","In / Out","g-inout"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="mode"><div class="pgh"></div><div class="cgrid c3" id="cMode">${[["move","Moment","g-moment"],["flow","Continuous","g-flow"],["io","In / Out","g-inout"]].map(([k,t,i])=>`<button data-k="${k}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="dir"><div class="pgh"></div><div class="cgrid c3" id="cDir">${[["fader","Fader","sliders-vertical"],["in","In","arrow-down"],["out","Out","arrow-up"]].map(([k,t,i])=>`<button data-k="${k}" title="${{fader:"The line fader moves it along the path: you keep the level",in:"Comes in over Pace beats, level up",out:"Goes out over Pace beats, level down; stays out until In"}[k]}">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
-      <div class="pst" data-st="flow"><div class="pgh"></div><div class="cgrid" id="cFlow">${CMP_FLOW.map(([k,t,i])=>`<button data-k="${k}" title="${t}: keeps going, one lap per Pace beats, until Hold">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
+      <div class="pst" data-st="flow"><div class="pgh"></div><div class="cgrid" id="cFlow">${CMP_FLOW.map(([k,t,i])=>`<button data-k="${k}" title="${t}: eases in from where the sound is and keeps going, one lap per Pace beats, until Hold">${ic(i)}<span>${t}</span></button>`).join("")}</div></div>
       <div class="pst" data-st="style"><div class="pgh"></div><div class="cgrid" id="cTrS">${choices(CMP_TR)}</div></div>
       <div class="pst" data-st="move"><div class="pgh"></div><div class="cgrid" id="cMvS">${choices(CMP_MOMENT)}</div></div>
       <div class="pst" data-st="pace"><div class="pgh"></div><div class="cgrid c3" id="cPace">${CMP_PACE.map(n=>`<button data-k="${n}">${glPace(n)}<b>${n}</b><span>beats</span><em></em></button>`).join("")}</div></div>
@@ -5732,7 +5733,7 @@ function renderPresets(box){
   { const fb=box.querySelector("#cFav"); if(fb) fb.hidden=!mv; }
   const mark=(sel,v,st)=>box.querySelectorAll(sel+" button").forEach(b=>b.classList.toggle("on",(all||CAP.has(st))&&b.dataset.k===String(v)));
   box.querySelectorAll('#cFlow button[data-k="orbit"],#cMvS button[data-k="orbit"]').forEach(b=>{ b.classList.toggle("ccw",CA.odir<0);
-    b.title=`Orbit ${turnArrow(CA.odir)} ${turnName(CA.odir)}${b.closest("#cFlow")?": keeps going until Hold":": one lap and back"} · tap again when picked to turn round`; });
+    b.title=`Orbit ${turnArrow(CA.odir)} ${turnName(CA.odir)}${b.closest("#cFlow")?": eases in and keeps going until Hold":": one lap and back"} · tap again when picked to turn round`; });
   mark("#cMode",isIO(CA.mode)?"io":CA.mode,"mode"); mark("#cDir",CA.mode,"dir"); mark("#cFlow",CA.flow,"flow"); mark("#cTrS",CA.mode==="out"?CA.outS:CA.inS,"style"); mark("#cMvS",CA.move,"move");
   box.querySelectorAll("#cdeck button").forEach(b=>b.classList.toggle("on",+b.dataset.i===sel));
   // rough real-world values beside the choices: time at the tapped tempo, metres in this room

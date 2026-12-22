@@ -187,6 +187,11 @@ Top to bottom (the same order on a phone and a laptop):
   and the *Sync* dropdown (beats per lap at the tapped tempo) sit in the Motion header.
 - **Space:** L–R (width), Rotate, Blur (spread), Glide, and the *Everywhere* button
   after the knobs.
+- **Nothing jumps:** a motion eases in from where the sound is (2–6 s: longer for a long way
+  or a slow lap), wherever it was started. Orbit joins its ring on the side the sound is on.
+  Switching motion, turning Orbit round and changing the beats ease the same way, *Size* and
+  *Rate* follow in about a second, and Hold brakes to rest within a second, a short step
+  further on at most. A drag on the map always moves the sound at once.
 - **FX sends** to the FX returns.
 - **Entry (autopan):** pick an entry point (drag it, or *Pick point* and tap). With
   *Autopan* on, the fader drives the space: fader down – the sound gathers into the
@@ -870,7 +875,7 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
   **BlackHole 2ch**, make a *Multi-Output Device* in Audio MIDI Setup (your speakers or headphones
   first, plus BlackHole) and pick it as the Mac's sound output; you hear the music as before.
   Without BlackHole the microphone listens. **Start the visual** turns the heatmap on, gives each
-  deck its own synced Flow (bass orbits, mids a figure 8, highs drift, everything a wide orbit the
+  deck its own synced Continuous motion (bass orbits, mids a figure 8, highs drift, everything a wide orbit the
   other way) and puts the map fullscreen. `[local] visual_input` picks another input by name.
 - **Not here yet:** EQ and filters, FX returns (reverb, delay), preamps – those need a mixer.
 

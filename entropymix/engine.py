@@ -2593,6 +2593,7 @@ class Engine:
         for i, (x, y, rot) in was.items():
             s = self.sources[i]
             s._beat = self.beats
+            s.blend = None                         # this ease carries it instead
             s.ease = {"b0": self.beats, "b1": b1, "x": x, "y": y, "rot": rot}
             if s.tr:
                 s.tr["ramp"] = [b1 - self.beats, b1 - self.beats]
@@ -3263,7 +3264,7 @@ class Engine:
                 if s.tr and s.advance_transition(dt * bpm / 60.0):
                     changed = True
                 shot = s.advance_shot(dt)               # its own locked tempo; the last step lands it home
-                if shot or s.motion != "off" or s.entry or s.tr or s.ease or s.gliding():
+                if shot or s.motion != "off" or s.entry or s.tr or s.ease or s.blend or s.gliding():
                     before = s.eff_state() + (s.tr_gain,)
                     s.tick(dt, beats=sb)
                     changed |= s.eff_state() + (s.tr_gain,) != before
