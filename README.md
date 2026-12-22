@@ -249,13 +249,21 @@ per venue. The live state (positions, levels, EQ) is in `live.json`.
 ### Scenes
 The **Scenes** tab stores positions, motion, entry, Everywhere and EQ under a name.
 *Recall* never changes fader levels and moves the sources in their Glide time, so
-switching scenes during a show won't jump in volume or position. The tab also has the
-theme switch: dark, light and graphic (a light hardware faceplate with one black dot-matrix
-display). Graphic also has its own layout on a wide screen: the map reaches the top edge, Tap and
-the master sit under it, and the channel strips always show mute.
-The **Place · Motion · Sound** chips above the list pick what a recall brings back
+switching scenes during a show won't jump in volume or position. The **Place · Motion · Sound** chips above the list pick what a recall brings back
 (all three by default): e.g. only *Sound* restores EQ, filter and FX sends and leaves
 the sources where they are. A moving source holds before a place-only recall.
+
+### Themes
+**Setup → Theme** has a picture of each; the choice is kept on that device only.
+- **Dark** and **Light**: the mixer with faders and tabs.
+- **Graphic**: a light hardware faceplate with one black dot-matrix display. On a wide screen the
+  map reaches the top edge, Tap and the master sit under it, and the strips always show mute.
+- **Cards**: a user interface of its own (`static/js/cards.js`, `cards.css`). Each sound is a card and
+  the card is its fader: slide it sideways, the coloured part is the level. Tap it to open the rest:
+  Hold, Home, Cue, Everywhere, motion, Moments, In / Out, width and blur. The bar under the map has what
+  concerns every sound: Hold all, All home (tap twice), tempo, master, mute (tap twice), and the
+  crossfader while a source is on A or B. Keys as in Play: 1–9, Q W E, A, Space, R, T, plus M = mute.
+  The same view folds into a phone or a narrow column beside Mixxx.
 
 ### Hold and Return
 Under the source tabs: **Hold** stops the source's motion, a running In / Out or a

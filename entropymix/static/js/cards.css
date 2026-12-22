@@ -1,0 +1,238 @@
+/* ================= the Cards theme (/js/cards.js) =================
+   Near-black ground, one bright card per sound, black text and black controls on it.
+   The coloured part of a card is its level. The map is soft light in the same colours.
+   Everything is scoped to body.cards, except the rule that hides the parts elsewhere. */
+#cstack,#cdock,.chead,.cwarnl{display:none}
+body.cards{
+  --bg:#0c0c0e;--panel:#17171a;--key:#26262b;--key2:#34343a;--line:#2c2c32;--ink:#f3f1ec;--dim:#a3a1a0;--faint:#4a4a51;--sh:none;--tile:#26262b;--tilehole:#0c0c0e;
+  --acc:#ff6a4d;--acc-ink:#ff8a70;--cue:#ff6a4d;--sel:#f3f1ec;--lit:none;--rule:#2c2c32;--vu-g:#6fe08d;--vu-y:#ffd84d;--vu-r:#ff6a4d;
+  --mono:"Schibsted Grotesk Variable",system-ui,sans-serif;--display:var(--mono);--k:#0c0c0e;--r:24px;
+  font:500 14px/1.35 var(--mono);font-variant-numeric:normal;font-feature-settings:normal}
+body.cards *{font-variant-numeric:normal!important;font-feature-settings:normal!important}   /* tabular figures here would set the decimal point a whole digit wide */
+body.cards :is(button,select,input){font-family:inherit}
+body.cards :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* ---- the frame: cards | room, the bar over the room's lower edge ---- */
+body.cards:not(.mapfs){height:100dvh;overflow:hidden;display:block;padding:0}
+body.cards>header,body.cards #mixwrap,body.cards .fcap,body.cards .hint,body.cards #dtabs,body.cards #tabbar,body.cards #moreseg,body.cards #cmp,body.cards #minibtn{display:none!important}
+body.cards main{display:grid;align-items:stretch;height:100dvh;box-sizing:border-box;gap:0 8px;padding:8px;margin:0;grid-template-columns:clamp(360px,31vw,440px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);max-width:none;
+  padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px)}
+body.cards .left{display:contents}
+body.cards #cstack{grid-column:1;grid-row:1/4;min-height:0;display:flex;flex-direction:column;gap:8px}
+body.cards .fieldwrap{display:block;grid-column:2;grid-row:1/4;height:auto;width:auto;min-width:0;min-height:0;margin:0;flex:none;order:0}
+body.cards:not(.mapfs) .fieldwrap .card,body.cards:not(.mapfs):not(.v-mix) .fieldwrap .card{width:100%!important;max-width:none;height:100%;aspect-ratio:auto;border-radius:28px;overflow:hidden;background:#141417;box-shadow:none}
+body.cards:not(.mapfs) #field{width:100%;height:100%;aspect-ratio:auto;position:absolute;inset:0}
+body.cards #cdock{container:dock/inline-size;grid-column:2;grid-row:3;align-self:end;margin:12px;z-index:4;display:flex;align-items:center;gap:8px;padding:8px;border-radius:28px;min-width:0;
+  background:rgba(22,22,26,.62);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
+body.cards .cwarnl:not([hidden]){display:flex;grid-column:2;grid-row:1;z-index:4;justify-self:center;align-items:center;gap:8px;margin:12px 64px 0;padding:10px 16px;border-radius:20px;background:#ff6a4d;color:#0c0c0e;font-weight:600}
+body.cards .cwarnl .ic{width:18px;height:18px}
+body.cards.mapfs :is(#cstack,#cdock,.chead,.cwarnl){display:none!important}
+
+/* ---- top line ---- */
+body.cards .ctop{display:flex;align-items:center;gap:8px;padding:0 0 0 10px;min-height:44px}
+body.cards .cwm{font-size:19px;font-weight:600;letter-spacing:-.035em}
+body.cards .ctop .links{margin:0 auto 0 0;gap:6px;font-size:12px}
+body.cards .links i .ic{width:16px;height:16px}
+body.cards .links .lt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* the whole sentence stands above the map */
+body.cards .links .demo{font-size:11px;padding:3px 7px;border-radius:9px}
+body.cards .cpill{min-height:44px;padding:0 18px;border-radius:22px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:600;box-shadow:none}
+body.cards .cpill:hover{background:var(--key)}
+
+/* ---- the cards ---- */
+body.cards .clist2{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:3px;border-radius:var(--r);scrollbar-width:none}
+body.cards .clist2::-webkit-scrollbar{display:none}
+.cc{position:relative;flex:1 0 auto;min-height:60px;max-height:92px;display:flex;flex-direction:column;border-radius:var(--r);background:var(--c);color:var(--k);overflow:hidden}
+.cc.open{flex:0 0 auto;max-height:none}
+.cc .chd{position:relative;flex:1 0 auto;min-height:60px;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none;outline-offset:-4px!important;border-radius:var(--r)}
+.cc.open .chd{min-height:104px}
+/* the text is there twice: light on the empty part, black on the coloured part */
+.lay{position:absolute;inset:0;pointer-events:none}
+.lay.on{clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+.chd .lay{display:grid;grid-template-columns:28px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;column-gap:4px;padding:0 calc(25% + 10px) 0 18px}   /* the number ends just before the 0 dB mark, so at 0 dB it sits whole on the colour */
+.chd .lay.off{background:color-mix(in oklab,var(--c) 24%,#101013);color:#fff}
+.chd .lay.on{background:var(--c);color:var(--k)}
+.cc .cn{grid-column:1;grid-row:1/3;align-self:center;font-size:15px;font-weight:600;opacity:.8}
+.cc .cname{grid-column:2;grid-row:1;font-size:19px;line-height:1.2;font-weight:600;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc .cst{grid-column:2;grid-row:2;font-size:13px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc .cdb{grid-column:3;grid-row:1/3;align-self:center;font-size:24px;line-height:1;font-weight:500;letter-spacing:-.04em}
+@media (max-width:1419px){ .cc.run:not(.open) .cdb{margin-right:26px} }   /* room for Hold beside mute */
+.cc.open .cn{display:none}
+.cc.open .chd .lay{grid-template-columns:0 minmax(0,1fr) auto;column-gap:0}
+.cc.open .cname{font-size:25px;letter-spacing:-.035em}
+.cc.open .cst{font-size:14px}
+.cc.open .cdb{font-size:46px;letter-spacing:-.055em;margin-left:8px}   /* same place as on a closed card, only bigger */
+.cc.muted .chd .lay.on{background:repeating-linear-gradient(135deg,color-mix(in oklab,var(--c) 46%,#101013) 0 2px,color-mix(in oklab,var(--c) 24%,#101013) 2px 8px);color:#fff}
+.cc.quiet:not(.muted) .chd .lay.on{background:color-mix(in oklab,var(--c) 62%,#101013)}
+/* 0 dB: a short mark on the card's top and bottom edge */
+.czero{position:absolute;left:75%;top:0;bottom:0;width:2px;margin-left:-1px;pointer-events:none;background:linear-gradient(#fff,#fff) 50% 0/2px 7px no-repeat,linear-gradient(#fff,#fff) 50% 100%/2px 7px no-repeat;mix-blend-mode:difference;opacity:.7}
+/* what comes in right now: a pattern along the card's lower edge, each card its own */
+.cvu{position:absolute;left:0;right:0;bottom:0;height:9px;pointer-events:none;color:rgba(12,12,14,.62);clip-path:inset(0 calc(100% - min(var(--vu,0)*75%,var(--p,100%))) 0 0);transition:clip-path .1s linear}
+.cc.open .cvu{height:14px}
+.cvu.diag{background:repeating-linear-gradient(135deg,currentColor 0 2px,transparent 2px 7px)}
+.cvu.dots{background:radial-gradient(circle,currentColor 1.5px,transparent 2px) 0 100%/6px 6px}
+.cvu.bars{background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 6px)}
+.cvu.fade{background:linear-gradient(0deg,currentColor,transparent)}
+.cc.muted .cvu{opacity:.25}
+/* quick keys on the card */
+.cq{position:absolute;right:12px;top:0;height:100%;max-height:92px;min-height:60px;display:flex;align-items:center;gap:6px;pointer-events:none}
+.cc:not(.open) .cq{max-height:none}
+.cq button{pointer-events:auto}
+.cc.open .cq{height:104px;max-height:none}
+body.cards .cround{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--k);color:#fff;box-shadow:none;display:inline-flex;align-items:center;justify-content:center}
+body.cards .cround .ic{width:20px;height:20px;margin:0}
+body.cards .cround.on{background:#fff;color:var(--k)}
+.cc:not(.run) .chold,.cc.open .chold{display:none!important}
+
+/* ---- an open card ---- */
+.cbw{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s cubic-bezier(.2,.8,.2,1)}
+.cc.open .cbw{grid-template-rows:1fr}
+.cbody{min-height:0;overflow:hidden;padding:0 12px;display:flex;flex-direction:column}
+.cc:not(.open) .cbody{visibility:hidden}
+.cc h3{margin:14px 6px 6px;font-size:13px;line-height:1;font-weight:600}
+.cact{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:10px}
+body.cards .cb1{position:relative;min-height:48px;padding:6px 10px;border-radius:16px;background:rgba(12,12,14,.11);color:var(--k);box-shadow:none;font-size:14px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0}
+body.cards .cb1 .ic{width:20px;height:20px;margin:0}
+body.cards .cb1 small{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.cards .cb1:hover:not(:disabled){background:rgba(12,12,14,.2)}
+body.cards .cb1:is(.on,.live):not(:disabled){background:var(--k);color:#fff}
+body.cards .cb1:disabled{opacity:1;background:none;box-shadow:inset 0 0 0 1px rgba(12,12,14,.2);color:rgba(12,12,14,.62)}
+.cact .cb1{flex-direction:column;gap:3px;min-height:62px!important;padding:6px 4px!important;font-size:13px!important}
+.cact .cb1 small{display:none}
+.cmo{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+body.cards .cmo button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;background:none;box-shadow:none;color:var(--k);font-size:13px;font-weight:600;min-height:0}
+.cmo i{display:grid;place-items:center;width:100%;height:48px;border-radius:24px;background:rgba(12,12,14,.11)}
+.cmo i .ic{width:24px!important;height:24px!important;margin:0!important}
+body.cards .cmo button:hover i{background:rgba(12,12,14,.2)}
+body.cards .cmo button.on i{background:var(--k);color:#fff}
+.cspd{display:flex;gap:4px;height:0;opacity:0;overflow:hidden;transition:height .2s,opacity .2s,margin .2s}
+.cspd.shown{height:46px;opacity:1;margin-top:8px}
+.cspd .csl2{flex:1}
+body.cards .cspd .cb1{flex:none;width:64px;min-height:46px}
+body.cards .cspd .bdir{width:46px}
+body.cards .cb1[hidden]{display:none}
+.csl2{position:relative;height:46px;border-radius:16px;overflow:hidden;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none;min-width:0}
+.csl2 .lay,.cmaster .lay{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:14px;font-weight:600;white-space:nowrap}
+.csl2 .lay.off{background:rgba(12,12,14,.11);color:var(--k)}
+.csl2 .lay.on{background:var(--k);color:#fff}
+.csl2 .sv{font-weight:500}
+.csz2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.cfav{display:flex;gap:4px}
+body.cards .cfav .cb1{flex:1 1 0;flex-direction:column;gap:1px;min-height:58px;padding:6px 2px;font-size:13px;line-height:1.2}
+body.cards .cfav .cb1 small{line-height:1.2}
+body.cards .cfav .bnew{flex:0 0 44px}
+body.cards .cmore{display:flex;justify-content:space-between;align-items:center;min-height:46px;margin:4px 0 4px;padding:0 6px;background:none;box-shadow:none;color:var(--k);font-size:14px;font-weight:600}
+.cmore .ic{width:18px!important;height:18px!important}
+.cc::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:#fff;transform-origin:0 0;transform:scaleX(var(--run,0));pointer-events:none}
+
+/* ---- the bar for every sound ---- */
+body.cards .cbig{min-height:52px;padding:0 20px 0 16px;border-radius:26px;background:rgba(255,255,255,.1);color:var(--ink);font-size:15px;font-weight:600;box-shadow:none;display:inline-flex;align-items:center;gap:9px;white-space:nowrap}
+body.cards .cbig .ic{width:22px;height:22px;margin:0}
+body.cards .cbig:hover:not(:disabled){background:rgba(255,255,255,.18)}
+body.cards .cbig.live{background:#fff;color:var(--k)}
+body.cards .cbig:disabled{opacity:.5}
+body.cards #cdock .armed{background:#ff6a4d;color:var(--k)}
+body.cards .ctempo{min-height:52px;min-width:88px;padding:0 14px;background:none;box-shadow:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:26px}
+.ctempo b{font-size:22px;line-height:1;font-weight:500;letter-spacing:-.04em}.ctempo small{font-size:12px;line-height:1;color:var(--dim)}
+body.cards .ctempo:not(.auto):hover{background:rgba(255,255,255,.1)}
+body.cards .ctempo.auto{cursor:default}
+.cmaster{position:relative;flex:1 1 100px;min-width:0;height:52px;border-radius:26px;overflow:hidden;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.cmaster .lay{padding:0 20px;font-size:15px}
+.cmaster .lay.off{background:rgba(255,255,255,.1);color:#fff}.cmaster .lay.on{background:#f3f1ec;color:#0c0c0e}
+.cmaster .sv{font-size:20px;font-weight:500;letter-spacing:-.03em}
+.cmaster .cvu{height:12px}
+.cmaster.muted .lay.on{background:#55555c;color:#fff}
+body.cards #cdock .cround{width:52px;height:52px;background:rgba(255,255,255,.1)}
+body.cards #cdock .cround.on{background:#ff6a4d;color:var(--k)}
+body.cards #cdock.hasxf{flex-wrap:wrap}
+.cxf{flex:1 0 100%;display:flex;align-items:center;gap:12px;padding:0 10px}
+.cxf[hidden]{display:none}
+.cxs{display:flex;align-items:center;gap:4px;font-weight:600;font-size:15px}
+.cxs i{width:12px;height:12px;border-radius:50%}
+.cxt{position:relative;flex:1;height:44px;touch-action:none;cursor:ew-resize}
+.cxt::before{content:"";position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:rgba(255,255,255,.22)}
+.cxt i{position:absolute;top:4px;left:var(--p,50%);width:56px;height:36px;transform:translateX(calc(var(--p,50%) * -1));border-radius:18px;background:#f3f1ec}
+
+/* ---- the sheet: Setup, Scenes, all settings, new move – in the cards' place ---- */
+body.cards[data-sheet] #cstack{display:none}
+body.cards[data-sheet] .chead{display:flex;grid-column:1;grid-row:1;align-items:center;gap:14px;min-height:44px;margin-bottom:8px}
+body.cards .chead b{font-size:22px;font-weight:600;letter-spacing:-.03em}
+body.cards :is(#panel,#scenesView,#presetsView){display:none}
+body.cards[data-sheet=setup] #panel,body.cards[data-sheet=source] #panel,body.cards[data-sheet=scenes] #scenesView,body.cards[data-sheet=presets] #presetsView{
+  display:block;grid-column:1;grid-row:2/4;align-self:stretch;position:relative;top:auto;width:auto;max-width:none;min-height:0;margin:0;overflow:hidden auto;border-radius:var(--r);background:var(--panel);padding:8px 14px 20px;box-shadow:none;order:0;flex:none}
+body.cards[data-sheet=setup] main{grid-template-columns:clamp(400px,38vw,540px) minmax(0,1fr)}
+body.cards[data-sheet=setup] #cdock,body.cards[data-sheet=map] #cdock{display:none}
+body.cards :is(#panel,#scenesView,#presetsView) :is(button,select,input[type=text],input[type=number]){border-radius:14px;box-shadow:none}
+body.cards :is(#panel,#scenesView,#presetsView) .seg{gap:3px;border-radius:14px}
+body.cards :is(#panel,#scenesView,#presetsView) .seg button{border-radius:10px}
+body.cards :is(#panel,#scenesView,#presetsView) button.on{background:var(--ink);color:var(--k)}
+body.cards :is(#panel,#scenesView,#presetsView) button.on *{color:inherit}
+body.cards #panel button.led.on::before{background:var(--k);box-shadow:none}
+body.cards .gh::before{display:none}
+body.cards #panel .tabs{display:none}
+body.cards .psticky{background:var(--panel);box-shadow:none;border-radius:0}
+body.cards #sacc .acc{border-radius:18px;margin-bottom:3px;background:#202025}
+body.cards #sacc .acch{min-height:56px;border-radius:18px;padding:0 16px;font-size:15px}
+body.cards #sacc .acch .t{font-weight:600}
+body.cards #sacc .acch .v{font-size:13px}
+body.cards #sacc .sgh{font-size:13px;padding:18px 6px 6px}
+body.cards #sacc .accb{padding:0 16px 14px}
+body.cards .small{font-size:12px;line-height:1.5}
+body.cards .lbl{font-size:12px}
+body.cards .thpick button{border-radius:16px}
+body.cards #panel .thpick button[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--ink)}
+body.cards #layers{top:12px;bottom:auto;right:12px;border-radius:22px;background:rgba(22,22,26,.62);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:none;border:0}
+body.cards .banner{border-radius:20px}
+body.cards #wiz .wbox{border-radius:28px}
+body.cards #txbar{background:#fff}
+
+/* ---- narrow: a phone, or a column beside Mixxx. Room on top, cards under it, the bar at the thumb ---- */
+@media (max-width:699px) and (min-height:501px),(max-width:559px){
+  body.cards main{display:flex;flex-direction:column;gap:8px;overflow:hidden}
+  body.cards #cstack{display:contents}
+  body.cards .ctop{order:1;flex:none;align-self:stretch;padding-left:8px}
+  body.cards .ctop .cwm{font-size:17px}
+  body.cards .cpill{padding:0 14px}
+  body.cards .cwarnl:not([hidden]){order:2;margin:0}
+  body.cards .fieldwrap{order:3;flex:0 0 clamp(170px,34dvh,340px);width:100%}
+  body.cards .clist2{order:4;width:100%}
+  body.cards #cdock{order:5;flex:none;width:100%;box-sizing:border-box;margin:0;padding:6px;background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none;gap:6px}
+  body.cards .cbig{padding:0 14px 0 12px;font-size:14px;gap:6px}
+  body.cards .cbig .ic{width:20px;height:20px}
+  body.cards .ctempo{min-width:56px;padding:0 4px}
+  .ctempo small{font-size:11px;white-space:nowrap}
+  .cmaster{min-width:0;flex:1 1 60px}
+  .cmaster .lay{padding:0 14px}
+  body.cards #layers :is([data-l],.lsep){display:none}
+  body.cards:has(.cc.open) .fieldwrap{flex-basis:clamp(150px,25dvh,240px)}   /* an open card gets the room it needs */
+  .cc{flex:1 0 60px}
+  .cc.open{flex:0 0 auto}
+  body.cards[data-sheet] #cdock{display:flex}
+  body.cards[data-sheet]:not([data-sheet=map]) .fieldwrap{display:none}
+  body.cards[data-sheet] :is(.ctop,.clist2){display:none}
+  body.cards[data-sheet] .chead{order:1;margin:0}
+  body.cards[data-sheet=setup] #panel,body.cards[data-sheet=source] #panel,body.cards[data-sheet=scenes] #scenesView,body.cards[data-sheet=presets] #presetsView{order:4;flex:1 1 0;width:100%;box-sizing:border-box}
+  body.cards[data-sheet=setup] #cdock,body.cards[data-sheet=map] #cdock{display:none}
+  body.cards[data-sheet=map] .fieldwrap{flex:1}
+}
+@media (max-width:419px){
+  body.cards .cfav .cb1:not(.bnew) .ic{width:18px;height:18px}
+}
+@media (max-width:359px){ body.cards .ctempo{display:none} .cc .cdb{font-size:20px} }
+/* a short bar: symbols instead of words (the words come back while a second tap is asked for) */
+@container dock (max-width:620px){
+  body.cards .cbig:not(.armed){width:52px;padding:0;justify-content:center}
+  body.cards .cbig:not(.armed) span{display:none}
+  .cmaster .sl{display:none}.cmaster .lay{justify-content:center}
+}
+@media (max-width:1199px){ body.cards .cpill{padding:0 14px} body.cards .ctop{gap:6px} body.cards .ctop .cwm{font-size:17px} }
+@media (max-width:379px){ body.cards .ctop .cwm{display:none} }
+/* a low window beside the room: the cards get tighter before anything has to scroll */
+@media (min-width:560px) and (max-height:820px){
+  .cc{min-height:50px}.cc .chd{min-height:50px}.cq{min-height:50px}
+  .cc.open .chd{min-height:80px}.cc.open .cq{height:80px}.cc.open .cdb{font-size:38px}
+  .cc .cname{font-size:17px}.cc.open .cname{font-size:22px}.cc .cst{font-size:12px;line-height:1.2}.chd .lay{padding-bottom:4px}.cc:not(.open) .cvu{height:5px}
+  .cc h3{margin:9px 6px 5px}.cmo i{height:40px}.cact .cb1{min-height:52px!important}
+  body.cards .cfav .cb1{min-height:50px}.csl2,.cspd.shown{height:40px}body.cards .cspd .cb1{min-height:40px}
+  body.cards .cmore{min-height:40px;margin:2px 0}
+}
+@media (prefers-reduced-transparency:reduce){ body.cards #cdock,body.cards #layers{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none} }
