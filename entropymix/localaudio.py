@@ -12,13 +12,16 @@ work unchanged. The computer's own output (built-in speakers or the headphone ja
 channels: the "This computer · stereo" preset puts speaker L on bus 1 and R on bus 2. A sound
 device with 4+ outputs (a USB interface) gets the 4-speaker preset; output k always plays AUX k.
 
-Where the sound comes from (16 input channels, channel n = input n):
-  - "mixxx": a virtual input device – BlackHole 16ch (free). Mixxx sends Deck 1–4 to
-    BlackHole 1–8, exactly like the XR18's USB 1–8. Picked by itself when it is installed.
-  - "loops": files and loops – each deck (stereo pair 2n-1/2n) plays its own audio file if one was
-    loaded (Setup → Mixer → Load file; the browser decodes any format to 44.1 kHz 16-bit stereo),
-    else a built-in loop on decks 1–4 (beat, bass, pad, percussion), so the stereo field can be
-    heard with nothing installed at all.
+Where the sound comes from (16 input channels, channel n = input n): each deck (stereo pair
+2n-1/2n) has its own choice, kept in local/loops/decks.json:
+  - "mixxx": Mixxx's deck through a virtual input device – BlackHole 16ch (free). Mixxx sends
+    Deck 1–4 to BlackHole 1–8, exactly like the XR18's USB 1–8. BlackHole is only opened while a
+    deck plays Mixxx; until it is installed such a deck plays its sample.
+  - "file": a sample – the deck's own audio file if one was loaded (Load file; the browser
+    decodes any format to 44.1 kHz 16-bit stereo; loading picks "file" for that deck), else a
+    built-in loop on decks 1–4 (beat, bass, pad, percussion), so the stereo field can be heard
+    with nothing installed at all.
+  - "live": this computer's input (built-in mic or line in).
   - "visual": visual only – entropymix listens to the computer's sound and only draws it; nothing
     plays. The Mac's sound reaches it through BlackHole (a Multi-Output Device: speakers +
     BlackHole), else the default input (the microphone) is heard. The stereo signal is split by
@@ -62,7 +65,10 @@ MAIN_L_IX, MAIN_R_IX = 6, 7
 NOUT = 8              # at most this many device outputs are used
 # X Air /routing/aux/NN/src values: Bus1 = 26 … Bus6 = 31, L = 36, R = 37
 _SRC_MIX = {**{25 + b: b - 1 for b in range(1, 7)}, 36: MAIN_L_IX, 37: MAIN_R_IX}
-INPUTS = ("auto", "mixxx", "loops", "visual")
+INPUTS = ("decks", "auto", "mixxx", "loops", "visual")
+# what one deck plays: "mixxx" = its BlackHole pair (Mixxx's deck), "file" = its own file or
+# built-in loop (a sample), "live" = this computer's input (mic / line in)
+DECK_MODES = ("mixxx", "file", "live")
 NDECKS = NIN // 2
 BUILTIN = ("Built-in beat", "Built-in bass", "Built-in pad", "Built-in percussion")
 BUILTIN_BPM = 124.0   # the built-in loops' tempo (make_loops)
@@ -340,12 +346,13 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     test = {"sig": None, "ch": [], "pos": 0}
     tsig: dict = {}
     src = {"kind": "", "ring": None, "stream": None, "vis": None}
-    live = {"decks": set(int(n) for n in (cfg.get("live") or [])), "ring": None, "stream": None, "nch": 0}
+    modes = {int(n): m for n, m in (cfg.get("modes") or {}).items() if m in DECK_MODES}
+    live = {"decks": {n for n, m in modes.items() if m == "live"}, "ring": None, "stream": None, "nch": 0}
 
     def open_live():
         """The Mac's own input (built-in mic, line in or any input device): opened while a deck
-        uses it (Files & loops mode), channel 1 → the deck's L, channel 2 (or 1 again) → R."""
-        want = bool(live["decks"]) and src["kind"] == "loops"
+        uses it, channel 1 → the deck's L, channel 2 (or 1 again) → R."""
+        want = bool(live["decks"]) and src["kind"] != "visual"
         if not want:
             if live["stream"] is not None:
                 try:
@@ -408,12 +415,11 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             src.update(kind="visual", ring=ring, stream=s, vis=Visualizer(np, block))
             report(source="visual", **{"in": di["name"]}, bpm=None, error="")
             return
-        if choice in ("auto", "mixxx"):
+        if any(m == "mixxx" for m in modes.values()):   # only opened while a deck plays Mixxx
             dev = _find(sd, str(cfg.get("input", "") or "BlackHole"), "input")
         if dev is None:
-            msg = "" if choice != "mixxx" else "BlackHole not found – playing the files and loops"
-            src["kind"] = "loops"
-            report(source="loops", **{"in": "Files and loops"}, error=msg)
+            src["kind"] = "decks"
+            report(source="decks", **{"in": ""}, bh=False, error="")
             return
         di = sd.query_devices(dev, "input")
         nin = min(NIN, int(di["max_input_channels"]))
@@ -428,24 +434,26 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                                dtype="float32", callback=cb, latency="low")
             s.start()
         except Exception as e:                      # noqa: BLE001
-            src["kind"] = "loops"
-            report(source="loops", **{"in": "Files and loops"}, error=f"{di['name']}: {e}")
+            src["kind"] = "decks"
+            report(source="decks", **{"in": ""}, bh=False, error=f"{di['name']}: {e}")
             return
-        src.update(kind="mixxx", ring=ring, stream=s)
-        report(source="mixxx", **{"in": di["name"]}, error="")
+        src.update(kind="decks", ring=ring, stream=s)
+        report(source="decks", **{"in": di["name"]}, bh=True, error="")
 
     def callback(outdata, frames, t, status):
         nonlocal g_prev, b_prev
-        if src["kind"] == "mixxx" and src["ring"] is not None:
-            x = src["ring"].read(frames)
-        elif src["kind"] == "visual":
+        if src["kind"] == "visual":
             x = np.zeros((frames, NIN), dtype=np.float32)
             if src["vis"] is not None:
                 x[:, :8] = src["vis"].process(src["ring"].read(frames))
-        else:
+        else:                                       # each deck its own: Mixxx, a sample or the input
             x = np.zeros((frames, NIN), dtype=np.float32)
+            mx = src["ring"].read(frames) if src["ring"] is not None else None
             for k, d in enumerate(decks):
-                if d is not None and k + 1 not in live["decks"]:
+                m = modes.get(k + 1, "file")
+                if m == "mixxx" and mx is not None:
+                    x[:, 2 * k:2 * k + 2] = mx[:, 2 * k:2 * k + 2]
+                elif m != "live" and d is not None:   # a sample (or Mixxx's deck until BlackHole is there)
                     x[:, 2 * k:2 * k + 2] = d.read(np, frames)
             if live["ring"] is not None:
                 li = live["ring"].read(frames)
@@ -496,8 +504,13 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         if msg[0] == "source":
             open_input(msg[1])
             open_live()
-        elif msg[0] == "live":
-            live["decks"] = set(int(n) for n in msg[1])
+        elif msg[0] == "modes":
+            old_mx = any(m == "mixxx" for m in modes.values())
+            modes.clear()
+            modes.update({int(n): m for n, m in msg[1].items() if m in DECK_MODES})
+            live["decks"] = {n for n, m in modes.items() if m == "live"}
+            if src["kind"] != "visual" and old_mx != any(m == "mixxx" for m in modes.values()):
+                open_input("decks")                 # BlackHole only while a deck plays Mixxx
             open_live()
         elif msg[0] == "file":
             load_file(int(msg[1]), msg[2])
@@ -537,7 +550,7 @@ class AudioHost:
                              "source": "", "under": 0}
         self.source = str(self.cfg.get("source", "auto"))
         self.files: dict[int, dict] = {}            # deck -> {"path", "name"}: own files (see set_file)
-        self.live: list[int] = []                   # decks that play this computer's input (mic / line in)
+        self.modes: dict[int, str] = {}             # deck -> "mixxx" / "file" / "live" (DECK_MODES)
         self._load_files()
         self.test: tuple = (None, [])
         self.missing = ""
@@ -564,11 +577,48 @@ class AudioHost:
     def levels(self) -> list[float]:
         return list(self.shared["lv"])
 
+    @property
+    def live(self) -> list[int]:
+        """Decks that play this computer's input (mic / line in)."""
+        return sorted(n for n, m in self.modes.items() if m == "live")
+
     def set_source(self, choice: str):
+        """"visual" (visual only) or the decks: "decks" keeps each deck's own choice, "mixxx" /
+        "auto" turn them all to Mixxx, "loops" all to samples (the older all-at-once choices)."""
         if choice not in INPUTS:
             return
+        if choice in ("mixxx", "auto", "loops"):
+            m = "file" if choice == "loops" else "mixxx"
+            self.modes = {n: ("live" if self.modes.get(n) == "live" else m) for n in range(1, NDECKS + 1)}
+            self._save_modes()
+            self._send(("modes", dict(self.modes)))
+            choice = "decks"
         self.source = choice
         self._send(("source", choice))
+
+    def set_mode(self, n: int, mode: str) -> bool:
+        """What deck n plays: Mixxx's deck (BlackHole), its sample, or this computer's input."""
+        if not 1 <= n <= NDECKS or mode not in DECK_MODES:
+            return False
+        self.modes[n] = mode
+        self._save_modes()
+        self._send(("modes", dict(self.modes)))
+        if self.source == "visual":                 # picking a deck's sound plays the decks again
+            self.source = "decks"
+            self._send(("source", "decks"))
+        return True
+
+    def _save_modes(self):
+        import json
+        d = self._dir()
+        if d is None:
+            return
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "decks.json").write_text(json.dumps({str(n): m for n, m in sorted(self.modes.items())}),
+                                          encoding="utf-8")
+        except OSError:
+            pass
 
     def _dir(self):
         from pathlib import Path
@@ -578,12 +628,23 @@ class AudioHost:
     def _load_files(self):
         import json
         d = self._dir()
+        # each deck's choice; before decks.json there was one choice for all (+ live.json)
+        old = "file" if self.source == "loops" else "mixxx"
+        self.modes = {n: old for n in range(1, NDECKS + 1)}
+        if self.source in ("mixxx", "auto", "loops"):
+            self.source = "decks"
         if not d or not d.is_dir():
             return
         try:
-            self.live = sorted(int(n) for n in json.loads((d / "live.json").read_text(encoding="utf-8")))
-        except (OSError, ValueError, TypeError):
-            self.live = []
+            m = json.loads((d / "decks.json").read_text(encoding="utf-8"))
+            self.modes.update({int(n): v for n, v in m.items() if v in DECK_MODES and 1 <= int(n) <= NDECKS})
+        except (OSError, ValueError, TypeError, AttributeError):
+            try:
+                for n in json.loads((d / "live.json").read_text(encoding="utf-8")):
+                    if 1 <= int(n) <= NDECKS:
+                        self.modes[int(n)] = "live"
+            except (OSError, ValueError, TypeError):
+                pass
         for n in range(1, NDECKS + 1):
             pcm, meta = d / f"deck{n}.pcm", d / f"deck{n}.json"
             if pcm.exists():
@@ -608,6 +669,9 @@ class AudioHost:
             tmp.replace(pcm)
             meta.write_text(json.dumps({"name": str(name)[:120], "bpm": _bpm(bpm)}), encoding="utf-8")
             self.files[n] = {"path": str(pcm), "name": str(name)[:120] or f"deck{n}", "bpm": _bpm(bpm)}
+            self._send(("file", n, str(pcm)))
+            self.set_mode(n, "file")                # loaded straight onto this deck: it plays now
+            return True
         else:
             for f in (pcm, meta):
                 try:
@@ -619,20 +683,8 @@ class AudioHost:
         return True
 
     def set_live(self, n: int, on: bool) -> bool:
-        """Deck n plays this computer's input (built-in mic or line in) instead of its file / loop."""
-        import json
-        if not 1 <= n <= NDECKS:
-            return False
-        self.live = sorted(set(self.live) - {n} | ({n} if on else set()))
-        d = self._dir()
-        if d is not None:
-            try:
-                d.mkdir(parents=True, exist_ok=True)
-                (d / "live.json").write_text(json.dumps(self.live), encoding="utf-8")
-            except OSError:
-                pass
-        self._send(("live", list(self.live)))
-        return True
+        """Deck n plays this computer's input (built-in mic or line in), or its sample again."""
+        return self.set_mode(n, "live" if on else "file")
 
     def play_test(self, kind: str | None, channels: list[int]):
         self.test = (kind, list(channels))
@@ -652,7 +704,7 @@ class AudioHost:
     def _start(self):
         self.ctl, self.stat = self.ctx.Queue(), self.ctx.Queue()
         cfg = dict(self.cfg, source=self.source, files={n: f["path"] for n, f in self.files.items()},
-                   live=list(self.live))
+                   modes={str(n): m for n, m in self.modes.items()})
         self.proc = self.ctx.Process(target=_audio_main, args=(self.shared, self.ctl, self.stat, cfg),
                                      daemon=True, name="entropymix-audio")
         self.proc.start()
@@ -687,7 +739,8 @@ class AudioHost:
                 "latency_ms": s.get("latency_ms", 0.0), "missing": self.missing,
                 "output": self.cfg.get("output", "") or "", "devices": s.get("devices", []),
                 "files": {str(n): {"name": f["name"], "bpm": f.get("bpm")} for n, f in sorted(self.files.items())},
-                "builtin": list(BUILTIN), "live": list(self.live), "live_in": s.get("live_in", ""),
+                "builtin": list(BUILTIN), "live": self.live, "live_in": s.get("live_in", ""),
+                "modes": {str(n): m for n, m in sorted(self.modes.items())}, "bh": bool(s.get("bh")),
                 "bpm": s.get("bpm") if s.get("source") == "visual" else None}
 
     def deck_bpm(self, n: int) -> float | None:
@@ -695,8 +748,10 @@ class AudioHost:
         loops' on decks 1–4, None for a silent deck or one on the computer's input."""
         if self.source == "visual":                 # visual only: the beat found in the sound, decks 1–4
             return _bpm(self.status.get("bpm")) if 1 <= n <= 4 else None
-        if n in self.live:
+        if self.modes.get(n) == "live":
             return None                             # a microphone has no tempo of its own
+        if self.modes.get(n) == "mixxx" and self.status.get("bh"):
+            return None                             # Mixxx's deck: Mixxx tells its tempo
         f = self.files.get(n)
         if f:
             return f.get("bpm")
