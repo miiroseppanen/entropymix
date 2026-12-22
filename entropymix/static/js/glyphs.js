@@ -10,7 +10,7 @@
     bloom:  '<circle fill="currentColor" stroke="none" cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="6" stroke-dasharray="2.2 2.4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/>',
     throw:  '<circle cx="5" cy="19" r="1.8"/><path d="M6.6 17.6C9 11 13 7.5 18.5 6"/><path d="m15 4.2 3.7 1.7-2 3.6"/><circle fill="currentColor" stroke="none" cx="10.5" cy="21" r=".9"/><circle fill="currentColor" stroke="none" cx="14" cy="19.6" r=".9"/>',
     orbit:  '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M18.6 2.6v4.4h-4.4"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2"/>',
-    // Flow: runs until Hold
+    // Continuous: runs until Hold
     drift:  '<path d="M3 16c2.2-4.5 4.4-4.5 6 0s4 4.2 6-1.2 3.6-6.3 6-5.3"/><circle fill="currentColor" stroke="none" cx="21" cy="9.5" r="1.8"/>',
     swing:  '<path d="M4 12h16"/><path d="m7.5 8.5-3.5 3.5 3.5 3.5M16.5 8.5l3.5 3.5-3.5 3.5"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="2"/>',
     spin:   '<path d="M19.5 9A8 8 0 1 0 20 14"/><path d="M20.5 4v5h-5"/><circle fill="currentColor" stroke="none" cx="8.5" cy="12" r="1.7"/><circle fill="currentColor" stroke="none" cx="15.5" cy="12" r="1.7"/>',

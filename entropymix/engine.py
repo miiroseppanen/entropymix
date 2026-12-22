@@ -229,6 +229,7 @@ class Engine:
         self.deck_bpm: list = []                 # per deck from Mixxx (mixxx.py); None = not known
         self._src_beats: dict = {}               # source id -> its own beat clock (its deck's tempo)
         self.deck_play: list = []
+        self._mixxx_tempo: tuple = ([], [])         # Mixxx's last BPM / playing per deck (mixed with samples)
         self.tempo_src = "tap"                   # "mixxx" while Mixxx gives a tempo: Tap is then hidden
         self.tempo_from = "mixxx"                # who gives the decks' tempos: "mixxx", or "loops" (this computer's files)
         self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
@@ -254,7 +255,7 @@ class Engine:
                 hi = self.MAX_FX if kind == "fx" else self.max_channels
                 if not chs or not all(1 <= c <= hi for c in chs):
                     continue
-                if kind == "fx" and not self.can_fx:
+                if kind == "fx" and not self.has_fx:
                     continue
                 usb = kind == "in" and bool(d.get("usb", False))
                 src = Source(id=len(new), name=str(d["name"])[:16], channels=chs, kind=kind, usb=usb,
@@ -295,6 +296,11 @@ class Engine:
     @property
     def can_fx(self) -> bool:
         return self.profile["name"] == "XR18" and not self.local
+
+    @property
+    def has_fx(self) -> bool:
+        """FX slots to use: the XR18's, or this computer's own reverb / delay (localaudio)."""
+        return self.profile["name"] == "XR18" and (not self.local or not self.local.host.ui().get("fx_missing"))
 
     @property
     def local(self):
@@ -405,7 +411,7 @@ class Engine:
 
     def _read_fx(self):
         """Ask the mixer what sits in each FX slot (and so how many slots it has)."""
-        if self.can_fx:
+        if self.has_fx:
             for k in range(1, self.MAX_FX + 1):
                 self.xair.send(f"/fx/{k}/type")
 
@@ -441,7 +447,7 @@ class Engine:
         """Put a preset into an FX slot: the effect type, then its settings. The mixer loads
         the type's defaults when the type changes, so the settings follow a moment later."""
         slot = int(slot)
-        if not self.can_fx or key not in fxctl.PRESETS or not 1 <= slot <= self.max_fx or not self.xair.connected:
+        if not self.has_fx or key not in fxctl.PRESETS or not 1 <= slot <= self.max_fx or not self.xair.connected:
             return                                   # offline it couldn't tell later what the slot really holds
         old = self.fx_cfg.get(slot) or {}
         p = fxctl.PRESETS[key]
@@ -465,7 +471,7 @@ class Engine:
         """Amount: a reverb's length and size, a delay's feedback."""
         slot = int(slot)
         ftype = self.fx_types.get(slot)
-        if not self.can_fx or not fxctl.controllable(ftype):
+        if not self.has_fx or not fxctl.controllable(ftype):
             return
         c = self.fx_cfg.setdefault(slot, {"preset": "", "amount": 0.5, "beats": 0.0})
         c["amount"] = min(1.0, max(0.0, float(amount)))
@@ -477,7 +483,7 @@ class Engine:
     def set_fx_beats(self, slot: int, beats: float):
         """Delay time in beats, following the tempo (0 = as set on the mixer)."""
         slot, beats = int(slot), float(beats)
-        if not self.can_fx or self.fx_types.get(slot) != fxctl.DLY or (beats and beats not in fxctl.BEATS):
+        if not self.has_fx or self.fx_types.get(slot) != fxctl.DLY or (beats and beats not in fxctl.BEATS):
             return
         c = self.fx_cfg.setdefault(slot, {"preset": "", "amount": 0.5, "beats": 0.0})
         c["beats"] = beats
@@ -515,7 +521,7 @@ class Engine:
         like any input – a reverb in the far corner, a delay that orbits. Inputs feed it with
         their FX sends (fx1-fx4). It takes the next free slot, preferring one the mixer says
         holds a reverb or delay (not an EQ), and is named after the slot: FX 2 = /rtn/2."""
-        if not self.can_fx:
+        if not self.has_fx:
             return
         free = self.free_fx_slots()
         if not free:
@@ -2349,7 +2355,7 @@ class Engine:
         self._read_fx()
         for s in self.sources:
             self._setup_source(s)
-        if self.can_fx:                              # FX returns EntropyMix doesn't use stay muted
+        if self.has_fx:                              # FX returns EntropyMix doesn't use stay muted
             used = {s.channels[0] for s in self.sources if s.kind == "fx"}
             for k in range(1, self.MAX_FX + 1):
                 if k not in used:
@@ -2465,7 +2471,7 @@ class Engine:
             self.xair.send(f"/config/buslink/{a}-{a + 1}")
         for a in sorted({c if c % 2 else c - 1 for s in self.inputs() for c in s.channels}):
             self.xair.send(f"/config/chlink/{a}-{a + 1}")
-        if self.can_fx:                          # FX sends set on the mixer: show them
+        if self.has_fx:                          # FX sends set on the mixer: show them
             for s in self.inputs():
                 if s.channels and s.kind == "in":
                     for bus in (7, 8, 9, 10):
@@ -2593,6 +2599,7 @@ class Engine:
         for i, (x, y, rot) in was.items():
             s = self.sources[i]
             s._beat = self.beats
+            s.blend = None                         # this ease carries it instead
             s.ease = {"b0": self.beats, "b1": b1, "x": x, "y": y, "rot": rot}
             if s.tr:
                 s.tr["ramp"] = [b1 - self.beats, b1 - self.beats]
@@ -2713,8 +2720,11 @@ class Engine:
         While Mixxx knows a tempo it also runs the shared beat clock (synced motion, In / Out):
         the loudest playing deck leads, so Tap isn't needed and is hidden.
         origin "loops": this computer plays files and loops – their tempos win over Mixxx's."""
-        if origin == "mixxx" and self.tempo_from == "loops":
-            return
+        if origin == "mixxx":
+            self._mixxx_tempo = (list(bpms), list(play or []))
+            if self.tempo_from == "loops":          # this computer plays samples: merged in _loops_tempo
+                self._loops_tempo()
+                return
         self.tempo_from = origin if any(bpms) else "mixxx"
         self.deck_bpm, self.deck_play = list(bpms), list(play or [])
         ins = self.inputs()
@@ -3044,6 +3054,12 @@ class Engine:
         self.version += 1
         return True
 
+    def set_local_mode(self, deck: int, mode: str):
+        """This computer as the mixer: what deck n plays – "mixxx", "file" (a sample) or "live"."""
+        if self.local and self.local.host.set_mode(int(deck), mode):
+            self.version += 1
+            self._loops_tempo()
+
     def set_local_live(self, deck: int, on: bool):
         """This computer as the mixer: deck n plays the computer's input (mic / line in)."""
         if self.local and self.local.host.set_live(int(deck), bool(on)):
@@ -3111,7 +3127,7 @@ class Engine:
         for ch in s.channels:
             p = self.addr(s, ch)
             if param in FX_SENDS:
-                if self.can_fx:                      # FX1-4 are mix buses 7-10 on the XR18
+                if self.has_fx:                      # FX1-4 are mix buses 7-10 on the XR18
                     k = FX_SENDS.index(param) + 7
                     v = getattr(s, param)
                     self.xair.send(f"{p}/mix/{k:02d}/level",
@@ -3263,7 +3279,7 @@ class Engine:
                 if s.tr and s.advance_transition(dt * bpm / 60.0):
                     changed = True
                 shot = s.advance_shot(dt)               # its own locked tempo; the last step lands it home
-                if shot or s.motion != "off" or s.entry or s.tr or s.ease or s.gliding():
+                if shot or s.motion != "off" or s.entry or s.tr or s.ease or s.blend or s.gliding():
                     before = s.eff_state() + (s.tr_gain,)
                     s.tick(dt, beats=sb)
                     changed |= s.eff_state() + (s.tr_gain,) != before
@@ -3297,11 +3313,25 @@ class Engine:
         """Files & loops on this computer: every deck runs at its file's (or loop's) tempo, the
         shared clock follows the loudest, and Tap is hidden – as with Mixxx. Off: back to Tap."""
         ui = ui if ui is not None else (self.local.host.ui() if self.local else {})
-        on = bool(self.local) and ui.get("source") in ("loops", "visual")
-        bpms = [self.local.host.deck_bpm((s.channels[0] + 1) // 2) if on and s.channels[0] % 2 else None
-                for s in self.inputs()] if on else []
+        host = self.local.host if self.local else None
+        decks = [(s.channels[0] + 1) // 2 if s.channels[0] % 2 else 0 for s in self.inputs()]
+        vis = ui.get("source") == "visual"
+        bh = bool(ui.get("bh"))
+        mode = (lambda n: (ui.get("modes") or {}).get(str(n), "file"))
+        # samples on any deck (or visual only): their tempos, Mixxx's decks keep Mixxx's
+        on = bool(host) and (vis or any(n and (mode(n) == "file" or (mode(n) == "mixxx" and not bh))
+                                        for n in decks))
+        mb, mp = self._mixxx_tempo
+        bpms, play = [], []
+        for i, n in enumerate(decks):
+            if on and n and not vis and mode(n) == "mixxx" and bh:
+                bpms.append(mb[i] if i < len(mb) else None)
+                play.append(bool(mp[i]) if i < len(mp) else False)
+            else:
+                bpms.append(host.deck_bpm(n) if on and n else None)
+                play.append(True)
         if on and bpms != self.deck_bpm:
-            self.set_deck_tempo(bpms, [True] * len(bpms), origin="loops")
+            self.set_deck_tempo(bpms, play, origin="loops")
         elif not on and self.tempo_from == "loops":
             self.set_deck_tempo([], [], origin="loops")
 
@@ -3509,7 +3539,7 @@ class Engine:
                 "bpm": self.bpm, "tempo_src": self.tempo_src, "tempo_from": self.tempo_from, "deck_bpm": self.deck_bpm, "favs": self.favs, "profile": self.profile_name,
                 "profiles": [{"id": k, "label": v["label"], "favs": [clean_fav(f) for f in v["favs"]]} for k, v in PROFILES.items()],
                 "learning": self.learning, "controls": self.controls,
-                "ctl": self.ctl, "can_fx": self.can_fx, "max_fx": self.max_fx,
+                "ctl": self.ctl, "can_fx": self.can_fx, "has_fx": self.has_fx, "max_fx": self.max_fx,
                 "fx_types": {k: self.fx_name(k) for k in sorted(self.fx_types)},
                 "fx": {k: dict(self.fx_cfg.get(k) or {"preset": "", "amount": 0.5, "beats": 0.0},
                                ctl=fxctl.controllable(self.fx_types.get(k)),

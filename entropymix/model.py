@@ -70,6 +70,14 @@ PARAMS = {
     "fx1": (-90, 10), "fx2": (-90, 10), "fx3": (-90, 10), "fx4": (-90, 10),
 }
 BOOL_PARAMS = ("mute", "cue", "entry", "everywhere", "spread_lr", "guard")
+# Motion never starts, changes or stops at once (see Source._start_blend)
+BLEND_S = (2.0, 6.0)         # shortest and longest time to settle into a motion, seconds
+BLEND_STOP_S = 1.0           # a stopped motion brakes to rest within this
+COAST_S = 0.3                # braking: how long the old speed would still carry it ...
+COAST_MAX = 0.1              # ... but never further than this (field units, 1 = the radius)
+COAST_DEG = 30.0             # ... or this many degrees (Spin)
+SOFT_S = 0.3                 # Size and Rate of a running motion follow a change (there in about 5 × this)
+SOFT = ("motion_size", "motion_speed")
 GLIDED = ("x", "y", "width", "rotation", "spread")
 # Return brings these back (place only: never fader, mute, EQ, crossfader or trims)
 HOME_KEYS = ("x", "y", "width", "rotation", "spread", "everywhere")   # glide over the Glide time (scenes, Everywhere)
@@ -148,6 +156,9 @@ class Source:
     ease: dict | None = field(default=None, repr=False)   # eased start: from where it was to the new motion, until beat b1
     _beat: float | None = field(default=None, repr=False)   # last tempo-clock beat seen (an in-between tick keeps the ease)
     _mpos: tuple | None = field(default=None, repr=False)   # where motion put it last (x, y, rot), before entry / In / Out
+    _mvel: tuple = field(default=(0.0, 0.0, 0.0), repr=False)   # how fast the motion moves it (x, y per s, degrees per s)
+    blend: dict | None = field(default=None, repr=False)   # a motion starting, changing or stopping: eased from where it was
+    soft: dict = field(default_factory=dict, repr=False)   # Size and Rate now (value, speed), while they follow a change
     # mixer settings EntropyMix has taken over (set by the user, a scene or the saved
     # live state). Trim/EQ/filter are only sent to the mixer once they are owned, so
     # connecting never resets a preamp or EQ the user set on the mixer itself.
@@ -206,6 +217,13 @@ class Source:
             return False
         if getattr(self, param) == value:
             return False
+        if param in SOFT and self.motion != "off" and self._mpos and not (self.blend and self.blend["t"] == 0.0):
+            self.soft.setdefault(param, (getattr(self, param), 0.0))   # (just started: the blend covers it)
+        if param == "motion":
+            self.soft.clear()
+        if param in ("motion", "sync", "motion_dir", "path") and self._mpos \
+                and (param == "motion" or self.motion != "off"):
+            self._start_blend(aim=not glide and param in ("motion", "sync"))
         if param == "motion":
             self.phase = 0.0
             self.turn_off = 0.0
@@ -215,6 +233,7 @@ class Source:
             if glide and self.glide > 0:
                 self.cur.setdefault(param, getattr(self, param))   # glide from where it is now
             else:
+                self._blend_moved(param, value - self.g(param))
                 self.cur.pop(param, None)                           # there at once
         setattr(self, param, value)
         return True
@@ -253,19 +272,71 @@ class Source:
                     self.cur[p] = v
 
     # --- motion -------------------------------------------------------------
-    def tick(self, dt: float, beats: float | None = None, frozen: bool = False):
-        """Updates the effective place from the motion.
-        beats: the tempo clock (beats since start) – a synced source follows it.
-        frozen: motion holds where it is; glides still finish."""
-        self._advance_glide(dt)
-        if frozen:
-            pass
-        elif self.sync and beats is not None:
-            self.phase = beats / self.sync
-        else:
-            self.phase += dt * self.motion_speed
+    def _start_blend(self, aim: bool = False):
+        """The motion changes now: carry on from the place and speed the sound has, and ease into
+        the new motion (or to rest). aim: an Orbit joins its ring near where the sound is; a scene
+        doesn't, so sources keep their order on the ring."""
+        old = self.blend
+        if old and old["t"] == 0.0:                    # several settings changed at once: one blend
+            old["aim"] = old["aim"] or aim
+            return
+        vx, vy, vr = self._mvel
+        self.blend = {"t": 0.0, "T": None, "aim": aim, "dr": None, "from": self._mpos,
+                      "tau": min(COAST_S, COAST_MAX / max(1e-6, math.hypot(vx, vy))),
+                      "taur": min(COAST_S, COAST_DEG / max(1e-6, abs(vr))), "v": self._mvel}
+
+    def _coast(self, b: dict, t: float) -> tuple[float, float, float]:
+        """Where the sound would brake to rest from its old speed, t seconds on."""
+        (x, y, rot), (vx, vy, vr) = b["from"], b["v"]
+        k, kr = b["tau"] * (1 - math.exp(-t / b["tau"])), b["taur"] * (1 - math.exp(-t / b["taur"]))
+        x, y = clamp_disk(clamp(x + vx * k), clamp(y + vy * k))
+        return x, y, rot + vr * kr
+
+    def _blend_moved(self, param: str, d: float):
+        """The place is set by hand during a blend: the sound follows the hand at once."""
+        if param not in ("x", "y", "rotation"):
+            return
+        if self.motion == "off":
+            self.blend, self._mvel = None, (0.0, 0.0, 0.0)
+        elif self.blend and (param == "rotation" or self.motion in ("spin", "drift", "swing")):   # these move around the place
+            i = ("x", "y", "rotation").index(param)
+            f = list(self.blend["from"])
+            f[i] += d
+            self.blend["from"] = tuple(f)
+
+    def _aim_orbit(self, b: dict):
+        """Orbit joins its ring at the angle where the sound is now. Synced: to the nearest 1/8 lap,
+        so it still passes the front on the beat."""
+        x, y, _ = b["from"]
+        if self.motion != "orbit" or math.hypot(x, y) < 0.05:
+            return                                     # in the middle: any side is as near
+        off = math.atan2(x, y) - self.motion_dir * 2 * math.pi * self.phase
+        if self.sync:
+            off = round(off / (math.pi / 4)) * (math.pi / 4)
+        self.turn_off = off % (2 * math.pi)
+
+    def _blended(self, x: float, y: float, rot: float, dt: float, lap_s: float | None):
+        """The new motion's place eased with the braking old one."""
+        b = self.blend
+        if b["T"] is None:                             # the first step: how far and how slow the new motion is
+            d = math.hypot(x - b["from"][0], y - b["from"][1])
+            if self.motion == "off" and d <= COAST_MAX * 1.5:
+                b["T"] = BLEND_STOP_S
+            else:
+                b["T"] = min(BLEND_S[1], max(BLEND_S[0], 2 + 3 * d, (lap_s or 0) / 8))
+        b["t"] += dt
+        u = min(1.0, b["t"] / b["T"])
+        w = u * u * (3 - 2 * u)
+        cx, cy, cr = self._coast(b, b["t"])
+        dr = rot - cr                                  # the shorter way round at the start, then without a jump
+        b["dr"] = dr - 360 * round((dr - (b["dr"] or 0.0)) / 360)
+        if u >= 1.0:
+            self.blend = None
+        return cx + (x - cx) * w, cy + (y - cy) * w, cr + b["dr"] * w
+
+    def _motion_place(self, r: float) -> tuple[float, float, float]:
+        """Where the motion itself is at this phase."""
         ph = 2 * math.pi * self.phase
-        r = self.motion_size
         x, y, rot = self.g("x"), self.g("y"), self.g("rotation")
         if self.motion == "orbit":        # circles around the room's centre, either way round
             a = self.motion_dir * ph + self.turn_off
@@ -280,6 +351,41 @@ class Source:
             x = x + r * math.sin(ph)
         elif self.motion == "path" and len(self.path) >= 2:   # its own drawn path (a closed loop)
             x, y = path_point(self.path, self.phase)
+        return x, y, rot
+
+    def tick(self, dt: float, beats: float | None = None, frozen: bool = False):
+        """Updates the effective place from the motion.
+        beats: the tempo clock (beats since start) – a synced source follows it.
+        frozen: motion holds where it is; glides still finish."""
+        self._advance_glide(dt)
+        lap_s = None
+        for p in SOFT:                               # a changed Size or Rate is followed softly
+            if p in self.soft and dt > 0:
+                t, (v, dv) = getattr(self, p), self.soft[p]
+                c, k = dv + (v - t) / SOFT_S, math.exp(-dt / SOFT_S)   # critically damped: no kick, no overshoot
+                v, dv = t + (v - t + c * dt) * k, (dv - c * dt / SOFT_S) * k
+                self.soft[p] = (v, dv)
+                if abs(v - t) < 1e-4 and abs(dv) < 1e-3:
+                    del self.soft[p]
+        rate = self.soft.get("motion_speed", (self.motion_speed,))[0]
+        if frozen:
+            pass
+        elif self.sync and beats is not None:
+            self.phase = beats / self.sync
+            if self._beat is not None and dt > 0 and beats > self._beat:
+                lap_s = self.sync * dt / (beats - self._beat)
+        else:
+            self.phase += dt * rate
+            lap_s = 1 / rate if rate > 0 else None
+        if self.blend and self.blend["aim"] and dt > 0:
+            self.blend["aim"] = False
+            self._aim_orbit(self.blend)
+        r = self.soft.get("motion_size", (self.motion_size,))[0]
+        x, y, rot = self._motion_place(r)
+        if self.blend and dt > 0:
+            x, y, rot = self._blended(x, y, rot, dt, lap_s)
+        elif self.blend:                             # changed just now: still where it was
+            x, y, rot = self._mpos
         if beats is not None:
             self._beat = beats
         bt = beats if beats is not None else self._beat
@@ -292,6 +398,9 @@ class Source:
             if u >= 1.0:
                 self.ease = None
         x, y = clamp_disk(clamp(x), clamp(y))
+        if dt > 0 and self._mpos:
+            ox, oy, orot = self._mpos
+            self._mvel = ((x - ox) / dt, (y - oy) / dt, (((rot - orot + 180) % 360) - 180) / dt)
         self._mpos = (x, y, rot)
         if self.shot:
             dx, dy = self._shot_offset()
@@ -429,6 +538,14 @@ class Source:
         if not self.shot:
             return
         dx, dy = self._shot_off
+        if self._mpos:                                            # a motion carries on from here too
+            self._mpos = (self._mpos[0] + dx, self._mpos[1] + dy, self._mpos[2])
+            self._shot_off = (0.0, 0.0)
+            if self.motion != "off":
+                if self.blend and self.blend["t"] == 0.0:         # Hold has just started the braking
+                    self.blend["from"] = self._mpos
+                else:
+                    self._start_blend()
         if self.shot["kind"] == "bloom" and self._shot_ws:        # stays as wide as it is now
             if self.spread_lr and self.stereo:
                 self.width = round(min(1.0, self._shot_ws[0]), 4)
@@ -441,12 +558,15 @@ class Source:
             self.cur.pop(p, None)
 
     def freeze_motion(self):
-        """Before motion goes off: the place and angle the motion had become the source's own,
-        so stopping it leaves the sound where it is."""
+        """Before motion goes off: the place and angle where the sound brakes to rest become the
+        source's own, so stopping leaves it where it is (at most COAST_MAX further on)."""
         if self.motion == "off" or not self._mpos:
             return
-        self.x, self.y = round(self._mpos[0], 4), round(self._mpos[1], 4)
-        self.rotation = round(((self._mpos[2] + 180) % 360) - 180, 1)
+        self.blend = None
+        self._start_blend()
+        x, y, rot = self._coast(self.blend, 60.0)
+        self.x, self.y = round(x, 4), round(y, 4)
+        self.rotation = round(((rot + 180) % 360) - 180, 1)
         for p in ("x", "y", "rotation"):
             self.cur.pop(p, None)
 

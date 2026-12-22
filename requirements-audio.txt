@@ -3,3 +3,5 @@
 # macOS / Windows wheels include PortAudio. Linux / Raspberry Pi first: sudo apt install libportaudio2
 numpy>=1.24
 sounddevice>=0.4.6
+# reverb and delay made by this computer (FX returns); without it the rest still plays
+pedalboard>=0.9

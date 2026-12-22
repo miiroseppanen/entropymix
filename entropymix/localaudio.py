@@ -12,13 +12,16 @@ work unchanged. The computer's own output (built-in speakers or the headphone ja
 channels: the "This computer · stereo" preset puts speaker L on bus 1 and R on bus 2. A sound
 device with 4+ outputs (a USB interface) gets the 4-speaker preset; output k always plays AUX k.
 
-Where the sound comes from (16 input channels, channel n = input n):
-  - "mixxx": a virtual input device – BlackHole 16ch (free). Mixxx sends Deck 1–4 to
-    BlackHole 1–8, exactly like the XR18's USB 1–8. Picked by itself when it is installed.
-  - "loops": files and loops – each deck (stereo pair 2n-1/2n) plays its own audio file if one was
-    loaded (Setup → Mixer → Load file; the browser decodes any format to 44.1 kHz 16-bit stereo),
-    else a built-in loop on decks 1–4 (beat, bass, pad, percussion), so the stereo field can be
-    heard with nothing installed at all.
+Where the sound comes from (16 input channels, channel n = input n): each deck (stereo pair
+2n-1/2n) has its own choice, kept in local/loops/decks.json:
+  - "mixxx": Mixxx's deck through a virtual input device – BlackHole 16ch (free). Mixxx sends
+    Deck 1–4 to BlackHole 1–8, exactly like the XR18's USB 1–8. BlackHole is only opened while a
+    deck plays Mixxx; until it is installed such a deck plays its sample.
+  - "file": a sample – the deck's own audio file if one was loaded (Load file; the browser
+    decodes any format to 44.1 kHz 16-bit stereo; loading picks "file" for that deck), else a
+    built-in loop on decks 1–4 (beat, bass, pad, percussion), so the stereo field can be heard
+    with nothing installed at all.
+  - "live": this computer's input (built-in mic or line in).
   - "visual": visual only – entropymix listens to the computer's sound and only draws it; nothing
     plays. The Mac's sound reaches it through BlackHole (a Multi-Output Device: speakers +
     BlackHole), else the default input (the microphone) is heard. The stereo signal is split by
@@ -35,7 +38,8 @@ same gains. Input and output may be different devices (BlackHole and the built-i
 on different clocks): a small buffer between them is read slightly faster or slower to keep
 its fill steady (drift correction by resampling, ±0.2 %, inaudible).
 
-Not done here (an XR18 does them): channel / bus EQ, FX returns, preamps. Automatic search
+Not done here (an XR18 does them): channel / bus EQ, preamps. FX returns 1–4 are made here
+(FxSlot, pedalboard): reverbs and the stereo delay. Automatic search
 never picks this on its own.
 """
 from __future__ import annotations
@@ -60,9 +64,17 @@ NIN = CHANNELS        # 16 input channels, like the XR18
 NMIX = 8              # buses 1–6, Main L, Main R
 MAIN_L_IX, MAIN_R_IX = 6, 7
 NOUT = 8              # at most this many device outputs are used
+NFX = 4               # FX slots 1–4 (XR18: sends = mixes 07–10, returns /rtn/1–4)
+NPAR = 16             # /fx/N/par/01–16
+# what sits in each FX slot to begin with (X Air /fx/N/type): Hall, Stereo Delay, Plate, Room
+LOCAL_FX = {"1": 0, "2": 10, "3": 5, "4": 3}
+NLV = NIN + NMIX + NOUT + 2 * NFX + NFX   # meters: inputs, mixes, outputs, FX returns L/R, FX sends
 # X Air /routing/aux/NN/src values: Bus1 = 26 … Bus6 = 31, L = 36, R = 37
 _SRC_MIX = {**{25 + b: b - 1 for b in range(1, 7)}, 36: MAIN_L_IX, 37: MAIN_R_IX}
-INPUTS = ("auto", "mixxx", "loops", "visual")
+INPUTS = ("decks", "auto", "mixxx", "loops", "visual")
+# what one deck plays: "mixxx" = its BlackHole pair (Mixxx's deck), "file" = its own file or
+# built-in loop (a sample), "live" = this computer's input (mic / line in)
+DECK_MODES = ("mixxx", "file", "live")
 NDECKS = NIN // 2
 BUILTIN = ("Built-in beat", "Built-in bass", "Built-in pad", "Built-in percussion")
 BUILTIN_BPM = 124.0   # the built-in loops' tempo (make_loops)
@@ -75,15 +87,85 @@ def _gain(f) -> float:
     return 0.0 if db == -math.inf else 10 ** (db / 20)
 
 
+# ---------------------------------------------------------------- the effects (audio side)
+class FxSlot:
+    """One FX slot played by this computer: a reverb or a stereo delay made with pedalboard
+    (Spotify's audio library, JUCE inside), set from the same X Air parameters the engine sends
+    an XR18 (fxctl.py: /fx/N/type, /fx/N/par/NN). Other effect types stay silent."""
+    REVERBS = {0: (0.2, 5.0), 5: (0.5, 10.0), 1: (0.2, 7.3), 3: (0.3, 29.0), 4: (0.3, 29.0), 2: (0.3, 29.0)}
+    DLY = 10
+
+    def __init__(self, pb, np):
+        self.pb, self.np = pb, np
+        self.key = None
+        self.board = None
+        self.kind = ""
+
+    @staticmethod
+    def _log(v, lo, hi):
+        return lo * (hi / lo) ** min(1.0, max(0.0, float(v)))
+
+    def set(self, typ: int, par):
+        """Type and parameters (par[0] = par 01). Rebuilt when the type changes, else retuned."""
+        key = (typ, tuple(round(float(v), 4) for v in par))
+        if key == self.key:
+            return
+        pb, lg = self.pb, self._log
+        lo_cut, hi_cut = lg(par[6], 10, 500), lg(par[7], 200, 20000)
+        level = 10 ** ((float(par[5]) * 24 - 12) / 20) if par[5] else 1.0
+        if typ in self.REVERBS:
+            dlo, dhi = self.REVERBS[typ]
+            decay = lg(par[1], dlo, dhi)            # seconds
+            size = float(par[2])                     # 0..1 of the type's size range
+            pre = float(par[0]) * 0.2                # pre-delay 0–200 ms
+            room = min(0.98, 0.35 + 0.11 * decay)
+            if self.kind != "reverb" or self.board is None:
+                self.rev = pb.Reverb(wet_level=1.0, dry_level=0.0, width=1.0)
+                self.pre = pb.Delay(delay_seconds=0.0, feedback=0.0, mix=1.0)
+                self.hp, self.lp, self.gain = pb.HighpassFilter(), pb.LowpassFilter(), pb.Gain()
+                self.board = pb.Pedalboard([self.pre, self.hp, self.lp, self.rev, self.gain])
+                self.kind = "reverb"
+            self.pre.delay_seconds = max(0.0, pre)
+            self.rev.room_size = room
+            self.rev.damping = max(0.05, 0.6 - 0.45 * size)   # bigger rooms ring brighter
+        elif typ == self.DLY:
+            t = max(0.001, (1 + 2999 * float(par[1])) / 1000.0)
+            fb = min(0.95, max(0.0, (float(par[9]) + float(par[10])) / 2))
+            if self.kind != "delay" or self.board is None:
+                self.dly = pb.Delay(delay_seconds=t, feedback=fb, mix=1.0)
+                self.hp, self.lp, self.gain = pb.HighpassFilter(), pb.LowpassFilter(), pb.Gain()
+                self.board = pb.Pedalboard([self.hp, self.lp, self.dly, self.gain])
+                self.kind = "delay"
+            self.dly.delay_seconds, self.dly.feedback = t, fb
+        else:
+            self.board, self.kind = None, ""
+            self.key = key
+            return
+        self.hp.cutoff_frequency_hz = lo_cut
+        self.lp.cutoff_frequency_hz = hi_cut
+        self.gain.gain_db = 20 * math.log10(max(1e-4, level))
+        self.key = key
+
+    def process(self, x):
+        """x: (n, 2) float32 → (n, 2), the effect only (100 % wet)."""
+        if self.board is None:
+            return self.np.zeros_like(x)
+        y = self.board(self.np.ascontiguousarray(x.T), RATE, reset=False)
+        return y.T
+
+
 # ---------------------------------------------------------------- the mix (numpy, audio side)
-def mix_block(np, x, g0, g1, b0, b1, route):
+def mix_block(np, x, g0, g1, b0, b1, route, extra=None):
     """One audio block. x: (n, NIN) input; g0 → g1: (NIN, NMIX) sends, ramped over the block;
     b0 → b1: (NMIX,) mix gains (bus faders / on), ramped; route: (NMIX, nout) which mix plays
-    on each output. Returns (outputs (n, nout), mixes (n, NMIX) before the bus fader)."""
+    on each output; extra: (n, NMIX) more signal in the mixes (the FX returns). Returns
+    (outputs (n, nout), mixes (n, NMIX) before the bus fader)."""
     n = x.shape[0]
     r = (np.arange(1, n + 1, dtype=np.float32) / n)[:, None]
     m0, m1 = x @ g0, x @ g1
     mixes = m0 + (m1 - m0) * r                    # linear ramp: no zipper noise, no clicks
+    if extra is not None:
+        mixes = mixes + extra
     bus = b0 + (b1 - b0) * r
     return (mixes * bus) @ route, mixes
 
@@ -291,7 +373,20 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     B = np.ctypeslib.as_array(shared["b"])
     R = np.ctypeslib.as_array(shared["r"]).reshape(NMIX, NOUT)
     lv = np.ctypeslib.as_array(shared["lv"])
-    st = {"ok": False, "error": "", "out": "", "outs": 0, "in": "", "source": "", "under": 0,
+    def arr(k, n):
+        return np.ctypeslib.as_array(shared[k]) if k in shared else np.zeros(n, dtype=np.float32)
+    FS = arr("fs", NIN * NFX).reshape(NIN, NFX)                      # inputs → FX sends
+    RG = arr("rg", NFX * NMIX).reshape(NFX, NMIX)                    # FX returns → mixes
+    FP = arr("fx", NFX * (1 + NPAR)).reshape(NFX, 1 + NPAR)          # type + parameters
+    try:
+        import pedalboard as pb
+        fx = [FxSlot(pb, np) for _ in range(NFX)]
+        fx_missing = ""
+    except Exception:                               # noqa: BLE001 – no reverb, the rest plays
+        fx, fx_missing = [], "pip install pedalboard"
+    fp_seen = np.full_like(FP, -1.0)
+    fs_prev, rg_prev = FS.copy(), RG.copy()
+    st = {"ok": False, "error": "", "out": "", "outs": 0, "in": "", "source": "", "under": 0, "fx_missing": "",
           "rate": RATE, "block": block, "latency_ms": 0.0}
 
     def report(**kw):
@@ -340,12 +435,13 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     test = {"sig": None, "ch": [], "pos": 0}
     tsig: dict = {}
     src = {"kind": "", "ring": None, "stream": None, "vis": None}
-    live = {"decks": set(int(n) for n in (cfg.get("live") or [])), "ring": None, "stream": None, "nch": 0}
+    modes = {int(n): m for n, m in (cfg.get("modes") or {}).items() if m in DECK_MODES}
+    live = {"decks": {n for n, m in modes.items() if m == "live"}, "ring": None, "stream": None, "nch": 0}
 
     def open_live():
         """The Mac's own input (built-in mic, line in or any input device): opened while a deck
-        uses it (Files & loops mode), channel 1 → the deck's L, channel 2 (or 1 again) → R."""
-        want = bool(live["decks"]) and src["kind"] == "loops"
+        uses it, channel 1 → the deck's L, channel 2 (or 1 again) → R."""
+        want = bool(live["decks"]) and src["kind"] != "visual"
         if not want:
             if live["stream"] is not None:
                 try:
@@ -375,7 +471,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         except Exception as e:                      # noqa: BLE001
             report(live_in="", error=f"input: {e} – on a Mac allow the microphone for the Terminal / Python")
     g_prev, b_prev = G.copy(), B.copy()
-    peak = np.zeros(NIN + NMIX + NOUT, dtype=np.float32)
+    peak = np.zeros(NLV, dtype=np.float32)
 
     def open_input(choice: str):
         if src["stream"] is not None:
@@ -408,12 +504,11 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             src.update(kind="visual", ring=ring, stream=s, vis=Visualizer(np, block))
             report(source="visual", **{"in": di["name"]}, bpm=None, error="")
             return
-        if choice in ("auto", "mixxx"):
+        if any(m == "mixxx" for m in modes.values()):   # only opened while a deck plays Mixxx
             dev = _find(sd, str(cfg.get("input", "") or "BlackHole"), "input")
         if dev is None:
-            msg = "" if choice != "mixxx" else "BlackHole not found – playing the files and loops"
-            src["kind"] = "loops"
-            report(source="loops", **{"in": "Files and loops"}, error=msg)
+            src["kind"] = "decks"
+            report(source="decks", **{"in": ""}, bh=False, error="")
             return
         di = sd.query_devices(dev, "input")
         nin = min(NIN, int(di["max_input_channels"]))
@@ -428,24 +523,26 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                                dtype="float32", callback=cb, latency="low")
             s.start()
         except Exception as e:                      # noqa: BLE001
-            src["kind"] = "loops"
-            report(source="loops", **{"in": "Files and loops"}, error=f"{di['name']}: {e}")
+            src["kind"] = "decks"
+            report(source="decks", **{"in": ""}, bh=False, error=f"{di['name']}: {e}")
             return
-        src.update(kind="mixxx", ring=ring, stream=s)
-        report(source="mixxx", **{"in": di["name"]}, error="")
+        src.update(kind="decks", ring=ring, stream=s)
+        report(source="decks", **{"in": di["name"]}, bh=True, error="")
 
     def callback(outdata, frames, t, status):
-        nonlocal g_prev, b_prev
-        if src["kind"] == "mixxx" and src["ring"] is not None:
-            x = src["ring"].read(frames)
-        elif src["kind"] == "visual":
+        nonlocal g_prev, b_prev, fs_prev, rg_prev
+        if src["kind"] == "visual":
             x = np.zeros((frames, NIN), dtype=np.float32)
             if src["vis"] is not None:
                 x[:, :8] = src["vis"].process(src["ring"].read(frames))
-        else:
+        else:                                       # each deck its own: Mixxx, a sample or the input
             x = np.zeros((frames, NIN), dtype=np.float32)
+            mx = src["ring"].read(frames) if src["ring"] is not None else None
             for k, d in enumerate(decks):
-                if d is not None and k + 1 not in live["decks"]:
+                m = modes.get(k + 1, "file")
+                if m == "mixxx" and mx is not None:
+                    x[:, 2 * k:2 * k + 2] = mx[:, 2 * k:2 * k + 2]
+                elif m != "live" and d is not None:   # a sample (or Mixxx's deck until BlackHole is there)
                     x[:, 2 * k:2 * k + 2] = d.read(np, frames)
             if live["ring"] is not None:
                 li = live["ring"].read(frames)
@@ -460,14 +557,39 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                 if 1 <= c <= NIN:
                     x[:, c - 1] += sig[idx]
         g1, b1 = G.copy(), B.copy()
-        y, mixes = mix_block(np, x, g_prev, g1, b_prev, b1, R[:, :nout])
+        fs1, rg1 = FS.copy(), RG.copy()
+        rtn_pk = np.zeros(2 * NFX, dtype=np.float32)
+        snd_pk = np.zeros(NFX, dtype=np.float32)
+        extra = None                                # the FX returns, added to the mixes
+        if fx and (rg1.any() or rg_prev.any()):
+            if not np.array_equal(FP, fp_seen):
+                for k in range(NFX):
+                    fx[k].set(int(FP[k, 0]), FP[k, 1:])
+                fp_seen[:] = FP
+            ramp = (np.arange(1, frames + 1, dtype=np.float32) / frames)[:, None]
+            f0, f1 = x @ fs_prev, x @ fs1
+            sends = f0 + (f1 - f0) * ramp           # (n, NFX), mono into each effect
+            extra = np.zeros((frames, NMIX), dtype=np.float32)
+            for k in range(NFX):
+                if not (rg1[k].any() or rg_prev[k].any()):
+                    continue
+                snd_pk[k] = np.abs(sends[:, k]).max()
+                out2 = fx[k].process(np.repeat(sends[:, k:k + 1], 2, axis=1)).astype(np.float32)
+                rtn_pk[2 * k:2 * k + 2] = np.abs(out2).max(axis=0)
+                r = rg_prev[k] + (rg1[k] - rg_prev[k]) * ramp      # (n, NMIX)
+                mono = 0.5 * (out2[:, 0] + out2[:, 1])
+                extra[:, :6] += mono[:, None] * r[:, :6]
+                extra[:, MAIN_L_IX] += out2[:, 0] * r[:, MAIN_L_IX]
+                extra[:, MAIN_R_IX] += out2[:, 1] * r[:, MAIN_R_IX]
+        fs_prev, rg_prev = fs1, rg1
+        y, mixes = mix_block(np, x, g_prev, g1, b_prev, b1, R[:, :nout], extra)
         g_prev, b_prev = g1, b1
         np.clip(y, -1.0, 1.0, out=y)               # never wrap around: a hard ceiling at 0 dBFS
         outdata[:] = 0.0 if src["kind"] == "visual" else y   # visual only: drawn, never played
         p = np.concatenate((np.abs(x).max(axis=0), np.abs(mixes).max(axis=0),
-                            np.pad(np.abs(y).max(axis=0), (0, NOUT - nout))))
+                            np.pad(np.abs(y).max(axis=0), (0, NOUT - nout)), rtn_pk, snd_pk))
         np.maximum(p, peak * 0.7, out=peak)       # peak hold with a quick fall
-        lv[:] = peak
+        lv[:len(peak)] = peak[:len(lv)]
 
     try:
         out = sd.OutputStream(device=dev_out, channels=nout, samplerate=RATE, blocksize=block,
@@ -478,7 +600,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     except Exception as e:                          # noqa: BLE001
         report(error=f"{info['name']}: {e}")
         return
-    report(ok=True, out=info["name"], outs=nout, latency_ms=round(1000 * out.latency, 1))
+    report(ok=True, out=info["name"], outs=nout, latency_ms=round(1000 * out.latency, 1), fx_missing=fx_missing)
     while True:
         try:
             msg = ctl.get(timeout=1.0)
@@ -496,8 +618,13 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         if msg[0] == "source":
             open_input(msg[1])
             open_live()
-        elif msg[0] == "live":
-            live["decks"] = set(int(n) for n in msg[1])
+        elif msg[0] == "modes":
+            old_mx = any(m == "mixxx" for m in modes.values())
+            modes.clear()
+            modes.update({int(n): m for n, m in msg[1].items() if m in DECK_MODES})
+            live["decks"] = {n for n, m in modes.items() if m == "live"}
+            if src["kind"] != "visual" and old_mx != any(m == "mixxx" for m in modes.values()):
+                open_input("decks")                 # BlackHole only while a deck plays Mixxx
             open_live()
         elif msg[0] == "file":
             load_file(int(msg[1]), msg[2])
@@ -532,12 +659,14 @@ class AudioHost:
         self.cfg = dict(cfg or {})
         self.ctx = mp.get_context("spawn")
         self.shared = {"g": self.ctx.RawArray("f", NIN * NMIX), "b": self.ctx.RawArray("f", NMIX),
-                       "r": self.ctx.RawArray("f", NMIX * NOUT), "lv": self.ctx.RawArray("f", NIN + NMIX + NOUT)}
+                       "r": self.ctx.RawArray("f", NMIX * NOUT), "lv": self.ctx.RawArray("f", NLV),
+                       "fs": self.ctx.RawArray("f", NIN * NFX), "rg": self.ctx.RawArray("f", NFX * NMIX),
+                       "fx": self.ctx.RawArray("f", NFX * (1 + NPAR))}
         self.status: dict = {"ok": False, "error": "starting…", "out": "", "outs": 0, "in": "",
                              "source": "", "under": 0}
         self.source = str(self.cfg.get("source", "auto"))
         self.files: dict[int, dict] = {}            # deck -> {"path", "name"}: own files (see set_file)
-        self.live: list[int] = []                   # decks that play this computer's input (mic / line in)
+        self.modes: dict[int, str] = {}             # deck -> "mixxx" / "file" / "live" (DECK_MODES)
         self._load_files()
         self.test: tuple = (None, [])
         self.missing = ""
@@ -556,19 +685,60 @@ class AudioHost:
         threading.Thread(target=self._watch, daemon=True, name="localaudio").start()
 
     # the engine's side
-    def set_gains(self, g: list[float], b: list[float], r: list[float]):
+    def set_gains(self, g: list[float], b: list[float], r: list[float], fs=None, rg=None, fx=None):
         self.shared["g"][:] = g
         self.shared["b"][:] = b
         self.shared["r"][:] = r
+        if fs is not None:
+            self.shared["fs"][:] = fs
+            self.shared["rg"][:] = rg
+            self.shared["fx"][:] = fx
 
     def levels(self) -> list[float]:
         return list(self.shared["lv"])
 
+    @property
+    def live(self) -> list[int]:
+        """Decks that play this computer's input (mic / line in)."""
+        return sorted(n for n, m in self.modes.items() if m == "live")
+
     def set_source(self, choice: str):
+        """"visual" (visual only) or the decks: "decks" keeps each deck's own choice, "mixxx" /
+        "auto" turn them all to Mixxx, "loops" all to samples (the older all-at-once choices)."""
         if choice not in INPUTS:
             return
+        if choice in ("mixxx", "auto", "loops"):
+            m = "file" if choice == "loops" else "mixxx"
+            self.modes = {n: ("live" if self.modes.get(n) == "live" else m) for n in range(1, NDECKS + 1)}
+            self._save_modes()
+            self._send(("modes", dict(self.modes)))
+            choice = "decks"
         self.source = choice
         self._send(("source", choice))
+
+    def set_mode(self, n: int, mode: str) -> bool:
+        """What deck n plays: Mixxx's deck (BlackHole), its sample, or this computer's input."""
+        if not 1 <= n <= NDECKS or mode not in DECK_MODES:
+            return False
+        self.modes[n] = mode
+        self._save_modes()
+        self._send(("modes", dict(self.modes)))
+        if self.source == "visual":                 # picking a deck's sound plays the decks again
+            self.source = "decks"
+            self._send(("source", "decks"))
+        return True
+
+    def _save_modes(self):
+        import json
+        d = self._dir()
+        if d is None:
+            return
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "decks.json").write_text(json.dumps({str(n): m for n, m in sorted(self.modes.items())}),
+                                          encoding="utf-8")
+        except OSError:
+            pass
 
     def _dir(self):
         from pathlib import Path
@@ -578,12 +748,23 @@ class AudioHost:
     def _load_files(self):
         import json
         d = self._dir()
+        # each deck's choice; before decks.json there was one choice for all (+ live.json)
+        old = "file" if self.source == "loops" else "mixxx"
+        self.modes = {n: old for n in range(1, NDECKS + 1)}
+        if self.source in ("mixxx", "auto", "loops"):
+            self.source = "decks"
         if not d or not d.is_dir():
             return
         try:
-            self.live = sorted(int(n) for n in json.loads((d / "live.json").read_text(encoding="utf-8")))
-        except (OSError, ValueError, TypeError):
-            self.live = []
+            m = json.loads((d / "decks.json").read_text(encoding="utf-8"))
+            self.modes.update({int(n): v for n, v in m.items() if v in DECK_MODES and 1 <= int(n) <= NDECKS})
+        except (OSError, ValueError, TypeError, AttributeError):
+            try:
+                for n in json.loads((d / "live.json").read_text(encoding="utf-8")):
+                    if 1 <= int(n) <= NDECKS:
+                        self.modes[int(n)] = "live"
+            except (OSError, ValueError, TypeError):
+                pass
         for n in range(1, NDECKS + 1):
             pcm, meta = d / f"deck{n}.pcm", d / f"deck{n}.json"
             if pcm.exists():
@@ -608,6 +789,9 @@ class AudioHost:
             tmp.replace(pcm)
             meta.write_text(json.dumps({"name": str(name)[:120], "bpm": _bpm(bpm)}), encoding="utf-8")
             self.files[n] = {"path": str(pcm), "name": str(name)[:120] or f"deck{n}", "bpm": _bpm(bpm)}
+            self._send(("file", n, str(pcm)))
+            self.set_mode(n, "file")                # loaded straight onto this deck: it plays now
+            return True
         else:
             for f in (pcm, meta):
                 try:
@@ -619,20 +803,8 @@ class AudioHost:
         return True
 
     def set_live(self, n: int, on: bool) -> bool:
-        """Deck n plays this computer's input (built-in mic or line in) instead of its file / loop."""
-        import json
-        if not 1 <= n <= NDECKS:
-            return False
-        self.live = sorted(set(self.live) - {n} | ({n} if on else set()))
-        d = self._dir()
-        if d is not None:
-            try:
-                d.mkdir(parents=True, exist_ok=True)
-                (d / "live.json").write_text(json.dumps(self.live), encoding="utf-8")
-            except OSError:
-                pass
-        self._send(("live", list(self.live)))
-        return True
+        """Deck n plays this computer's input (built-in mic or line in), or its sample again."""
+        return self.set_mode(n, "live" if on else "file")
 
     def play_test(self, kind: str | None, channels: list[int]):
         self.test = (kind, list(channels))
@@ -652,7 +824,7 @@ class AudioHost:
     def _start(self):
         self.ctl, self.stat = self.ctx.Queue(), self.ctx.Queue()
         cfg = dict(self.cfg, source=self.source, files={n: f["path"] for n, f in self.files.items()},
-                   live=list(self.live))
+                   modes={str(n): m for n, m in self.modes.items()})
         self.proc = self.ctx.Process(target=_audio_main, args=(self.shared, self.ctl, self.stat, cfg),
                                      daemon=True, name="entropymix-audio")
         self.proc.start()
@@ -687,16 +859,20 @@ class AudioHost:
                 "latency_ms": s.get("latency_ms", 0.0), "missing": self.missing,
                 "output": self.cfg.get("output", "") or "", "devices": s.get("devices", []),
                 "files": {str(n): {"name": f["name"], "bpm": f.get("bpm")} for n, f in sorted(self.files.items())},
-                "builtin": list(BUILTIN), "live": list(self.live), "live_in": s.get("live_in", ""),
-                "bpm": s.get("bpm") if s.get("source") == "visual" else None}
+                "builtin": list(BUILTIN), "live": self.live, "live_in": s.get("live_in", ""),
+                "modes": {str(n): m for n, m in sorted(self.modes.items())}, "bh": bool(s.get("bh")),
+                "bpm": s.get("bpm") if s.get("source") == "visual" else None,
+                "fx_missing": s.get("fx_missing", "")}
 
     def deck_bpm(self, n: int) -> float | None:
         """Files & loops: deck n's tempo – its file's (found when it was loaded), the built-in
         loops' on decks 1–4, None for a silent deck or one on the computer's input."""
         if self.source == "visual":                 # visual only: the beat found in the sound, decks 1–4
             return _bpm(self.status.get("bpm")) if 1 <= n <= 4 else None
-        if n in self.live:
+        if self.modes.get(n) == "live":
             return None                             # a microphone has no tempo of its own
+        if self.modes.get(n) == "mixxx" and self.status.get("bh"):
+            return None                             # Mixxx's deck: Mixxx tells its tempo
         f = self.files.get(n)
         if f:
             return f.get("bpm")
@@ -734,13 +910,59 @@ class LocalMixer(DemoMixer):
         if a == "/-snap/load":                      # no snapshots in this computer
             return
         super().receive(dgram)
-        if a.startswith(("/ch/", "/bus/", "/lr/", "/routing/aux/")) and not self._dirty:
+        if a.startswith(("/ch/", "/bus/", "/lr/", "/routing/aux/", "/rtn/", "/fxsend/", "/fx/")) and not self._dirty:
             self._dirty = True
             try:
                 import asyncio
                 asyncio.get_running_loop().call_soon(self.push)
             except RuntimeError:                    # no loop (tests): right away
                 self.push()
+
+    @staticmethod
+    def _default(a: str):
+        if a.startswith("/fx/") and a.endswith("/type"):   # this computer's own effects (FxSlot)
+            return LOCAL_FX.get(a.split("/")[2], 0)
+        return DemoMixer._default(a)
+
+    def fx_matrix(self) -> tuple[list[float], list[float], list[float]]:
+        """(FX sends NIN×NFX, FX returns NFX×NMIX, FX type + parameters NFX×(1+NPAR)).
+        A send is the channel's mix 07–10 level after its fader (XR18 default), times the
+        FX send bus; a return reaches bus k with /rtn/N/mix/k/level after its fader, and
+        Main L/R with its pan."""
+        get = self._get
+        fs = [0.0] * (NIN * NFX)
+        for c in range(1, NIN + 1):
+            p = f"/ch/{c:02d}/mix"
+            if not int(get(f"{p}/on") or 0):
+                continue
+            fader = _gain(get(f"{p}/fader"))
+            for k in range(1, NFX + 1):
+                lvl = _gain(get(f"{p}/{6 + k:02d}/level"))
+                if lvl:
+                    fs[(c - 1) * NFX + k - 1] = lvl * fader
+        rg = [0.0] * (NFX * NMIX)
+        fx = [0.0] * (NFX * (1 + NPAR))
+        for k in range(1, NFX + 1):
+            snd = _gain(get(f"/fxsend/{k}/mix/fader")) if int(get(f"/fxsend/{k}/mix/on") or 0) else 0.0
+            for c in range(NIN):
+                fs[c * NFX + k - 1] *= snd
+            p = f"/rtn/{k}/mix"
+            fx[(k - 1) * (1 + NPAR)] = float(get(f"/fx/{k}/type") or 0)
+            for n in range(1, NPAR + 1):
+                v = self.state.get(f"/fx/{k}/par/{n:02d}")
+                fx[(k - 1) * (1 + NPAR) + n] = float(v) if v is not None else (0.5 if n == 6 else 0.0)
+            if not int(get(f"{p}/on") or 0):
+                continue
+            fader = _gain(get(f"{p}/fader"))
+            for b in range(1, 7):
+                lvl = _gain(get(f"{p}/{b:02d}/level"))
+                if lvl:
+                    rg[(k - 1) * NMIX + b - 1] = lvl * fader
+            if int(get(f"{p}/lr") or 0) and fader:
+                pan = min(1.0, max(0.0, float(get(f"{p}/pan"))))
+                rg[(k - 1) * NMIX + MAIN_L_IX] = fader * math.cos(pan * math.pi / 2) * math.sqrt(2)
+                rg[(k - 1) * NMIX + MAIN_R_IX] = fader * math.sin(pan * math.pi / 2) * math.sqrt(2)
+        return fs, rg, fx
 
     def matrix(self) -> tuple[list[float], list[float], list[float]]:
         """(sends NIN×NMIX, mix gains NMIX, routing NMIX×NOUT) from the OSC state, row-major."""
@@ -779,15 +1001,15 @@ class LocalMixer(DemoMixer):
 
     def push(self):
         self._dirty = False
-        self.host.set_gains(*self.matrix())
+        self.host.set_gains(*self.matrix(), *self.fx_matrix())
 
     def stop(self):
         super().stop()
         self.host.stop()
 
     def meters(self, t: float) -> list[float]:
-        """X Air /meters/1 from the real signal: inputs (pre-fader), buses 1–6 (before the bus
-        fader), Main L/R (after its fader); FX returns and sends silent."""
+        """X Air /meters/1 from the real signal: inputs (pre-fader), FX returns, buses 1–6
+        (before the bus fader), FX sends, Main L/R (after its fader)."""
         lv = self.host.levels()
 
         def db(v: float) -> float:
@@ -797,5 +1019,8 @@ class LocalMixer(DemoMixer):
         lr = _gain(self._get("/lr/mix/fader")) if int(self._get("/lr/mix/on") or 0) else 0.0
         for k in (6, 7):                            # Main L/R after its fader, like the XR18
             mixes[k] = db(lv[NIN + k] * lr)
-        vals = ch + [SILENT] * 2 + [SILENT] * 8 + mixes[:6] + [SILENT] * 4 + mixes[6:8] + [SILENT] * 2
+        o = NIN + NMIX + NOUT
+        rtn = [db(v) for v in lv[o:o + 2 * NFX]] if len(lv) >= NLV else [SILENT] * 8
+        snd = [db(v) for v in lv[o + 2 * NFX:o + 3 * NFX]] if len(lv) >= NLV else [SILENT] * 4
+        vals = ch + [SILENT] * 2 + rtn + mixes[:6] + snd + mixes[6:8] + [SILENT] * 2
         return vals

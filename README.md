@@ -187,6 +187,11 @@ Top to bottom (the same order on a phone and a laptop):
   and the *Sync* dropdown (beats per lap at the tapped tempo) sit in the Motion header.
 - **Space:** L–R (width), Rotate, Blur (spread), Glide, and the *Everywhere* button
   after the knobs.
+- **Nothing jumps:** a motion eases in from where the sound is (2–6 s: longer for a long way
+  or a slow lap), wherever it was started. Orbit joins its ring on the side the sound is on.
+  Switching motion, turning Orbit round and changing the beats ease the same way, *Size* and
+  *Rate* follow in about a second, and Hold brakes to rest within a second, a short step
+  further on at most. A drag on the map always moves the sound at once.
 - **FX sends** to the FX returns.
 - **Entry (autopan):** pick an entry point (drag it, or *Pick point* and tap). With
   *Autopan* on, the fader drives the space: fader down – the sound gathers into the
@@ -838,16 +843,18 @@ speakers **L** and **R**, and every source is panned between them with the same 
 drives a mixer – place, Blur, motion, glides, presets, scenes, the crossfader and the DDJ
 faders all work. Your rig's speaker layout is kept and comes back when you pick a mixer again.
 
-- **Sound from:** *Mixxx* – install the free virtual cable **BlackHole 16ch**, set it to
-  44100 Hz in Audio MIDI Setup and in Mixxx send Deck 1–4 → BlackHole 1–2 … 7–8 (like the XR18's
-  USB 1–8). Until BlackHole is installed, or with *Files & loops*, every deck plays a file you
-  load (*Load file*: any format the browser can play, up to 10 min, looped; kept in
-  `local/loops/`) or a built-in loop on decks 1–4 (beat, bass, pad, percussion at 124 BPM).
-  Each deck runs at its file's tempo (guessed when the file is loaded, exact for loops of
-  whole bars), so Tap is hidden, as with Mixxx.
-- **Source tab → Sound:** the picked deck's file, built-in loop or **Mac input** (built-in mic or
-  line in; use headphones, the laptop speakers feed back into the mic). macOS asks once for
-  microphone access for Terminal / Python.
+- **Each deck its own sound:** on every deck's row (Setup → Mixer, the guide's Music step, or
+  the Source tab → Sound) pick what it plays, independently of the other decks:
+  - *Mixxx* – Mixxx's deck through the free virtual cable **BlackHole 16ch** (44100 Hz in Audio
+    MIDI Setup; in Mixxx send Deck 1–4 → BlackHole 1–2 … 7–8, like the XR18's USB 1–8). Until
+    BlackHole is installed such a deck plays its sample.
+  - *Sample* – a file loaded straight onto the deck (*Load file*: any format the browser can
+    play, up to 10 min, looped; kept in `local/loops/`; loading picks *Sample* for that deck), or
+    a built-in loop on decks 1–4 (beat, bass, pad, percussion at 124 BPM). It runs at its file's
+    tempo (guessed when loaded, exact for loops of whole bars); Mixxx's decks keep Mixxx's tempo.
+  - *Mac input* – the built-in mic or line in (use headphones: the laptop speakers feed back into
+    the mic). macOS asks once for microphone access for Terminal / Python.
+  The choices are kept in `local/loops/decks.json`.
 - **Mixxx check:** with *Mixxx*, the box shows whether BlackHole is found, each deck's signal,
   whether Mixxx sends its tempo, and dropouts.
 - **Volume:** the master starts at −12 dB when this computer takes over (the rig's master comes
@@ -871,9 +878,14 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
   **BlackHole 2ch**, make a *Multi-Output Device* in Audio MIDI Setup (your speakers or headphones
   first, plus BlackHole) and pick it as the Mac's sound output; you hear the music as before.
   Without BlackHole the microphone listens. **Start the visual** turns the heatmap on, gives each
-  deck its own synced Flow (bass orbits, mids a figure 8, highs drift, everything a wide orbit the
+  deck its own synced Continuous motion (bass orbits, mids a figure 8, highs drift, everything a wide orbit the
   other way) and puts the map fullscreen. `[local] visual_input` picks another input by name.
-- **Not here yet:** EQ and filters, FX returns (reverb, delay), preamps – those need a mixer.
+- **Reverb and delay:** FX returns work like on the XR18, made by this computer (pedalboard,
+  Spotify's audio library – `requirements-audio.txt`). FX 1 = Hall, FX 2 = Stereo Delay,
+  FX 3 = Plate, FX 4 = Room; the presets (Room, Hall, Plate, Delay, Dub echo), Amount and the
+  delay time in beats set them. Add one in Setup → Inputs or the guide's Music step: it is a ball
+  you place and move (Throw works), and each deck feeds it with its FX send knob.
+- **Not here yet:** EQ and filters, preamps, Audio Unit plug-ins – those need a mixer (or later work).
 
 Install once: `.venv/bin/pip install -r requirements-audio.txt` (numpy + sounddevice;
 `./start.sh` does it). The sound runs in its own process with a watchdog; a 256-sample block
