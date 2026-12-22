@@ -121,6 +121,8 @@ class WebUI:
         ?name=. DELETE: back to the built-in loop. Only while this computer is the mixer."""
         if not self._authorized(request) or not self._same_origin(request):
             return web.Response(status=403, text="PIN needed")
+        if self.engine.show:
+            return web.Response(status=409, text="a show is on: unlock first")
         try:
             n = int(request.match_info["n"])
         except ValueError:
@@ -207,6 +209,7 @@ class WebUI:
                         log.exception("Bad message: %s", msg.data[:200])
         finally:
             self.clients.discard(ws)
+            self.engine.drop_hands(ws)               # a sound held from that page glides home
             # the device that started the test is gone (or nobody is left): test noise off
             if self.engine.test and (not self.clients or ws is getattr(self, "test_owner", None)):
                 self.engine.set_test(None, None)
@@ -234,6 +237,11 @@ class WebUI:
     def handle(self, m: dict, ws=None):
         """One message from a page; ws is the connection it came on (who started a test)."""
         e, t = self.engine, m.get("type")
+        if e.show_refuses(m):                            # a show is on: say so to the page that asked
+            log.info("Refused during the show: %s", t)
+            if ws is not None:
+                asyncio.get_running_loop().create_task(ws.send_str(json.dumps({"type": "refused", "what": t, "why": "show"})))
+            return
         if t == "pin":
             self.set_pin(m.get("value", ""))
         elif t == "set":
@@ -275,7 +283,25 @@ class WebUI:
                          [str(x) for x in parts] if isinstance(parts, list) else None)
         elif t == "shot":                                # a one-shot gesture that comes back by itself
             e.shot(int(m["source"]), str(m.get("kind", "arc")), float(m.get("beats", 16)),
-                   float(m.get("size", 0.8)), int(m.get("side", 0)))
+                   float(m.get("size", 0.8)), int(m.get("side", 0)), on_bar=bool(m.get("bar")))
+        elif t == "shot_size":
+            e.size_shot(int(m["source"]), float(m["value"]))
+        elif t == "grab":                                # a hand on the map: picked up, moved, let go
+            e.grab(int(m["source"]), float(m["x"]), float(m["y"]), ws)
+        elif t == "move":
+            e.grab_move(int(m["source"]), m["x"], m["y"], ws)
+        elif t == "let_go":
+            e.let_go(int(m["source"]), str(m.get("how", "home")), ws)
+        elif t == "gesture_play":
+            e.play_gesture(int(m["source"]), int(m.get("index", -1)), bool(m.get("loop")), bool(m.get("bar")))
+        elif t == "gesture_keep":
+            e.keep_gesture(str(m.get("name", "")))
+        elif t == "gesture_remove":
+            e.remove_gesture(int(m.get("index", -1)))
+        elif t == "one":
+            e.set_one()
+        elif t == "show":
+            e.set_show(bool(m.get("on")))
         elif t == "profile":                             # favourites from a music style (nothing that plays changes)
             e.set_profile(str(m.get("name", "")))
         elif t == "fav_add":
@@ -483,7 +509,7 @@ class WebUI:
                 tx["rate"] = rate
                 # the link state goes out when it changes and once a second anyway: the browser
                 # reads a silent server as a broken link
-                key = (tx["done"], tx["total"], rate, tx["link"], tx["demo"], int(now))
+                key = (tx["done"], tx["total"], rate, tx["link"], tx["demo"], int(now), [b is None for b in tx["bars"]])
                 if key != tx_last:
                     tx_last = key
                     self._term_progress(tx)

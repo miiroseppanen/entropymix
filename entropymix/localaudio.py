@@ -143,6 +143,7 @@ class GainBank:
 def new_shared(ctx) -> dict:
     """The shared memory between the engine and the audio process."""
     return {"bank": ctx.RawArray("f", GainBank.SLOTS * GainBank.SIZE), "seq": ctx.RawArray("q", 1),
+            "pos": ctx.RawArray("d", NDECKS + 1),      # where each deck's sample is (s; -1 = not a sample), and when
             "lv": ctx.RawArray("f", NLV), "info": ctx.RawArray("f", len(INFO))}
 
 
@@ -494,7 +495,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     block = int(cfg.get("blocksize", 256))
     gains = GainBank(shared).reader(np)
     lv = np.ctypeslib.as_array(shared["lv"])
-    info = np.ctypeslib.as_array(shared["info"])
+    info, where = np.ctypeslib.as_array(shared["info"]), np.ctypeslib.as_array(shared["pos"])
     try:
         import pedalboard as pb
         fx_missing = ""
@@ -715,6 +716,8 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                     y = sound(old, k) * (1 - ramp) + y * ramp
                     playing[k] = want
                 x[:, 2 * k:2 * k + 2] = y
+                where[k] = want[1].pos / RATE if want is not None and want[0] == "sample" else -1.0
+            where[NDECKS] = time.monotonic()
         sig = test["sig"]
         if sig is not None:                         # the speaker test's noise / sweep
             idx = (test["pos"] + np.arange(frames)) % len(sig)
@@ -905,6 +908,32 @@ class AudioHost:
         return {"budget": round(1000 * int(self.cfg.get("blocksize", 256)) / RATE, 2),
                 **{k: round(x, 2) for k, x in zip(INFO, v)}}
 
+    def position(self, n: int) -> float | None:
+        """Seconds into deck n's own file or built-in loop at this moment, None = it plays something else."""
+        if self.source == "visual" or not 1 <= n <= NDECKS or not self.status.get("ok"):
+            return None
+        pos, at = self.shared["pos"][n - 1], self.shared["pos"][NDECKS]
+        age = time.monotonic() - at
+        return pos + age if pos >= 0 and at and age < 0.5 else None
+
+    def one(self, n: int) -> float | None:
+        """Where a bar begins in deck n's sound (seconds into it): the built-in loops start on the 1,
+        a file's 1 is what the user has tapped, None = not known."""
+        f = self.files.get(n)
+        return f.get("one") if f else 0.0
+
+    def set_one(self, n: int, pos: float):
+        """The user says a bar begins here in deck n's own file. Kept with the file."""
+        import json
+        f, d = self.files.get(n), self._dir()
+        if not f or d is None:
+            return
+        f["one"] = round(float(pos), 3)
+        try:
+            (d / f"deck{n}.json").write_text(json.dumps({"name": f["name"], "bpm": f.get("bpm"), "one": f["one"]}), encoding="utf-8")
+        except OSError:
+            pass
+
     def levels(self) -> list[float]:
         return list(self.shared["lv"])
 
@@ -983,7 +1012,8 @@ class AudioHost:
                     m = json.loads(meta.read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     m = {}
-                self.files[n] = {"path": str(pcm), "name": m.get("name") or f"deck{n}", "bpm": _bpm(m.get("bpm"))}
+                self.files[n] = {"path": str(pcm), "name": m.get("name") or f"deck{n}", "bpm": _bpm(m.get("bpm")),
+                                 "one": float(m["one"]) if isinstance(m.get("one"), (int, float)) else None}
 
     def set_file(self, n: int, data: bytes | None, name: str = "", bpm=None) -> bool:
         """Deck n's own file: 16-bit little-endian stereo PCM at 44.1 kHz (None = back to the

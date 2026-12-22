@@ -5,6 +5,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
+from . import gesture
 from .spatial import clamp, clamp_disk, stereo_points
 from .xair import db_to_fader
 
@@ -36,6 +37,11 @@ SHOTS = ("arc", "orbit", "sweep", "bloom", "throw")   # out and back / one lap /
 # Moments a DJ keeps on the deck rows (at most MAX_FAVS), and editable starting points per music style.
 # Choosing a profile only fills the favourites: it never changes what is playing, Guard, calibration or routing.
 MAX_FAVS = 3
+HAND_S = 0.035               # a held sound follows the hand with this delay (smooths a jittery finger)
+LET_GO_S = (0.8, 0.9)        # let go: seconds to glide home, plus this much more per field unit
+SIZE_S = 0.25                # a running gesture's Size follows a change softly
+SOFT_JOIN = (0.12, 0.45)     # a gesture made by hand is joined and left over this part of it, longer from far off
+JOIN_SPEED = 2.5             # … at most about this fast (field units a second)
 PROFILES = {
     "techno":   {"label": "Techno",   "favs": [("arc", 16, 0.75), ("sweep", 16, 0.75), ("throw", 16, 1.0)]},
     "house":    {"label": "House",    "favs": [("arc", 32, 0.75), ("bloom", 32, 0.75), ("orbit", 32, 0.75)]},
@@ -151,6 +157,11 @@ class Source:
     # a one-shot gesture (runtime only): u 0..1 over its beats, the tempo locked at the start.
     # It is an offset on top of the source's own place, so the place, home and level never change.
     shot: dict | None = field(default=None, repr=False)
+    # held by a hand right now (runtime only): {"to", "pos", "v", "t", "trace", "who"}. Like a one-shot
+    # gesture it is an offset on top of the source's own place, so letting go can simply end it.
+    grab: dict | None = field(default=None, repr=False)
+    away: bool = field(default=False, repr=False)      # left somewhere by Hold or a hand: its home is still the old one
+    carry: tuple | None = field(default=None, repr=False)      # (offset, age s): see _leave_shot
     _shot_off: tuple = field(default=(0.0, 0.0), repr=False)
     _shot_ws: tuple | None = field(default=None, repr=False)   # bloom: width and spread it has now
     ease: dict | None = field(default=None, repr=False)   # eased start: from where it was to the new motion, until beat b1
@@ -402,8 +413,16 @@ class Source:
             ox, oy, orot = self._mpos
             self._mvel = ((x - ox) / dt, (y - oy) / dt, (((rot - orot + 180) % 360) - 180) / dt)
         self._mpos = (x, y, rot)
-        if self.shot:
+        if self.grab:                                # in a hand: it is where the hand has it
+            x, y = self.grab["pos"]
+            self._shot_off = (x - self._mpos[0], y - self._mpos[1])
+        elif self.shot:
             dx, dy = self._shot_offset()
+            if self.carry:
+                (cx, cy), age = self.carry
+                w = 1 - min(1.0, age / LET_GO_S[0])
+                w = w * w * (3 - 2 * w)
+                dx, dy, self.carry = dx + cx * w, dy + cy * w, ((cx, cy), age + dt) if w > 0 else None
             x, y = clamp_disk(clamp(x + dx), clamp(y + dy))
             self._shot_off = (x - self._mpos[0], y - self._mpos[1])
         else:
@@ -456,10 +475,12 @@ class Source:
     # --- one-shot gestures ----------------------------------------------------
     def shot_refusal(self, kind: str = "arc") -> str | None:
         """Why a gesture can't start now (None = it can). Never two drivers on one source."""
-        if kind not in SHOTS:
+        if kind not in SHOTS + ("trace",):
             return "unknown"
-        if self.shot:
-            return "running"
+        if self.grab:
+            return "held"             # in someone's hand: let go first
+        if self.shot and self.shot["kind"] != "letgo":
+            return "running"          # (a sound on its way home from the hand can take off again)
         if self.everywhere:
             return "everywhere"       # it plays everywhere: moving its place would not be heard
         if self.tr and not self.tr.get("held"):
@@ -478,25 +499,103 @@ class Source:
         sweep: to one side, across to the other and back to the middle of it. bloom: opens wide and back."""
         if self.shot_refusal(kind):
             return False
+        self._leave_shot()
         bx, by = self._mpos[:2] if self._mpos else (self.x, self.y)
         size = min(1.0, max(0.2, float(size)))
         side = (-1 if bx > 0.05 else 1) if not side else (1 if side > 0 else -1)
-        tx, ty = clamp_disk(side * size, by * (1 - size))          # out at the side, nearer the middle line
-        mx, my = (bx + tx) / 2, (by + ty) / 2
-        cx, cy = clamp_disk(mx, my + 0.35 * size)                  # bend the way out towards the front
-        if kind == "throw":                                        # far end: the back edge (away from the stage)
-            tx, ty = clamp_disk(bx + (bx * 0.3 - bx) * size, by + (-0.95 - by) * size)
         a0 = math.atan2(by, bx) if math.hypot(bx, by) > 0.05 else math.pi / 2   # orbit starts where it is (front if centred)
         self.shot = {"kind": kind, "beats": min(512.0, max(1.0, float(beats))), "bps": max(0.1, float(bps)),
                      "a0": round(a0, 4), "dir": -side,
-                     "u": 0.0, "b": [round(bx, 4), round(by, 4)], "c": [round(cx, 4), round(cy, 4)],
-                     "t": [round(tx, 4), round(ty, 4)], "side": side, "size": round(size, 3)}
+                     "u": 0.0, "b": [round(bx, 4), round(by, 4)], "side": side, "size": round(size, 3)}
         self.tick(0)
         return True
 
+    def start_trace(self, g: dict, beats: float, bps: float, loop: bool = False, u: float = 0.0) -> bool:
+        """Plays a gesture made by hand (gesture.py): once and back to its own place, or round and
+        round (loop) until Hold or Return. u = where in it to begin (a loop goes on from the hand)."""
+        if self.shot_refusal("trace"):
+            return False
+        self._leave_shot()
+        beats, bps = max(0.1, float(beats)), max(0.1, float(bps))
+        base = self._mpos[:2] if self._mpos else (self.x, self.y)
+        far = max(math.dist(base, g["pts"][0]), 0.0 if loop else math.dist(base, g["pts"][-1]))
+        soft = min(SOFT_JOIN[1], max(SOFT_JOIN[0], 1.5 * far / JOIN_SPEED / (beats / bps)))
+        self.shot = {"kind": "trace", "beats": beats, "bps": bps, "soft": soft,
+                     "u": u, "u0": u if loop else 0.0, "joined": loop and u > 0, "pts": g["pts"], "loop": loop, "size": 1.0}
+        self.tick(0)
+        return True
+
+    def _leave_shot(self):
+        """A new gesture starts while the sound still glides home: no jump, the rest of that glide
+        fades out under the new gesture."""
+        self.carry = (self._shot_off, 0.0) if self.shot else None
+        self.shot = None
+
+    def size_shot(self, size: float) -> bool:
+        """The running gesture gets bigger or smaller on its way, softly."""
+        if not self.shot or "side" not in self.shot:
+            return False
+        self.shot["size_to"] = min(1.0, max(0.2, float(size)))
+        return True
+
+    # --- held by a hand -------------------------------------------------------
+    def start_grab(self, x: float, y: float, who=None, now: float = 0.0):
+        """Picks the sound up where it is heard now; it follows the hand until let_go."""
+        self.shot, self.ease, self.carry = None, None, None
+        self.grab = {"to": clamp_disk(clamp(x), clamp(y)), "pos": (self.eff_x, self.eff_y), "v": (0.0, 0.0),
+                     "t0": now, "t": now, "who": who, "trace": [(0.0, self.eff_x, self.eff_y)]}
+        self.tick(0)
+
+    def follow_hand(self, now: float):
+        """Moves on towards the hand (critically damped), up to this moment."""
+        g = self.grab
+        if not g:
+            return
+        dt = min(0.25, now - g["t"])
+        if dt <= 0:
+            return
+        g["t"] = now
+        k, pos, vel = math.exp(-dt / HAND_S), [], []
+        for p, v, to in zip(g["pos"], g["v"], g["to"]):
+            c = v + (p - to) / HAND_S
+            pos.append(to + (p - to + c * dt) * k)
+            vel.append((v - c * dt / HAND_S) * k)
+        g["pos"], g["v"] = clamp_disk(clamp(pos[0]), clamp(pos[1])), tuple(vel)
+        if now - g["t0"] <= gesture.MAX_S:
+            g["trace"].append((now - g["t0"], *g["pos"]))
+
+    def let_go(self, home: bool = True) -> dict | None:
+        """The hand opens. home: glides back to its own place; else it stays where it is (as with
+        Hold). Returns what the hand did ({"pts", "secs"}), None for a mere touch."""
+        g, self.grab = self.grab, None
+        if not g:
+            return None
+        off = (g["pos"][0] - self._mpos[0], g["pos"][1] - self._mpos[1]) if self._mpos else (0.0, 0.0)
+        self.shot = {"kind": "letgo", "beats": LET_GO_S[0] + LET_GO_S[1] * math.hypot(*off), "bps": 1.0,
+                     "u": 0.0, "off": off, "size": 1.0}
+        self._shot_off = off
+        if not home:
+            self.bake_shot()
+        self.tick(0)
+        return gesture.clean(g["trace"])
+
     def _shot_offset(self) -> tuple[float, float]:
-        sh = self.shot
-        u, k, size = sh["u"], sh["kind"], sh["size"]
+        return self._offset_at(self.shot, self.shot["u"])
+
+    def _offset_at(self, sh: dict, u: float) -> tuple[float, float]:
+        """How far off its own place the sound is at u = 0..1 of gesture sh."""
+        k, size = sh["kind"], sh["size"]
+        if k == "letgo":                                           # home from the hand
+            w = 1 - u * u * (3 - 2 * u)
+            return sh["off"][0] * w, sh["off"][1] * w
+        if k == "trace":                                           # the hand's own way through the room
+            x, y = gesture.at(sh["pts"], u, sh["loop"])
+            w = 1.0 if sh["joined"] else min(1.0, (u - sh["u0"]) / sh["soft"])
+            if not sh["loop"]:
+                w = min(w, (1 - u) / sh["soft"])
+            w = w * w * (3 - 2 * w)
+            bx, by = self._mpos[:2] if self._mpos else (self.x, self.y)
+            return (x - bx) * w, (y - by) * w
         (bx, by) = sh["b"]
         if k == "bloom":
             return 0.0, 0.0
@@ -504,17 +603,19 @@ class Source:
             ss = u * u * (3 - 2 * u)
             return sh["side"] * 0.9 * size * math.sin(2 * math.pi * ss), 0.0
         if k == "throw":                                           # flies off fast towards the back, drifts home slowly
-            tx, ty = sh["t"]
+            tx, ty = clamp_disk(bx + (bx * 0.3 - bx) * size, by + (-0.95 - by) * size)   # far end: the back edge (away from the stage)
             e = (lambda v: v * v * (3 - 2 * v))
             w = e(u / 0.2) if u < 0.2 else 1 - e((u - 0.2) / 0.8)
             return (tx - bx) * w, (ty - by) * w
         if k == "orbit":                                           # out to the ring, one lap, back in
             r0, a0 = math.hypot(bx, by), sh["a0"]
-            r = r0 + (0.9 * size - r0) * math.sin(math.pi * u) ** 0.5
+            w = min(1.0, u / 0.25, (1 - u) / 0.25)
+            r = r0 + (0.9 * size - r0) * w * w * (3 - 2 * w)
             a = a0 + sh["dir"] * 2 * math.pi * u * u * (3 - 2 * u)
             return r * math.cos(a) - bx, r * math.sin(a) - by
         w = math.sin(math.pi * u) ** 2                             # arc: out and back, soft at both ends and at the turn
-        (cx, cy), (tx, ty) = sh["c"], sh["t"]
+        tx, ty = clamp_disk(sh["side"] * size, by * (1 - size))    # out at the side, nearer the middle line
+        cx, cy = clamp_disk((bx + tx) / 2, (by + ty) / 2 + 0.35 * size)   # bend the way out towards the front
         qx = (1 - w) ** 2 * bx + 2 * (1 - w) * w * cx + w * w * tx   # along the curve and back the same way
         qy = (1 - w) ** 2 * by + 2 * (1 - w) * w * cy + w * w * ty
         return qx - bx, qy - by
@@ -524,10 +625,32 @@ class Source:
         sh = self.shot
         if not sh:
             return False
-        sh["u"] = min(1.0, sh["u"] + dt * sh["bps"] / sh["beats"])
+        if "size_to" in sh:
+            sh["size"] += (sh["size_to"] - sh["size"]) * (1 - math.exp(-dt / SIZE_S))
+            if abs(sh["size"] - sh["size_to"]) < 0.002:
+                sh["size"] = sh.pop("size_to")
+        u = sh["u"] + dt * sh["bps"] / sh["beats"]
+        if sh.get("loop"):
+            if not sh["joined"] and u - sh["u0"] >= sh["soft"]:
+                sh["joined"] = True
+            sh["u"] = u % 1.0
+            return True
+        sh["u"] = min(1.0, u)
         if sh["u"] >= 1.0:
             self.shot = None
         return True
+
+    def shot_way(self, n: int = 48) -> list:
+        """The way the running gesture takes through the room, for the map."""
+        sh = self.shot
+        if not sh or sh["kind"] in ("bloom", "letgo") or not self._mpos:
+            return []
+        bx, by = self._mpos[:2]
+        if sh.get("loop"):
+            return [list(map(lambda v: round(v, 3), p)) for p in sh["pts"][::max(1, len(sh["pts"]) // 96)]]
+        size = sh.get("size_to", sh["size"])
+        return [[round(v, 3) for v in clamp_disk(clamp(bx + dx), clamp(by + dy))]
+                for dx, dy in (self._offset_at(dict(sh, size=size), i / n) for i in range(n + 1))]
 
     def drop_shot(self):
         """Ends a gesture at once: back on its own place (used when something else takes over)."""
@@ -573,6 +696,7 @@ class Source:
     def capture_home(self, pinned: bool = False):
         """The place it has now (targets, not a glide midway) becomes home for Return."""
         self.home = clean_home({k: getattr(self, k) for k in HOME_KEYS} | {"pinned": pinned})
+        self.away = False
 
     def hold_transition(self):
         """Stops a running In / Out (or a fader-held one) where it is now: place and level stay.
@@ -668,11 +792,13 @@ class Source:
                  xf_gain=round(self.xf_gain, 3), tr_gain=round(self.tr_gain, 3),
                  tr=dict(self.tr, u=round(self.tr["u"], 4)) if self.tr else None,
                  shot={"kind": self.shot["kind"], "u": round(self.shot["u"], 4), "beats": self.shot["beats"],
-                       "secs": round(self.shot["beats"] / self.shot["bps"], 2)} if self.shot else None)
+                       "secs": round(self.shot["beats"] / self.shot["bps"], 2), "loop": bool(self.shot.get("loop")),
+                       "size": round(self.shot.get("size_to", self.shot["size"]), 3)} if self.shot else None,
+                 grab=bool(self.grab), way=self.shot_way())
         return d
 
     MOTION_KEYS = ("points", "eff", "ev", "eff_spread", "eff_width", "phase", "turn_off", "eff_rot", "xf_gain",
-                   "tr_gain", "tr", "shot")
+                   "tr_gain", "tr", "shot", "grab")
     # web.py adds "gains" (per point, per speaker) so the speaker rays and dB labels follow motion
 
     def to_motion(self) -> dict:

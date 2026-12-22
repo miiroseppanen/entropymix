@@ -44,6 +44,7 @@ def read_json(path: Path):
         return None
 from .drivers import make_driver
 from .model import Source, FX_SENDS, FX_TYPES, FX_SPACE, HOME_KEYS, PROFILES, MAX_FAVS, clean_fav
+from . import gesture
 from . import spatial
 from . import fxctl
 from .testsound import TestSound
@@ -201,6 +202,9 @@ class Engine:
         self._live_saved = None
         self.favs: list = [clean_fav(f) for f in PROFILES["techno"]["favs"]]   # Moments on the deck rows
         self.profile_name = "techno"             # where the favourites came from; "custom" once edited
+        self.gestures: list[dict] = []           # movements made by hand, kept to be played again
+        self.last_gesture: dict | None = None    # the newest one, not kept yet
+        self.show = False                        # the show lock: see set_show
         self._load_live()
         self.scenes_path = scenes_path
         self.scenes: dict[str, dict] = self._load_scenes()
@@ -228,6 +232,10 @@ class Engine:
         self.ctl: dict = {"ddj": None, "mixxx": None}
         self.deck_bpm: list = []                 # per deck from Mixxx (mixxx.py); None = not known
         self._src_beats: dict = {}               # source id -> its own beat clock (its deck's tempo)
+        self._one: dict[int, dict] = {}          # source id -> {"at", "bpm", "src"}: where its bars begin, if known
+        self.waiting: dict[int, dict] = {}       # source id -> a gesture waiting for the next bar
+        self._last_ok: dict[int, tuple] = {}     # source id -> its place while the mixer last answered
+        self._cut = False                        # the mixer has gone quiet: our places may not reach it
         self.deck_play: list = []
         self._mixxx_tempo: tuple = ([], [])         # Mixxx's last BPM / playing per deck (mixed with samples)
         self.tempo_src = "tap"                   # "mixxx" while Mixxx gives a tempo: Tap is then hidden
@@ -376,6 +384,8 @@ class Engine:
     def _inputs_changed(self):
         for i, s in enumerate(self.sources):
             s.id = i
+        for d in (self.waiting, self._one, self._last_ok, self._src_beats):   # these go by number: other sounds now
+            d.clear()
         for s in self.sources:
             self._send_identity(s)
         if self.mixer_configured and self.xair.connected:
@@ -2565,10 +2575,13 @@ class Engine:
         if s and param == "motion" and value != "off" and s.motion == "off" and origin != "scene":
             self._auto_home(s)                     # starts to move: where it was is home for Return
         if s and s.shot and origin != "engine":     # something else takes the place over: the gesture ends
-            if param in ("x", "y", "rotation", "width", "spread"):
-                s.drop_shot()                      # a drag / scene sets the place itself
+            if param in ("x", "y") or (param in ("rotation", "width", "spread") and s.shot["kind"] == "bloom"):
+                s.drop_shot()                      # a drag / scene sets the place itself (Width goes on under a moving gesture)
             elif param in ("motion", "everywhere"):
                 self._bake_shot(s, origin)         # carries on from where the sound is now
+        if s and param in ("x", "y") and origin != "engine":
+            s.away = False
+            self._call_off(s)
         if not s or not s.set(param, value, glide=glide):
             return
         if param in OWNABLE and origin != "xr18":
@@ -2598,9 +2611,10 @@ class Engine:
         b1 = math.ceil((self.beats + ease_beats - 0.5) / 4 - 1e-9) * 4
         for i, (x, y, rot) in was.items():
             s = self.sources[i]
-            s._beat = self.beats
+            sb = self._src_beats.get(s.id, self.beats)     # its own deck's clock, which it is moved by
+            s._beat = sb
             s.blend = None                         # this ease carries it instead
-            s.ease = {"b0": self.beats, "b1": b1, "x": x, "y": y, "rot": rot}
+            s.ease = {"b0": sb, "b1": sb + b1 - self.beats, "x": x, "y": y, "rot": rot}
             if s.tr:
                 s.tr["ramp"] = [b1 - self.beats, b1 - self.beats]
         self.motion_seq += 1
@@ -2617,6 +2631,9 @@ class Engine:
         elif direction == "hold":                  # stop it where it is: no jump in place or level
             s.hold_transition()
         else:
+            self._call_off(s)
+            if s.grab:
+                self.let_go(s.id, "stay", s.grab["who"], origin)
             self._bake_shot(s, origin)             # an In / Out takes over from where the gesture is
             if not s.tr and s.motion == "off":
                 self._auto_home(s)
@@ -2627,7 +2644,8 @@ class Engine:
 
     # ------------------------------------------------------------- hold and return
     def _auto_home(self, s: Source):
-        if not (s.home and s.home.get("pinned")):
+        """Where it is now is home, unless it was only left here by Hold or a hand."""
+        if not s.home or not (s.home.get("pinned") or s.away):
             s.capture_home()
             self._notify(s.id, "home", s.home, "engine")
 
@@ -2637,7 +2655,12 @@ class Engine:
         for s in ([self.source(sid)] if sid is not None else list(self.sources)):
             if not s:
                 continue
+            self._call_off(s)
+            if s.grab:                             # held by a hand somewhere: it stays where the hand has it
+                self._keep_gesture(s.let_go(home=False), s)
+                s.away = True
             moving = s.motion != "off"
+            s.away |= bool(moving or s.shot)
             if moving:
                 s.freeze_motion()                  # stays where the motion had it (also from a scene)
             self._bake_shot(s, origin)             # a gesture stops where it is and won't come back by itself
@@ -2657,9 +2680,9 @@ class Engine:
 
     # ------------------------------------------------------------- one-shot gestures
     def shot(self, sid: int, kind: str = "arc", beats: float = 16, size: float = 0.8,
-             side: int = 0, origin: str = "ui") -> str | None:
+             side: int = 0, origin: str = "ui", on_bar: bool = False) -> str | None:
         """Starts a one-shot gesture that comes back to where it started by itself (beats include
-        the way back, at the tempo of this moment). Place, home, fader, mute, EQ and the In / Out
+        the way back, at the tempo of this moment). on_bar: it waits for the next bar. Place, home, fader, mute, EQ and the In / Out
         level are never touched. Returns why it can't start (None = started)."""
         s = self.source(sid)
         if not s:
@@ -2667,14 +2690,290 @@ class Engine:
         why = s.shot_refusal(kind)
         if why:
             return why
-        if not s.tr and s.motion == "off":
+        return self._begin(s, lambda: s.start_shot(kind, beats, self.source_bpm(s)[0] / 60.0, size, side),
+                           {"kind": kind, "beats": float(beats)}, on_bar)
+
+    def _begin(self, s: Source, start: Callable[[], bool], what: dict, on_bar: bool) -> str | None:
+        """Starts a gesture now, or on the source's next bar when asked and the bar is known."""
+        self._call_off(s)
+        if on_bar:
+            left = self.beats_to_bar(s)
+            if left is None:
+                return "no_bar"                    # nobody has said where the bar begins: never guessed
+            self.waiting[s.id] = dict(what, start=start, at=self._src_beats.get(s.id, self.beats) + left)
+            self._notify(s.id, "wait", what["kind"], "engine")
+            return None
+        if not s.tr and s.motion == "off" and not s.shot:
             self._auto_home(s)                     # a later Return goes back to where it started
         s.ease = None
-        if not s.start_shot(kind, beats, self.source_bpm(s)[0] / 60.0, size, side):
+        if not start():
             return "refused"
         self._kick(s)
         self.motion_seq += 1
+        self._notify(s.id, "shot", what["kind"], "engine")
         return None
+
+    def _call_off(self, s: Source):
+        """Whatever was waiting to start on this source won't."""
+        if self.waiting.pop(s.id, None):
+            self._notify(s.id, "wait", None, "engine")
+
+    def _start_waiting(self, s: Source, sb: float):
+        w = self.waiting.get(s.id)
+        if not w or sb < w["at"]:
+            return
+        del self.waiting[s.id]
+        late = max(0.0, sb - w["at"])              # the loop looks 30 times a second: catch up what was missed
+        if not s.shot_refusal(w["kind"]) and self._begin(s, w["start"], w, False) is None and s.shot:
+            s.shot["u"] += late * (s.shot["bps"] / (self.source_bpm(s)[0] / 60.0)) / s.shot["beats"]
+        self._notify(s.id, "wait", None, "engine")
+
+    def size_shot(self, sid: int, size: float):
+        """The running gesture's Size, on its way."""
+        s = self.source(sid)
+        if s and s.size_shot(size):
+            self._notify(sid, "shot", s.shot["kind"], "ui")
+
+    # ------------------------------------------------------------- in the hand
+    def grab(self, sid: int, x: float, y: float, who=None, now: float | None = None) -> str | None:
+        """A hand picks the sound up: from here it follows the hand. Its own place, level, mute and
+        EQ are not touched. Returns why not (None = held)."""
+        s = self.source(sid)
+        if not s:
+            return "no_source"
+        if s.tr:
+            return "in_out"                        # it is out, or on its way: In / Out has the place
+        if self.test:
+            return "test"
+        self._call_off(s)
+        if s.motion == "off" and not s.grab and not s.shot:
+            self._auto_home(s)
+        ev = s.everywhere
+        now = time.monotonic() if now is None else now
+        s.start_grab(x, y, who, now)
+        if ev:                                     # it played everywhere: pulled out into the hand
+            self.set_param(sid, "everywhere", False, "engine", glide=True)
+            s.grab["ev"] = True
+        self._kick(s)
+        self._notify(sid, "grab", True, "ui")
+        return None
+
+    def grab_move(self, sid: int, x: float, y: float, who=None, now: float | None = None):
+        s = self.source(sid)
+        if not s or not s.grab or s.grab["who"] != who:
+            return                                 # let go already, or in another hand: too late
+        s.follow_hand(time.monotonic() if now is None else now)
+        s.grab["to"] = spatial.clamp_disk(spatial.clamp(float(x)), spatial.clamp(float(y)))
+        self._kick(s)
+
+    def let_go(self, sid: int, how: str = "home", who=None, origin: str = "ui"):
+        """The hand opens. "home": the sound glides back to its own place (and to the motion it
+        had); "stay": it stays here, as after Hold; "loop": it goes on repeating what the hand did."""
+        s = self.source(sid)
+        if not s or not s.grab or s.grab["who"] != who:
+            return
+        ev = s.grab.get("ev")
+        g = s.let_go(home=how != "stay")
+        self._keep_gesture(g, s)
+        if how == "stay":
+            s.away = True
+            if s.motion != "off":
+                self._to_rest(s, origin)
+            for k in ("x", "y"):
+                self._notify(sid, k, getattr(s, k), origin)
+        elif how == "loop" and g:
+            c, last = gesture.closed(g), self.last_gesture
+            beats, bps = self._trace_len(s, c["secs"], bool(last and last.get("beats")))
+            s.shot = None
+            s.start_trace(c, beats, bps, loop=True, u=c["joins"])
+        elif ev:
+            self.return_home(sid, origin)
+        self._kick(s)
+        self.motion_seq += 1
+        self._notify(sid, "grab", False, origin)
+
+    def _to_rest(self, s: Source, origin: str):
+        """The motion under a hand ends, and the source's own place is where the hand left it."""
+        x, y = s.x, s.y
+        s.motion = "off"
+        s.blend, s.soft, s._mvel = None, {}, (0.0, 0.0, 0.0)
+        s.x, s.y = x, y
+        s._mpos = (x, y, s.g("rotation"))
+        self._notify(s.id, "motion", "off", origin)
+
+    def drop_hands(self, who):
+        """A page is gone (closed, or the network cut): what it held glides home."""
+        for s in self.sources:
+            if s.grab and s.grab["who"] == who:
+                self.let_go(s.id, "home", who)
+
+    def _keep_gesture(self, g: dict | None, s: Source):
+        if g:
+            bpm, src = self.source_bpm(s)
+            self.last_gesture = dict(g, beats=gesture.to_beats(g["secs"], bpm) if src != "tap" else None, name="")
+            self._notify(None, "gesture", None, "ui")
+
+    def _trace_len(self, s: Source, secs: float, musical: bool) -> tuple[float, float]:
+        """(beats, beats a second) for a gesture this long: whole beats when the tempo is known."""
+        bpm = self.source_bpm(s)[0]
+        return (gesture.to_beats(secs, bpm), bpm / 60.0) if musical else (secs, 1.0)
+
+    def play_gesture(self, sid: int, index: int = -1, loop: bool = False, on_bar: bool = False) -> str | None:
+        """Plays a kept gesture (index), or the newest one (-1), on any source."""
+        s = self.source(sid)
+        g = self.last_gesture if index < 0 else self.gestures[index] if index < len(self.gestures) else None
+        if not s or not g:
+            return "no_source" if not s else "no_gesture"
+        why = s.shot_refusal("trace")
+        if why:
+            return why
+        c = gesture.closed(g) if loop else g
+        musical = bool(g.get("beats"))
+        beats, bps = self._trace_len(s, c["secs"], musical)
+        if musical and not loop:
+            beats = g["beats"]
+        return self._begin(s, lambda: s.start_trace(c, beats, bps, loop), {"kind": "trace", "beats": beats}, on_bar)
+
+    def keep_gesture(self, name: str = ""):
+        """Keeps the newest gesture. The list is short and never drops one by itself."""
+        g = gesture.load(dict(self.last_gesture or {}, name=name))
+        if g and len(self.gestures) < gesture.MAX_KEPT:
+            self.gestures = self.gestures + [g]
+            self.last_gesture = None
+            self._notify(None, "gesture", None, "ui")
+
+    def remove_gesture(self, index: int):
+        if 0 <= index < len(self.gestures):
+            self.gestures = self.gestures[:index] + self.gestures[index + 1:]
+            self._notify(None, "gesture", None, "ui")
+
+    # ------------------------------------------------------------- where the bar begins
+    # A tempo says how fast, not where the 1 is. The 1 is only known when someone says so (tap
+    # "1" on the first beat) or when this computer plays a loop it made itself. It is forgotten
+    # as soon as the deck stops, another track comes in or the tempo's source changes.
+    ONE_BPM_JUMP = 0.04
+
+    def set_one(self):
+        """Now is the first beat of a bar, for every source at the leading tempo."""
+        lead = self.bpm
+        for s in self.inputs() + [s for s in self.sources if s.kind == "fx"]:
+            bpm, src = self.source_bpm(s)
+            if abs(bpm - lead) / lead > 0.002:
+                continue                           # another tempo: its bars are elsewhere
+            at = self._src_beats.get(s.id, self.beats)
+            f = self._file_pos(s)
+            if f:                                  # its own file: remembered by the place in the file
+                self.local.host.set_one(f[0], f[1])
+            self._one[s.id] = {"at": at, "bpm": bpm, "src": "you", "from": (self.tempo_src, self.tempo_from)}
+        self._notify(None, "one", None, "ui")
+
+    def _file_pos(self, s: Source) -> tuple[int, float] | None:
+        """(deck, seconds into its file or loop now), when this computer plays it."""
+        if not self.local or s.kind != "in" or not s.channels or s.channels[0] % 2 == 0:
+            return None
+        n = (s.channels[0] + 1) // 2
+        pos = getattr(self.local.host, "position", lambda n: None)(n)
+        return None if pos is None else (n, pos)
+
+    def _watch_one(self, s: Source, bpm: float, sb: float):
+        """Is it still known where this source's bars begin?"""
+        f = self._file_pos(s)
+        if f:
+            one = self.local.host.one(f[0])
+            if one is None:
+                self._one.pop(s.id, None)
+            else:                                  # exactly where the player is, whatever happened before
+                self._one[s.id] = {"at": sb - (f[1] - one) * bpm / 60.0, "bpm": bpm, "src": "file", "from": None}
+            return
+        o = self._one.get(s.id)
+        if not o:
+            return
+        n = next((i for i, x in enumerate(self.inputs()) if x is s), -1)
+        stopped = 0 <= n < len(self.deck_play) and n < len(self.deck_bpm) and self.deck_bpm[n] and not self.deck_play[n]
+        if o["src"] == "file" or stopped or o["from"] != (self.tempo_src, self.tempo_from) \
+                or abs(bpm - o["bpm"]) / o["bpm"] > self.ONE_BPM_JUMP:
+            del self._one[s.id]
+            if s.id in self.waiting:               # better not at all than on the wrong beat
+                self._call_off(s)
+            return
+        o["bpm"] = bpm                             # a tempo ridden slowly is still the same track
+
+    def bar_beat(self, s: Source) -> float | None:
+        """How far into the bar the source is, 0..4, None = not known."""
+        o = self._one.get(s.id)
+        return None if not o else (self._src_beats.get(s.id, self.beats) - o["at"]) % 4.0
+
+    def beats_to_bar(self, s: Source) -> float | None:
+        b = self.bar_beat(s)
+        if b is None:
+            return None
+        return 4.0 - b if 4.0 - b > 0.2 else 8.0 - b      # a bar that begins this instant is already missed
+
+    def bars_ui(self) -> list:
+        out = []
+        for s in self.sources:
+            b = self.bar_beat(s)
+            out.append(None if b is None else [round(b, 3), round(self.source_bpm(s)[0], 2), self._one[s.id]["src"]])
+        return out
+
+    # ------------------------------------------------------------- the show lock
+    # What a performance needs. Everything else (routing, speakers, inputs, tests, files, the
+    # mixer itself) is refused here, whichever page or program asks.
+    SHOW_OK = frozenset(("show", "pin", "set", "transition", "go", "master", "master_mute", "xfade", "shot", "shot_size",
+                         "grab", "move", "let_go", "gesture_play", "gesture_keep", "gesture_remove", "one", "hold",
+                         "return", "home_set", "scene_load", "scene_save", "bpm", "tap", "fx_amount", "fx_beats",
+                         "rotate_all", "fav_add", "fav_remove", "profile"))
+    SHOW_NOT_SET = frozenset(("name", "trim"))
+
+    def set_show(self, on: bool):
+        """The show lock. While it is on, only the performance itself can be changed, no test sound
+        starts, a Mixxx deck that goes missing is silent (not its sample), and a mixer that comes
+        back after a cut gets only our sounds' places and the master, not a whole new setup."""
+        on = bool(on)
+        if on == self.show:
+            return
+        self.show = on
+        if on and self.test:
+            self.set_test(None, None)
+        self._tell_strict()
+        log.info("Show lock %s", "on" if on else "off")
+        self._notify(None, "show", on, "ui")
+
+    def _tell_strict(self):
+        host = self.local.host if self.local else None
+        if host is not None and getattr(host, "strict", self.show) != self.show:
+            host.set_strict(self.show)
+
+    def show_refuses(self, m: dict) -> bool:
+        """Is this message refused because a show is on?"""
+        t = m.get("type")
+        return self.show and (t not in self.SHOW_OK or (t == "set" and m.get("param") in self.SHOW_NOT_SET)
+                              or (t == "go" and any(self.show_refuses(x) for x in m.get("msgs", []) if isinstance(x, dict))))
+
+    def _rejoin(self):
+        """The mixer answers again during a show. Its routing, EQ, preamps, other channels and
+        speaker levels are left exactly as they are; it gets our master and mute, and the main loop
+        sends our sounds' places. Faders and mutes are asked, not told."""
+        log.info("Mixer back during a show – places and master only")
+        self._sent.clear()
+        self._read_fx()
+        for s in self.sources:
+            if s.kind == "in" and not self.main_mode:
+                for ch in s.channels:
+                    self.xair.send(f"{self.addr(s, ch)}/mix/fader")
+                    self.xair.send(f"{self.addr(s, ch)}/mix/on")
+        self._send_master()
+        self._verify_config()
+
+    def _come_back_softly(self):
+        """After a cut the sounds glide from where they were last heard, not jump to where the
+        motion has got to meanwhile."""
+        for s in self.sources:
+            was = self._last_ok.get(s.id)
+            if was and math.hypot(was[0] - s.eff_x, was[1] - s.eff_y) > 0.02:
+                sb = self._src_beats.get(s.id, self.beats)
+                s._beat, s.blend = sb, None
+                s.ease = {"b0": sb, "b1": sb + 4, "x": was[0], "y": was[1], "rot": was[2]}
 
     # ------------------------------------------------------------- favourites and profiles
     def set_profile(self, name: str):
@@ -2817,12 +3116,17 @@ class Engine:
             span = (self._taps[-1] - self._taps[0]) / (len(self._taps) - 1)
             self.set_bpm(60.0 / span, origin)
             self.beats = float(round(self.beats))
+            for s in self.sources:                 # the sources that follow this clock are put on the beat with it
+                if self.source_bpm(s)[1] == "tap" and s.id in self._src_beats:
+                    self._src_beats[s.id] = float(round(self._src_beats[s.id]))
+            self._one.clear()                      # which of the beats is the 1 is not known any more
         self._notify(None, "tap", len(self._taps), origin)
 
     # ------------------------------------------------------------- controllers
-    LEARNABLE = ("tap", "master", "hold_l", "return_l", "hold_r", "return_r", "rotate")
+    LEARNABLE = ("tap", "one", "go_l", "go_r", "master", "hold_l", "return_l", "hold_r", "return_r", "rotate")
     KNOBS = ("master", "rotate")                     # learned from a knob or fader, not a button
-    SIDE_FN = {"hold_l": ("hold", 0), "return_l": ("return", 0), "hold_r": ("hold", 1), "return_r": ("return", 1)}
+    SIDE_FN = {"hold_l": ("hold", 0), "return_l": ("return", 0), "hold_r": ("hold", 1), "return_r": ("return", 1),
+               "go_l": ("go", 0), "go_r": ("go", 1)}
 
     def deck_source(self, side: int):
         """The source on a controller side (0 = left, 1 = right). The DDJ module replaces this
@@ -2882,10 +3186,16 @@ class Engine:
             if k == key and name not in self.KNOBS:
                 if name == "tap":
                     self.tap_tempo(origin)
+                elif name == "one":
+                    self.set_one()
                 elif name in self.SIDE_FN:
                     fn, side = self.SIDE_FN[name]
                     s = self.deck_source(side)
-                    if s:
+                    if s and fn == "go":              # the first favourite move, on the bar when that is known
+                        f = next((f for f in self.favs if f["kind"] != "throw" or s.kind == "fx"), None)
+                        if f:
+                            self.shot(s.id, f["kind"], f["beats"], f["size"], origin=origin, on_bar=self.bar_beat(s) is not None)
+                    elif s:
                         (self.hold if fn == "hold" else self.return_home)(s.id, origin)
                 return True
         return False
@@ -2986,7 +3296,13 @@ class Engine:
         link, age = self.mixer_link()
         return {"type": "tx", "done": pr[0] if pr else 0, "total": pr[1] if pr else 0,
                 "sent": self.xair.sent_count, "link": link, "rx": round(age, 1),
-                "demo": bool(getattr(self.xair, "demo", None)) and not self.local, "local": bool(self.local)}
+                "demo": bool(getattr(self.xair, "demo", None)) and not self.local, "local": bool(self.local),
+                "bars": self.bars_ui(), "engine": self._health()}
+
+    def _health(self) -> dict | None:
+        """The local sound engine's own numbers (None = a mixer makes the sound)."""
+        f = getattr(self.local.host, "health", None) if self.local else None
+        return f() if f else None
 
     async def _first_backup(self):
         """Before entropymix changes anything on a mixer it hasn't seen before, read it all back."""
@@ -3178,7 +3494,7 @@ class Engine:
         m = RE_TAP.match(addr)
         if m:                                  # a speaker send that is not post-fader: our fader won't silence it
             key, pre = (int(m.group(1)), int(m.group(2))), int(args[0]) != X.XAIR_TAP_POST
-            if pre and self.mixer_configured and self._repairs < 3:   # configured, but a message was lost: fix it
+            if pre and self.mixer_configured and self._repairs < 3 and not self.show:   # configured, but a message was lost: fix it
                 self._repairs += 1
                 self.xair.send(addr, X.XAIR_TAP_POST)
                 self._schedule_verify()
@@ -3189,7 +3505,7 @@ class Engine:
         m = RE_LINK.match(addr)
         if m:
             key, on = f"{m.group(1)} {m.group(2)}-{m.group(3)}", bool(int(args[0]))
-            if on and self.mixer_configured and self._repairs < 3:
+            if on and self.mixer_configured and self._repairs < 3 and not self.show:
                 self._repairs += 1
                 self.xair.send(addr, 0)
                 self._schedule_verify()
@@ -3245,47 +3561,77 @@ class Engine:
     # --------------------------------------------------------- main loop
     async def _loop(self):
         loop = asyncio.get_running_loop()
-        last = loop.time()
+        last, told = loop.time(), 0.0
         while True:
             await asyncio.sleep(1 / TICK_HZ)
             now = loop.time()
             dt, last = now - last, now
-            self.beats += dt * self.bpm / 60.0
-            conn = self.xair.connected
-            if conn and not self._was_connected:
-                if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up
-                    if not (self.local and self._use_local_preset()):   # (a new preset configures by itself)
-                        self.configure_mixer()
-                elif self.can_fx and not self.mstate.has_backup():
-                    loop.create_task(self._first_backup())   # a mixer seen for the first time: keep how it was
-                else:
-                    self._setup_mixer()
-            self._was_connected = conn
-            if conn:
-                self._refresh_slice(dt)
+            try:
+                self._tick(now, dt, loop)
+            except Exception:                        # one bad step must not end all motion for the night
+                if now - told > 5:
+                    told = now
+                    log.exception("The main loop stumbled; it goes on")
+
+    def _tick(self, now: float, dt: float, loop):
+        self.beats += dt * self.bpm / 60.0
+        conn = self.xair.connected
+        if conn and not self._was_connected:
+            if getattr(self.xair, "demo", None):     # the demo mixer starts blank every time: set it all up
+                if not (self.local and self._use_local_preset()):   # (a new preset configures by itself)
+                    self.configure_mixer()
+            elif self.show:                          # a show is on: nothing but our own places
+                self._come_back_softly()
+                self._cut = False
+                self._rejoin()
+            elif self.can_fx and not self.mstate.has_backup():
+                loop.create_task(self._first_backup())   # a mixer seen for the first time: keep how it was
+            else:
+                self._come_back_softly()
+                self._cut = False
+                self._setup_mixer()
+        self._was_connected = conn
+        if conn:
+            self._refresh_slice(dt)
+            if not self.show:
                 self._guests_tick(now)
-            if self.local:
-                self._local_tick(now)
-            changed = False
-            ins = self.inputs()
-            for s in self.sources:
-                bpm, sb = self._source_clock(s, dt, ins)
-                g = self.xf_gain(s)
-                if abs(g - s.xf_gain) > 1e-6:
-                    s.xf_gain = g
-                    changed = True
-                    if s.entry:
-                        s.tick(0)
-                if s.tr and s.advance_transition(dt * bpm / 60.0):
-                    changed = True
-                shot = s.advance_shot(dt)               # its own locked tempo; the last step lands it home
-                if shot or s.motion != "off" or s.entry or s.tr or s.ease or s.blend or s.gliding():
-                    before = s.eff_state() + (s.tr_gain,)
-                    s.tick(dt, beats=sb)
-                    changed |= s.eff_state() + (s.tr_gain,) != before
-                self._send_spatial(s)
-            if changed:
-                self.motion_seq += 1        # a light "motion" message for the UI, not the whole state
+        if self.local:
+            self._local_tick(now)
+        changed = False
+        ins, (link, age) = self.inputs(), self.mixer_link()
+        heard = link == "ok" and (age < 0.5 or not self.xair.meters)
+        if link != "ok" and conn:
+            self._cut = True
+        elif heard and self._cut:                    # a short cut, too short to set anything up again
+            self._cut = False
+            self._come_back_softly()
+        hand = time.monotonic()
+        for s in self.sources:
+            bpm, sb = self._source_clock(s, dt, ins)
+            self._watch_one(s, bpm, sb)
+            self._start_waiting(s, sb)
+            g = self.xf_gain(s)
+            if abs(g - s.xf_gain) > 1e-6:
+                s.xf_gain = g
+                changed = True
+                if s.entry:
+                    s.tick(0)
+            if s.tr and s.advance_transition(dt * bpm / 60.0):
+                changed = True
+            shot, held = s.advance_shot(dt), bool(s.grab)   # its own locked tempo; the last step lands it home
+            if held:
+                s.follow_hand(hand)
+            if shot or held or s.motion != "off" or s.entry or s.tr or s.ease or s.blend or s.gliding():
+                before = s.eff_state() + (s.tr_gain,)
+                s.tick(dt, beats=sb)
+                changed |= s.eff_state() + (s.tr_gain,) != before
+                if shot and not s.shot:              # it ended: the pages take its way off the map
+                    self._notify(s.id, "shot", None, "engine")
+            self._send_spatial(s)
+            if heard:
+                self._last_ok[s.id] = (s.eff_x, s.eff_y, s.eff_rot)
+        if changed:
+            self.motion_seq += 1        # a light "motion" message for the UI, not the whole state
 
     def _source_clock(self, s: Source, dt: float, ins: list) -> tuple[float, float]:
         """Each deck runs on its own tempo: synced motion and In / Out follow that deck's BPM from
@@ -3303,6 +3649,7 @@ class Engine:
         if now - getattr(self, "_local_t", 0.0) < 0.5:
             return
         self._local_t = now
+        self._tell_strict()
         ui = self.local.host.ui()
         if ui != getattr(self, "_local_ui", None):
             self._local_ui = ui
@@ -3376,6 +3723,10 @@ class Engine:
         if self.main_mode:
             return self._send_spatial_main(s)
         k = 1.0
+        if s.kind == "fx" and self.local:            # our own effects are stereo: a return spread wide
+            top = max([abs(sp["x"]) for sp in self.speakers] + [0.1])       # (or everywhere) plays its two sides apart
+            wide = max(s.ev, min(1.0, s.eff_spread))
+            self.local.set_wide(s.channels[0], {sp["bus"]: wide * sp["x"] / top for sp in self.speakers})
         if s.kind == "fx":                           # an FX return's level lives in its sends
             k = 0.0 if s.mute else 10 ** (s.fader / 20) if s.fader > -89 else 0.0
         for ch, tg in zip(s.channels, self._targets(s)):
@@ -3411,6 +3762,7 @@ class Engine:
     def _live_data(self) -> dict:
         return {"master": self.master, "xfade": self.xfade, "xf_curve": self.xf_curve, "bpm": self.bpm,
                 "setup_done": self.setup_done, "favs": self.favs, "profile": self.profile_name,
+                "show": self.show, "gestures": self.gestures,
                 "sources": [dict(s.to_scene(), channels=s.channels, owned=sorted(s.owned))
                             for s in self.sources]}
 
@@ -3427,6 +3779,9 @@ class Engine:
             self.setup_done = bool(data.get("setup_done", True))   # older installs: already set up
             if isinstance(data.get("favs"), list):
                 self.favs = [f for f in (clean_fav(x) for x in data["favs"]) if f][:MAX_FAVS]
+            self.show = data.get("show") is True      # it was on when the program ended: still on
+            if isinstance(data.get("gestures"), list):
+                self.gestures = [g for g in map(gesture.load, data["gestures"]) if g][:gesture.MAX_KEPT]
             if data.get("profile") in PROFILES or data.get("profile") == "custom":
                 self.profile_name = data["profile"]
             for s, d in zip(self.sources, data.get("sources", [])):
@@ -3482,6 +3837,7 @@ class Engine:
         sc = self.scenes.get(name)
         if not sc:
             return
+        include_levels = include_levels and not self.show      # a show is on: a scene never moves a fader
         skip = set() if include_levels else {"fader", "mute", "trim"}
         only = None
         if parts is not None:
@@ -3489,6 +3845,7 @@ class Engine:
             if not only:
                 return
         for s, data in zip(self.sources, sc.get("sources", [])):
+            self._call_off(s)
             if only is not None and "motion" not in (parts or ()) and s.motion != "off":
                 self.hold(s.id, origin="scene")    # place without motion: a moving source stops first
             for k, v in data.items():
@@ -3538,6 +3895,7 @@ class Engine:
                 "setup_done": self.setup_done, "lan_url": self.lan_url, "pin_on": self.pin_on,
                 "bpm": self.bpm, "tempo_src": self.tempo_src, "tempo_from": self.tempo_from, "deck_bpm": self.deck_bpm, "favs": self.favs, "profile": self.profile_name,
                 "profiles": [{"id": k, "label": v["label"], "favs": [clean_fav(f) for f in v["favs"]]} for k, v in PROFILES.items()],
+                "show": self.show, "gestures": self.gestures, "last_gesture": self.last_gesture, "bars": self.bars_ui(),
                 "learning": self.learning, "controls": self.controls,
                 "ctl": self.ctl, "can_fx": self.can_fx, "has_fx": self.has_fx, "max_fx": self.max_fx,
                 "fx_types": {k: self.fx_name(k) for k in sorted(self.fx_types)},
@@ -3552,7 +3910,13 @@ class Engine:
 
     def source_ui(self, s: Source) -> dict:
         return dict(s.to_ui(), xf_gain=round(s.xf_gain, 3),
-                    gains=[[round(g, 3) for g in gl] for gl in self.source_gains(s)])
+                    wait=self.wait_ui(s), gains=[[round(g, 3) for g in gl] for gl in self.source_gains(s)])
+
+    def wait_ui(self, s: Source) -> dict | None:
+        """What waits for the bar on this source, and how many beats are left."""
+        w = self.waiting.get(s.id)
+        return w and {"kind": w["kind"], "beats": w["beats"],
+                      "left": round(max(0.0, w["at"] - self._src_beats.get(s.id, self.beats)), 2)}
 
     def take_src_changes(self) -> dict | None:
         """The sources whose parameters changed since the last call, as a light "src" message
