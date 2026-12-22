@@ -837,16 +837,18 @@ speakers **L** and **R**, and every source is panned between them with the same 
 drives a mixer – place, Blur, motion, glides, presets, scenes, the crossfader and the DDJ
 faders all work. Your rig's speaker layout is kept and comes back when you pick a mixer again.
 
-- **Sound from:** *Mixxx* – install the free virtual cable **BlackHole 16ch**, set it to
-  44100 Hz in Audio MIDI Setup and in Mixxx send Deck 1–4 → BlackHole 1–2 … 7–8 (like the XR18's
-  USB 1–8). Until BlackHole is installed, or with *Files & loops*, every deck plays a file you
-  load (*Load file*: any format the browser can play, up to 10 min, looped; kept in
-  `local/loops/`) or a built-in loop on decks 1–4 (beat, bass, pad, percussion at 124 BPM).
-  Each deck runs at its file's tempo (guessed when the file is loaded, exact for loops of
-  whole bars), so Tap is hidden, as with Mixxx.
-- **Source tab → Sound:** the picked deck's file, built-in loop or **Mac input** (built-in mic or
-  line in; use headphones, the laptop speakers feed back into the mic). macOS asks once for
-  microphone access for Terminal / Python.
+- **Each deck its own sound:** on every deck's row (Setup → Mixer, the guide's Music step, or
+  the Source tab → Sound) pick what it plays, independently of the other decks:
+  - *Mixxx* – Mixxx's deck through the free virtual cable **BlackHole 16ch** (44100 Hz in Audio
+    MIDI Setup; in Mixxx send Deck 1–4 → BlackHole 1–2 … 7–8, like the XR18's USB 1–8). Until
+    BlackHole is installed such a deck plays its sample.
+  - *Sample* – a file loaded straight onto the deck (*Load file*: any format the browser can
+    play, up to 10 min, looped; kept in `local/loops/`; loading picks *Sample* for that deck), or
+    a built-in loop on decks 1–4 (beat, bass, pad, percussion at 124 BPM). It runs at its file's
+    tempo (guessed when loaded, exact for loops of whole bars); Mixxx's decks keep Mixxx's tempo.
+  - *Mac input* – the built-in mic or line in (use headphones: the laptop speakers feed back into
+    the mic). macOS asks once for microphone access for Terminal / Python.
+  The choices are kept in `local/loops/decks.json`.
 - **Mixxx check:** with *Mixxx*, the box shows whether BlackHole is found, each deck's signal,
   whether Mixxx sends its tempo, and dropouts.
 - **Volume:** the master starts at −12 dB when this computer takes over (the rig's master comes
