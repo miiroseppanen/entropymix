@@ -300,8 +300,11 @@ body.xp .strip .mute{display:block}
 .lstat{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 .lstat code{font-size:12px}
 .ldecks{display:flex;flex-direction:column;gap:6px}
-.ldeck{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto auto auto;align-items:center;gap:8px;font-size:13px}
-.ldeck.one{grid-template-columns:1fr auto auto auto}
+.ldeck{display:grid;grid-template-columns:minmax(60px,auto) auto 1fr auto auto;align-items:center;gap:8px;font-size:13px}
+.ldeck.one{grid-template-columns:1fr auto auto}
+.ldeck.one .lmode{grid-column:1/-1}
+.ldeck .lmode{flex-wrap:nowrap;gap:4px}
+.ldeck .lmode button{padding:4px 9px;font-size:12px}
 .lchk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
 .lchk>span{display:inline-flex;align-items:center;gap:6px}
 .ldeck .dim{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -475,7 +478,7 @@ body.xp .strip.muted .eqline{background:#5a5953}
 
 .hfader .vu i{clip-path:inset(0 100% 0 0)}
 /* master: Mix (sources summed, before the master fader) above the track, Out (after it) below */
-#master .vu.out{top:26px}
+#master .vu.out{top:32px}   /* as far below the track (21–25px) as Mix (11–14px) is above it */
 
 
 /* field zoom reset (shown only when zoomed) */
@@ -2220,7 +2223,9 @@ function setLayer(k,on){ LY[k]=on; syncLayers(); try{ localStorage.setItem("em-l
 const HEAT_R0=2, HEAT_REF=-18, HEAT_STEPS=[-24,-15,-9,-3];
 // tolerance (Setup → Display, this device only): dB added to the reference, so + needs more
 // level before a place turns yellow / red, − shows it sooner
-let heatTol=0, heatPreview=0; try{ heatTol=Math.max(-12,Math.min(12,+localStorage.getItem("em-heat-tol")||0)); }catch(e){}
+// default +12: the map reads the mix before the master, which runs hotter than the old output-based map
+const HEAT_TOL0=12, HEAT_TOL_MIN=-12, HEAT_TOL_MAX=36;
+let heatTol=HEAT_TOL0, heatPreview=0; try{ const v=localStorage.getItem("em-heat-tol"); if(v!=null&&v!=="") heatTol=Math.max(HEAT_TOL_MIN,Math.min(HEAT_TOL_MAX,+v||0)); }catch(e){}
 const fmtTol=t=>(t>0?"+":t<0?"−":"±")+Math.abs(t)+" dB";
 function heatSpeakers(spk){
   const live=metersLive();
@@ -3161,8 +3166,7 @@ function renderSourcePanel(){
   box.querySelector("#plvl").textContent=fmtDb(s.fader);
   { const ps=box.querySelector("#psound"), L=S.local||{}, n=deckOf(s);   // this computer plays: what this deck plays
     const h=S.local&&n&&L.choice==="visual"?`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">visual only</span></div><div class="small">${n<=4?`Shows the computer's sound: <b>${VIS_DECKS[n-1][0].toLowerCase()}</b>`:"Silent: visual only uses decks 1–4"}. Nothing plays.</div></div>`
-      :S.local&&n?(L.choice==="loops"?`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">this computer</span></div><div class="ldeck one">${deckRow(n,"").replace('<div class="ldeck">',"").replace(/<\/div>$/,"")}</div></div>`
-      :`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">Mixxx deck ${n} → BlackHole ${2*n-1}–${2*n}</span></div><div class="small">Plays what Mixxx sends. Own files, loops or the Mac's input: <button class="inl" data-act="lsrc2" data-v="loops">Files & loops</button></div></div>`):"";
+      :S.local&&n?`<div class="group"><div class="gh"><span class="t">Sound</span><span class="r lbl">this computer</span></div><div class="ldeck one">${deckRow(n,"").replace('<div class="ldeck">',"").replace(/<\/div>$/,"")}</div></div>`:"";
     if(ps&&ps.dataset.h!==h){ ps.dataset.h=h; ps.innerHTML=h; } }
   srcRun();
   { const h=s.home, rb=box.querySelector("#pret"), hl=box.querySelector("#phomel");
@@ -3564,7 +3568,7 @@ function renderMixStat(){ const el=document.getElementById("mixstat"); if(!el||!
     if(!confirm(ip==="local"?"Play through this computer? entropymix makes the sound itself, in stereo on this computer's output (or on every output of a sound device). Your speaker layout is kept and comes back when you pick a mixer again.":ip==="demo"?"Use the demo mixer? No hardware: input and speaker levels are simulated, nothing is sent to a real mixer.":ip?`Control the mixer at ${ip}? EntropyMix will send its routing and levels to it once it answers.`:"Go back to automatic search (first mixer found)?")){ sel.value=cur; return; }
     send({type:"mixer_select",ip}); }; }
 // ---- this computer as the mixer: where the sound goes, where it comes from, its health
-const LSRC=[["auto","Mixxx","Mixxx's decks through BlackHole 16ch (Deck 1–4 → BlackHole 1–8); the loops play until BlackHole is installed"],["loops","Files & loops","Each deck plays a file you load, or a built-in loop"],["visual","Visual only","Listens to the computer's sound (through BlackHole) or the microphone and only draws it on the map: nothing plays"]];
+const LSRC=[["decks","Play the decks","Each deck plays what you pick on its row: Mixxx (through BlackHole), a sample or the Mac's input"],["visual","Visual only","Listens to the computer's sound (through BlackHole) or the microphone and only draws it on the map: nothing plays"]];
 // Visual only: what each deck shows (localaudio.Visualizer) and the motion it gets from Start the visual
 const VIS_DECKS=[["Bass","orbit",16,0.5,1],["Mids","fig8",16,0.75,0],["Highs","drift",8,0.9,0],["Everything","orbit",32,0.95,-1]];
 function visualRows(){ const L=S.local||{}, esc=t=>String(t||"").replace(/[<>&"]/g,""), bh=/blackhole/i.test(L.in||"");
@@ -3589,29 +3593,35 @@ document.addEventListener("click",e=>{ if(e.target.closest("[data-act=vstart]"))
 const deckLoad={};    // deck -> "Loading…" / error text while a file is on its way
 const BUILTIN_NAMES=["Built-in beat","Built-in bass","Built-in pad","Built-in percussion"];
 // what one deck plays (Files & loops): this computer's input, its own file, its built-in loop or nothing
-function deckWhat(n){ const L=S.local||{}, f=(L.files||{})[n], esc=t=>String(t||"").replace(/[<>&"]/g,"");
-  if(deckLoad[n]) return esc(deckLoad[n]);
-  if((L.live||[]).includes(n)) return `Mac input${L.live_in?" · "+esc(L.live_in):""}`;
+// what one deck plays: Mixxx's deck (BlackHole), a sample (own file or built-in loop) or the Mac's input
+const deckMode=n=>{ const L=S.local||{}; return (L.modes||{})[n]||((L.live||[]).includes(n)?"live":"file"); };
+const DECK_MODES=[["mixxx","Mixxx","Plays Mixxx's deck through BlackHole"],["file","Sample","Plays a file you load, or a built-in loop"],["live","Mac input","Plays this computer's microphone or line input"]];
+function deckSample(n){ const L=S.local||{}, f=(L.files||{})[n], esc=t=>String(t||"").replace(/[<>&"]/g,"");
   if(f) return esc(f.name)+(f.bpm?` · ${Math.round(f.bpm)} BPM`:" · tempo unknown");
-  const b=(L.builtin||BUILTIN_NAMES)[n-1]; return b?b+" · 124 BPM":"Silent"; }
-function deckRow(n,label){ const L=S.local||{}, f=(L.files||{})[n], on=(L.live||[]).includes(n), esc=t=>String(t||"").replace(/[<>&"]/g,"");
-  return `<div class="ldeck">${label?`<b>${esc(label)}</b>`:""}<span class="dim">${deckWhat(n)}</span>
-    <button data-act="lfile" data-v="${n}" class="inl">${ic("download")}${f?"Other file":"Load file"}</button>
-    <button data-act="llive" data-v="${n}" class="inl${on?" on":""}" aria-pressed="${on}" title="Play this computer's microphone or line input on this deck">${ic("mic")}Mac input</button>
-    ${f||on?`<button data-act="lclear" data-v="${n}" class="inl" title="Back to the built-in loop" aria-label="Back to the built-in loop">${ic("x")}</button>`:"<span></span>"}</div>`; }
+  const b=(L.builtin||BUILTIN_NAMES)[n-1]; return b?b+" · 124 BPM":"Silent – load a file"; }
+function deckWhat(n){ const L=S.local||{}, m=deckMode(n), esc=t=>String(t||"").replace(/[<>&"]/g,"");
+  if(deckLoad[n]) return esc(deckLoad[n]);
+  if(m==="live") return `Mac input${L.live_in?" · "+esc(L.live_in):""}`;
+  if(m==="mixxx") return L.bh?`Mixxx deck ${n} · BlackHole ${2*n-1}–${2*n}`:`No BlackHole yet – plays ${deckSample(n)}`;
+  return deckSample(n); }
+function deckRow(n,label){ const L=S.local||{}, f=(L.files||{})[n], m=deckMode(n), esc=t=>String(t||"").replace(/[<>&"]/g,"");
+  return `<div class="ldeck">${label?`<b>${esc(label)}</b>`:""}<div class="chips lmode" role="group" aria-label="Deck ${n} plays">${DECK_MODES.map(([k,t,tip])=>`<button data-act="lmode" data-v="${n}" data-m="${k}" class="${m===k?"on":""}" aria-pressed="${m===k}" title="${tip}">${t}</button>`).join("")}</div>
+    <span class="dim">${deckWhat(n)}</span>
+    <button data-act="lfile" data-v="${n}" class="inl" title="Load a file onto this deck: it plays it as its sample">${ic("download")}${f?"Other file":"Load file"}</button>
+    ${f?`<button data-act="lclear" data-v="${n}" class="inl" title="Remove the file (back to the built-in loop)" aria-label="Remove the file">${ic("x")}</button>`:"<span></span>"}</div>`; }
 const deckOf=x=>x&&x.kind==="in"&&x.channels[0]%2===1&&x.channels[0]<=15?(x.channels[0]+1)/2:0;
 function deckRows(){ const ins=S.sources.filter(deckOf);
   return ins.length?`<div class="ldecks">${ins.map(x=>deckRow(deckOf(x),x.name)).join("")}</div>
-    ${(S.local.live||[]).length?`<div class="small">Mac input: with the laptop's own speakers a microphone howls – use headphones, or a line source.</div>`:""}`:""; }
+    ${ins.some(x=>deckMode(deckOf(x))==="live")?`<div class="small">Mac input: with the laptop's own speakers a microphone howls – use headphones, or a line source.</div>`:""}`:""; }
 // Mixxx through BlackHole: is it all there? BlackHole found, a signal on every deck, Mixxx's tempo, no dropouts
 function mixxxCheck(){ const L=S.local||{}, mx=(S.ctl||{}).mixxx||{}, live=metersLive()&&meters&&meters.src, esc=t=>String(t||"").replace(/[<>&"]/g,"");
-  const bh=L.source==="mixxx", ins=S.sources.map((x,i)=>[x,i]).filter(([x])=>deckOf(x));
+  const bh=!!L.bh, ins=S.sources.map((x,i)=>[x,i]).filter(([x])=>deckOf(x)&&deckMode(deckOf(x))==="mixxx");
   const dot=ok=>`<span class="wdot${ok?" ok":""}"></span>`;
-  const rows=[`<div class="lstat">${dot(bh)}${bh?`<b>${esc(L.in)}</b> found`:"<b>BlackHole 16ch</b> not found – install it, then restart entropymix"}</div>`];
+  const rows=[`<div class="lstat">${dot(bh)}${bh?`<b>${esc(L.in)}</b> found`:"<b>BlackHole 16ch</b> not found – install it, then restart entropymix. Until then the Mixxx decks play their samples"}</div>`];
   if(bh) rows.push(`<div class="lchk">${ins.map(([x,i])=>{ const v=live?meters.src[i]:null, ok=v!=null&&v>-60;
       return `<span>${dot(ok)}${esc(x.name)} <span class="dim">${ok?Math.round(v)+" dB":"no signal"}</span></span>`; }).join("")}</div>`,
     `<div class="lstat">${dot(!!mx.live)}${mx.live?"Mixxx tempo comes in":"No tempo from Mixxx yet (Setup → Controller → Mixxx mapping)"}${L.under?` · <span class="dim">${L.under} dropouts – try blocksize 512</span>`:""}</div>`,
-    `<div class="small">No signal on a deck that plays? In Mixxx → Sound Hardware that deck must go to BlackHole ${"{2n−1}–{2n}"}.</div>`.replace("{2n−1}–{2n}","1–2, 3–4, 5–6 or 7–8"));
+    `<div class="small">No signal on a Mixxx deck that plays? In Mixxx → Sound Hardware that deck must go to BlackHole ${"{2n−1}–{2n}"}.</div>`.replace("{2n−1}–{2n}","1–2, 3–4, 5–6 or 7–8"));
   return `<div class="ldecks" id="lmxchk">${rows.join("")}</div>`; }
 async function deckFile(n){ const inp=document.createElement("input"); inp.type="file"; inp.accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac,.ogg";
   inp.onchange=async()=>{ const file=inp.files[0]; if(!file) return;
@@ -3638,11 +3648,11 @@ function guessBpm(a,b,dur){ const hop=441, nf=Math.floor(a.length/hop); if(nf<30
   if(bars>=1&&bars<=64){ const exact=bars*4*60/dur; if(Math.abs(exact-bpm)/bpm<0.03) bpm=exact; }
   return bpm; }
 function deckClear(n){ fetch(`/local/deck/${n}?pin=${encodeURIComponent(savedPin()||"")}`,{method:"DELETE"}); }
-document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=lfile],[data-act=lclear],[data-act=llive]"); if(!b) return;
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=lfile],[data-act=lclear],[data-act=lmode]"); if(!b) return;
   const n=+b.dataset.v, L=S.local||{};
   if(b.dataset.act==="lfile") deckFile(n);
-  else if(b.dataset.act==="llive") send({type:"local_live",deck:n,on:!(L.live||[]).includes(n)});
-  else { if((L.live||[]).includes(n)) send({type:"local_live",deck:n,on:false}); if((L.files||{})[n]) deckClear(n); } });
+  else if(b.dataset.act==="lmode") send({type:"local_mode",deck:n,mode:b.dataset.m});
+  else if((L.files||{})[n]) deckClear(n); });
 // Master in the setup guide when this computer plays: turn it down before anything sounds
 function wizMaster(){ const db=S.master_mute?-60:Math.max(-60,Math.min(6,Math.round(S.master??0)));
   return `<div class="bsl"><span class="lbl">Master</span><input type="range" data-act="wmaster" min="-60" max="6" step="1" value="${db}" aria-label="Master volume in dB"><b>${S.master_mute?"Mute":fmtDb(db)+" dB"}</b></div>
@@ -3655,12 +3665,12 @@ function localBox(act="lsrc"){ const L=S.local||{}, esc=t=>String(t||"").replace
     :L.ok&&L.choice==="visual"?`<span class="wdot ok"></span>Visual only: nothing plays`
     :L.ok?`<span class="wdot ok"></span>Plays on <b>${esc(L.out)}</b> · ${L.outs} output${L.outs===1?"":"s"}${L.latency_ms?` · ${Math.round(L.latency_ms)} ms`:""}`
     :`<span class="wdot"></span>${esc(L.error)||"Opening the sound output…"}`;
-  const from=L.ok?`<span class="dim">Sound from: <b>${esc(L.in)||"–"}</b>${L.source==="mixxx"&&L.under?` · ${L.under} dropouts`:""}${L.restarts?` · restarted ${L.restarts}×`:""}</span>`:"";
+  const from=L.ok&&L.restarts?`<span class="dim">Restarted ${L.restarts}×</span>`:"";
   return `<div class="lstat">${st}</div>${from?`<div class="lstat">${from}</div>`:""}
     ${L.missing||!(L.devices||[]).length||L.choice==="visual"?"":`<label class="lstat"><span class="dim">Speakers on</span><select data-act="lout" aria-label="Sound output">
       <option value="">System output${L.output?"":` (${esc(L.out)})`}</option>${(L.devices||[]).map(d=>`<option value="${esc(d.name)}" ${L.output===d.name?"selected":""}>${esc(d.name)} · ${d.outs} out</option>`).join("")}</select></label>`}
-    ${L.missing?"":`<div class="chips lsrc" role="group" aria-label="Sound from">${LSRC.map(([k,t,sub])=>`<button data-act="${act}" data-v="${k}" class="${(L.choice==="loops"||L.choice==="visual"?L.choice:"auto")===k?"on":""}" title="${sub}">${t}</button>`).join("")}</div>`}
-    ${L.ok&&L.choice==="visual"?visualRows():L.ok&&L.choice==="loops"?deckRows():L.ok?mixxxCheck():""}
+    ${L.missing?"":`<div class="chips lsrc" role="group" aria-label="Sound from">${LSRC.map(([k,t,sub])=>`<button data-act="${act}" data-v="${k}" class="${(L.choice==="visual"?"visual":"decks")===k?"on":""}" title="${sub}">${t}</button>`).join("")}</div>`}
+    ${L.ok&&L.choice==="visual"?visualRows():L.ok?deckRows()+(S.sources.some(x=>deckOf(x)&&deckMode(deckOf(x))==="mixxx")?mixxxCheck():""):""}
     ${L.ok&&L.error?`<div class="small">${esc(L.error)}</div>`:""}
     ${(f=>L.ok&&f&&S.mixer_preset!==f&&/^computer_(stereo|laptop|headphones)$/.test(S.mixer_preset||"")?`<div class="small">${f==="computer_headphones"?"Headphones are on":"Playing on the laptop's own speakers"}: <button data-act="lfit" data-v="${f}" class="inl">${ic("check")}Use the ${f==="computer_headphones"?"Headphones":"MacBook speakers"} layout</button></div>`:"")(layoutFor(L.out))}
     ${L.ok&&L.outs>=4&&S.mixer_preset==="computer_stereo"?`<div class="small">This sound device has ${L.outs} outputs: pick <b>4 speakers</b> above to use them.</div>`:""}`; }
@@ -3686,7 +3696,7 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
     pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
     test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
-    file:"Export · import · "+THEME_NAMES[curTheme()]+(heatTol?" · heatmap "+fmtTol(heatTol):"")}[k]||""; }
+    file:"Export · import · "+THEME_NAMES[curTheme()]+(heatTol!==HEAT_TOL0?" · heatmap "+fmtTol(heatTol):"")}[k]||""; }
 // move each section's groups into its accordion; a group heading that only repeats the section name is dropped
 function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   host.innerHTML=SETUP_LIST.map(([g,rows])=>`<div class="sgh">${g}</div>`+rows.map(([k,t])=>`<section class="acc" data-acc="${k}">
@@ -3875,7 +3885,7 @@ function buildSpeakerPanel(){
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
     <div class="group" data-pg="file"><div class="gh"><span class="t">Display</span></div>
       <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div>
-      <div class="bsl"><span class="lbl">Heatmap tolerance</span><input type="range" id="heattol" min="-12" max="12" step="1" value="${heatTol}" aria-label="Heatmap tolerance in dB"><b id="heattolv">${fmtTol(heatTol)}</b></div>
+      <div class="bsl"><span class="lbl">Heatmap tolerance</span><input type="range" id="heattol" min="${HEAT_TOL_MIN}" max="${HEAT_TOL_MAX}" step="1" value="${heatTol}" aria-label="Heatmap tolerance in dB"><b id="heattolv">${fmtTol(heatTol)}</b></div>
       <div class="small">How much level a place takes before the heatmap turns yellow and red. Higher: more headroom before it warns; lower: warns sooner. The map shows the heatmap while you drag. This device only.</div></div>`;
   box.querySelector("#spkmap").onclick=()=>setView("map");
   box.querySelector("#feelslot").appendChild(feelNode());
@@ -5312,8 +5322,7 @@ function wizBody(key){
     const cue=g.ctl?"Headphones → the controller's sound card (DDJ-SB: channels 3–4)":"Headphones (cue): a second sound card if you have one – otherwise skip it";
     if(S.local) return {q:"Where does the music come from?",   // no mixer: this computer plays, in stereo
       lead:(S.local||{}).choice==="visual"?"Visual only: entropymix listens to this computer's sound and draws it – bass, mids, highs and everything as four balls that move with the beat. Nothing plays from entropymix."
-        :(S.local||{}).choice==="loops"?"This computer makes the sound: each deck plays a file you load (or a built-in loop), becomes a ball on the map and is panned between the speakers."
-        :"This computer makes the sound: each deck becomes a ball on the map and is panned between the speakers. Mixxx's decks reach entropymix through BlackHole, a free virtual sound cable; until then the built-in loops play.",
+        :"This computer makes the sound: each deck becomes a ball on the map and is panned between the speakers. Pick on each deck's row what it plays: Mixxx (through BlackHole, a free virtual sound cable), a sample – load a file straight onto the deck, or a built-in loop – or the Mac's input.",
       art:illMusic(m,true,true),
       body:`<div class="wsec">${todo(1,"<b>Sound from</b>")}${localBox("lsrc")}</div>
         <div class="wsec">${todo(2,"<b>Tap one</b>")}<div class="wcards two">
@@ -5324,7 +5333,7 @@ function wizBody(key){
           <li>System Settings → Sound → Output: the <b>Multi-Output Device</b>. You hear the music as before, and entropymix sees it</li>
           <li>Pick <b>4 decks</b> above for all four bands, then Start the visual</li></ol></div>`
         :`<div class="wsec">${todo(3,"<b>Volume</b>")}${wizMaster()}</div>`}
-        ${(S.local||{}).choice!=="loops"&&(S.local||{}).choice!=="visual"?`<div class="wsec">${todo(4,"Mixxx through BlackHole")}<ol class="wsteps">
+        ${(S.local||{}).choice!=="visual"&&S.sources.some(x=>deckOf(x)&&deckMode(deckOf(x))==="mixxx")?`<div class="wsec">${todo(4,"Mixxx through BlackHole")}<ol class="wsteps">
           <li>Install <b>BlackHole 16ch</b> (free, existential.audio/blackhole), then restart entropymix</li>
           <li>Audio MIDI Setup: BlackHole 16ch at <b>44100 Hz</b></li>
           <li>Mixxx → Preferences → Sound Hardware: 44100 Hz · ${[1,2,3,4].slice(0,m==="mixxx2"?2:4).map(d=>`Deck ${d} → <b>BlackHole ${2*d-1}–${2*d}</b>`).join(" · ")}</li>

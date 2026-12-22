@@ -184,7 +184,7 @@ def test_audio_process_plays_loops_test_sound_and_follows_gains(monkeypatch):
     st = stat.get(timeout=2)
     while not stat.empty():
         st = stat.get()
-    assert st["ok"] and st["out"] == "Fake speakers" and st["outs"] == 2 and st["source"] == "loops"
+    assert st["ok"] and st["out"] == "Fake speakers" and st["outs"] == 2 and st["source"] == "decks"
     y = np.concatenate(blocks[-50:])
     assert np.abs(y[:, 0]).max() > 0.1 and np.abs(y[:, 1]).max() == 0   # L plays, R silent
     assert max(shared["lv"][0], shared["lv"][1]) > 0.005           # input meter (a kick: the moment varies)
@@ -300,11 +300,14 @@ def test_a_decks_own_file_plays_on_its_channels(tmp_path, monkeypatch):
     # the host side: saved with its name, found again
     host = LA.AudioHost.__new__(LA.AudioHost)
     host.cfg, host.files, host.ctl = {"files_dir": str(tmp_path / "loops")}, {}, None
+    host.modes, host.source, host.status = {5: "mixxx"}, "decks", {}
     assert host.set_file(5, pcm, "sine.wav")
     again = LA.AudioHost.__new__(LA.AudioHost)
-    again.cfg, again.files = dict(host.cfg), {}
+    again.cfg, again.files, again.source = dict(host.cfg), {}, "auto"
     again._load_files()
     assert again.files[5]["name"] == "sine.wav"
+    assert host.modes[5] == "file" and again.modes[5] == "file"   # loaded onto deck 5: it plays the file
+    assert again.modes[1] == "mixxx" and again.source == "decks"   # the other decks keep their choice
     # the audio side
     import multiprocessing as mp
     shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
@@ -434,8 +437,107 @@ def test_visual_only_draws_but_never_plays(monkeypatch):
 
 def test_host_gives_the_found_beat_to_decks_1_to_4():
     h = LA.AudioHost.__new__(LA.AudioHost)
-    h.source, h.live, h.files = "visual", [], {}
+    h.source, h.modes, h.files = "visual", {}, {}
     h.status = {"source": "visual", "bpm": 126.4}
     assert [h.deck_bpm(n) for n in (1, 4, 5)] == [126.4, 126.4, None]
     h.status = {"source": "visual", "bpm": None}
     assert h.deck_bpm(1) is None
+
+
+def test_each_deck_plays_its_own_choice(monkeypatch):
+    """Deck 1 plays Mixxx (BlackHole), deck 2 its sample, at the same time; turning deck 1 to
+    its sample needs no BlackHole any more."""
+    blocks = []
+
+    class OutStream:
+        def __init__(self, callback=None, channels=2, blocksize=256, **kw):
+            self.cb, self.ch, self.n, self.latency, self.go = callback, channels, blocksize, 0.005, False
+
+        def start(self):
+            self.go = True
+
+            def run():
+                while self.go:
+                    out = np.zeros((self.n, self.ch), dtype=np.float32)
+                    self.cb(out, self.n, None, None)
+                    blocks.append(out.copy())
+                    time.sleep(0.001)
+            threading.Thread(target=run, daemon=True).start()
+
+        def close(self):
+            self.go = False
+
+    opened = []
+
+    class InStream:                                            # BlackHole: a steady 0.25 on its 1–2
+        def __init__(self, callback=None, channels=2, blocksize=256, **kw):
+            self.cb, self.ch, self.n, self.go = callback, channels, blocksize, False
+            opened.append(self)
+
+        def start(self):
+            self.go = True
+
+            def run():
+                while self.go:
+                    x = np.zeros((self.n, self.ch), dtype=np.float32)
+                    x[:, :2] = 0.25
+                    self.cb(x, self.n, None, None)
+                    time.sleep(0.0015)
+            threading.Thread(target=run, daemon=True).start()
+
+        def close(self):
+            self.go = False
+
+    out_dev = {"name": "Fake", "max_output_channels": 2, "max_input_channels": 0}
+    bh = {"name": "BlackHole 16ch", "max_output_channels": 16, "max_input_channels": 16}
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(
+        default=types.SimpleNamespace(device=(None, 0)),
+        query_devices=lambda d=None, kind=None: (bh if d == 1 else out_dev) if d is not None else [out_dev, bh],
+        OutputStream=OutStream, InputStream=InStream))
+    import multiprocessing as mp
+    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
+              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
+    shared["g"][0 * LA.NMIX + 0] = 1.0                        # input 1 (deck 1 L) → bus 1 → out L
+    shared["g"][2 * LA.NMIX + 1] = 1.0                        # input 3 (deck 2 L) → bus 2 → out R
+    shared["b"][0] = shared["b"][1] = 1.0
+    shared["r"][0 * LA.NOUT + 0] = shared["r"][1 * LA.NOUT + 1] = 1.0
+    ctl, stat = queue.Queue(), queue.Queue()
+    cfg = {"source": "decks", "modes": {"1": "mixxx", "2": "file"}}
+    th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, cfg), daemon=True)
+    th.start()
+    time.sleep(0.6)
+    y = np.concatenate(blocks[-60:])
+    assert opened and abs(np.median(y[:, 0]) - 0.25) < 0.02   # deck 1: Mixxx's steady signal
+    assert np.std(y[:, 1]) > 0.01                             # deck 2: the built-in bass loop
+    ctl.put(("modes", {"1": "file", "2": "file"}))           # deck 1 to its sample: BlackHole closes
+    time.sleep(0.4)
+    assert not opened[-1].go
+    y = np.concatenate(blocks[-60:])
+    assert np.std(y[:, 0]) > 0.01
+    ctl.put(("stop",))
+    th.join(5)
+
+
+def test_mixxx_decks_keep_mixxx_tempo_next_to_samples(tmp_path, monkeypatch):
+    import asyncio
+    from entropymix.engine import Engine
+
+    class MixedHost(FakeHost):
+        def ui(self):
+            return {"ok": True, "out": "Fake out", "outs": 2, "source": "decks", "bh": True,
+                    "modes": {"1": "mixxx", "2": "file"}}
+
+        def deck_bpm(self, n):
+            return None if n == 1 else LA.BUILTIN_BPM
+    monkeypatch.setattr(LA, "AudioHost", MixedHost)
+
+    async def run():
+        e = Engine({"source": [{"name": "A", "channels": [1, 2]}, {"name": "B", "channels": [3, 4]}]},
+                   tmp_path / "s.json")
+        e.select_mixer("local")
+        e._loops_tempo()
+        assert e.tempo_from == "loops" and e.deck_bpm == [None, 124.0]
+        e.set_deck_tempo([128.0, 100.0], [True, True], origin="mixxx")   # Mixxx's deck 2 isn't heard
+        assert e.deck_bpm == [128.0, 124.0]
+        e.xair.local.host.stop()
+    asyncio.run(run())

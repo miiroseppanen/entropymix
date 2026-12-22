@@ -229,6 +229,7 @@ class Engine:
         self.deck_bpm: list = []                 # per deck from Mixxx (mixxx.py); None = not known
         self._src_beats: dict = {}               # source id -> its own beat clock (its deck's tempo)
         self.deck_play: list = []
+        self._mixxx_tempo: tuple = ([], [])         # Mixxx's last BPM / playing per deck (mixed with samples)
         self.tempo_src = "tap"                   # "mixxx" while Mixxx gives a tempo: Tap is then hidden
         self.tempo_from = "mixxx"                # who gives the decks' tempos: "mixxx", or "loops" (this computer's files)
         self.ddj = None                          # ddj.DDJ when a DDJ-SB is configured
@@ -2714,8 +2715,11 @@ class Engine:
         While Mixxx knows a tempo it also runs the shared beat clock (synced motion, In / Out):
         the loudest playing deck leads, so Tap isn't needed and is hidden.
         origin "loops": this computer plays files and loops – their tempos win over Mixxx's."""
-        if origin == "mixxx" and self.tempo_from == "loops":
-            return
+        if origin == "mixxx":
+            self._mixxx_tempo = (list(bpms), list(play or []))
+            if self.tempo_from == "loops":          # this computer plays samples: merged in _loops_tempo
+                self._loops_tempo()
+                return
         self.tempo_from = origin if any(bpms) else "mixxx"
         self.deck_bpm, self.deck_play = list(bpms), list(play or [])
         ins = self.inputs()
@@ -3045,6 +3049,12 @@ class Engine:
         self.version += 1
         return True
 
+    def set_local_mode(self, deck: int, mode: str):
+        """This computer as the mixer: what deck n plays – "mixxx", "file" (a sample) or "live"."""
+        if self.local and self.local.host.set_mode(int(deck), mode):
+            self.version += 1
+            self._loops_tempo()
+
     def set_local_live(self, deck: int, on: bool):
         """This computer as the mixer: deck n plays the computer's input (mic / line in)."""
         if self.local and self.local.host.set_live(int(deck), bool(on)):
@@ -3298,11 +3308,25 @@ class Engine:
         """Files & loops on this computer: every deck runs at its file's (or loop's) tempo, the
         shared clock follows the loudest, and Tap is hidden – as with Mixxx. Off: back to Tap."""
         ui = ui if ui is not None else (self.local.host.ui() if self.local else {})
-        on = bool(self.local) and ui.get("source") in ("loops", "visual")
-        bpms = [self.local.host.deck_bpm((s.channels[0] + 1) // 2) if on and s.channels[0] % 2 else None
-                for s in self.inputs()] if on else []
+        host = self.local.host if self.local else None
+        decks = [(s.channels[0] + 1) // 2 if s.channels[0] % 2 else 0 for s in self.inputs()]
+        vis = ui.get("source") == "visual"
+        bh = bool(ui.get("bh"))
+        mode = (lambda n: (ui.get("modes") or {}).get(str(n), "file"))
+        # samples on any deck (or visual only): their tempos, Mixxx's decks keep Mixxx's
+        on = bool(host) and (vis or any(n and (mode(n) == "file" or (mode(n) == "mixxx" and not bh))
+                                        for n in decks))
+        mb, mp = self._mixxx_tempo
+        bpms, play = [], []
+        for i, n in enumerate(decks):
+            if on and n and not vis and mode(n) == "mixxx" and bh:
+                bpms.append(mb[i] if i < len(mb) else None)
+                play.append(bool(mp[i]) if i < len(mp) else False)
+            else:
+                bpms.append(host.deck_bpm(n) if on and n else None)
+                play.append(True)
         if on and bpms != self.deck_bpm:
-            self.set_deck_tempo(bpms, [True] * len(bpms), origin="loops")
+            self.set_deck_tempo(bpms, play, origin="loops")
         elif not on and self.tempo_from == "loops":
             self.set_deck_tempo([], [], origin="loops")
 
