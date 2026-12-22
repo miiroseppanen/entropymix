@@ -1318,201 +1318,6 @@ body.mapfs #layers{opacity:.18;transition:opacity .4s}
 body.mapfs #layers:hover,body.mapfs #layers:focus-within{opacity:1}
 body.mapfs #banner{display:none}
 body.mapfs.mapfs-idle,body.mapfs.mapfs-idle #field{cursor:none}
-/* ================= graphic – the "graphic" theme =================
-   Poster-style pass on a photo: the motion-blur image (static/images/bg_motionblur.jpg)
-   sits behind everything with a little film grain; the controls are dark tinted glass
-   blocks with big radii; wide heavy Archivo for names and numbers; choices are solid
-   electric-blue blocks, live states (cue, mute, accent arcs) acid lime. Every rule is
-   scoped to body.graphic; the theme button cycles dark → light → graphic. */
-body.graphic{
-  --bg:#12080a;
-  --tile:#2a171b;--tilehole:#12080a;--acc:#d9ff3b;--cue:#d9ff3b;--acc-ink:#d9ff3b;
-  --sel:#2b5cff;--lit:none;--sh:none;
-  --vu-g:#d9ff3b;--vu-y:#ffa51f;--vu-r:#ff3d8b;
-  --display:"Archivo Variable",Archivo,system-ui,sans-serif;--mono:"Archivo Variable",Archivo,system-ui,sans-serif}
-html:has(body.graphic){background:#12080a}
-body.graphic{background:transparent}
-body.graphic::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;}
-body.graphic{font-stretch:100%;font-feature-settings:"tnum"}
-/* glass blocks */
-body.graphic .card{background:var(--glass);border-radius:22px;-webkit-backdrop-filter:blur(22px) saturate(1.2);backdrop-filter:blur(22px) saturate(1.2)}
-body.graphic .psticky{background:transparent;border-radius:22px 22px 0 0;box-shadow:0 1px 0 var(--line)}
-body.graphic .fieldwrap .card{background:rgba(18,7,10,.62);-webkit-backdrop-filter:none;backdrop-filter:none}
-/* keys: pills; choice = electric blue block; live = lime block */
-body.graphic :is(button,select,input[type=text],input[type=number]){border-radius:999px;font-weight:560;}
-body.graphic .icon{border-radius:999px}
-body.graphic button:active{transform:scale(.97)}
-body.graphic :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
-.spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,.usbb.on,#wiz .chips button.on),
-body.graphic.xp :is(#xpand,.chipbtn){background:var(--sel);color:var(--sel-ink);box-shadow:none}
-body.graphic :is(.seg button.on,.chips button.on,button.led.on,.gh .ghbtn.on,#xpand.on,.usbb.on) .ic, body.graphic.xp :is(#xpand,.chipbtn) .ic{color:var(--sel-ink)}
-body.graphic .tout button.on .lbl{color:var(--sel-ink);opacity:.7}
-
-body.graphic :is(button.cue.on,button.mute.on,.master.muted #mmute) .ic{color:#14090b}
-body.graphic .master.muted #masterv{color:var(--acc)}
-body.graphic header .lbl{color:var(--ink);opacity:.85}
-body.graphic .seg{border-radius:999px;padding:3px;gap:2px}
-body.graphic .seg button{background:transparent}
-body.graphic .seg button.on{background:var(--sel)}
-/* type: wide and heavy for names and numbers, normal width for the rest */
-body.graphic header h1{font:800 28px/.9 var(--display);font-stretch:125%;letter-spacing:-.045em;margin-left:2px}
-body.graphic header h1 .h1m{color:var(--acc)}
-body.graphic :is(#masterv,.master output){font:700 16px/1 var(--display);font-stretch:112%}
-body.graphic .gh .t{font:800 17px/1 var(--display);font-stretch:125%;letter-spacing:-.03em}
-body.graphic .phead .big{font:800 24px/1 var(--display);font-stretch:125%;letter-spacing:-.035em}
-body.graphic .phead .lvl b{font:700 30px/.9 var(--display);font-stretch:118%;letter-spacing:-.04em}
-body.graphic .lbl, body.graphic .knob .kl, body.graphic .gh .sum{font-weight:560;color:var(--dim)}
-body.graphic .knob .kv{font-weight:650;font-stretch:110%}
-body.graphic .stepper b{font:800 30px/1 var(--display);font-stretch:125%;letter-spacing:-.04em}
-body.graphic #knobov b{font:800 84px/.85 var(--display);font-stretch:125%;letter-spacing:-.05em}
-body.graphic .ic{stroke-width:1.8}
-/* desktop tabs: one pill track, the current one a blue block */
-body.graphic #dtabs{background:var(--glass);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);}
-body.graphic #dtabs button{min-height:46px;font:750 15px/1 var(--display);font-stretch:118%;letter-spacing:-.02em}
-body.graphic #dtabs button.on{background:var(--sel);color:var(--sel-ink)}
-/* source tabs inside the panel */
-body.graphic .tabs button{border-radius:999px;font-weight:620}
-body.graphic .tabs button{background:transparent;border-bottom:0;box-shadow:inset 0 0 0 1px rgba(255,236,230,.22)}
-body.graphic .tabs button.on{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}   /* a full ring: no one-sided line on a rounded key */
-body.graphic .tabs button .sw{border-radius:3px}
-@media (min-width:900px) and (min-height:700px){
-  body.graphic .pchip{width:auto;height:auto;padding:0 2px;background:none;color:var(--c);font:900 52px/.8 var(--display);font-stretch:125%;letter-spacing:-.06em}
-}
-/* knobs: thick rounded rings, lime value arc */
-body.graphic .knob .tr, body.graphic .knob .va{stroke-width:3.5;stroke-linecap:round}
-/* strips: glass columns, big wide numerals in the source colour */
-body.graphic .strips{gap:8px}
-body.graphic .strip{border-radius:20px}
-body.graphic .strip .num{font:900 26px/.85 var(--display);font-stretch:125%;letter-spacing:-.06em;color:var(--c)}
-body.graphic .strip .nm{font:700 12px/1.1 var(--display);font-stretch:110%;letter-spacing:-.01em}
-body.graphic .strip.muted .num{color:var(--dim)}
-/* faders: cream pill caps with the source colour in the middle */
-body.graphic :is(.vfader,.hfader)::before{background:rgba(255,226,220,.16);box-shadow:none}
-body.graphic .vfader .cap{height:30px;margin-top:-15px;border-radius:999px;background:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.45)}
-body.graphic .vfader .cap::after{border-radius:999px}
-body.graphic .hfader .cap{width:30px;margin-left:-15px;border-radius:999px;background:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.45)}
-body.graphic .hfader .cap::after{border-radius:999px}
-body.graphic .vu, body.graphic .vu i{border-radius:999px}
-body.graphic .xfside b{font:800 20px/1 var(--display);font-stretch:125%;letter-spacing:-.03em}
-/* field */
-body.graphic .banner{background:var(--acc);color:#14090b;border-radius:999px;font-weight:600}
-body.graphic .banner button{background:#14090b;color:var(--acc)}
-body.graphic #layers, body.graphic #zreset{background:var(--glass);border-radius:999px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-body.graphic #layers button{border-radius:999px}
-body.graphic #layers button{color:var(--dim)}
-
-/* popover, setup status */
-body.graphic .pop{background:rgba(26,12,15,.92);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
-body.graphic #mixstat .who{font:800 15px/1.1 var(--display);font-stretch:118%;letter-spacing:-.02em}
-body.graphic #mixstat .pill{border-radius:999px}
-/* phone */
-@media (max-width:899px), (max-height:500px){
-  body.graphic header h1{font-size:24px}
-  body.graphic .fieldwrap .card{border-radius:24px}
-  body.graphic .strip{border-radius:16px}
-  body.graphic .strip .num{font-size:22px}
-  body.graphic header .hfader .cap{width:24px;margin-left:-12px}
-  body.graphic #tabbar{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.2);backdrop-filter:blur(22px) saturate(1.2);border-top:0}
-  body.graphic #tabbar button{font-weight:620;border-radius:16px}
-  body.graphic #tabbar button.on{color:var(--ink);background:var(--sel);box-shadow:none}
-  body.graphic #tabbar button.on .ic{color:var(--ink)}
-}
-@media (max-width:380px) and (orientation:portrait){ body.graphic header h1{font-size:20px} }
-/* setup guide */
-body.graphic #wiz .wbox{background:rgba(26,12,15,.9);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:26px}
-body.graphic #wiz .wq{font:800 32px/1.02 var(--display);font-stretch:125%;letter-spacing:-.045em}
-body.graphic #wiz .whead .t{font:800 15px/1 var(--display);font-stretch:118%}
-body.graphic #wiz .wcard{border-radius:18px}
-
-/* compact side column and the Presets flow */
-body.graphic :is(#cmp,#presetsView) .csec{background:var(--glass);border-radius:22px;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
-body.graphic #presetsView .csec{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-body.graphic :is(#cmp,#presetsView) .ch h1{font:800 20px/1 var(--display);font-stretch:125%;letter-spacing:-.045em}
-body.graphic :is(#cmp,#presetsView) :is(.csh b,.cgh b){font:800 14px/1 var(--display);font-stretch:118%;letter-spacing:-.02em}
-body.graphic :is(#cmp,#presetsView) :is(.cgrid button,.cseg button,.cfx button,.cio button,.cdeck button,.clay button,.csz button){border-radius:16px}
-body.graphic :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.cdeck button.on,.cdeck button.go,.cfxp button.on){background-color:var(--sel);color:var(--sel-ink);box-shadow:none}
-body.graphic :is(#cmp,#presetsView) .crow{border-radius:16px}
-body.graphic :is(#cmp,#presetsView) .crow.on{background:var(--sel)}   /* the swatch already names the colour */
-body.graphic :is(#cmp,#presetsView) [data-sec=list].z1 .crow.on{background:linear-gradient(var(--c),var(--c)) center top 0 / calc(100% - 24px) 3px no-repeat,var(--sel)}
-body.graphic .prun{border-radius:16px}
-/* graphic, outline pass: no dark tinted backgrounds anywhere – the photo shows through,
-   every block and key is a white outline; chosen = a stronger full ring, live = lime fill */
-body.graphic{--key:transparent;--key2:rgba(255,246,240,.14);--panel:transparent;--glass:transparent;--glass2:transparent;--faint:rgba(255,246,240,.3);--line:rgba(255,246,240,.3);--rule:rgba(255,246,240,.3)}
-body.graphic::before{background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/180px 180px,
-    url(/images/bg_motionblur.jpg) center/cover no-repeat}
-body.graphic :is(.card,.fieldwrap .card,#dtabs,#tabbar,#layers,#zreset,.psticky,:is(#cmp,#presetsView) .csec){background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
-body.graphic :is(.card,#dtabs,:is(#cmp) .csec){box-shadow:inset 0 0 0 1px var(--ol)}
-body.graphic .strips .strip.card{box-shadow:inset 0 0 0 1px var(--ol)}
-body.graphic :is(button,select,input[type=text],input[type=number]){background:transparent;}
-body.graphic .seg{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
-body.graphic :is(.seg,#dtabs,#tabbar,#layers) button{box-shadow:none}
-body.graphic :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,
-.spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,.usbb.on,#wiz .chips button.on,#dtabs button.on,#tabbar button.on,.tabs button.on),
-body.graphic.xp :is(#xpand,.chipbtn),
-body.graphic :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.cdeck button.on,.cdeck button.go,.cfxp button.on,.crow.on){background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ol2)}
-body.graphic #layers button[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ol2)}
-
-body.graphic :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,.banner button,#wiz .wfoot .next:not(.skip)){background:var(--acc);color:#14090b;box-shadow:none}
-body.graphic :is(#cmp,#presetsView) .crow{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
-body.graphic .prun{background:linear-gradient(to right,rgba(255,246,240,.18) var(--p,0%),transparent var(--p,0%));box-shadow:inset 0 0 0 1px var(--ol)}
-body.graphic :is(.pop,#wiz .wbox){background:rgba(150,20,40,.35);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);box-shadow:inset 0 0 0 1px var(--ol2)}
-body.graphic #wiz .wart, body.graphic #wiz .wcard{background:transparent;box-shadow:inset 0 0 0 1px var(--ol)}
-
-body.graphic .master output, body.graphic #masterv{background:transparent}
-body.graphic .vu{background:rgba(255,246,240,.12)}
-@media (max-width:899px), (max-height:500px){
-
-}
-/* graphic, clean pass: pure white, and outlines only where they mean something –
-   a lone key gets a thin ring, a key in a group only when it is the chosen one; blocks have none */
-body.graphic{--ink:#ffffff;--ol:#ffffff;--ol2:#ffffff;--sel-ink:#ffffff;--dim:rgba(255,255,255,.72)}
-body.graphic :is(.card,.strips .strip.card,#dtabs,.seg,:is(#cmp) .csec,:is(#cmp,#presetsView) .crow,.prun,#wiz .wart,#wiz .wcard){box-shadow:none}
-body.graphic :is(.tabs button,.seg button,.chips button,.tout button,.mpreset button,.mixpick button,#layers button,#dtabs button,#tabbar button,
-  :is(#cmp,#presetsView) :is(.cgrid button,.cseg button,.cfx button,.cio button,.cdeck button,.clay button,.cfxp button)){box-shadow:none}
-body.graphic :is(button,select,input[type=text],input[type=number]){box-shadow:inset 0 0 0 1px #fff}
-body.graphic :is(.tabs,.seg,.chips,.tout,.mpreset,.mixpick,#layers,#dtabs,#tabbar,.csz,.cgrid,.cseg,.cfx,.cio,.cdeck,.clay,.cfxp,.gh) button:not(.on):not([aria-pressed=true]),
-body.graphic .strip .hd button, body.graphic header .icon, body.graphic #zreset{box-shadow:none}
-body.graphic #layers button[aria-pressed=false]{opacity:.5}
-body.graphic :is(#cmp,#presetsView) .crow.on, body.graphic #wiz .wcard.sel{box-shadow:inset 0 0 0 2px #fff}
-@media (max-width:899px), (max-height:500px){ body.graphic #tabbar{box-shadow:none} }
-/* (the repeated .graphic raises specificity above the :is(… .csec) glass rule, which counts as 1,2,1) */
-/* graphic: the right-hand panel (tabs + panel) is a clean white block – square corners throughout, ink in the photo's average red (#5a0a0c), so it reads as cut through to the background */
-body.graphic.graphic.graphic :is(#dtabs,#panel,#scenesView,#presetsView){background:#fff;border-radius:0;
-  --ink:#5a0a0c;--dim:rgba(90,10,12,.6);--ol:#5a0a0c;--ol2:#5a0a0c;--sel-ink:#5a0a0c;--line:rgba(90,10,12,.14);--rule:rgba(90,10,12,.14);
-  --faint:rgba(90,10,12,.18);--key:transparent;--key2:rgba(90,10,12,.07);color:#5a0a0c}
-body.graphic :is(#dtabs,#panel,#scenesView,#presetsView) *{border-radius:0!important}
-body.graphic #dtabs{padding:0;gap:0;box-shadow:inset 0 -1px 0 rgba(90,10,12,.14)}
-body.graphic #dtabs button{color:#5a0a0c}
-body.graphic #dtabs button.on{box-shadow:inset 0 -3px 0 #5a0a0c}
-body.graphic :is(#panel,#scenesView,#presetsView) .tabs button{box-shadow:none}
-body.graphic :is(#panel,#scenesView,#presetsView) .tabs button.on{box-shadow:inset 0 -2px 0 #5a0a0c!important}
-body.graphic :is(#panel,#scenesView,#presetsView) .pchip{color:#5a0a0c}
-body.graphic :is(#panel,#scenesView,#presetsView) .knob .va{stroke:#5a0a0c}
-body.graphic :is(#panel,#scenesView,#presetsView) .knob .tr{stroke:rgba(90,10,12,.15)}
-body.graphic :is(#panel,#scenesView,#presetsView) .knob .body{fill:#fff;stroke:#5a0a0c}
-body.graphic :is(#panel,#scenesView,#presetsView) .knob .ptr{stroke:#5a0a0c;stroke-linecap:butt}
-body.graphic :is(#panel,#scenesView,#presetsView) .knob :is(.tr,.va){stroke-linecap:butt}
-body.graphic :is(#panel,#scenesView,#presetsView) :is(.vfader,.hfader)::before{background:rgba(90,10,12,.14)}
-body.graphic :is(#panel,#scenesView,#presetsView) :is(.vfader,.hfader) .cap{background:#5a0a0c;box-shadow:none}
-body.graphic :is(#panel,#scenesView,#presetsView) #layers button, body.graphic :is(#panel,#scenesView,#presetsView) .prun{color:#5a0a0c}
-body.graphic :is(button,select):focus:not(:focus-visible){outline:none}
-@media (min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10){
-  /* one white column from the tabs to the bottom: no gap under the tabs */
-  body.graphic :is(#panel,#scenesView,#presetsView){align-self:stretch;margin-top:-16px}
-}
-/* top tabs: the chosen one is a white tab joined to the panel, the rest plain text on the photo */
-body.graphic.graphic.graphic.graphic #dtabs{background:transparent;box-shadow:none}
-body.graphic.graphic #dtabs button{background:transparent;color:#fff;box-shadow:none}
-body.graphic.graphic #dtabs button .ic{color:#fff}
-body.graphic.graphic #dtabs button.on{background:#fff;color:#5a0a0c}
-body.graphic.graphic #dtabs button.on .ic{color:#5a0a0c}
-/* Presets steps in the white panel: each step its own section – a rule above, a bold heading */
-body.graphic #presetsView .pst{border-top:1px solid rgba(90,10,12,.18);padding:4px 0 12px}
-body.graphic #presetsView .pst:first-child{border-top:0}
-body.graphic #presetsView .pgh{font:800 14px/1 var(--display);font-stretch:118%;letter-spacing:-.02em;color:#5a0a0c;margin:14px 2px 10px}
-body.graphic #presetsView .cdeck button.go{color:#5a0a0c}
-body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-top:12px}
 /* Presets tab in the full view: the compact flow, at the larger size, without the − / + */
 #presetsView .csz{display:none}
 .pgh:empty{display:none}
@@ -1554,6 +1359,240 @@ body.graphic #presetsView .crun{border-top:1px solid rgba(90,10,12,.18);padding-
 :is(#cmp,#presetsView) .crepl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 :is(#cmp,#presetsView) .crepl[hidden]{display:none}
 :is(#cmp,#presetsView) .crepl button{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px}
+/* ================= graphic – the "graphic" theme =================
+   A piece of hardware: a light faceplate with one black display. The map is the display (dots, not
+   lines), every reading is in dot-matrix type, controls are flat keys, a chosen key is black.
+   Fader caps and knobs carry the source's colour; orange is only for live states (cue, mute, Go).
+   Shapes are square or fully round, nothing in between.
+   On a wide screen the header is gone: the display reaches the top, Tap and the master sit under it
+   as one row, and Play and Compact (the other views) by the wordmark (header, main and .left dissolve into one grid on body).
+   Scoped to body.graphic; dark and light don't change. */
+body.graphic{
+  --bg:#d8d9d6;--panel:#f5f5f3;--key:#e6e7e4;--key2:#d3d4d0;--line:#d3d4d0;--rule:#d3d4d0;--ink:#111;--dim:#565754;--faint:#a9aaa6;--sh:none;--lit:none;
+  --tile:#1a1a1a;--tilehole:#000;--sel:#111;--acc:#ff4b14;--cue:#ff4b14;--acc-ink:#b83000;--vu-g:#0c8a4b;--vu-y:#c98500;--vu-r:#e23a0c;
+  --mono:"Archivo Variable",Archivo,system-ui,sans-serif;--display:"Archivo Variable",Archivo,system-ui,sans-serif;--dots:"Doto Variable",Doto,"Archivo Variable",monospace;
+  --led-g:#f5f5f3;--led-y:#ffb300;--led-r:#ff4b14}
+/* the display: dark tokens for everything on it (the canvas reads them from here, see readTheme) */
+body.graphic :is(.fieldwrap,#cmp .cfield){--bg:#0a0a0a;--panel:#0a0a0a;--key:#1f1f1f;--key2:#2c2c2c;--line:#333;--ink:#f5f5f3;--dim:#a3a3a0;--faint:#4a4a48;
+  --vu-g:var(--led-g);--vu-y:var(--led-y);--vu-r:var(--led-r);--acc-ink:var(--acc);color:#f5f5f3}
+body.graphic ::selection{background:#111;color:#fff}
+body.graphic :is(header,main,#cmp,.pop,#wiz,#moreseg,#tabbar) *{border-radius:2px!important}
+body.graphic :is(.pop,#wiz .wbox){border-radius:3px}
+body.graphic :is(.dot,.wdot,.rdy i,.pop .row .sw,.xfside span i,.strip .cue,.strip .mute,.wnum,.wtick,.wrail .n,#mmute,#layers button):not(#_){border-radius:50%!important}
+body.graphic :is(button,select,input[type=text],input[type=number]){font-weight:560;box-shadow:none}
+body.graphic button:active{transform:none;background:var(--key2)}
+body.graphic :is(button,select):focus:not(:focus-visible){outline:none}
+body.graphic :is(button,select,input,.knob,.vfader,.hfader):focus-visible{outline:2px solid #111;outline-offset:2px}
+body.graphic .fieldwrap :is(button,#field):focus-visible{outline-color:#f5f5f3;outline-offset:-2px}
+/* labels are lower case; names, units and the mixer's own words stay as written */
+body.graphic :is(.gh .t,.pgh,.csh b,.knob .kl,.phold button,.seg button,#dtabs button,#tabbar button,#playbtn,#tap,.master .lbl,.sgh,.acch .t,.setlink .t,.copt .t,.cgrid button,.phead .big,.kbtn,#scenesView button,#presetsView .ch h1){text-transform:lowercase}
+body.graphic :is(#pxf button,#scenesView .scrow .nm){text-transform:none}
+/* a chosen key is black, live states are orange */
+body.graphic :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,.spkcard .chips button.on,.sprow .chips button.on,.spk .evb.on,.gh .ghbtn.on,button.led.on,#xpand.on,.xfside.open,.usbb.on,#wiz .chips button.on),
+body.graphic.xp :is(#xpand,.chipbtn),
+body.graphic :is(#cmp,#presetsView) :is(.cgrid button.on,.cseg button.on,.cfx button.on,.cio button.on,.cdeck button.on,.cfxp button.on,.crow.on){background-color:#111;color:#fff;box-shadow:none}
+body.graphic :is(.tout button.on .lbl,.crow.on .st,.crow.on .nm i){color:#bdbdb9}
+body.graphic :is(button.cue.on,.strip button.cue.on,button.mute.on,.master.muted #mmute,#presetsView .cdeck button.go,#cmp .cdeck button.go,#wiz .wfoot .next:not(.skip)){background:var(--acc);color:#111;box-shadow:none}
+body.graphic .master.muted #masterv{background:var(--acc);color:#111}
+body.graphic :is(.links i.quiet,.links .lt){color:#8a5a00}
+body.graphic .links i[data-l=srv].off,body.graphic .links .lt,body.graphic .mxwarn,body.graphic #cmp .cwarn,body.graphic .outplan.bad .ol{color:var(--acc-ink)}
+body.graphic .links .demo{background:#111;color:#fff;font-weight:600}
+/* group headings and labels */
+body.graphic .gh .t{font:650 13px/1 var(--display)}
+body.graphic .group .group .gh .t{font-weight:560}
+body.graphic .card{border-radius:0}
+body.graphic .psticky{border-radius:0;box-shadow:none}
+/* wordmark */
+body.graphic header h1{font:650 17px/1 var(--display);letter-spacing:-.02em}
+/* knobs: a disc in the source's colour, an ink line for the value */
+body.graphic .knob .body{fill:var(--c,#111);stroke:none}
+body.graphic .knob .ptr{stroke:#111;stroke-width:2.5;stroke-linecap:butt}
+body.graphic .knob .tr{stroke:var(--key2);stroke-width:2;stroke-linecap:butt}
+body.graphic .knob .va{stroke:#111;stroke-width:3;stroke-linecap:butt}
+body.graphic .knob .kv{font-weight:650}
+body.graphic .knob.active .kv{color:var(--ink)}
+/* faders: a flat cap in the source's colour on an ink line */
+body.graphic :is(.vfader,.hfader)::before{background:var(--faint);box-shadow:none;border-radius:0}
+body.graphic .vfader::before{width:2px;margin-left:-1px}
+body.graphic .vfader .fill{width:2px;margin-left:-1px;background:#111}
+body.graphic .vfader .tick{background:var(--faint);left:calc(50% + 6px);width:6px}
+body.graphic .vfader .cap{width:36px;margin-left:-18px;height:22px;margin-top:-11px;border:0;background:var(--c);box-shadow:0 2px 3px rgba(0,0,0,.22)}
+body.graphic .vfader .cap::after{left:0;right:0;height:2px;margin-top:-1px;border-radius:0;background:#111}
+body.graphic .strip.muted .vfader .cap{background:var(--faint)}
+body.graphic .strip.muted .vfader :is(.fill,.cap::after){background:var(--dim)}
+body.graphic .hfader::before,body.graphic .hfader .fill{height:2px;top:22px;border-radius:0}
+body.graphic .hfader .fill{background:#111}
+body.graphic .hfader .fillb{height:2px;top:22px;background:var(--faint)}
+body.graphic .hfader :is(.tk,.mid){background:var(--faint)}
+body.graphic .hfader .cap{width:22px;margin-left:-11px;height:34px;top:6px;border:0;background:#111;box-shadow:0 2px 3px rgba(0,0,0,.22)}
+body.graphic .hfader .cap::after{top:0;bottom:0;width:2px;margin-left:-1px;border-radius:0;background:#f5f5f3}
+/* level meters: a row of lamps in a black slot */
+body.graphic .vfader .vu{left:calc(50% - 30px);width:8px;background:radial-gradient(circle,#3b3b3a 0 1.6px,transparent 2px) center bottom/8px 6px #111}
+body.graphic .vfader .vu i{background:linear-gradient(to top,var(--led-g) 0 var(--vu-ys,49%),var(--led-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--led-r) var(--vu-rs,78%));
+  -webkit-mask:radial-gradient(circle,#000 0 1.9px,transparent 2.3px) center bottom/8px 6px;mask:radial-gradient(circle,#000 0 1.9px,transparent 2.3px) center bottom/8px 6px}
+body.graphic .hfader .vu{top:5px;height:8px;background:radial-gradient(circle,#3b3b3a 0 1.6px,transparent 2px) left center/6px 8px #111}
+body.graphic #master .vu.out{top:33px}
+body.graphic .hfader .vu i{background:linear-gradient(to right,var(--led-g) 0 var(--vu-ys,49%),var(--led-y) var(--vu-ys,49%) var(--vu-rs,78%),var(--led-r) var(--vu-rs,78%));
+  -webkit-mask:radial-gradient(circle,#000 0 1.9px,transparent 2.3px) left center/6px 8px;mask:radial-gradient(circle,#000 0 1.9px,transparent 2.3px) left center/6px 8px}
+body.graphic #master .tk{display:none}
+/* strips: no boxes; number in dot matrix, round cue and mute */
+body.graphic .strip.card{background:none}
+body.graphic .strip .num{font:900 24px/1 var(--dots);color:var(--ink)}
+body.graphic .strip .nm{font:600 12px/1.1 var(--display)}
+body.graphic .strip.muted .num{color:var(--dim)}
+body.graphic .strip.muted .val{color:var(--acc-ink)}
+body.graphic .strips .strip :is(button.cue,button.mute){width:40px;height:40px;min-height:40px;flex:none;background:var(--panel)}
+body.graphic .strips .strip :is(button.cue.on,button.mute.on){background:var(--acc)}
+body.graphic .strip .val{color:var(--ink);font-weight:560}
+body.graphic .xfside{background:var(--panel)}
+body.graphic .xfside b{font:900 20px/1 var(--dots);color:var(--ink)}
+body.graphic .xfside.open :is(b,.ic){color:#fff}
+body.graphic #xpand{background:var(--panel)}
+body.graphic.xp #xpand{background:#111}
+/* readings: small black displays */
+body.graphic :is(#tap,#masterv){background:#0a0a0a;color:#f5f5f3}
+body.graphic #tap .tl{color:#a3a3a0}
+body.graphic :is(#tap b,#masterv){font:900 24px/1 var(--dots);letter-spacing:-.02em}
+body.graphic header #mmute{background:var(--panel)}
+body.graphic .master.muted #mmute{background:var(--acc)}
+body.graphic #tap.beat{background:var(--acc);color:#111}
+body.graphic #tap.beat .tl{color:#111}
+body.graphic #knobov b{font:900 84px/.9 var(--dots);letter-spacing:-.04em}
+body.graphic #knobov b.snap{color:var(--acc)}
+/* on the display */
+body.graphic .fieldwrap .card{background:#0a0a0a;border-radius:3px;overflow:hidden}
+body.graphic #layers{background:rgba(10,10,10,.8);gap:2px}
+body.graphic #layers button{color:#6f6f6c}
+body.graphic #layers button[aria-pressed=true]{background:#2c2c2c;color:#f5f5f3}
+body.graphic #zreset{background:#1f1f1f;color:#f5f5f3}
+body.graphic .banner{background:#f5f5f3;color:#111;box-shadow:none}
+body.graphic .banner button{background:var(--acc);color:#111}
+/* right side: the chosen tab is one white sheet with the panel, the others are plain words */
+body.graphic #dtabs{gap:0;border-radius:0;overflow:visible}
+body.graphic #dtabs button{background:none;color:var(--ink);font-size:13px;box-shadow:none}
+body.graphic #dtabs button .ic{display:none}
+body.graphic.graphic #dtabs button.on{background:var(--panel);color:var(--ink);font-weight:700}
+/* sources: one key each, all of them in view */
+body.graphic #panel .tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:4px;padding:16px 16px 4px;overflow:visible}
+body.graphic #panel .tabs button{flex-direction:column;align-items:flex-start;gap:8px;min-width:0;padding:8px;border:0;background:var(--key);color:var(--ink);font-size:12px;overflow:hidden;text-overflow:ellipsis;display:block;text-align:left}
+body.graphic #panel .tabs button .sw{display:block;width:100%;height:8px;border:0;background:var(--c);margin-bottom:8px}
+body.graphic #panel .tabs .tn{display:block;margin-bottom:4px;font:900 18px/1 var(--dots)}
+body.graphic #panel .tabs button>span:last-child{display:block;overflow:hidden;text-overflow:ellipsis}
+body.graphic #panel .tabs button.on{background:#111;color:#fff}
+body.graphic #panel .phold{padding:4px 16px 8px;gap:4px}
+body.graphic #panel .phold .lbl{padding:4px 0 0}
+body.graphic #panel>.phead{padding-top:20px}
+body.graphic .seg{gap:2px}
+body.graphic #pmotion{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;overflow:visible}
+body.graphic #pmotion button{flex-direction:column;gap:8px;padding:12px 2px 10px}
+body.graphic #pmotion .ic{width:20px;height:20px}
+body.graphic #pxf{gap:4px}
+body.graphic #k-space{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+body.graphic .knobs .kbtn{background:var(--key)}
+body.graphic .knobs .kbtn.on{background:#111;color:#fff}
+body.graphic #srclist .spk .n{color:var(--ink)!important}
+body.graphic .prun{background:linear-gradient(to right,var(--key2) var(--p,0%),var(--key) var(--p,0%));padding-left:12px}
+/* Setup: a plain list with hairlines */
+body.graphic #sacc{padding:0 16px 16px}
+body.graphic #sacc .sgh{padding:24px 0 8px}
+body.graphic #sacc .acc{background:none;margin:0;border-top:1px solid var(--line);border-radius:0!important}
+body.graphic #sacc .acch{padding:0;border-radius:0!important}
+body.graphic #sacc .acch .t{font-weight:600}
+body.graphic #sacc .acch .ic{color:var(--dim)}
+body.graphic #sacc .accb{padding:0 0 16px}
+body.graphic #mixstat .pill.on{background:none;color:#0a7540;box-shadow:inset 0 0 0 1.5px #0a7540}
+/* drawings in the panel sit on their own small display */
+body.graphic :is(#panel,#scenesView,#wiz) :is(canvas,.ddjmap svg,.mpos svg){background:#0a0a0a}
+/* Presets: one step per block, keys of one size */
+body.graphic #presetsView .pst{border-top:1px solid var(--line);padding:4px 0 12px}
+body.graphic #presetsView .pst:first-child{border-top:0}
+body.graphic #presetsView .pgh{font:650 13px/1 var(--display);color:var(--ink);margin:12px 0 10px}
+body.graphic #presetsView :is(.ch,[data-sec=presets]>.csh){display:none}
+body.graphic #presetsView .cgrid{gap:4px}
+body.graphic :is(#cmp,#presetsView) .csec :is(.cgrid,.cdeck):is(*,#_) button.on *{color:inherit}
+body.graphic #presetsView .cdeck{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}
+body.graphic :is(#cmp,#presetsView) :is(#cPace,#cSizeS,#cFloor) button b{font:900 22px/1 var(--dots)}
+body.graphic #presetsView .cdeck button{font:900 22px/1 var(--dots)}
+body.graphic #presetsView .cdeck button.go{font:700 14px/1 var(--display)}
+body.graphic :is(#cmp,#presetsView) .cdeck:is(*,#_) button.go,body.graphic :is(#cmp,#presetsView) .cdeck:is(*,#_) button.go *{color:#111}
+body.graphic #cmp .crow .sw{border-radius:50%!important}
+body.graphic #cmp .cfield{background:#0a0a0a}
+body.graphic #cmp .ch h1{font:650 13px/1 var(--display);gap:4px}
+body.graphic #cmp .links{margin-left:2px}
+body.graphic #cmp .csec .crow.on{background:#111}   /* the dot already names the colour */
+body.graphic #cmp .csec .crow.on :is(.nm,.nm *){color:#fff}
+body.graphic input[type=range]{accent-color:#111!important}
+/* guide and popovers */
+body.graphic #wiz{background:rgba(17,17,17,.55)}
+body.graphic #wiz .wq{font-weight:600;letter-spacing:-.025em}
+body.graphic #wiz .wcard.sel{box-shadow:inset 0 0 0 2px #111}
+body.graphic .pop{box-shadow:0 12px 32px rgba(0,0,0,.28)}
+@media (min-width:900px) and (min-height:501px){
+  body.graphic header{flex-wrap:nowrap}
+  body.graphic main{grid-template-rows:auto 1fr;row-gap:0}
+  body.graphic :is(#panel,#scenesView,#presetsView){align-self:start}
+  body.graphic header #tap,body.graphic header .master #masterv{height:44px;min-height:44px}
+  body.graphic header .master #masterv{width:84px;display:inline-flex;align-items:center;justify-content:center}
+  body.graphic #playbtn{min-height:44px;padding:0 16px;background:var(--panel)}
+  body.graphic #cmpbtn{background:none}
+  body.graphic header .master .vol{width:44px;height:44px}
+  body.graphic header .master .lbl{display:none}
+  body.graphic header .master{flex:1;justify-content:flex-end}
+  body.graphic header .master .hfader{flex:0 1 300px;min-width:80px}
+}
+/* a narrower window: the display gives up height so the faders are in view too */
+@media (min-width:900px) and (min-height:501px) and (max-width:1199px),(min-width:900px) and (min-height:501px) and (max-aspect-ratio:1599/1000){
+  body.graphic .fieldwrap .card{height:clamp(300px,calc(100dvh - 460px),900px)}
+  body.graphic:not(.mapfs) #field{aspect-ratio:auto;height:100%}
+}
+/* wide: strips | display | panel, the display from the top edge, Tap and the master under it */
+@media (min-width:1200px) and (min-height:501px) and (min-aspect-ratio:16/10){
+  body.graphic:not(.cmp){display:grid;grid-template-columns:clamp(340px,27vw,460px) minmax(0,1fr) clamp(390px,28vw,480px);grid-template-rows:48px minmax(0,1fr) 60px;column-gap:20px;row-gap:12px;padding:16px 20px}
+  body.graphic:not(.cmp) :is(header,main,.left){display:contents}
+  body.graphic:not(.cmp) .grow{display:none}
+  body.graphic header h1{grid-area:1/1;align-self:center;margin:0}
+  body.graphic #cmpbtn{grid-area:1/1;align-self:center;justify-self:end}
+  body.graphic #mixwrap{grid-area:2/1/4/2}
+  body.graphic .fieldwrap{grid-area:1/2/3/3;min-width:0}
+  body.graphic .fieldwrap .card{width:100%;max-width:none;aspect-ratio:auto}
+  body.graphic #playbtn{grid-area:1/1;align-self:center;justify-self:end;margin-right:44px}
+  body.graphic header .master{grid-area:3/2;align-self:center;width:auto;min-width:0;gap:8px;justify-content:flex-start;margin:0;padding:0}
+  body.graphic header .master .hfader{flex:1;width:auto;min-width:80px;margin-left:4px}
+  body.graphic header #tap{margin:0 12px 0 0}
+  body.graphic #dtabs{grid-area:1/3;align-self:stretch;margin-bottom:-12px}
+  body.graphic #dtabs button{min-height:0}
+  body.graphic #panel,body.graphic.dv-scenes #scenesView,body.graphic.dv-presets #presetsView{grid-area:2/3/4/4;align-self:stretch;margin:0;overflow:auto}
+  body.graphic #mixwrap .strips{gap:0;padding:0}
+  body.graphic #mixwrap .striphead{margin:0;height:72px;align-items:center}
+  body.graphic .strip{padding:8px 4px 12px;min-width:60px}
+  body.graphic:not(.xp) .strips .strip .mute{display:flex;order:20}
+}
+@media (max-width:899px), (max-height:500px){
+  body.graphic header .master #masterv{height:40px;font-size:20px}
+  body.graphic header .master output::before{display:none}
+  body.graphic #minibtn{background:none;padding:0 6px}
+  body.graphic #playbtn{background:var(--panel);padding:0 10px;min-height:40px}
+  body.graphic .links{margin-left:4px}
+  body.graphic .fieldwrap .card{background:#0a0a0a}
+  body.graphic .fieldwrap{margin:0}
+  body.graphic .strips{gap:0}
+  body.graphic .strip .num{font-size:20px}
+  body.graphic .strips .strip :is(button.cue,button.mute){width:44px;height:44px;min-height:44px}
+  body.graphic #tabbar{gap:0;border-top:1px solid var(--key2)}
+  body.graphic #tabbar button{color:var(--dim)}
+  body.graphic #tabbar button.on,body.graphic #tabbar button.on .ic{color:var(--ink)}
+  body.graphic #tabbar button.on{background:var(--panel);font-weight:700}
+  body.graphic #pmotion .ic{width:18px;height:18px}
+}
+@media (max-width:899px), (max-height:500px){ body.graphic #layers button{width:40px;height:40px;min-height:40px} }
+/* phone: the master fader has its own row on the Mix tab; elsewhere the header shows its value */
+@media (max-width:560px) and (orientation:portrait){
+  body.graphic header h1{margin-right:auto}
+  body.graphic header .master{flex:none}
+  body.graphic:not(.v-mix) header .master .hfader{display:none}
+  body.graphic.v-mix header{flex-wrap:wrap}
+  body.graphic.v-mix header .master{flex:1 0 100%}
+}
 </style>
 <link rel="stylesheet" href="/fonts/fonts.css">
 </head>
@@ -1643,7 +1682,9 @@ const isCompact=()=>compactMQ.matches;
 const localEntry={};
 let testSrc=0, localListen=null, mic=null, meas={}, measuring=false;
 
-function css(n){ return getComputedStyle(document.body).getPropertyValue(n).trim(); }
+const dotSkin=()=>document.body.classList.contains("graphic");
+// the graphic theme has a light faceplate and a black display: canvases take the display's colours
+function css(n){ return getComputedStyle(dotSkin()?document.querySelector(".fieldwrap"):document.body).getPropertyValue(n).trim(); }
 function readTheme(){ theme={ink:css("--ink"),dim:css("--dim"),faint:css("--faint"),line:css("--line"),panel:css("--panel"),acc:css("--acc"),tile:css("--tile"),key2:css("--key2"),hole:css("--tilehole"),bg:css("--bg"),"--vu-g":css("--vu-g"),"--vu-y":css("--vu-y"),"--vu-r":css("--vu-r")}; }
 // light theme: deeper versions of the same hues so lines, labels and fills hold up on a light background
 const PALETTE_LIGHT=["#D0102F","#1F4FE6","#5F8A00","#7A3FE6","#9A6A1E","#008F7A","#2A2A2A","#A0409E"];
@@ -1758,13 +1799,14 @@ function flush(){ flushQ=false; for(const m of pending.values()) send(m); pendin
 const THEMES=["dark","light","graphic"], THEME_NAMES={dark:"Dark",light:"Light",graphic:"Graphic"};
 const curTheme=()=>THEMES.find(t=>document.body.classList.contains(t))||"dark";
 // canvas labels: Archivo in the graphic theme, Inter otherwise
-const uiFont=()=>document.body.classList.contains("graphic")?'"Archivo Variable",Archivo,system-ui,sans-serif':'"Inter Variable",Inter,system-ui,sans-serif';
+const uiFont=()=>dotSkin()?'"Archivo Variable",Archivo,system-ui,sans-serif':'"Inter Variable",Inter,system-ui,sans-serif';
 function setTheme(t){ if(!THEMES.includes(t)) t="dark"; for(const k of THEMES) document.body.classList.toggle(k,t===k);
   try{ localStorage.setItem("em-theme",t); }catch(e){}
-  readTheme(); document.querySelector('meta[name=theme-color]').content=theme.bg;
+  readTheme(); document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).getPropertyValue("--bg").trim();
   const st=document.getElementById("strips"); if(st) st.dataset.sig="";   // rebuild strips/tabs with the theme's colours
   builtFor=null; if(S) render();
-  for(const g of Object.values(knobEls)) for(const el of Object.values(g)) paint(el,el.value); draw(); }
+  for(const g of Object.values(knobEls)) for(const el of Object.values(g)) paint(el,el.value);
+  if(S) size(); }                                              // the graphic theme has its own layout: the map's box changes
 document.getElementById("theme").onclick=()=>setTheme(THEMES[(THEMES.indexOf(curTheme())+1)%THEMES.length]);
 
 // ======================= field =======================
@@ -1905,20 +1947,38 @@ function beamAmp(sp,x,y,sx=sp.x,sy=sp.y){ const b=spkBeam(sp); if(!b) return 1; 
 const spkDist=(sp,L)=>Math.hypot(sp.x-L.x,sp.y-L.y)*mpu();
 function arrivals(spk,L){ const ds=spk.map(sp=>spkDist(sp,L)), near=Math.min(...ds); return ds.map(d=>({m:d,ms:(d-near)/343*1000})); }
 const snapM=v=>{ const k=mpu(); return Math.round(v*k*2)/2/k; };   // 0.5 m
+// graphic theme: the grid as dots – one per metre, a brighter one every 10 m (left out under a level or phase layer, which is dots too)
+const halftoneOn=()=>heatPreview||(LY.heat&&!editMode)||LY.comb||editMode||LY.risk;
+let dotCache={key:""};
+function drawDots(d,cx0,cy0,pm,m0x,m1x,m0y,m1y,fine){
+  const key=[d,cx0,cy0,pm,m0x,m1x,m0y,m1y,fine].join();
+  if(dotCache.key!==key){ const a=new Path2D(), b=new Path2D(), dot=(P,x,y,r)=>{ P.moveTo(x+r,y); P.arc(x,y,r,0,7); };
+    for(let i=m0x;i<=m1x;i++) for(let j=m0y;j<=m1y;j++){ const ten=i%10===0&&j%10===0; if(ten) dot(b,cx0+i*pm,cy0-j*pm,1.4*d); else if(fine) dot(a,cx0+i*pm,cy0-j*pm,0.9*d); }
+    dotCache={key,a,b}; }
+  ctx.fillStyle=hexA(theme.ink,0.24); ctx.fill(dotCache.a); ctx.fillStyle=hexA(theme.ink,0.6); ctx.fill(dotCache.b); }
+// a soft tonal layer as dots: at(i,j) = 0..1 for the cell at column i, row j, the dot's size is the amount
+const toneCache={};
+function drawTone(g,name,key,i0,i1,j0,j1,p,x0,y0,at){
+  let c=toneCache[name];
+  if(!c||c.key!==key){ const P=new Path2D();
+    for(let j=j0;j<j1;j++) for(let i=i0;i<i1;i++){ const t=at(i,j); if(t<0.04) continue; const r=p*(0.08+0.24*t), x=x0+(i+0.5)*p, y=y0+(j+0.5)*p; P.moveTo(x+r,y); P.arc(x,y,r,0,7); }
+    c=toneCache[name]={key,P}; }
+  g.save(); g.fillStyle=hexA(theme["--vu-r"],0.5); g.fill(c.P); g.restore(); }
 function drawGrid(d,cx0,cy0,R){
   const w=cv.width, h=cv.height||w, pm=R/mpu();                // px per metre
   const m0x=Math.floor(-cx0/pm), m1x=Math.ceil((w-cx0)/pm), m0y=Math.floor(-(h-cy0)/pm), m1y=Math.ceil(cy0/pm);
   const fine=pm>=5*d;                                          // 1 m lines only when they are not a blur
+  if(dotSkin()) drawDots(d,cx0,cy0,pm,m0x,m1x,m0y,m1y,fine&&!halftoneOn()); else {
   ctx.lineWidth=1;
   for(let m=m0x;m<=m1x;m++){ const ten=m%10===0; if(!ten&&!fine) continue; const x=Math.round(cx0+m*pm)+.5;
     ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
   for(let m=m0y;m<=m1y;m++){ const ten=m%10===0; if(!ten&&!fine) continue; const y=Math.round(cy0-m*pm)+.5;
-    ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+    ctx.strokeStyle=hexA(theme.ink,ten?0.13:0.055); ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); } }
   // scale bar, bottom left
   const bm=pm>=40*d?1:pm>=10*d?5:10, bx=12*d, by=h-14*d;
   ctx.strokeStyle=hexA(theme.ink,0.45); ctx.lineWidth=1*d; ctx.beginPath();
   ctx.moveTo(bx,by-3*d); ctx.lineTo(bx,by); ctx.lineTo(bx+bm*pm,by); ctx.lineTo(bx+bm*pm,by-3*d); ctx.stroke();
-  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px "Inter Variable",Inter,system-ui,sans-serif`; ctx.textAlign="left"; ctx.fillText(bm+" m",bx+bm*pm+5*d,by+1*d); ctx.textAlign="center";
+  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px "Inter Variable",Inter,system-ui,sans-serif`; if(dotSkin()) ctx.font=`600 ${10*d}px ${uiFont()}`; ctx.textAlign="left"; ctx.fillText(bm+" m",bx+bm*pm+5*d,by+1*d); ctx.textAlign="center";
 }
 // the performance area (width × length) when it isn't the whole square field: a thin outline, outside dimmed
 function drawArea(d){ const [aw,al]=localArea||areaWL(), M=Math.max(4,aw,al); if(!localArea&&aw===al&&aw>=M-0.05) return;
@@ -1947,7 +2007,8 @@ function drawNow(){
   if(LY.bg){ drawGrid(d,cx0,cy0,R);
     // panning area: only a faint hairline, the real listening area can be any shape
     ctx.lineWidth=1*d; ctx.strokeStyle=hexA(theme.ink,0.08);
-    ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke();
+    if(dotSkin()){ ctx.strokeStyle=hexA(theme.ink,0.5); ctx.lineWidth=2*d; ctx.lineCap="round"; ctx.setLineDash([0.01,7*d]); }
+    ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap="butt";
     drawArea(d); drawStage(d); }
   // Setup always shows the phase (comb) map of the speaker layout instead of the level heatmap,
   // except while the heatmap tolerance is being set (then the heatmap shows, on or off)
@@ -1956,7 +2017,8 @@ function drawNow(){
   if(LY.risk && !editMode) drawRisk(ctx,cx0,cy0,R);
   if(LY.meas) drawMeasured(ctx,d,S.speakers.map((sp,k)=>localSpk[k]?{...sp,...localSpk[k]}:sp),cx0,cy0,R);
   // area size top-left, panning mode top-right (no "front": a space need not have one)
-  ctx.fillStyle=theme.dim; ctx.font=`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; { const [aw,al]=localArea||areaWL(); ctx.fillText(aw===al?"Ø "+(Math.round(aw*10)/10)+" m":(Math.round(aw*10)/10)+" × "+(Math.round(al*10)/10)+" m",12*d,20*d); }
+  if(dotSkin()&&halftoneOn()){ ctx.fillStyle=theme.bg; ctx.fillRect(0,0,w,30*d); }   // the display's status line stays clear of the dots
+  ctx.fillStyle=theme.dim; ctx.font=dotSkin()?`900 ${16*d}px "Doto Variable",${MONO}`:`600 ${9*d}px ${MONO}`; ctx.textAlign="left"; { const [aw,al]=localArea||areaWL(); ctx.fillText(aw===al?"Ø "+(Math.round(aw*10)/10)+" m":(Math.round(aw*10)/10)+" × "+(Math.round(al*10)/10)+" m",12*d,20*d); }
   ctx.textAlign="right";
   { const ln=linkLine(); if(ln||!S.connected){ ctx.fillStyle=theme.acc; ctx.fillText(ln||"Mixer offline",w-12*d,20*d); }
   else ctx.fillText(S.pan.algo.toUpperCase()+" · "+S.speakers.length+" OUT",w-12*d,20*d); }
@@ -2244,7 +2306,7 @@ function cachedLayer(name,key,w,h,paint){
 let heatCache={key:null,ops:[]};
 function drawHeat(g,d,spk,cx0,cy0,SC,w,hgt,pitch=11){
   const hs=heatSpeakers(spk); if(!hs.length) return;
-  const key=JSON.stringify([hs,heatTol,cx0,cy0,SC,w,hgt,pitch,d,VF(),mpu(),theme.ink,theme["--vu-y"],theme["--vu-r"]]);
+  const key=JSON.stringify([hs,heatTol,cx0,cy0,SC,w,hgt,pitch,d,VF(),mpu(),theme.ink,theme["--vu-y"],theme["--vu-r"],dotSkin()]);
   if(heatCache.key!==key) heatCache={key,ops:heatShapes(d,hs,cx0,cy0,SC,w,hgt,pitch)};
   g.save(); g.lineCap="round";
   for(const o of heatCache.ops){ g.fillStyle=g.strokeStyle=o.col; if(o.lw){ g.lineWidth=o.lw; g.stroke(o.path); } else g.fill(o.path); }
@@ -2267,7 +2329,8 @@ function heatShapes(d,hs,cx0,cy0,SC,w,hgt,pitch){
     if(lv>=0) buckets[lv].push(px,py); }
   const ops=[];
   buckets.forEach((b,lv)=>{ if(!b.length) return; const P=new Path2D(); let lw=0;
-    if(lv===0){ const r=Math.max(0.9*d,p*0.08); for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]+r,b[n+1]); P.arc(b[n],b[n+1],r,0,7); } }
+    if(dotSkin()){ const r=p*[0.1,0.18,0.28,0.4][lv]; for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]+r,b[n+1]); P.arc(b[n],b[n+1],r,0,7); } }
+    else if(lv===0){ const r=Math.max(0.9*d,p*0.08); for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]+r,b[n+1]); P.arc(b[n],b[n+1],r,0,7); } }
     else if(lv===1){ const a=p*0.3; lw=Math.max(1*d,p*0.08); for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]-a,b[n+1]+a); P.lineTo(b[n]+a,b[n+1]-a); } }
     else if(lv===2){ const a=p*0.3; lw=Math.max(1.2*d,p*0.11); for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]-a,b[n+1]); P.lineTo(b[n]+a,b[n+1]); P.moveTo(b[n],b[n+1]-a); P.lineTo(b[n],b[n+1]+a); } }
     else { const r=p*0.32; for(let n=0;n<b.length;n+=2){ P.moveTo(b[n]+r,b[n+1]); P.arc(b[n],b[n+1],r,0,7); } }
@@ -2312,6 +2375,8 @@ function drawComb(g,d,spk,cx0,cy0,SC,w,hgt,pitch=8,layout=false){
     for(let c=0;c<3;c++) px[o+c]=Rd[c];
     px[o+3]=Math.round(255*A*t); }
   oct.putImageData(img,0,0); });
+  if(dotSkin()){ let a=null; const at=(i,j)=>{ a=a||oc.getContext("2d").getImageData(0,0,nx,ny).data; return a[(j*nx+i)*4+3]/107; };   // 107 = 255 · A, full depth
+    drawTone(g,"comb",key+cx0+","+cy0,0,nx,0,ny,p,cx0+i0*p,cy0-j1*p,at); return; }
   g.save(); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
   g.drawImage(oc,cx0+i0*p,cy0-j1*p,nx*p,ny*p); g.restore(); }
 
@@ -2324,6 +2389,8 @@ const riskT=v=>Math.max(0,Math.min(1,(v-0.1)/0.4));    // 10 % of the audience �
 function drawRisk(g,cx0,cy0,SC){
   const r=S.risk; if(!r||S.speakers.length<2) return;
   const n=r.n, f=VF(), key=JSON.stringify([r.now,f,theme["--vu-r"],isLight()]);
+  if(dotSkin()){ const p=SC/Math.max(1,Math.round(SC/(9*cdpr()))), m=Math.round(SC/p);
+    drawTone(g,"risk",[key,cx0,cy0,SC].join(),-m,m,-m,m,p,cx0,cy0,(i,j)=>{ const x=(i+0.5)/m, y=-(j+0.5)/m; return Math.hypot(x,y)>1?0:riskT(riskAt(x*f,y*f)); }); return; }
   const oc=cachedLayer("risk",key,n,n,oct=>{
     const img=oct.createImageData(n,n), px=img.data, x=(theme["--vu-r"]||"#888888").replace("#",""), Rd=[0,2,4].map(o=>parseInt(x.slice(o,o+2),16)), A=isLight()?0.34:0.4;
     for(let row=0;row<n;row++) for(let c=0;c<n;c++){   // screen order: top row = front (Audience view)
@@ -3054,7 +3121,7 @@ let builtFor=null; const knobEls={};
 // Source → Motion and space: closed by default on a phone (Presets does the moving), open on a desktop
 function moreOpen(){ let v=null; try{ v=localStorage.getItem("em-srcmore"); }catch(e){} return v==null?!isCompact():v==="1"; }
 let chanOpen=false; try{ chanOpen=localStorage.getItem("em-chan")==="1"; }catch(e){}   // v3: folded until opened by hand (Mixxx and the controller show EQ)
-function tabsHTML(){ return `<div class="tabs">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)};--pat:url(${patURL(i)})"><span class="sw"></span>${String(i+1).padStart(2,"0")} ${s.name.replace(/</g,"")}</button>`).join("")}</div>`; }
+function tabsHTML(){ return `<div class="tabs">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)};--pat:url(${patURL(i)})"><span class="sw"></span><span><span class="tn">${String(i+1).padStart(2,"0")}</span> ${s.name.replace(/</g,"")}</span></button>`).join("")}</div>`; }
 
 const SC_PARTS=[["place","Place"],["motion","Motion"],["sound","Sound"]];
 function scParts(){ let v=null; try{ v=localStorage.getItem("em-scparts"); }catch(e){}

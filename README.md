@@ -245,8 +245,9 @@ per venue. The live state (positions, levels, EQ) is in `live.json`.
 The **Scenes** tab stores positions, motion, entry, Everywhere and EQ under a name.
 *Recall* never changes fader levels and moves the sources in their Glide time, so
 switching scenes during a show won't jump in volume or position. The tab also has the
-theme switch: dark, light and graphic (a motion-blur photo behind the controls,
-`static/images/bg_motionblur.jpg`, with wide Archivo type and electric-blue / lime blocks).
+theme switch: dark, light and graphic (a light hardware faceplate with one black dot-matrix
+display). Graphic also has its own layout on a wide screen: the map reaches the top edge, Tap and
+the master sit under it, and the channel strips always show mute.
 The **Place · Motion · Sound** chips above the list pick what a recall brings back
 (all three by default): e.g. only *Sound* restores EQ, filter and FX sends and leaves
 the sources where they are. A moving source holds before a place-only recall.
