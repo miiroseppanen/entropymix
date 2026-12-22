@@ -874,7 +874,12 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
   Without BlackHole the microphone listens. **Start the visual** turns the heatmap on, gives each
   deck its own synced Flow (bass orbits, mids a figure 8, highs drift, everything a wide orbit the
   other way) and puts the map fullscreen. `[local] visual_input` picks another input by name.
-- **Not here yet:** EQ and filters, FX returns (reverb, delay), preamps – those need a mixer.
+- **Reverb and delay:** FX returns work like on the XR18, made by this computer (pedalboard,
+  Spotify's audio library – `requirements-audio.txt`). FX 1 = Hall, FX 2 = Stereo Delay,
+  FX 3 = Plate, FX 4 = Room; the presets (Room, Hall, Plate, Delay, Dub echo), Amount and the
+  delay time in beats set them. Add one in Setup → Inputs or the guide's Music step: it is a ball
+  you place and move (Throw works), and each deck feeds it with its FX send knob.
+- **Not here yet:** EQ and filters, preamps, Audio Unit plug-ins – those need a mixer (or later work).
 
 Install once: `.venv/bin/pip install -r requirements-audio.txt` (numpy + sounddevice;
 `./start.sh` does it). The sound runs in its own process with a watchdog; a 256-sample block

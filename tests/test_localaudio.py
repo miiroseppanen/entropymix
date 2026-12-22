@@ -23,8 +23,9 @@ class FakeHost:
         self.tests = []
         self.lv = [0.0] * (LA.NIN + LA.NMIX + LA.NOUT)
 
-    def set_gains(self, g, b, r):
+    def set_gains(self, g, b, r, fs=None, rg=None, fx=None):
         self.g, self.b, self.r = g, b, r
+        self.fs, self.rg, self.fx = fs, rg, fx
 
     def levels(self):
         return self.lv
@@ -541,3 +542,88 @@ def test_mixxx_decks_keep_mixxx_tempo_next_to_samples(tmp_path, monkeypatch):
         assert e.deck_bpm == [128.0, 124.0]
         e.xair.local.host.stop()
     asyncio.run(run())
+
+
+def test_fx_slot_delay_and_reverb():
+    pb = pytest.importorskip("pedalboard")
+    d = LA.FxSlot(pb, np)
+    par = [0.0] * LA.NPAR
+    par[1] = (300 - 1) / 2999                                 # 300 ms
+    par[5] = 0.5                                              # level 0 dB
+    par[6], par[7] = 0.0, 1.0                                 # no low / high cut
+    par[9] = par[10] = 0.0                                    # one echo
+    d.set(10, par)
+    x = np.zeros((LA.RATE, 2), dtype=np.float32)
+    x[0] = 1.0
+    y = np.concatenate([d.process(x[i:i + 256]) for i in range(0, len(x), 256)])
+    peak = int(np.argmax(np.abs(y[:, 0])))
+    assert abs(peak - int(0.3 * LA.RATE)) < 300 and np.abs(y[:1000]).max() < 1e-3
+    r = LA.FxSlot(pb, np)
+    rp = [0.0] * LA.NPAR
+    rp[1], rp[2], rp[5], rp[7] = 0.6, 0.8, 0.5, 1.0
+    r.set(0, rp)                                              # Hall
+    y = np.concatenate([r.process(x[i:i + 256]) for i in range(0, len(x), 256)])
+    tail = np.abs(y[int(0.5 * LA.RATE):int(0.6 * LA.RATE)]).max()
+    assert tail > 1e-4                                        # still ringing half a second later
+    r.set(13, rp)                                             # an effect this computer doesn't make
+    assert np.abs(r.process(x[:256])).max() == 0
+
+
+def test_fx_return_reaches_the_speakers_only_through_its_sends(monkeypatch):
+    pytest.importorskip("pedalboard")
+    blocks = []
+
+    class OutStream:
+        def __init__(self, callback=None, channels=2, blocksize=256, **kw):
+            self.cb, self.ch, self.n, self.latency, self.go = callback, channels, blocksize, 0.005, False
+
+        def start(self):
+            self.go = True
+
+            def run():
+                while self.go:
+                    out = np.zeros((self.n, self.ch), dtype=np.float32)
+                    self.cb(out, self.n, None, None)
+                    blocks.append(out.copy())
+                    time.sleep(0.001)
+            threading.Thread(target=run, daemon=True).start()
+
+        def close(self):
+            self.go = False
+
+    dev = {"name": "Fake", "max_output_channels": 2, "max_input_channels": 0}
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(
+        default=types.SimpleNamespace(device=(None, 0)),
+        query_devices=lambda d=None, kind=None: dev if d is not None else [dev], OutputStream=OutStream))
+    mixer = LA.LocalMixer(lambda d: None, host=FakeHost())
+    rx = mixer.receive
+    rx(_osc("/ch/01/mix/08/level", 0.75))                     # deck 1 L → FX 2 (the delay) at 0 dB
+    rx(_osc("/rtn/2/mix/01/level", 0.75))                     # FX 2 return → bus 1 (speaker L)
+    rx(_osc("/bus/1/mix/fader", 0.75))
+    rx(_osc("/fxsend/2/mix/on", 1))
+    rx(_osc("/fx/2/par/02", 0.05))
+    h = mixer.host
+    assert h.fx[1 * (1 + LA.NPAR)] == 10                       # FX 2 is the stereo delay
+    assert h.fs[0 * LA.NFX + 1] > 0.9 and h.rg[1 * LA.NMIX + 0] > 0.9
+    assert not any(h.g[c * LA.NMIX + b] for c in range(LA.NIN) for b in range(6))   # no direct sends
+    import multiprocessing as mp
+    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
+              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NLV),
+              "fs": mp.RawArray("f", LA.NIN * LA.NFX), "rg": mp.RawArray("f", LA.NFX * LA.NMIX),
+              "fx": mp.RawArray("f", LA.NFX * (1 + LA.NPAR))}
+    for k in ("g", "b", "r", "fs", "rg", "fx"):
+        shared[k][:] = getattr(h, k)
+    ctl, stat = queue.Queue(), queue.Queue()
+    th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, {"source": "decks"}), daemon=True)
+    th.start()
+    time.sleep(0.8)
+    y = np.concatenate(blocks[-80:])
+    assert np.abs(y[:, 0]).max() > 0.01 and np.abs(y[:, 1]).max() == 0   # the echo, on L only
+    o = LA.NIN + LA.NMIX + LA.NOUT
+    assert shared["lv"][o + 2] > 0.01 and shared["lv"][o + 2 * LA.NFX + 1] > 0.01   # return + send meters
+    rx(_osc("/rtn/2/mix/on", 0))                              # return muted: silence
+    shared["rg"][:] = mixer.host.rg
+    time.sleep(0.3)
+    assert np.abs(np.concatenate(blocks[-20:])).max() == 0
+    ctl.put(("stop",))
+    th.join(5)
