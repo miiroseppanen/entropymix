@@ -249,6 +249,9 @@ class XAir:
             else:
                 b.add_arg(str(a), "s")
         dgram = b.build().dgram
+        if self.local:                           # this computer: no network to overload, and a change lands whole
+            self._sendto(dgram)
+            return
         now = time.monotonic()
         tokens = min(self.BURST, self._tokens + (now - self._tok_t) * self.RATE)
         self._tok_t = now

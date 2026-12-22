@@ -32,11 +32,16 @@ The speaker test's noise and sweep are made here too and added to the test sourc
 
 The sound runs in its own process (sounddevice / PortAudio + numpy, requirements-audio.txt),
 so the web server, OSC and garbage collection never cause dropouts. The two share the gain
-matrix and the meters through shared memory; every change ramps over one audio block, so
-nothing clicks. If the audio process dies it is started again within a second, with the
+matrix and the meters through shared memory; every change ramps, so nothing clicks. If the audio process dies it is started again within a second, with the
 same gains. Input and output may be different devices (BlackHole and the built-in output run
 on different clocks): a small buffer between them is read slightly faster or slower to keep
 its fill steady (drift correction by resampling, ±0.2 %, inaudible).
+
+What keeps it clean: gains arrive as one complete set (GainBank), and the callback follows them
+over some ten milliseconds, so motion at 30 steps a second sounds continuous. A linked limiter
+(Limiter) holds the outputs under -0.3 dBFS without changing the balance between speakers.
+Effects run until their tail has died away, also behind a closed return, so an old tail never
+comes back. tools/bench_audio.py measures all this without a sound card.
 
 Not done here (an XR18 does them): channel / bus EQ, preamps. FX returns 1–4 are made here
 (FxSlot, pedalboard): reverbs and the stereo delay. Automatic search
@@ -82,9 +87,63 @@ FILE_MAX_S = 600      # an own file plays at most 10 minutes (then loops)
 CONFIG: dict = {}     # [local] from config.toml, set by the engine before the mixer is picked
 
 
+SMOOTH_S = 0.012      # gains follow a change with this time constant (30 steps a second sound continuous)
+CEILING = 10 ** (-0.3 / 20)   # the limiter's ceiling, -0.3 dBFS
+INFO = ("p50", "p95", "p99", "max", "over", "xruns", "limit_db", "blocks")   # the engine's own health
+
+
 def _gain(f) -> float:
     db = fader_to_db(float(f or 0))
     return 0.0 if db == -math.inf else 10 ** (db / 20)
+
+
+# ---------------------------------------------------------------- shared with the audio process
+class GainBank:
+    """Every gain the audio side needs, handed over as one set. The engine writes the next of a
+    few slots and then turns the number; the audio side copies the slot the number points to and
+    checks that the writer hasn't come round again meanwhile. So a block never mixes the sends of
+    one moment with the routing of another, and neither side ever waits for the other."""
+    SLOTS = 4
+    PARTS = (("g", NIN * NMIX), ("b", NMIX), ("r", NMIX * NOUT), ("fs", NIN * NFX),
+             ("rg", NFX * NMIX), ("fx", NFX * (1 + NPAR)), ("fw", NFX * NMIX))
+    SIZE = sum(n for _, n in PARTS)
+
+    def __init__(self, shared: dict):
+        self.bank, self.seq = shared["bank"], shared["seq"]
+        self.now = {k: [0.0] * n for k, n in self.PARTS}     # the writer's last set
+
+    def write(self, **parts):
+        for k, v in parts.items():
+            if v is not None:
+                self.now[k] = v
+        row = [v for k, _ in self.PARTS for v in self.now[k]]
+        n = self.seq[0] + 1
+        at = (n % self.SLOTS) * self.SIZE
+        self.bank[at:at + self.SIZE] = row
+        self.seq[0] = n
+
+    def reader(self, np):
+        """A function that returns the newest complete set: {name: array}, its own copy."""
+        a = np.ctypeslib.as_array(self.bank).reshape(self.SLOTS, self.SIZE)
+        buf, cut, o = np.zeros(self.SIZE, dtype=np.float32), {}, 0
+        for k, n in self.PARTS:
+            cut[k] = slice(o, o + n)
+            o += n
+
+        def read():
+            for _ in range(4):
+                n = self.seq[0]
+                buf[:] = a[n % self.SLOTS]
+                if self.seq[0] - n < self.SLOTS - 1:          # the slot was not written meanwhile
+                    break
+            return {k: buf[c].copy() for k, c in cut.items()}
+        return read
+
+
+def new_shared(ctx) -> dict:
+    """The shared memory between the engine and the audio process."""
+    return {"bank": ctx.RawArray("f", GainBank.SLOTS * GainBank.SIZE), "seq": ctx.RawArray("q", 1),
+            "lv": ctx.RawArray("f", NLV), "info": ctx.RawArray("f", len(INFO))}
 
 
 # ---------------------------------------------------------------- the effects (audio side)
@@ -100,6 +159,8 @@ class FxSlot:
         self.key = None
         self.board = None
         self.kind = ""
+        self.quiet = 0            # samples since anything went in or came out
+        self.asleep = True        # nothing to play: skipped until something goes in
 
     @staticmethod
     def _log(v, lo, hi):
@@ -153,6 +214,26 @@ class FxSlot:
         y = self.board(self.np.ascontiguousarray(x.T), RATE, reset=False)
         return y.T
 
+    def run(self, send):
+        """send: (n,) what goes in → (n, 2), or None when there is nothing to hear. Runs until
+        the tail has died away, whether or not anyone listens to the return: an effect that is
+        merely left waiting would play its old tail when the return opens again."""
+        if self.board is None:
+            return None
+        loud = bool(self.np.abs(send).max() > 1e-6)
+        if self.asleep and not loud:
+            return None
+        out = self.process(self.np.repeat(send[:, None], 2, axis=1)).astype(self.np.float32)
+        if loud or float(self.np.abs(out).max()) > 1e-5:     # -100 dBFS
+            self.asleep, self.quiet = False, 0
+        else:
+            self.quiet += len(send)
+            gap = self.dly.delay_seconds if self.kind == "delay" else self.pre.delay_seconds
+            if self.quiet > (gap + 0.5) * RATE:              # longer than between two echoes
+                self.asleep = True
+                self.board.reset()
+        return out
+
 
 # ---------------------------------------------------------------- the mix (numpy, audio side)
 def mix_block(np, x, g0, g1, b0, b1, route, extra=None):
@@ -168,6 +249,48 @@ def mix_block(np, x, g0, g1, b0, b1, route, extra=None):
         mixes = mixes + extra
     bus = b0 + (b1 - b0) * r
     return (mixes * bus) @ route, mixes
+
+
+class Limiter:
+    """Keeps every output under CEILING. All outputs are turned down together (linked), so the
+    place of a sound doesn't shift when it works. It looks LOOK samples ahead (1.5 ms, the only
+    delay it adds) and lets go slowly. Below the ceiling the sound passes untouched."""
+    LOOK, RELEASE_S = 64, 0.15
+
+    def __init__(self, np, nch: int, rate: int = RATE):
+        self.np, self.k = np, math.exp(-1 / (self.RELEASE_S * rate))
+        self.buf = np.zeros((self.LOOK, nch), dtype=np.float32)      # sound on its way out
+        self.need = np.zeros(2 * self.LOOK, dtype=np.float64)         # cuts asked for lately
+        self.cut = 0.0             # how much it turns down now (0 = nothing)
+        self.worst = 0.0           # the most since last asked (for the status line)
+
+    def process(self, y):
+        np, n, L = self.np, len(y), self.LOOK
+        joined = np.concatenate((self.buf, y))
+        self.buf = joined[n:].copy()
+        out = joined[:n]
+        pk = np.abs(y).max(axis=1).astype(np.float64)
+        top = float(pk.max()) if n else 0.0
+        if top <= CEILING and self.cut < 1e-5 and not self.need.any():
+            self.cut = 0.0
+            return out
+        # the cut each sample needs, falling back exponentially after a peak
+        a = 1.0 - CEILING / np.maximum(pk, CEILING)
+        t = np.arange(1, n + 1)
+        fall = self.k ** t
+        held = np.maximum(np.maximum.accumulate(a / fall), self.cut) * fall
+        self.cut = float(held[-1])
+        # held for LOOK samples, then averaged over LOOK: a smooth way down that is there in time
+        seq = np.concatenate((self.need, held))
+        self.need = seq[-2 * L:].copy()
+        if self.need.max() < 1e-5:
+            self.need[:] = 0.0
+        w = np.lib.stride_tricks.sliding_window_view(seq, L).max(axis=1)     # len n + L + 1
+        c = np.cumsum(np.concatenate(([0.0], w)))
+        g = 1.0 - (c[L:] - c[:-L]) / L
+        g = g[1:n + 1]                              # the cut that is right for the sample leaving now
+        self.worst = max(self.worst, 1.0 - float(g.min()))
+        return out * g[:, None].astype(np.float32)
 
 
 class Ring:
@@ -369,23 +492,25 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     import sounddevice as sd
 
     block = int(cfg.get("blocksize", 256))
-    G = np.ctypeslib.as_array(shared["g"]).reshape(NIN, NMIX)
-    B = np.ctypeslib.as_array(shared["b"])
-    R = np.ctypeslib.as_array(shared["r"]).reshape(NMIX, NOUT)
+    gains = GainBank(shared).reader(np)
     lv = np.ctypeslib.as_array(shared["lv"])
-    def arr(k, n):
-        return np.ctypeslib.as_array(shared[k]) if k in shared else np.zeros(n, dtype=np.float32)
-    FS = arr("fs", NIN * NFX).reshape(NIN, NFX)                      # inputs → FX sends
-    RG = arr("rg", NFX * NMIX).reshape(NFX, NMIX)                    # FX returns → mixes
-    FP = arr("fx", NFX * (1 + NPAR)).reshape(NFX, 1 + NPAR)          # type + parameters
+    info = np.ctypeslib.as_array(shared["info"])
     try:
         import pedalboard as pb
-        fx = [FxSlot(pb, np) for _ in range(NFX)]
         fx_missing = ""
     except Exception:                               # noqa: BLE001 – no reverb, the rest plays
-        fx, fx_missing = [], "pip install pedalboard"
-    fp_seen = np.full_like(FP, -1.0)
-    fs_prev, rg_prev = FS.copy(), RG.copy()
+        pb, fx_missing = None, "pip install pedalboard"
+
+    def fx_slot(p):
+        """An effect ready to play, made outside the audio callback (building one takes a while)."""
+        f = FxSlot(pb, np)
+        f.set(int(p[0]), p[1:])
+        f.process(np.zeros((block, 2), dtype=np.float32))
+        return f
+    first = gains()["fx"].reshape(NFX, 1 + NPAR)
+    fx = [fx_slot(first[k]) for k in range(NFX)] if pb else []
+    fx_types = [int(first[k, 0]) for k in range(len(fx))]
+    fx_next: list = [None] * NFX                     # a slot's new effect, waiting for the callback to take it
     st = {"ok": False, "error": "", "out": "", "outs": 0, "in": "", "source": "", "under": 0, "fx_missing": "",
           "rate": RATE, "block": block, "latency_ms": 0.0}
 
@@ -470,7 +595,14 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             report(live_in=di["name"])
         except Exception as e:                      # noqa: BLE001
             report(live_in="", error=f"input: {e} – on a Mac allow the microphone for the Terminal / Python")
-    g_prev, b_prev = G.copy(), B.copy()
+    now = {"g": np.zeros((NIN, NMIX), dtype=np.float32), "b": np.zeros(NMIX, dtype=np.float32),   # starts silent
+           "r": np.zeros((NMIX, nout), dtype=np.float32), "fs": np.zeros((NIN, NFX), dtype=np.float32),
+           "wl": np.zeros((NFX, NMIX), dtype=np.float32), "wr": np.zeros((NFX, NMIX), dtype=np.float32)}
+    playing: list = [None] * NDECKS                 # what each deck plays: a change fades over one block
+    strict = {"on": bool(cfg.get("strict"))}        # a show is on: never a sample in place of a missing Mixxx deck
+    limiter = Limiter(np, nout)
+    ms = np.zeros(2048, dtype=np.float32)           # how long the last blocks took to make
+    count = {"n": 0, "over": 0, "xruns": 0}
     peak = np.zeros(NLV, dtype=np.float32)
 
     def open_input(choice: str):
@@ -529,26 +661,60 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         src.update(kind="decks", ring=ring, stream=s)
         report(source="decks", **{"in": di["name"]}, bh=True, error="")
 
+    def wanted() -> dict:
+        """The newest gains, shaped for the mix. An FX return reaches mix b as wl × left + wr × right:
+        half of each for a point, only its own side where the return is spread wide (fw)."""
+        v = gains()
+        rg, fw = v["rg"].reshape(NFX, NMIX), v["fw"].reshape(NFX, NMIX).clip(-1, 1)
+        left, right = (1 - fw) / 2, (1 + fw) / 2
+        k = rg * (0.5 ** 0.5 / np.sqrt(left ** 2 + right ** 2))      # as loud wide as narrow
+        left, right = left * k, right * k
+        left[:, MAIN_L_IX], right[:, MAIN_L_IX] = rg[:, MAIN_L_IX], 0
+        left[:, MAIN_R_IX], right[:, MAIN_R_IX] = 0, rg[:, MAIN_R_IX]
+        return {"g": v["g"].reshape(NIN, NMIX), "b": v["b"], "r": v["r"].reshape(NMIX, NOUT)[:, :nout],
+                "fs": v["fs"].reshape(NIN, NFX), "wl": left, "wr": right, "fx": v["fx"].reshape(NFX, 1 + NPAR)}
+
+    def follow(old, target, k):
+        """One step towards the target; there exactly once it is close."""
+        new = old + (target - old) * k
+        return target if np.abs(target - new).max() < 1e-4 else new
+
+    def deck_choice(k: int):
+        m = modes.get(k + 1, "file")
+        if m == "live":
+            return ("live",)
+        if m == "mixxx" and src["ring"] is not None:
+            return ("mixxx",)
+        if m == "mixxx" and strict["on"]:
+            return None                             # Mixxx is missing mid-show: silence, not a surprise
+        return ("sample", decks[k]) if decks[k] is not None else None
+
     def callback(outdata, frames, t, status):
-        nonlocal g_prev, b_prev, fs_prev, rg_prev
+        t0 = time.perf_counter()
+        x = np.zeros((frames, NIN), dtype=np.float32)
+        ramp = (np.arange(1, frames + 1, dtype=np.float32) / frames)[:, None]
         if src["kind"] == "visual":
-            x = np.zeros((frames, NIN), dtype=np.float32)
             if src["vis"] is not None:
                 x[:, :8] = src["vis"].process(src["ring"].read(frames))
         else:                                       # each deck its own: Mixxx, a sample or the input
-            x = np.zeros((frames, NIN), dtype=np.float32)
             mx = src["ring"].read(frames) if src["ring"] is not None else None
-            for k, d in enumerate(decks):
-                m = modes.get(k + 1, "file")
-                if m == "mixxx" and mx is not None:
-                    x[:, 2 * k:2 * k + 2] = mx[:, 2 * k:2 * k + 2]
-                elif m != "live" and d is not None:   # a sample (or Mixxx's deck until BlackHole is there)
-                    x[:, 2 * k:2 * k + 2] = d.read(np, frames)
-            if live["ring"] is not None:
-                li = live["ring"].read(frames)
-                for n in live["decks"]:
-                    if 1 <= n <= NDECKS:
-                        x[:, 2 * n - 2:2 * n] = li
+            li = live["ring"].read(frames) if live["ring"] is not None else None
+
+            def sound(what, k):
+                if what is None:
+                    return 0.0
+                if what[0] == "sample":
+                    return what[1].read(np, frames)
+                if what[0] == "live":
+                    return li if li is not None else 0.0
+                return mx[:, 2 * k:2 * k + 2] if mx is not None else 0.0
+            for k in range(NDECKS):
+                want, old = deck_choice(k), playing[k]
+                y = sound(want, k)
+                if want != old:
+                    y = sound(old, k) * (1 - ramp) + y * ramp
+                    playing[k] = want
+                x[:, 2 * k:2 * k + 2] = y
         sig = test["sig"]
         if sig is not None:                         # the speaker test's noise / sweep
             idx = (test["pos"] + np.arange(frames)) % len(sig)
@@ -556,40 +722,70 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             for c in test["ch"]:
                 if 1 <= c <= NIN:
                     x[:, c - 1] += sig[idx]
-        g1, b1 = G.copy(), B.copy()
-        fs1, rg1 = FS.copy(), RG.copy()
+        v = wanted()
+        fxp = v.pop("fx")
+        step = 1 - math.exp(-frames / (SMOOTH_S * RATE))
+        new = {k: follow(now[k], v[k], step) for k in v}
         rtn_pk = np.zeros(2 * NFX, dtype=np.float32)
         snd_pk = np.zeros(NFX, dtype=np.float32)
         extra = None                                # the FX returns, added to the mixes
-        if fx and (rg1.any() or rg_prev.any()):
-            if not np.array_equal(FP, fp_seen):
-                for k in range(NFX):
-                    fx[k].set(int(FP[k, 0]), FP[k, 1:])
-                fp_seen[:] = FP
-            ramp = (np.arange(1, frames + 1, dtype=np.float32) / frames)[:, None]
-            f0, f1 = x @ fs_prev, x @ fs1
+        if fx:
+            f0, f1 = x @ now["fs"], x @ new["fs"]
             sends = f0 + (f1 - f0) * ramp           # (n, NFX), mono into each effect
-            extra = np.zeros((frames, NMIX), dtype=np.float32)
             for k in range(NFX):
-                if not (rg1[k].any() or rg_prev[k].any()):
-                    continue
                 snd_pk[k] = np.abs(sends[:, k]).max()
-                out2 = fx[k].process(np.repeat(sends[:, k:k + 1], 2, axis=1)).astype(np.float32)
-                rtn_pk[2 * k:2 * k + 2] = np.abs(out2).max(axis=0)
-                r = rg_prev[k] + (rg1[k] - rg_prev[k]) * ramp      # (n, NMIX)
-                mono = 0.5 * (out2[:, 0] + out2[:, 1])
-                extra[:, :6] += mono[:, None] * r[:, :6]
-                extra[:, MAIN_L_IX] += out2[:, 0] * r[:, MAIN_L_IX]
-                extra[:, MAIN_R_IX] += out2[:, 1] * r[:, MAIN_R_IX]
-        fs_prev, rg_prev = fs1, rg1
-        y, mixes = mix_block(np, x, g_prev, g1, b_prev, b1, R[:, :nout], extra)
-        g_prev, b_prev = g1, b1
-        np.clip(y, -1.0, 1.0, out=y)               # never wrap around: a hard ceiling at 0 dBFS
+                nxt, fx_next[k] = fx_next[k], None
+                if nxt is None and int(fxp[k, 0]) == fx_types[k]:
+                    fx[k].set(fx_types[k], fxp[k, 1:])        # only new settings: at once
+                wet = fx[k].run(sends[:, k])
+                if nxt is not None:                 # another effect: the old one fades out as it comes in
+                    wet2 = nxt.run(sends[:, k])
+                    fx[k] = nxt
+                    if wet is not None or wet2 is not None:
+                        wet = (0 if wet is None else wet * (1 - ramp)) + (0 if wet2 is None else wet2 * ramp)
+                if wet is None:
+                    continue
+                rtn_pk[2 * k:2 * k + 2] = np.abs(wet).max(axis=0)
+                if extra is None:
+                    extra = np.zeros((frames, NMIX), dtype=np.float32)
+                for side, w in enumerate(("wl", "wr")):
+                    a, b = now[w][k], new[w][k]
+                    if a.any() or b.any():
+                        extra += wet[:, side:side + 1] * (a + (b - a) * ramp)
+        y, mixes = mix_block(np, x, now["g"], new["g"], now["b"], new["b"], new["r"], extra)
+        if new["r"] is not now["r"] and not np.array_equal(new["r"], now["r"]):       # outputs re-routed: over the block too
+            bus = mixes * (now["b"] + (new["b"] - now["b"]) * ramp)
+            y = (bus @ now["r"]) * (1 - ramp) + y * ramp
+        now.update(new)
+        y = limiter.process(y)
+        np.clip(y, -1.0, 1.0, out=y)               # never wrap around, whatever happens
         outdata[:] = 0.0 if src["kind"] == "visual" else y   # visual only: drawn, never played
         p = np.concatenate((np.abs(x).max(axis=0), np.abs(mixes).max(axis=0),
                             np.pad(np.abs(y).max(axis=0), (0, NOUT - nout)), rtn_pk, snd_pk))
         np.maximum(p, peak * 0.7, out=peak)       # peak hold with a quick fall
         lv[:len(peak)] = peak[:len(lv)]
+        took = 1000 * (time.perf_counter() - t0)
+        ms[count["n"] % len(ms)] = took
+        count["n"] += 1
+        count["over"] += took > 1000 * frames / RATE
+        count["xruns"] += bool(status and getattr(status, "output_underflow", False))
+
+    def health():
+        """The callback's own numbers, worked out here and not in the callback."""
+        n = min(count["n"], len(ms))
+        if n:
+            info[:4] = (*np.percentile(ms[:n], (50, 95, 99)), ms[:n].max())
+        info[4:8] = (count["over"], count["xruns"], 20 * math.log10(max(1e-3, 1 - limiter.worst)), count["n"])
+        limiter.worst = 0.0
+
+    def renew_fx():
+        """An FX slot's type changed: make the new effect here, the callback fades over to it."""
+        p = gains()["fx"].reshape(NFX, 1 + NPAR)
+        for k in range(len(fx)):
+            if int(p[k, 0]) != fx_types[k]:
+                n = fx_slot(p[k])
+                fx_types[k] = int(p[k, 0])
+                fx_next[k] = n
 
     try:
         out = sd.OutputStream(device=dev_out, channels=nout, samplerate=RATE, blocksize=block,
@@ -601,10 +797,17 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         report(error=f"{info['name']}: {e}")
         return
     report(ok=True, out=info["name"], outs=nout, latency_ms=round(1000 * out.latency, 1), fx_missing=fx_missing)
+    t_slow = 0.0
     while True:
         try:
-            msg = ctl.get(timeout=1.0)
+            msg = ctl.get(timeout=0.05)
         except queue.Empty:
+            if fx:
+                renew_fx()
+            if time.monotonic() - t_slow < 1.0:
+                continue
+            t_slow = time.monotonic()
+            health()
             ring = src["ring"]
             if ring is not None and ring.under != st["under"]:
                 report(under=ring.under)
@@ -626,6 +829,8 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             if src["kind"] != "visual" and old_mx != any(m == "mixxx" for m in modes.values()):
                 open_input("decks")                 # BlackHole only while a deck plays Mixxx
             open_live()
+        elif msg[0] == "strict":
+            strict["on"] = bool(msg[1])
         elif msg[0] == "file":
             load_file(int(msg[1]), msg[2])
         elif msg[0] == "test":
@@ -658,10 +863,9 @@ class AudioHost:
     def __init__(self, cfg: dict | None = None):
         self.cfg = dict(cfg or {})
         self.ctx = mp.get_context("spawn")
-        self.shared = {"g": self.ctx.RawArray("f", NIN * NMIX), "b": self.ctx.RawArray("f", NMIX),
-                       "r": self.ctx.RawArray("f", NMIX * NOUT), "lv": self.ctx.RawArray("f", NLV),
-                       "fs": self.ctx.RawArray("f", NIN * NFX), "rg": self.ctx.RawArray("f", NFX * NMIX),
-                       "fx": self.ctx.RawArray("f", NFX * (1 + NPAR))}
+        self.shared = new_shared(self.ctx)
+        self.gains = GainBank(self.shared)
+        self.strict = False                         # a show is on: see set_strict
         self.status: dict = {"ok": False, "error": "starting…", "out": "", "outs": 0, "in": "",
                              "source": "", "under": 0}
         self.source = str(self.cfg.get("source", "auto"))
@@ -685,14 +889,21 @@ class AudioHost:
         threading.Thread(target=self._watch, daemon=True, name="localaudio").start()
 
     # the engine's side
-    def set_gains(self, g: list[float], b: list[float], r: list[float], fs=None, rg=None, fx=None):
-        self.shared["g"][:] = g
-        self.shared["b"][:] = b
-        self.shared["r"][:] = r
-        if fs is not None:
-            self.shared["fs"][:] = fs
-            self.shared["rg"][:] = rg
-            self.shared["fx"][:] = fx
+    def set_gains(self, g: list[float], b: list[float], r: list[float], fs=None, rg=None, fx=None, fw=None):
+        self.gains.write(g=g, b=b, r=r, fs=fs, rg=rg, fx=fx, fw=fw)
+
+    def set_strict(self, on: bool):
+        """While a show is on, a Mixxx deck whose input is missing stays silent (else it plays its
+        sample, so the field can be heard before Mixxx is set up)."""
+        self.strict = bool(on)
+        self._send(("strict", self.strict))
+
+    def health(self) -> dict:
+        """How the sound engine is doing: ms per block (of the budget), blocks that took too long,
+        dropouts the sound device reported, and how much the limiter turned down in the last second."""
+        v = list(self.shared["info"])
+        return {"budget": round(1000 * int(self.cfg.get("blocksize", 256)) / RATE, 2),
+                **{k: round(x, 2) for k, x in zip(INFO, v)}}
 
     def levels(self) -> list[float]:
         return list(self.shared["lv"])
@@ -824,7 +1035,7 @@ class AudioHost:
     def _start(self):
         self.ctl, self.stat = self.ctx.Queue(), self.ctx.Queue()
         cfg = dict(self.cfg, source=self.source, files={n: f["path"] for n, f in self.files.items()},
-                   modes={str(n): m for n, m in self.modes.items()})
+                   modes={str(n): m for n, m in self.modes.items()}, strict=self.strict)
         self.proc = self.ctx.Process(target=_audio_main, args=(self.shared, self.ctl, self.stat, cfg),
                                      daemon=True, name="entropymix-audio")
         self.proc.start()
@@ -896,7 +1107,26 @@ class LocalMixer(DemoMixer):
         super().__init__(deliver)
         self.host = host if host is not None else AudioHost(CONFIG)
         self._dirty = False
+        self.wide: dict[int, dict[int, float]] = {}   # FX slot -> {bus: -1 (left) .. +1 (right)}, see set_wide
         self.push()
+
+    def set_wide(self, slot: int, sides: dict[int, float]):
+        """How wide FX return `slot` plays: for each speaker bus, which side of the stereo effect it
+        gets (0 = both, as from one point). An XR18 return is one signal per send; here it needn't be."""
+        sides = {int(b): round(min(1.0, max(-1.0, v)), 3) for b, v in sides.items() if 1 <= b <= 6 and abs(v) > 0.004}
+        if sides != self.wide.get(slot, {}):
+            self.wide[slot] = sides
+            self._changed()
+
+    def _changed(self):
+        if self._dirty:
+            return
+        self._dirty = True
+        try:
+            import asyncio
+            asyncio.get_running_loop().call_soon(self.push)
+        except RuntimeError:                        # no loop (tests): right away
+            self.push()
 
     def receive(self, dgram: bytes):
         from pythonosc.osc_message import OscMessage
@@ -910,13 +1140,8 @@ class LocalMixer(DemoMixer):
         if a == "/-snap/load":                      # no snapshots in this computer
             return
         super().receive(dgram)
-        if a.startswith(("/ch/", "/bus/", "/lr/", "/routing/aux/", "/rtn/", "/fxsend/", "/fx/")) and not self._dirty:
-            self._dirty = True
-            try:
-                import asyncio
-                asyncio.get_running_loop().call_soon(self.push)
-            except RuntimeError:                    # no loop (tests): right away
-                self.push()
+        if a.startswith(("/ch/", "/bus/", "/lr/", "/routing/aux/", "/rtn/", "/fxsend/", "/fx/")):
+            self._changed()
 
     @staticmethod
     def _default(a: str):
@@ -1001,7 +1226,11 @@ class LocalMixer(DemoMixer):
 
     def push(self):
         self._dirty = False
-        self.host.set_gains(*self.matrix(), *self.fx_matrix())
+        fw = [0.0] * (NFX * NMIX)
+        for slot, sides in self.wide.items():
+            for bus, v in sides.items():
+                fw[(slot - 1) * NMIX + bus - 1] = v
+        self.host.set_gains(*self.matrix(), *self.fx_matrix(), fw)
 
     def stop(self):
         super().stop()

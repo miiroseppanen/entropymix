@@ -23,7 +23,7 @@ class FakeHost:
         self.tests = []
         self.lv = [0.0] * (LA.NIN + LA.NMIX + LA.NOUT)
 
-    def set_gains(self, g, b, r, fs=None, rg=None, fx=None):
+    def set_gains(self, g, b, r, fs=None, rg=None, fx=None, fw=None):
         self.g, self.b, self.r = g, b, r
         self.fs, self.rg, self.fx = fs, rg, fx
 
@@ -47,6 +47,21 @@ class FakeHost:
 
     def ui(self):
         return {"ok": True, "out": "Fake out", "outs": 2, "source": "loops", "choice": self.source}
+
+
+class Shared(dict):
+    """The shared memory, with the gains set by hand: put(g=…, b=…), or one value at (part, index)."""
+    def __init__(self):
+        import multiprocessing as mp
+        super().__init__(LA.new_shared(mp.get_context("spawn")))
+        self.bank = LA.GainBank(self)
+
+    def put(self, **parts):
+        self.bank.write(**{k: list(v) for k, v in parts.items()})
+
+    def one(self, part, i, v):
+        self.bank.now[part][i] = v
+        self.bank.write()
 
 
 def _osc(addr, *args):
@@ -168,15 +183,13 @@ def test_audio_process_plays_loops_test_sound_and_follows_gains(monkeypatch):
             if dev is not None else [{"name": "Fake speakers", "max_output_channels": 2, "max_input_channels": 0}]),
         OutputStream=OutStream, InputStream=None)
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
-    import multiprocessing as mp
-    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
-              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
+    shared = Shared()
     mixer = LA.LocalMixer(lambda d: None, host=FakeHost())
     for c in (1, 2):                                          # deck 1 → bus 1 (L) at 0 dB
         mixer.receive(_osc(f"/ch/{c:02d}/mix/01/level", 0.75))
     mixer.receive(_osc("/bus/1/mix/fader", 0.75))
     h = mixer.host
-    shared["g"][:], shared["b"][:], shared["r"][:] = h.g, h.b, h.r
+    shared.put(g=h.g, b=h.b, r=h.r)
     ctl, stat = queue.Queue(), queue.Queue()
     th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, {"source": "loops"}), daemon=True)
     th.start()
@@ -190,12 +203,12 @@ def test_audio_process_plays_loops_test_sound_and_follows_gains(monkeypatch):
     assert np.abs(y[:, 0]).max() > 0.1 and np.abs(y[:, 1]).max() == 0   # L plays, R silent
     assert max(shared["lv"][0], shared["lv"][1]) > 0.005           # input meter (a kick: the moment varies)
     mixer.receive(_osc("/ch/01/mix/on", 0)); mixer.receive(_osc("/ch/02/mix/on", 0))
-    shared["g"][:] = h.g
+    shared.put(g=h.g)
     time.sleep(0.2)
     n0 = len(blocks)
     time.sleep(0.2)
     assert np.abs(np.concatenate(blocks[n0:])).max() == 0          # muted
-    mixer.receive(_osc("/ch/01/mix/on", 1)); shared["g"][:] = h.g
+    mixer.receive(_osc("/ch/01/mix/on", 1)); shared.put(g=h.g)
     ctl.put(("source", "none"))                               # not a choice: stays on the loops
     ctl.put(("test", "noise", [1]))
     time.sleep(2.5)                                           # the pink noise is made once (pure Python)
@@ -310,12 +323,10 @@ def test_a_decks_own_file_plays_on_its_channels(tmp_path, monkeypatch):
     assert host.modes[5] == "file" and again.modes[5] == "file"   # loaded onto deck 5: it plays the file
     assert again.modes[1] == "mixxx" and again.source == "decks"   # the other decks keep their choice
     # the audio side
-    import multiprocessing as mp
-    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
-              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
-    shared["g"][8 * LA.NMIX + 1] = 1.0                        # input 9 → bus 2 (R) only
-    shared["b"][1] = 1.0
-    shared["r"][1 * LA.NOUT + 1] = 1.0
+    shared = Shared()
+    shared.one("g", 8 * LA.NMIX + 1, 1.0)                        # input 9 → bus 2 (R) only
+    shared.one("b", 1, 1.0)
+    shared.one("r", 1 * LA.NOUT + 1, 1.0)
     ctl, stat = queue.Queue(), queue.Queue()
     cfg = {"source": "loops", "files": {5: host.files[5]["path"]}}
     th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, cfg), daemon=True)
@@ -409,15 +420,13 @@ def test_visual_only_draws_but_never_plays(monkeypatch):
         query_devices=lambda dev=None, kind=None: devs[dev] if dev is not None else devs,
         OutputStream=OutStream, InputStream=InStream)
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
-    import multiprocessing as mp
-    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
-              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
+    shared = Shared()
     mixer = LA.LocalMixer(lambda d: None, host=FakeHost())
     for c in range(1, 9):                                     # every deck → bus 1 at 0 dB
         mixer.receive(_osc(f"/ch/{c:02d}/mix/01/level", 0.75))
     mixer.receive(_osc("/bus/1/mix/fader", 0.75))
     h = mixer.host
-    shared["g"][:], shared["b"][:], shared["r"][:] = h.g, h.b, h.r
+    shared.put(g=h.g, b=h.b, r=h.r)
     ctl, stat = queue.Queue(), queue.Queue()
     th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, {"source": "visual"}), daemon=True)
     th.start()
@@ -428,7 +437,10 @@ def test_visual_only_draws_but_never_plays(monkeypatch):
         st = stat.get()
     assert st["ok"] and st["source"] == "visual" and st["in"] == "BlackHole 2ch"
     assert np.abs(np.concatenate(blocks[-50:])).max() == 0    # nothing plays
-    lv = list(shared["lv"])
+    lv = np.zeros(LA.NLV)
+    for _ in range(100):                                      # a beat: looked at over a second, not at one moment
+        lv = np.maximum(lv, np.array(shared["lv"]))
+        time.sleep(0.01)
     assert max(lv[:8]) > 0.05                                 # the decks' meters move
     assert lv[LA.NIN] > 0.05                                  # and bus 1 (the speakers on the map)
     ctl.put(("stop",))
@@ -495,13 +507,11 @@ def test_each_deck_plays_its_own_choice(monkeypatch):
         default=types.SimpleNamespace(device=(None, 0)),
         query_devices=lambda d=None, kind=None: (bh if d == 1 else out_dev) if d is not None else [out_dev, bh],
         OutputStream=OutStream, InputStream=InStream))
-    import multiprocessing as mp
-    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
-              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NIN + LA.NMIX + LA.NOUT)}
-    shared["g"][0 * LA.NMIX + 0] = 1.0                        # input 1 (deck 1 L) → bus 1 → out L
-    shared["g"][2 * LA.NMIX + 1] = 1.0                        # input 3 (deck 2 L) → bus 2 → out R
-    shared["b"][0] = shared["b"][1] = 1.0
-    shared["r"][0 * LA.NOUT + 0] = shared["r"][1 * LA.NOUT + 1] = 1.0
+    shared = Shared()
+    shared.one("g", 0 * LA.NMIX + 0, 1.0)                        # input 1 (deck 1 L) → bus 1 → out L
+    shared.one("g", 2 * LA.NMIX + 1, 1.0)                        # input 3 (deck 2 L) → bus 2 → out R
+    shared.put(b=[1.0] * LA.NMIX)
+    shared.one("r", 0, 1.0); shared.one("r", LA.NOUT + 1, 1.0)
     ctl, stat = queue.Queue(), queue.Queue()
     cfg = {"source": "decks", "modes": {"1": "mixxx", "2": "file"}}
     th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, cfg), daemon=True)
@@ -606,13 +616,8 @@ def test_fx_return_reaches_the_speakers_only_through_its_sends(monkeypatch):
     assert h.fx[1 * (1 + LA.NPAR)] == 10                       # FX 2 is the stereo delay
     assert h.fs[0 * LA.NFX + 1] > 0.9 and h.rg[1 * LA.NMIX + 0] > 0.9
     assert not any(h.g[c * LA.NMIX + b] for c in range(LA.NIN) for b in range(6))   # no direct sends
-    import multiprocessing as mp
-    shared = {"g": mp.RawArray("f", LA.NIN * LA.NMIX), "b": mp.RawArray("f", LA.NMIX),
-              "r": mp.RawArray("f", LA.NMIX * LA.NOUT), "lv": mp.RawArray("f", LA.NLV),
-              "fs": mp.RawArray("f", LA.NIN * LA.NFX), "rg": mp.RawArray("f", LA.NFX * LA.NMIX),
-              "fx": mp.RawArray("f", LA.NFX * (1 + LA.NPAR))}
-    for k in ("g", "b", "r", "fs", "rg", "fx"):
-        shared[k][:] = getattr(h, k)
+    shared = Shared()
+    shared.put(**{k: getattr(h, k) for k in ("g", "b", "r", "fs", "rg", "fx")})
     ctl, stat = queue.Queue(), queue.Queue()
     th = threading.Thread(target=LA._audio_main, args=(shared, ctl, stat, {"source": "decks"}), daemon=True)
     th.start()
@@ -622,8 +627,139 @@ def test_fx_return_reaches_the_speakers_only_through_its_sends(monkeypatch):
     o = LA.NIN + LA.NMIX + LA.NOUT
     assert shared["lv"][o + 2] > 0.01 and shared["lv"][o + 2 * LA.NFX + 1] > 0.01   # return + send meters
     rx(_osc("/rtn/2/mix/on", 0))                              # return muted: silence
-    shared["rg"][:] = mixer.host.rg
+    shared.put(rg=mixer.host.rg)
     time.sleep(0.3)
     assert np.abs(np.concatenate(blocks[-20:])).max() == 0
     ctl.put(("stop",))
     th.join(5)
+
+
+# ---------------------------------------------------------------- the clean engine (night)
+def test_limiter_holds_the_ceiling_links_the_outputs_and_leaves_quiet_sound_alone():
+    rng = np.random.default_rng(5)
+    lim = LA.Limiter(np, 4)
+    x = rng.uniform(-0.6, 0.6, (256 * 200, 4)).astype(np.float32)
+    x[256 * 60:256 * 90] *= 4                                 # a loud stretch, then single clicks
+    x[256 * 150 + 17] = 5.0
+    y = np.concatenate([lim.process(x[i:i + 256].copy()) for i in range(0, len(x), 256)])
+    assert np.abs(y).max() <= LA.CEILING + 1e-4
+    L = lim.LOOK
+    assert np.array_equal(y[L:256 * 50], x[:256 * 50 - L])     # quiet: untouched
+    a, b = x[256 * 70:256 * 80], y[256 * 70 + L:256 * 80 + L]  # every output turned down by the same amount
+    loud = np.abs(a).min(axis=1) > 0.1
+    ratio = b[loud] / a[loud]
+    assert ratio.std(axis=1).max() < 1e-3 and ratio.mean() < 0.7
+
+
+def test_limiter_passes_sound_under_the_ceiling_untouched():
+    lim = LA.Limiter(np, 2)
+    x = (0.9 * np.sin(np.arange(256 * 20) * 0.05)).astype(np.float32)[:, None].repeat(2, axis=1)
+    y = np.concatenate([lim.process(x[i:i + 256].copy()) for i in range(0, len(x), 256)])
+    assert np.array_equal(y[lim.LOOK:], x[:-lim.LOOK]) and lim.worst == 0.0
+
+
+def _write_sets(shared, stop):
+    bank = LA.GainBank(shared)
+    n = 0
+    while not stop.value:
+        n += 1
+        v = float(n % 1000)
+        bank.write(g=[v] * (LA.NIN * LA.NMIX), b=[v] * LA.NMIX, r=[v] * (LA.NMIX * LA.NOUT))
+
+
+def test_the_audio_side_never_sees_half_a_change():
+    """Another process writes complete sets as fast as it can: every set read is one of them."""
+    import multiprocessing as mp
+    ctx = mp.get_context("spawn")
+    shared, stop = LA.new_shared(ctx), ctx.Value("i", 0)
+    p = ctx.Process(target=_write_sets, args=(shared, stop), daemon=True)
+    p.start()
+    read, seen, t0 = LA.GainBank(shared).reader(np), set(), time.time()
+    while time.time() - t0 < 10 and len(seen) < 300:
+        v = read()
+        one = {float(v[k].min()) for k in ("g", "b", "r")} | {float(v[k].max()) for k in ("g", "b", "r")}
+        assert len(one) == 1, one
+        seen |= one
+    stop.value = 1
+    p.join(5)
+    assert len(seen) >= 300
+
+
+def _bench():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("bench_audio", Path(__file__).resolve().parents[1] / "tools" / "bench_audio.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+@pytest.fixture
+def bench(monkeypatch):
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace())   # put back afterwards
+    return _bench()
+
+
+def test_loud_sums_are_limited_not_clipped(bench):
+    r = bench.summing()
+    assert r["out_peak_dbfs"] <= -0.2 and r["distortion_db"] < -35
+
+
+@pytest.mark.parametrize("kind", ["reverb", "delay"])
+def test_an_old_tail_never_comes_back(bench, kind):
+    pytest.importorskip("pedalboard")
+    r = bench.fx_tail(kind)
+    assert r["tail_dbfs"] > -20 and r["comes_back_dbfs"] < -90
+
+
+def test_motion_is_smooth_and_mute_is_quick(bench):
+    assert bench.motion()["roughness_db"] < -41
+    m = bench.mute_time()
+    assert m["silent_after_ms"] < 120 and m["biggest_step_db"] < -40
+
+
+def test_a_missing_mixxx_deck_is_silent_during_a_show(bench):
+    d = np.full((LA.RATE, 8), 0.25, dtype=np.float32)
+    rig = bench.Rig(d)
+    rig.g[0, 0] = 1
+    rig.push()
+    rig.ctl.put(("modes", {str(n): "mixxx" for n in range(1, 9)}))    # and there is no BlackHole here
+    time.sleep(0.3)
+    assert np.abs(rig.run(0.3)).max() > 0.2                          # before a show: the sample stands in
+    rig.ctl.put(("strict", True))
+    time.sleep(0.3)
+    rig.run(0.1)
+    assert np.abs(rig.run(0.2)).max() == 0
+    rig.close()
+
+
+def test_a_wide_return_plays_each_side_of_the_effect(bench):
+    pytest.importorskip("pedalboard")
+    d = (0.3 * np.random.default_rng(2).standard_normal((LA.RATE * 2, 8))).astype(np.float32)
+
+    def likeness(wide):
+        rig = bench.Rig(d)
+        rig.fx[0, 1:9] = 0.6
+        rig.fs[0, 0] = rig.fs[1, 0] = 0.4
+        rig.rg[0, 0] = rig.rg[0, 1] = 1.0
+        fw = [0.0] * (LA.NFX * LA.NMIX)
+        if wide:
+            fw[0], fw[1] = -1.0, 1.0
+        rig.push()
+        rig.host.gains.write(fw=fw)
+        y = rig.run(2.0)[-LA.RATE:]
+        rig.close()
+        return float(np.corrcoef(y.T)[0, 1]), bench.db(bench.rms(y))
+    (narrow, l0), (wide, l1) = likeness(False), likeness(True)
+    assert narrow > 0.999 and wide < 0.6 and abs(l0 - l1) < 2.0
+
+
+def test_local_mixer_hands_the_width_on():
+    m = LA.LocalMixer(lambda d: None, host=FakeHost())
+    seen = []
+    m.host.set_gains = lambda *a: seen.append(a)
+    m.set_wide(2, {1: -1.0, 2: 1.0, 101: 1.0})
+    assert seen[-1][6][LA.NMIX] == -1.0 and seen[-1][6][LA.NMIX + 1] == 1.0
+    n = len(seen)
+    m.set_wide(2, {1: -1.0, 2: 1.0})
+    assert len(seen) == n                                             # nothing new: nothing sent
