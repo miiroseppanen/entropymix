@@ -11,7 +11,7 @@ if [ ! -d .venv ]; then
   .venv/bin/pip install --quiet -r requirements-xtouch.txt 2>/dev/null \
     || echo "  (X-Touch support skipped – on Linux: sudo apt install libasound2-dev, then .venv/bin/pip install python-rtmidi)"
 fi
-if ! .venv/bin/python -c "import numpy, sounddevice" 2>/dev/null; then
+if ! .venv/bin/python -c "import numpy, sounddevice, pedalboard" 2>/dev/null; then
   .venv/bin/pip install --quiet -r requirements-audio.txt 2>/dev/null \
     || echo "  (Sound from this computer skipped – on Linux: sudo apt install libportaudio2, then .venv/bin/pip install -r requirements-audio.txt)"
 fi

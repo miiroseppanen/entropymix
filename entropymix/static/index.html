@@ -3796,7 +3796,7 @@ function buildSpeakerPanel(){
       <div id="srclist">${S.sources.map((s,k)=>`<div class="spk" data-k="${k}"><span class="n" style="color:${col(k)}">${String(k+1).padStart(2,"0")}</span>
         <input type="text" maxlength="16" value="${s.name.replace(/"/g,"")}" aria-label="Input ${k+1} name">
         ${s.kind==="fx"?`<select class="fxslot" aria-label="Input ${k+1} FX slot" title="Which of the mixer's FX slots this is – pick the one with your reverb or delay in X-Air Edit">${Array.from({length:S.max_fx||4},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===s.channels[0]?"selected":""} ${n!==s.channels[0]&&S.sources.some(o=>o.kind==="fx"&&o.channels[0]===n)?"disabled":""}>FX ${n}${fxType(n)?" · "+wesc(fxType(n)):""}</option>`).join("")}</select>`:`<select aria-label="Input ${k+1} channel">${chanOptions(s,k)}</select>${S.can_fx?`<button class="usbb${s.usb?" on":""}" title="Fed from the computer: USB returns ${s.channels.join("–")} (e.g. Mixxx deck outputs) instead of the analog inputs">USB</button>`:""}`}<button class="rm" title="Remove" ${s.kind!=="fx"&&S.sources.filter(x=>x.kind!=="fx").length<=1?"disabled":""}>${ic("x")}</button></div>`).join("")}</div>
-      ${S.can_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
+      ${S.has_fx?`<div style="margin-top:8px"><button id="addfx" ${S.sources.filter(x=>x.kind==="fx").length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button></div>
       <div class="small" id="incheck"></div>
       <div id="mximp" class="mximp"></div>
       <div class="small">USB: the channel plays what the computer sends to the XR18's USB returns with the same numbers – in Mixxx, Deck 1 → USB 1–2, Deck 2 → 3–4 … FX return: an XR18 effect (FX 1–4, chosen in X-Air Edit) as a source you can place and move; inputs feed it with their FX sends.</div>`:""}</div>
@@ -5335,8 +5335,14 @@ function wizBody(key){
           <li>Audio MIDI Setup → <b>+</b> → Create Multi-Output Device: tick your speakers or headphones (first) and <b>BlackHole</b></li>
           <li>System Settings → Sound → Output: the <b>Multi-Output Device</b>. You hear the music as before, and entropymix sees it</li>
           <li>Pick <b>4 decks</b> above for all four bands, then Start the visual</li></ol></div>`
-        :`<div class="wsec">${todo(3,"<b>Volume</b>")}${wizMaster()}</div>`}
-        ${(S.local||{}).choice!=="visual"&&S.sources.some(x=>deckOf(x)&&deckMode(deckOf(x))==="mixxx")?`<div class="wsec">${todo(4,"Mixxx through BlackHole")}<ol class="wsteps">
+        :`<div class="wsec">${todo(3,"<b>Volume</b>")}${wizMaster()}</div>
+        ${S.has_fx?`<div class="wsec">${todo(4,"Optional: a reverb or delay you can move around")}
+          <button data-act="fx" ${fx.length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button>
+          ${fx.length?`<span class="dim" style="margin-left:8px">${fx.map(s=>wesc(fxLabel(s))).join(", ")}</span>`:""}
+          ${fx.map(s=>`<div class="chips" style="margin-top:8px"><span class="lbl" style="margin-right:6px">FX ${s.channels[0]}</span>${fxPresetBtns(s.channels[0],"fxpre")}</div>`).join("")}
+          <div class="small">Made by this computer: each deck's FX send feeds it, and the return is a ball you place and move like a deck.</div></div>`
+        :(S.local||{}).fx_missing?`<div class="small">Reverb and delay need one more package: <code>.venv/bin/pip install pedalboard</code>, then restart entropymix.</div>`:""}`}
+        ${(S.local||{}).choice!=="visual"&&S.sources.some(x=>deckOf(x)&&deckMode(deckOf(x))==="mixxx")?`<div class="wsec">${todo(5,"Mixxx through BlackHole")}<ol class="wsteps">
           <li>Install <b>BlackHole 16ch</b> (free, existential.audio/blackhole), then restart entropymix</li>
           <li>Audio MIDI Setup: BlackHole 16ch at <b>44100 Hz</b></li>
           <li>Mixxx → Preferences → Sound Hardware: 44100 Hz · ${[1,2,3,4].slice(0,m==="mixxx2"?2:4).map(d=>`Deck ${d} → <b>BlackHole ${2*d-1}–${2*d}</b>`).join(" · ")}</li>
@@ -5366,11 +5372,11 @@ function wizBody(key){
           <li>${cue}</li>
           <li>Apply, then restart Mixxx</li></ol></div>`:""}
         ${S.can_fx&&g.cables?`<div class="wsec"><span class="lbl">Instruments or a band already set up on the mixer? Read its channels (or load a snapshot) – the mixer keeps its names, EQ and gain</span><div id="wmximp"></div></div>`:""}
-        ${S.can_fx?`<div class="wsec">${todo(mx?3:2,"Optional: a reverb or delay you can move around")}
+        ${S.has_fx?`<div class="wsec">${todo(mx?3:2,"Optional: a reverb or delay you can move around")}
           <button data-act="fx" ${fx.length>=S.max_fx?"disabled":""}>${ic("plus")}Add FX return</button>
           ${fx.length?`<span class="dim" style="margin-left:8px">${fx.map(s=>wesc(fxLabel(s))).join(", ")}</span>`:""}
           ${fx.map(s=>`<div class="chips" style="margin-top:8px"><span class="lbl" style="margin-right:6px">FX ${s.channels[0]}</span>${fxPresetBtns(s.channels[0],"fxpre")}</div>`).join("")}</div>`:""}`,
-      hint:S.can_fx?wizFxHint():""};
+      hint:S.has_fx?wizFxHint():""};
   }
   if(key==="ctl"){
     const dj=(S.ctl||{}).ddj||{}, xt=(S.ctl||{}).xtouch||{}, g=wizGear(), both=!!g.ctl===!!g.xt;
