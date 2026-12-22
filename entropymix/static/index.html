@@ -1062,6 +1062,9 @@ body.cmp #cmp{display:flex;flex-direction:column;gap:6px;padding:8px 8px 12px;mi
 :is(#cmp,#presetsView) .sent .cdeck button:not(.on){opacity:.12}
 :is(#cmp,#presetsView) .sent .cdeck{animation:cfade .3s .55s ease-in forwards}
 :is(#cmp,#presetsView) .sent .cdone{animation:cdoneIn .25s .6s ease-out forwards}
+:is(#cmp,#presetsView) .why .cdk{opacity:.12}
+:is(#cmp,#presetsView) .why .cdone{opacity:1;padding:0 8px;text-align:center}
+:is(#cmp,#presetsView) .why .cdone span{white-space:normal;color:var(--ink)}
 :is(#cmp,#presetsView) .cpath.sent{opacity:.25;transition:opacity .4s}
 @keyframes cgoOut{to{transform:translateX(130%);opacity:0}}
 @keyframes cfade{to{opacity:0}}
@@ -5576,7 +5579,8 @@ const momentName=k=>(CMP_MOMENT.find(m=>m[0]===k)||[])[1]||"Moment";
 function arcWhy(x,kind){ if(!x) return "No source"; if(x.shot) return momentName(x.shot.kind)+" running: × holds it where it is";
   if(x.everywhere) return "Plays everywhere: pull it out first";
   if(x.tr&&(trLive(x)||x.tr.fader)) return "In / Out is moving it: Hold first";
-  if(kind==="throw"&&x.kind!=="fx") return "Throw moves an FX return (the echo): pick one";
+  if(kind==="throw"&&x.kind!=="fx") return S.sources.some(y=>y.kind==="fx")?"Throw moves an FX return (the echo): pick one"
+    :S.can_fx?"Throw moves an FX return (the echo): add one in Setup → Inputs":"Throw moves an echo from the mixer's FX: this setup has none";
   if(kind==="bloom"&&x.spread>=0.9&&(x.channels.length<2||!x.spread_lr||x.width>=0.9)) return "Already as wide as Bloom opens";
   return ""; }
 function cmpStatus(s){
@@ -5693,6 +5697,7 @@ function presetsHTML(){ const choices=list=>list.map(([k,t,i])=>`<button data-k=
       <div class="pst" data-st="start"><div class="pgh"></div><div class="cgrid c4" id="cStart">${CMP_START.map(([q,t])=>`<button data-k="${q}">${glStart(q)}<b>${t}</b><em></em></button>`).join("")}</div></div>
       <div class="pst" data-st="deck"><div class="pgh"></div><div class="cdk"><div class="cdeck" id="cdeck">${S.sources.map((s,i)=>`<button data-i="${i}" style="--c:${col(i)}" title="${wesc(s.name)}">${String(i+1).padStart(2,"0")}<i></i></button>`).join("")}</div><button class="cgo" id="cGo" title="Do it on the picked deck">${ic("check")}<span>Go</span></button><button class="cfavb" id="cFav" title="Keep this Moment on the deck rows (up to 3)">${ic("star")}</button></div><div class="cdone" id="cDone" aria-live="polite"></div><div class="crepl" id="cRepl" hidden></div></div>
       <div class="cpath" id="cPath"></div><div class="crun" id="cRun"></div>`; }
+let goWhyT=null;   // how long Go shows why a Moment can't start
 function bindPresets(box){
   // presets: one tap per step, each tap moves on; the last one (a deck) does it and starts over
   const all=box.id==="presetsView";   // full view: every step at once, choices kept, Go when ready
@@ -5711,7 +5716,7 @@ function bindPresets(box){
   pick("#cStart",k=>{ CA.start=+k; });
   box.querySelector("#cOpt").onclick=()=>{ presetOpts=!presetOpts; if(!all&&presetOpts) cmpStep=cmpOptSteps()[0]; rerenderPresets(); };
   // last step: the picked deck is already chosen; tap another to change it, Go does it and starts over
-  box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; render(); });
+  box.querySelectorAll("#cdeck button").forEach(b=>b.onclick=()=>{ sel=+b.dataset.i; b.closest(".pst").classList.remove("why"); render(); });
   // Go: the button runs off to the right, the other decks fade, a short line says what started, then back to the start
   box.querySelector("#cFav").onclick=()=>{ if(CA.mode!=="move") return; const fav={kind:CA.move,beats:CA.beats,size:CA.size}, favs=S.favs||[], rp=box.querySelector("#cRepl");
     // v3: a full list never drops one by itself; say which one makes room
@@ -5722,6 +5727,10 @@ function bindPresets(box){
     send({type:"fav_add",fav});
     const b=box.querySelector("#cFav"); b.classList.add("on"); setTimeout(()=>b.classList.remove("on"),700); };
   box.querySelector("#cGo").onclick=()=>{ const pst=box.querySelector('.pst[data-st="deck"]'); if(pst.classList.contains("sent")) return;
+    const why=CA.mode==="move"?arcWhy(S.sources[sel],CA.move):"";   // can't start: say why, never a check mark
+    if(why){ const d=box.querySelector("#cDone"); d.innerHTML=`<span>${wesc(why)}</span>`; pst.classList.add("why");
+      clearTimeout(goWhyT); goWhyT=setTimeout(()=>pst.classList.remove("why"),3500); return; }
+    clearTimeout(goWhyT); pst.classList.remove("why");
     const what=cmpSteps().filter(k=>k!=="deck").map(cmpLabel).filter(Boolean).join(" · ");
     box.querySelector("#cDone").innerHTML=`${ic("check")}<b style="color:${col(sel)}">${String(sel+1).padStart(2,"0")}</b><span>${wesc(what)}</span>`;
     cmpGo(sel); pst.classList.add("sent"); box.querySelector("#cPath").classList.add("sent");
