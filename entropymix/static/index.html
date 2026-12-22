@@ -2220,7 +2220,9 @@ function setLayer(k,on){ LY[k]=on; syncLayers(); try{ localStorage.setItem("em-l
 const HEAT_R0=2, HEAT_REF=-18, HEAT_STEPS=[-24,-15,-9,-3];
 // tolerance (Setup → Display, this device only): dB added to the reference, so + needs more
 // level before a place turns yellow / red, − shows it sooner
-let heatTol=0, heatPreview=0; try{ heatTol=Math.max(-12,Math.min(12,+localStorage.getItem("em-heat-tol")||0)); }catch(e){}
+// default +12: the map reads the mix before the master, which runs hotter than the old output-based map
+const HEAT_TOL0=12, HEAT_TOL_MIN=-12, HEAT_TOL_MAX=36;
+let heatTol=HEAT_TOL0, heatPreview=0; try{ const v=localStorage.getItem("em-heat-tol"); if(v!=null&&v!=="") heatTol=Math.max(HEAT_TOL_MIN,Math.min(HEAT_TOL_MAX,+v||0)); }catch(e){}
 const fmtTol=t=>(t>0?"+":t<0?"−":"±")+Math.abs(t)+" dB";
 function heatSpeakers(spk){
   const live=metersLive();
@@ -3686,7 +3688,7 @@ function setupSum(k){ const L=S.link||{}, mp=(S.mixer_presets||[]).find(p=>p.id=
     ctl:!dj?"Off":dj.missing?"Needs python-rtmidi":dj.connected?"DDJ-SB connected":"DDJ-SB not connected",
     pan:(S.pan.algo==="dbap"?"DBAP":"VBAP")+(S.guard?" · guard "+(S.guard.preset||"custom"):""),
     test:(S.measured||[]).length?`${S.measured.length} arrival points`:"Noise per speaker · trims",
-    file:"Export · import · "+THEME_NAMES[curTheme()]+(heatTol?" · heatmap "+fmtTol(heatTol):"")}[k]||""; }
+    file:"Export · import · "+THEME_NAMES[curTheme()]+(heatTol!==HEAT_TOL0?" · heatmap "+fmtTol(heatTol):"")}[k]||""; }
 // move each section's groups into its accordion; a group heading that only repeats the section name is dropped
 function buildSetupAcc(box){ const host=box.querySelector("#sacc");
   host.innerHTML=SETUP_LIST.map(([g,rows])=>`<div class="sgh">${g}</div>`+rows.map(([k,t])=>`<section class="acc" data-acc="${k}">
@@ -3875,7 +3877,7 @@ function buildSpeakerPanel(){
       <div class="small">Import replaces the rig and, when the mixer is connected, configures it right away.</div></div>
     <div class="group" data-pg="file"><div class="gh"><span class="t">Display</span></div>
       <div class="scrow" style="grid-template-columns:1fr auto"><span class="lbl">Theme for this device: dark, light or graphic</span><button id="theme3">${ic("contrast")}${THEME_NAMES[curTheme()]}</button></div>
-      <div class="bsl"><span class="lbl">Heatmap tolerance</span><input type="range" id="heattol" min="-12" max="12" step="1" value="${heatTol}" aria-label="Heatmap tolerance in dB"><b id="heattolv">${fmtTol(heatTol)}</b></div>
+      <div class="bsl"><span class="lbl">Heatmap tolerance</span><input type="range" id="heattol" min="${HEAT_TOL_MIN}" max="${HEAT_TOL_MAX}" step="1" value="${heatTol}" aria-label="Heatmap tolerance in dB"><b id="heattolv">${fmtTol(heatTol)}</b></div>
       <div class="small">How much level a place takes before the heatmap turns yellow and red. Higher: more headroom before it warns; lower: warns sooner. The map shows the heatmap while you drag. This device only.</div></div>`;
   box.querySelector("#spkmap").onclick=()=>setView("map");
   box.querySelector("#feelslot").appendChild(feelNode());
