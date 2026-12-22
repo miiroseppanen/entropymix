@@ -3100,6 +3100,7 @@ function renderStrips(){
       d.addEventListener("click",()=>{ if(sel!==i){ sel=i; render(); } });
       box.appendChild(d);
     });
+    requestAnimationFrame(checkRoomy);        // new strips in a box of the same size: the observer below doesn't fire
   }
   S.sources.forEach((s,i)=>{
     const d=box.children[i]; d.style.setProperty("--c",col(i));
