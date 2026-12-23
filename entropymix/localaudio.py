@@ -535,15 +535,23 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             pass
 
     # output: [local] output = part of a device name, "" = the system's default output
+    # the device lists are read once per process (PortAudio's own list is fixed until it starts
+    # again): a Bluetooth speaker connected later shows up after a rescan (AudioHost.rescan)
     try:
-        outs_all = [{"name": d["name"], "outs": int(d["max_output_channels"])}
-                    for d in sd.query_devices() if d["max_output_channels"] > 0]
-        report(devices=outs_all)
+        all_devs = list(sd.query_devices())
+        report(devices=[{"name": d["name"], "outs": int(d["max_output_channels"])}
+                        for d in all_devs if d["max_output_channels"] > 0],
+               inputs=[{"name": d["name"], "ins": int(d["max_input_channels"])}
+                       for d in all_devs if d["max_input_channels"] > 0])
     except Exception:                               # noqa: BLE001
         pass
     try:
         want = str(cfg.get("output", "") or "")
-        dev_out = _find(sd, want, "output") if want else sd.default.device[1]
+        dev_out = _find(sd, want, "output") if want else None
+        if want and dev_out is None:                # e.g. Bluetooth speakers switched off
+            report(missing_out=want)
+        if dev_out is None:
+            dev_out = sd.default.device[1]
         odev = sd.query_devices(dev_out, "output")
     except Exception as e:                          # noqa: BLE001
         report(error=f"no sound output: {e}")
@@ -1099,13 +1107,29 @@ class AudioHost:
                     self.status = self.stat.get(timeout=0.5)
                 except queue.Empty:
                     pass
+                self._log_status()
             if self._stop.is_set():
                 break
             self.status = dict(self.status, ok=False)
+            if getattr(self, "_planned", False):    # asked for (another device, a rescan): not a crash
+                self._planned = False
+                continue
             quick = quick + 1 if time.monotonic() - t0 < 5 else 0
             self.restarts += 1
             log.warning("Audio process ended (%s), starting again", self.status.get("error") or "no error")
             self._stop.wait(0.5 if quick < 5 else 5.0)
+
+    def _log_status(self):
+        """One log line when the sound starts on a device or the inputs change, not per update."""
+        s = self.status
+        key = (bool(s.get("ok")), s.get("out"), s.get("outs"), s.get("in"), s.get("live_in"), s.get("missing_out"))
+        if key == getattr(self, "_logged", None) or not s.get("ok"):
+            return
+        self._logged = key
+        log.info("This computer plays on %s (%s outputs, %s ms)%s%s%s", s.get("out"), s.get("outs"),
+                 s.get("latency_ms"), f" · Mixxx from {s['in']}" if s.get("in") else "",
+                 f" · Mac input from {s['live_in']}" if s.get("live_in") else "",
+                 f" · {s['missing_out']} not found" if s.get("missing_out") else "")
 
     def ui(self) -> dict:
         s = self.status
@@ -1114,6 +1138,8 @@ class AudioHost:
                 "choice": self.source, "under": int(s.get("under", 0)), "restarts": self.restarts,
                 "latency_ms": s.get("latency_ms", 0.0), "missing": self.missing,
                 "output": self.cfg.get("output", "") or "", "devices": s.get("devices", []),
+                "inputs": s.get("inputs", []), "missing_out": s.get("missing_out", ""),
+                "live_input": self.cfg.get("live_input", "") or "", "mixxx_input": self.cfg.get("input", "") or "",
                 "files": {str(n): {"name": f["name"], "bpm": f.get("bpm")} for n, f in sorted(self.files.items())},
                 "builtin": list(BUILTIN), "live": self.live, "live_in": s.get("live_in", ""),
                 "modes": {str(n): m for n, m in sorted(self.modes.items())}, "bh": bool(s.get("bh")),
@@ -1134,6 +1160,25 @@ class AudioHost:
             return f.get("bpm")
         return BUILTIN_BPM if 1 <= n <= len(BUILTIN) else None
 
+    def set_input(self, which: str, name: str):
+        """Which input device a deck reads: which = "live" (Mac input: a mic, line in, any
+        input) or "mixxx" (BlackHole by default). "" = the default. Starts the audio again."""
+        key = {"live": "live_input", "mixxx": "input"}.get(which)
+        name = str(name or "")
+        if not key or name == (self.cfg.get(key, "") or ""):
+            return
+        self.cfg[key] = name
+        self.status = dict(self.status, ok=False, error="opening " + (name or "the default input") + "…")
+        self._planned = True
+        self._send(("stop",))
+
+    def rescan(self):
+        """Look for sound devices again (one connected after the start, e.g. Bluetooth speakers,
+        or the Mac's output switched): the audio process starts again with a fresh device list."""
+        self.status = dict(self.status, ok=False, error="looking for sound devices…")
+        self._planned = True
+        self._send(("stop",))
+
     def set_output(self, name: str):
         """Another sound output ("" = the system default): the audio process starts again on it."""
         name = str(name or "")
@@ -1141,6 +1186,7 @@ class AudioHost:
             return
         self.cfg["output"] = name
         self.status = dict(self.status, ok=False, error="opening " + (name or "the default output") + "…")
+        self._planned = True
         self._send(("stop",))                       # the watchdog starts it again with the new output
 
 

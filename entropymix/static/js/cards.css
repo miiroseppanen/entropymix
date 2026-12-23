@@ -242,3 +242,6 @@ body.cards #txbar{background:#fff}
   body.cards .cmore{min-height:40px;margin:2px 0}
 }
 @media (prefers-reduced-transparency:reduce){ body.cards #cdock,body.cards #layers{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none} }
+/* a picked chip anywhere else (Setup guide, Mixer box): the light --sel needs dark text */
+body.cards :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,.gh .ghbtn.on,#dtabs button.on){color:#0c0c0e}
+body.cards :is(.seg button.on,.tout button.on,.mpreset button.on,.mixpick button.on,.chips button.on,.gh .ghbtn.on,#dtabs button.on) *{color:inherit}
