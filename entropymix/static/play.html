@@ -129,7 +129,7 @@ a{color:inherit;text-decoration:none}
 #tempo,#mopen{flex-direction:column;gap:2px;padding:0 12px;min-width:84px}
 #tempo{background:none}
 #mopen[aria-expanded=true]{background:var(--ink);color:var(--k)}#mopen[aria-expanded=true] small,#mopen.on small{color:inherit}
-#holdall{margin-left:auto}
+#mopen[hidden]{display:none}.touch #holdall{margin-left:auto}
 :is(#tempo,#mopen) b{font-size:22px;line-height:1;font-weight:500;letter-spacing:-.04em}:is(#tempo,#mopen) small{font-size:12px;line-height:1;color:var(--dim);font-weight:500}
 #tempo.auto{cursor:default}
 #one{flex-direction:column;gap:7px;padding:0 16px;min-width:86px}
@@ -137,10 +137,10 @@ a{color:inherit;text-decoration:none}
 #one .dots{display:flex;gap:6px;padding-top:3px}
 #one i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.24)}
 #one i.b{background:#fff}#one i.b:first-child{background:var(--hot)}
-/* master and mute stay shut until asked for, over the room: never where another button was */
+/* touch screens (.touch): master and mute stay shut until asked for, over the room: never where another button was */
 #mbox{grid-area:room;align-self:end;justify-self:center;width:min(560px,calc(100% - 24px));margin:0 12px 92px;z-index:3;border-radius:30px;padding:8px;display:flex;gap:8px;align-items:center}
 #mbox[hidden]{display:none}
-#mm{min-width:108px;flex:none}
+.touch #mm{min-width:108px;flex:none}
 #mast{flex:1 1 90px;height:52px;border-radius:26px}
 #mast .lay{padding:0 20px;font-size:15px}
 #mast .lay.off{background:rgba(255,255,255,.1);color:#fff}#mast .lay.on{background:var(--ink);color:var(--k)}
@@ -181,26 +181,27 @@ a{color:inherit;text-decoration:none}
   #sLevel{display:block}
   .cb{min-height:44px;font-size:13px;padding:0 10px;gap:5px;border-radius:18px}.cb.sq{width:44px;flex:none}.cb .ic{width:18px;height:18px}
   #tempo,#mopen{min-width:52px;padding:0 4px}:is(#tempo,#mopen) b{font-size:17px}:is(#tempo,#mopen) small{font-size:10.5px}#one{padding:0 6px;min-width:58px;gap:6px}#one small{font-size:10.5px}#one i{width:7px;height:7px}#one .dots{gap:4px}
-  #mast{height:44px;border-radius:18px}#mbox{margin:0 6px 6px;width:calc(100% - 12px);padding:5px;gap:4px;border-radius:22px}#mm{min-width:84px}
+  #mast{height:44px;border-radius:18px}#mbox{margin:0 6px 6px;width:calc(100% - 12px);padding:5px;gap:4px;border-radius:22px}.touch #mm{min-width:84px}
   #toast{bottom:12px;font-size:13px}
 }
 /* upright: room, sounds, the picked sound, all sounds */
 @media (max-width:759px) and (min-height:501px),(max-width:999px) and (orientation:portrait){
   #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(min(40vh,250px),1fr) auto minmax(0,auto) auto;grid-template-areas:"top" "room" "cards" "panel" "dock"}
-  #dock{margin:0;grid-area:dock;border-radius:22px;padding:5px;gap:4px;background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
+  #dock{margin:0;grid-area:dock;flex-wrap:wrap;border-radius:22px;padding:5px;gap:4px;background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
   .cb{flex:1 1 auto}
-  #holdall{margin-left:0}
+  #dock #mast{order:-1;flex:1 1 calc(100% - 52px)}#dock #mm{order:-1}
+  .touch #dock{flex-wrap:nowrap}.touch #holdall{margin-left:0}
 }
 /* a phone on its side: the room to the right, all sounds under it */
 @media (max-height:500px){
   #app{grid-template-columns:minmax(300px,44vw) minmax(0,1fr)}
   .sd{height:38px}#panel{padding:7px 6px 6px;gap:5px}.big{min-height:44px;font-size:16px}#pads .pad{min-height:46px}
-  #hh{order:0}#dock{margin:6px;padding:4px;gap:3px;border-radius:22px}#holdall,#homeall{padding:0 9px}#holdall .ic,#homeall .ic{display:none}#mbox{margin-bottom:64px}
+  #hh{order:0}#dock{margin:6px;padding:4px;gap:3px;border-radius:22px}#holdall,#homeall{padding:0 9px}#holdall .ic,#homeall .ic{display:none}#dock #mast{min-width:70px}#dock #mast .lay span:first-child{display:none}#mbox{margin-bottom:64px}
   #toast{bottom:62px}#glow{bottom:62px}.wm{display:none}
 }
 @media (max-width:379px){ .wm{display:none} }
-@media (max-width:479px){ #holdall .ic,#homeall .ic{display:none} }
-@media (max-width:359px){ #after span{display:none}#dock{flex-wrap:wrap}:is(#tempo,#one,#mopen){flex:1 1 28%}:is(#holdall,#homeall){flex:1 1 45%} #panel .hd span{font-size:12px} #pads .pad{font-size:10.5px;border-radius:13px;letter-spacing:-.02em}#pads .pad .ic{width:19px;height:19px}.pill{padding:0 11px} }
+@media (max-width:479px){ .touch :is(#holdall,#homeall) .ic{display:none} }
+@media (max-width:359px){ #after span{display:none}#holdall .ic,#homeall .ic{display:none}.touch #dock{flex-wrap:wrap}.touch :is(#tempo,#one,#mopen){flex:1 1 28%}.touch :is(#holdall,#homeall){flex:1 1 45%} #panel .hd span{font-size:12px} #pads .pad{font-size:10.5px;border-radius:13px;letter-spacing:-.02em}#pads .pad .ic{width:19px;height:19px}.pill{padding:0 11px} }
 @media (min-width:760px) and (min-height:501px) and (max-height:800px) and (orientation:landscape){ #cards{max-height:36vh}.sd{height:44px;border-radius:16px}.round{width:38px;height:38px}.sd .st{display:none}.sd .nm{grid-row:1/3}.big{min-height:52px}.pad{min-height:52px}#say h2{font-size:20px} }
 </style>
 </head>
@@ -243,16 +244,16 @@ a{color:inherit;text-decoration:none}
     <div id="toast" role="status" hidden></div>
   </section>
   <section id="mbox" class="glass" aria-label="Master" hidden>
-    <div class="sl" id="mast"></div>
-    <button class="cb" id="mm"></button>
     <button class="cb sq" id="mclose" aria-label="Close the master"><svg class="ic"><use href="#i-x"/></svg></button>
   </section>
   <section id="dock" class="glass" aria-label="All sounds">
-    <button class="cb" id="tempo"><b>–</b><small></small></button>
-    <button class="cb" id="one"><span class="dots"><i></i><i></i><i></i><i></i></span><small></small></button>
-    <button class="cb" id="mopen" aria-expanded="false" aria-controls="mbox" title="Open the master level and mute"><b>–</b><small>Master</small></button>
     <button class="cb" id="holdall" title="Stop every motion where it is (Shift + Space)"><svg class="ic"><use href="#g-hold"/></svg><span>Hold all</span></button>
     <button class="cb" id="homeall" title="Every sound glides home. Tap twice (Shift + R twice)"><svg class="ic"><use href="#g-home"/></svg><span>All home</span></button>
+    <button class="cb" id="tempo"><b>–</b><small></small></button>
+    <button class="cb" id="one"><span class="dots"><i></i><i></i><i></i><i></i></span><small></small></button>
+    <button class="cb" id="mopen" aria-expanded="false" aria-controls="mbox" title="Open the master level and mute" hidden><b>–</b><small>Master</small></button>
+    <div class="sl" id="mast"></div>
+    <button class="cb sq" id="mm" title="Mute everything: tap twice to mute, once to bring back"></button>
   </section>
 </div>
 <div id="pin" hidden><form><b>This entropymix has a PIN</b><small role="alert"></small><input inputmode="numeric" autocomplete="off" aria-label="PIN"><button>Connect</button><small>Forgotten? On a device that is let in, open the full view: Setup → Phone sets a new PIN or removes it. Or delete local/pin.json and start entropymix again.</small></form></div>

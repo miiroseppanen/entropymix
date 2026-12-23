@@ -127,8 +127,9 @@ function twice(b,label,ask,fn){                                                 
   if(b.arm&&now()-b.arm<2500){ b.arm=0; b.classList.remove("armed"); label(); fn(); return; }
   b.arm=now(); b.classList.add("armed"); ask(); setTimeout(()=>{ if(b.arm&&now()-b.arm>=2490){ b.arm=0; b.classList.remove("armed"); label(); } },2500); }
 const homeAll=()=>twice($("homeall"),()=>set($("homeall").lastElementChild,"All home"),()=>set($("homeall").lastElementChild,"Tap again"),()=>send({type:"return",source:null}));
-const muteAll=()=>S&&send({type:"master_mute",value:!S.master_mute});
-// master and mute open from a button, and shut by themselves: on ×, a press elsewhere, Esc or after a while
+const touch=matchMedia("(pointer:coarse)");                                          // a finger, not a mouse or a trackpad
+const muteAll=()=>!S?0:S.master_mute||touch.matches?send({type:"master_mute",value:!S.master_mute}):twice($("mm"),()=>{},()=>toast("Tap again to mute everything"),()=>send({type:"master_mute",value:true}));
+// On a touch screen master and mute open from a button, and shut by themselves: on ×, a press elsewhere, Esc or after a while
 let mT=0;
 function master(open){ const b=$("mbox"); clearTimeout(mT); if(open) mT=setTimeout(()=>$("mast").sliding?master(true):master(false),8000);
   if(b.hidden!==open) return; if(!open&&b.contains(document.activeElement)) $("mopen").focus({preventScroll:true}); b.hidden=!open; $("mopen").setAttribute("aria-expanded",open); if(open&&S) paintMaster(); }
@@ -200,7 +201,7 @@ function lockP(){ const b=$("lock"); if(b.arm) return; b.innerHTML=`${ic(S.show?
   b.title=S.show?"The show lock is on: setup, routing, inputs and test sounds are refused on every device. Tap twice to unlock":"Lock for the show: only playing can be changed, on every device"; }
 function dock(){ const mx=S.tempo_src==="mixxx", t=$("tempo"); set(t.firstElementChild,(S.bpm||120).toFixed(mx?1:0)); set(t.lastElementChild,mx?(S.tempo_from==="loops"?"From the files":"From Mixxx"):"Tap tempo"); t.classList.toggle("auto",mx);
   t.title=mx?"The tempo comes by itself":"Tap the tempo (T)"; if(!$("mast").sliding) paintMaster();
-  const m=$("mm"), n=S.master_mute?1:0; if(m.dataset.on!==String(n)){ m.dataset.on=n; m.innerHTML=ic(n?"i-volx":"i-vol")+`<span>${n?"Unmute":"Mute all"}</span>`; m.classList.toggle("on",!!n); } }
+  const m=$("mm"), n=S.master_mute?1:0, k=n+(touch.matches?"t":""); if(m.dataset.on!==k){ m.dataset.on=k; m.innerHTML=ic(n?"i-volx":"i-vol")+(touch.matches?`<span>${n?"Unmute":"Mute all"}</span>`:""); m.setAttribute("aria-label",n?"Bring the sound back":"Mute everything"); m.classList.toggle("on",!!n); } }
 function all(){ sounds(); panel(); lockP(); dock(); links(); wake(); }
 const db01=v=>Math.max(0,Math.min(1,(v+60)/60));
 function vus(m){ const ok=tx&&tx.link==="ok"; cards.forEach((c,i)=>c.querySelector(".vu").style.setProperty("--vu",ok&&m.src&&m.src[i]!=null?db01(m.src[i]).toFixed(3):0)); wake(); }
@@ -297,6 +298,10 @@ const drop=e=>{ const h=hands.get(e.pointerId); if(!h) return; hands.delete(e.po
 // ---------------------------------------------------------------- wiring
 $("hold").onclick=()=>hold(sel); $("home").onclick=()=>home(sel); $("mkhome").onclick=()=>{ send({type:"home_set",source:sel}); toast("This is its home now"); };
 $("holdall").onclick=()=>send({type:"hold",source:null}); $("homeall").onclick=homeAll; $("mm").onclick=muteAll;
+// a computer has everything in the bar, in a narrow window too; on a touch screen Hold all and All home are on the right
+function arrange(){ const t=touch.matches, d=$("dock"), b=$("mbox"); master(false); $("app").classList.toggle("touch",t); $("mopen").hidden=!t; $("mm").classList.toggle("sq",!t);
+  d.append(...(t?["tempo","one","mopen","holdall","homeall"]:["holdall","homeall","tempo","one","mopen","mast","mm"]).map($)); if(t) b.prepend($("mast"),$("mm")); if(S) dock(); }
+touch.addEventListener("change",arrange); arrange();
 $("mopen").onclick=()=>master($("mbox").hidden); $("mclose").onclick=()=>master(false);
 ["pointerdown","keydown"].forEach(k=>$("mbox").addEventListener(k,()=>master(true)));
 addEventListener("pointerdown",e=>{ if(!e.target.closest("#mbox,#mopen")) master(false); },true);
