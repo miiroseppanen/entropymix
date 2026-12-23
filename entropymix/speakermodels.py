@@ -56,6 +56,15 @@ BUILTIN = {
         "notes": "One driver at each ear: no beam and no room, so the map is a left–right image "
                  "(distance only makes a source quieter).",
     },
+    "klipsch-r-51pm": {
+        "name": "Klipsch R-51PM", "maker": "Klipsch", "kind": "top", "beam": 90, "beam_v": 90,
+        "lo_hz": 68, "hi_hz": 21000, "max_spl": 107, "hpf": 0, "hpf_sub": 100, "lpf": 0,
+        "eq": [], "latency_ms": None, "fr": None, "polar": [], "source": "datasheet",
+        "notes": "Powered bookshelf pair (klipsch.com spec sheet v03): 1\" aluminium compression driver on a "
+                 "90° × 90° Tractrix horn, 5.25\" IMG woofer, crossover 1663 Hz, rear bass port, 68 Hz–21 kHz "
+                 "(bass to 49 Hz at 35 % volume), 107.3 dB max, 60 W per channel. Sub out (RCA). Over Bluetooth "
+                 "the sound comes about 0.2 s late – the optical, USB or 3.5 mm input has no such delay.",
+    },
     "generic-top": {
         "name": "Generic top", "maker": "", "kind": "top", "beam": 90,
         "lo_hz": 70, "hi_hz": 18000, "max_spl": 0, "hpf": 0, "hpf_sub": 100, "lpf": 0,
