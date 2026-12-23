@@ -11,6 +11,7 @@
      go is one choice (home, stay, loop). Everything else on the page belongs to the picked sound, in its
      colour, and Hold and Home never change place. Setup stays in the full view (/). Script: /js/play.js -->
 <script src="/js/glyphs.js" defer></script>
+<script src="/js/pin.js" defer></script>
 <script src="/js/play.js" defer></script>
 <style>
 :root{--bg:#0c0c0e;--panel:#17171a;--key:#26262b;--ink:#f3f1ec;--dim:#a3a1a0;--hot:#ff6a4d;--ok:#6fe08d;--warn:#ffd84d;--k:#0c0c0e;--r:24px;--c:#888}
@@ -138,7 +139,8 @@ a{color:inherit;text-decoration:none}
 #mast .v{font-size:20px;font-weight:500;letter-spacing:-.03em}
 #mast.muted .lay.on{background:#55555c;color:#fff}
 #pin{position:fixed;inset:0;background:#0c0c0ee6;display:grid;place-items:center;z-index:9}
-#pin form{display:grid;gap:10px;width:220px;text-align:center}
+#pin form{display:grid;gap:12px;width:270px;text-align:center}
+#pin b{font-size:19px;letter-spacing:-.02em}#pin small{font-size:14px;line-height:1.4;color:var(--dim)}#pin small[role]{color:var(--ink)}
 #pin input{font:600 24px "Schibsted Grotesk Variable";text-align:center;background:var(--key);color:var(--ink);border:0;border-radius:16px;padding:12px;min-width:0;user-select:text;-webkit-user-select:text}
 #pin button{background:var(--ink);color:var(--k);border-radius:22px;min-height:44px;font-weight:600}
 @media (min-width:760px) and (max-width:1239px){ .cb:not(.sq):not(#tempo):not(#one){padding:0 14px 0 12px} #dock{gap:5px} .wm{display:none} #one,#tempo{min-width:70px;padding:0 8px} }
@@ -240,6 +242,6 @@ a{color:inherit;text-decoration:none}
     <button class="cb sq" id="mm" aria-label="Mute everything" title="Mute everything: tap twice to mute, once to bring back"></button>
   </section>
 </div>
-<div id="pin" hidden><form><span>PIN for this entropymix</span><input inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN"><button>Connect</button></form></div>
+<div id="pin" hidden><form><b>This entropymix has a PIN</b><small role="alert"></small><input inputmode="numeric" autocomplete="off" aria-label="PIN"><button>Connect</button><small>Forgotten? On a device that is let in, open the full view: Setup → Phone sets a new PIN or removes it. Or delete local/pin.json and start entropymix again.</small></form></div>
 </body>
 </html>

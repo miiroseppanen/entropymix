@@ -827,7 +827,9 @@ X-Touch port name and default inputs. Settings changed in the browser are saved 
   pin = "2580"          # asked once per device
   # host = "127.0.0.1"  # or: only this computer
   ```
-  The log warns at start when no PIN is set.
+  The log warns at start when no PIN is set. Each device types the PIN once, in the full view or in
+  Play. After five wrong ones an address may try once in 10 seconds. Forgotten: remove it or set a new
+  one in Setup → Phone on a device that is let in, or delete `local/pin.json` and restart.
 
 ## Checking a new mixer
 

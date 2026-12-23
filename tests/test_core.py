@@ -999,6 +999,32 @@ def test_pin_set_from_ui_is_saved_and_checked(tmp_path):
     assert not e.pin_on and w._authorized(R()) and e.state()["pin_on"] is False
 
 
+
+def test_a_page_without_the_pin_is_asked_and_never_locks_the_address(tmp_path):
+    """Play used to retry without a PIN until the address was locked, and then the right PIN failed too."""
+    import asyncio
+    from aiohttp.test_utils import TestClient, TestServer
+    from entropymix.engine import Engine
+    from entropymix.web import WebUI, STATIC
+    w = WebUI(Engine({}, tmp_path / "scenes.json"), cert_dir=tmp_path / "local", pin="4321")
+
+    async def run():
+        async with TestClient(TestServer(w.app)) as c:
+            async def first(q=""):
+                async with c.ws_connect("/ws" + q) as ws:
+                    return await ws.receive_json()
+            for _ in range(w.PIN_FREE_TRIES + 3):
+                m = await first()
+                assert (m["type"], m["wrong"], m["wait"]) == ("auth", False, 0)
+            assert (await first("?pin=4321"))["type"] == "state"
+            for _ in range(w.PIN_FREE_TRIES):
+                m = await first("?pin=0000")
+            assert m["wrong"] and 0 < m["wait"] <= w.PIN_WAIT_S      # guessing is still slowed down
+            assert (await first("?pin=4321"))["type"] == "auth"
+    asyncio.run(run())
+    for page in ("js/play.js", "live.html"):                          # the PIN is kept where the full view keeps it
+        assert "sessionStorage" not in (STATIC / page).read_text(encoding="utf-8")
+
 def test_transition_in_and_out():
     s = Source(id=0, name="A", channels=[1, 2], x=0.5, y=0.0, width=0.6)
     s.tick(0)

@@ -6,6 +6,7 @@ import base64
 import hmac
 import json
 import logging
+import math
 import shutil
 import sys
 import time
@@ -164,8 +165,11 @@ class WebUI:
         """No PIN set = open (as before). With [web] pin, the control connection needs it."""
         if not self.pin:
             return True
-        given = request.query.get("pin", "") or request.cookies.get("em_pin", "")
-        return hmac.compare_digest(given.encode(), self.pin.encode())
+        return hmac.compare_digest(self._pin_given(request).encode(), self.pin.encode())
+
+    @staticmethod
+    def _pin_given(request) -> str:
+        return request.query.get("pin", "") or request.cookies.get("em_pin", "")
 
     PIN_FREE_TRIES, PIN_WAIT_S = 5, 10.0   # after 5 wrong PINs from one address: one try per 10 s
 
@@ -179,9 +183,13 @@ class WebUI:
         from urllib.parse import urlsplit
         return urlsplit(origin).netloc.lower() == request.host.lower()
 
-    def _pin_locked(self, request) -> bool:
+    def _pin_wait(self, request) -> int:
+        """Whole seconds until this address may try a PIN again, 0 = now."""
         n, t = self._pin_fails.get(request.remote, (0, 0.0))
-        return n >= self.PIN_FREE_TRIES and time.monotonic() - t < self.PIN_WAIT_S
+        return max(0, math.ceil(t + self.PIN_WAIT_S - time.monotonic())) if n >= self.PIN_FREE_TRIES else 0
+
+    def _pin_locked(self, request) -> bool:
+        return self._pin_wait(request) > 0
 
     def _pin_result(self, request, ok: bool):
         if ok:
@@ -198,10 +206,12 @@ class WebUI:
         await ws.prepare(request)
         locked = bool(self.pin) and self._pin_locked(request)
         ok = not locked and self._authorized(request)
-        if self.pin and not locked:
+        asked = self._pin_given(request)                        # no PIN at all is a question, not a wrong guess
+        if self.pin and not locked and asked:
             self._pin_result(request, ok)
         if not ok:
-            await ws.send_str(json.dumps({"type": "auth", "need_pin": True}))
+            wait = self._pin_wait(request)
+            await ws.send_str(json.dumps({"type": "auth", "need_pin": True, "wrong": bool(asked), "wait": wait}))
             await ws.close(code=4001, message=b"pin")
             log.warning("Refused a control connection without the right PIN from %s", request.remote)
             return ws

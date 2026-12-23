@@ -24,13 +24,13 @@ const keep=()=>{ try{ localStorage.setItem("em-play",JSON.stringify(me)); }catch
 
 // ---------------------------------------------------------------- the server
 function connect(){
-  const pin=sessionStorage.getItem("em-pin");
+  const pin=Pin.get(); let asking=false;
   ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws${pin?"?pin="+encodeURIComponent(pin):""}`);
   ws.onopen=()=>{ up=true; last=now(); links(); };
-  ws.onclose=()=>{ up=false; hands.clear(); field.classList.remove("held"); links(); setTimeout(connect,1200); };   // the server lets go too
+  ws.onclose=()=>{ up=false; hands.clear(); field.classList.remove("held"); links(); if(!asking) setTimeout(connect,1200); };   // the server lets go too
   ws.onmessage=ev=>{ last=now(); const m=JSON.parse(ev.data);
     if(m.type==="state"){ S=m; S.sources.forEach(x=>x.t=last); if(sel>=S.sources.length) sel=0; if(m.bars) bars(m.bars); all(); }
-    else if(m.type==="auth") askPin();
+    else if(m.type==="auth"){ asking=true; Pin.ask(m,connect); }
     else if(!S) return;
     else if(m.type==="src"){ for(const [i,v] of Object.entries(m.sources)){ v.t=last; S.sources[+i]=v; } sounds(); }
     else if(m.type==="motion"){ m.sources.forEach((v,i)=>{ if(S.sources[i]) Object.assign(S.sources[i],v); }); sounds(); }
@@ -38,8 +38,6 @@ function connect(){
     else if(m.type==="tx"){ health(m); tx=m; if(m.bars) bars(m.bars); links(); }
     else if(m.type==="refused") toast("The show lock is on: that can't be changed now"); }; }
 function send(m){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(m)); else toast("Not connected: nothing was sent"); }
-function askPin(){ const p=$("pin"); p.hidden=false; const inp=p.querySelector("input"); inp.focus();
-  p.querySelector("form").onsubmit=e=>{ e.preventDefault(); sessionStorage.setItem("em-pin",inp.value.trim()); p.hidden=true; try{ ws.close(); }catch(_){} }; }
 let toastT=0;
 function toast(t){ const n=$("toast"); n.textContent=t; n.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>n.hidden=true,2600); }
 

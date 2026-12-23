@@ -1783,7 +1783,7 @@ function askPin(){ if(pinAsked||pinRefused) return; pinAsked=true;
   if(p!==null){ try{ localStorage.setItem("em-pin",p.trim()); }catch(e){} } else pinRefused=true;   // cancelled: ask again after a reload
   setTimeout(()=>{ pinAsked=false; },500); }
 function connect(){
-  const pin=savedPin();
+  const pin=pinRefused?"":savedPin();                       // a wrong one isn't tried over and over
   ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws"+(pin?"?pin="+encodeURIComponent(pin):""));
   ws.onmessage=e=>{ const m=JSON.parse(e.data); lastMsgT=performance.now();
     if(m.type==="auth"){ askPin(); return; }
