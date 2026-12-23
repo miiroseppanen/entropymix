@@ -35,9 +35,15 @@ UI checks are done with Playwright screenshots against the fake mixer.
 - `entropymix/ddj.py` – Pioneer DDJ-SB (faders, crossfader, deck 1↔3 / 2↔4 with pickup) next to Mixxx
 - `entropymix/static/index.html` – the whole UI (one file, canvas field, no build step)
 - `entropymix/static/js/cards.js` + `cards.css` – the Cards theme: its own controls over the same map and state; everything in the CSS is scoped to `body.cards`
+- `entropymix/gesture.py` – movements made by hand: cleaned, looped, played again
+- `entropymix/static/play.html` + `js/play.js` – Play (`/play`), a page of its own; the earlier one is `live.html` (`/live`)
+- `docs/refactoring-plan.md` – findings, the Hold / Return state table, the work queue (Finnish)
+- `tools/soak.py`, `bench_audio.py`, `latency.py` – long random run, sound engine numbers, hand-to-output time; all silent, in a temporary folder
 - `tools/` – fake mixers, icon builder; `tests/test_core.py`; `presets/`; `local/` = own presets (gitignored)
 
 ## Facts worth knowing
+- The show lock (`Engine.show`, `SHOW_OK`) refuses unlisted messages: a new message that is part of playing must be added there.
+- What Hold, Return and letting go do is defined once, in `Engine.hold / return_home / let_go`; `tests/test_performance.py` is its spec.
 - XR18 OSC port 10024 (X32 10023). Fader 0.75 = 0 dB. Sends `/ch/NN/mix/BB/level`, post-fader tap = 4.
 - Linked channels (`/config/chlink`) copy sends → sources spread and levels flicker. Configure unlinks;
   link and pre-fader tap detection + auto-repair run after Configure.

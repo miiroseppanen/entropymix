@@ -2758,6 +2758,8 @@ class Engine:
             self._auto_home(s)
         ev = s.everywhere
         now = time.monotonic() if now is None else now
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return "no_place"
         s.start_grab(x, y, who, now)
         if ev:                                     # it played everywhere: pulled out into the hand
             self.set_param(sid, "everywhere", False, "engine", glide=True)
@@ -2770,8 +2772,11 @@ class Engine:
         s = self.source(sid)
         if not s or not s.grab or s.grab["who"] != who:
             return                                 # let go already, or in another hand: too late
+        x, y = float(x), float(y)
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return
         s.follow_hand(time.monotonic() if now is None else now)
-        s.grab["to"] = spatial.clamp_disk(spatial.clamp(float(x)), spatial.clamp(float(y)))
+        s.grab["to"] = spatial.clamp_disk(spatial.clamp(x), spatial.clamp(y))
         self._kick(s)
 
     def let_go(self, sid: int, how: str = "home", who=None, origin: str = "ui"):
@@ -3572,7 +3577,8 @@ class Engine:
         loop = asyncio.get_running_loop()
         last, told = loop.time(), 0.0
         while True:
-            await asyncio.sleep(1 / TICK_HZ)
+            # a sound in the hand on this computer: look twice as often (a mixer's network has no room for it)
+            await asyncio.sleep(1 / (2 * TICK_HZ if self.local and any(s.grab for s in self.sources) else TICK_HZ))
             now = loop.time()
             dt, last = now - last, now
             try:

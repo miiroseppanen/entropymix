@@ -561,18 +561,30 @@ speaker model's own bands, all 6 bands are set) and keeps them in the layout; *R
 sets it flat. Main L/R share one EQ on the XR18, so they get one correction from both. EQ
 evens out the tone; it can't remove comb notches, which move with every step.
 
-### Play (`/play`, v3; `/live` still works)
-`http://localhost:8080/play` (or the Play button in the header) is a separate page with only what a DJ needs mid-set: the map,
-one strip per deck (favourite Moments, In / Out, Hold, Return, what it is doing in words),
-scenes (places and motion, never levels), Hold all, Return all (tap twice) and master mute
-(tap twice). Levels, EQ, cue and tempo stay in Mixxx and on the controller; setup, routing
-and tuning stay in the full view (the icon at the top right). Keys: 1–8 pick a deck,
-Q W E its favourites, A In / Out, Space Hold (Shift: all), R Return (Shift+R twice: all),
-T Tap (only without Mixxx tempo), M map. Scenes, In / Out pace and direction and the keys are
-under **More**; the map folds away with the map button (folded by default under 600 px).
-Every gesture has its own glyph (`static/js/glyphs.js`, shared with the full view). A running
-Moment counts down in beats; after Hold the row says "Held here" and Return shows where home is
-(→ FL) before the tap. See `ROADMAP-v3.md` for what v3 does next.
+### Play (`/play`)
+`http://localhost:8080/play` (or **Play** in the header) is for playing: take a sound in the room, move it, let go.
+
+- **The room.** Drag a sound and it follows your hand. Press on empty floor to move the picked sound from
+  afar, so your finger doesn't cover it. Two fingers move two sounds. A thread shows the way home.
+- **Let go: Home / Stay / Loop.** Home glides back (also when the page or the network goes away), Stay leaves
+  it there, Loop repeats what your hand did until Hold or Home.
+- **The panel** is the picked sound's, in its colour. **Hold** stops it where it is, **Home** brings it back;
+  neither ever touches level, mute or EQ. Orbit, Arc, Sweep and Bloom come home by themselves. Another move
+  can take over from a running one, and Size and Width can be turned on the way.
+- **Your own moves.** What your hand did appears as a button: play it again on any sound, once or in a loop,
+  and Keep up to six.
+- **How long, and when.** Bars when the tempo is known, seconds when it isn't. *Start on the 1* waits for the
+  next bar, once you have tapped **The 1** on a first beat; entropymix never guesses it, and forgets it when
+  the deck stops or the track changes.
+- **Lock** (the show lock) refuses everything but playing, on every device: setup, routing, inputs, test
+  sounds. While it is on, a mixer that comes back after a cut gets only our sounds' places and the master, and
+  a Mixxx deck that goes missing is silent. Tap twice to unlock.
+- The dots are where the sound really is, not where it was asked to go. If the mixer stops answering they
+  stand still and dashed.
+
+Keys: 1–8 pick, Q Orbit, W Arc, E Sweep, D Bloom, F Throw (FX), A Out / In, G the newest own move, Z–N kept
+ones, Space Hold (Shift: all), R Home (Shift+R twice: all), L what letting go does, T tap tempo, Enter The 1.
+The earlier Play view, with a row of buttons per deck, is still at `/live`.
 
 ### Compact view (a side column next to Mixxx)
 For one screen shared with Mixxx: Mixxx takes about 4/5 of the width and entropymix the

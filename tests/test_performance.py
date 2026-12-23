@@ -224,6 +224,14 @@ def test_hold_and_return_from_elsewhere_win_over_a_hand(stage):
     assert near(stage.at(0), (-.5, .5))
 
 
+def test_a_hand_that_is_nowhere_moves_nothing(stage):
+    e, nan = stage.e, float("nan")
+    assert e.grab(0, nan, 0, "p", stage.t) == "no_place"
+    e.grab(0, 0, 0, "p", stage.t); stage.run(0.5)
+    e.grab_move(0, nan, 0.4, "p", stage.t); stage.run(0.5)
+    assert near(stage.at(0), (0, 0))
+
+
 def test_a_new_gesture_while_it_glides_home(stage):
     e = stage.e
     way = draw(stage, 0, 1.0)

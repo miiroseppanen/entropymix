@@ -213,7 +213,7 @@ footer{flex:none;border-top:1px solid #1c1c1c;padding:8px 10px calc(8px + env(sa
 let S=null, meters=null, tx=null, ws=null, wsUp=false, lastMsg=0, sel=0;
 const PALETTE=["#E8183C","#3D6BFF","#C5F738","#B07CFF","#D9B982","#23EACB","#F3F2EC","#D398E0"];
 const col=i=>PALETTE[i%PALETTE.length];
-const MOMENT={arc:"Arc",orbit:"Orbit",sweep:"Sweep",bloom:"Bloom",throw:"Throw"};
+const MOMENT={arc:"Arc",orbit:"Orbit",sweep:"Sweep",bloom:"Bloom",throw:"Throw",trace:"Own move",letgo:"Gliding home"};
 const MOTION={orbit:"Orbit",drift:"Drift",swing:"Swing",spin:"Spin",path:"Path"};
 const gl=(n,c="ic g")=>`<svg class="${c}" aria-hidden="true"><use href="#g-${n}"/></svg>`;   // gesture glyphs: /js/glyphs.js
 const STYLES=[["stage","Stage"],["behind","Behind"],["left","Left"],["right","Right"],["spiral","Spiral"],["bloom","Bloom"]];
