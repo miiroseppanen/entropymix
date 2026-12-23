@@ -238,6 +238,11 @@ large at the top of the field with the previous value under it.
   omni) and aim (drag the orange dot; *At centre* or a double-tap on the dot aims it at
   the centre). Speakers snap to 0.5 m. Beam and aim are drawn on the field but don't
   change the panning yet.
+- **Devices:** *Speakers on* lists every output; Bluetooth speakers or a sound card connected
+  after entropymix started appear after the ↻ button (the sound restarts with a fresh device
+  list). *Mac input from* and *Mixxx from* pick the input device (any mic, line in, BlackHole
+  or another virtual cable). A chosen device that is gone plays on the system output until
+  it is back.
 - **Layouts:** Square, Diamond, Stereo + rear, 5.0, Hexagon, Octagon.
 - **Outputs:** name, bus and position of each speaker (drag them on the field). The
   orange orbit button per speaker sets whether it plays Everywhere sources – turn it off

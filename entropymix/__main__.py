@@ -51,7 +51,13 @@ async def main(cfg_path: Path):
     mx = cfg.get("mixxx", {})
     if mx.get("enabled", True):
         await MixxxTempo(engine, mx.get("port_match", "IAC")).start()
-    logging.info("%s: %s", engine.profile["name"], f"{engine.xair.ip}:{engine.xair.port}" if engine.xair.ip else f"searching the network (port {engine.xair.port})…")
+    ip = engine.xair.ip
+    if ip == "local":
+        logging.info("No mixer: this computer plays the sound itself (Setup → Mixer to change)")
+    elif ip == "demo":
+        logging.info("Demo mixer: a simulated XR18, nothing plays")
+    else:
+        logging.info("%s: %s", engine.profile["name"], f"{ip}:{engine.xair.port}" if ip else f"searching the network (port {engine.xair.port})…")
     await asyncio.Event().wait()
 
 

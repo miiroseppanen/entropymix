@@ -1745,7 +1745,7 @@ function lum(hex){ const h=hex.replace("#",""); if(h.length<6) return .5; const 
 let wsUp=false, meters=null, meterT=0, meterRaf=0;
 let lmxT=0;
 function onMeters(m){ const now=performance.now(), dt=Math.min(0.5,(now-(meterT||now))/1000); meterT=now;
-  if(S&&S.local&&S.local.source==="mixxx"&&now-lmxT>500){ lmxT=now; setTimeout(()=>document.querySelectorAll("#lmxchk").forEach(el=>{ const h=mixxxCheck().replace(/^<div[^>]*>|<\/div>$/g,""); if(el.innerHTML!==h) el.innerHTML=h; }),0); }
+  if(S&&S.local&&S.local.source!=="visual"&&now-lmxT>500){ lmxT=now; setTimeout(()=>document.querySelectorAll("#lmxchk").forEach(el=>{ const h=mixxxCheck().replace(/^<div[^>]*>|<\/div>$/g,""); if(el.innerHTML!==h) el.innerHTML=h; }),0); }
   const fall=20*dt;   // dB per second
   const prev=meters&&meters.spk||[];
   const ps=meters&&meters.src||[];
@@ -3718,8 +3718,14 @@ function deckRow(n,label){ const L=S.local||{}, f=(L.files||{})[n], m=deckMode(n
     <button data-act="lfile" data-v="${n}" class="inl" title="Pick a file: this deck starts playing it as its sample">${ic("g-play")}${f?"Play another":"Play file"}</button>
     ${f?`<button data-act="lclear" data-v="${n}" class="inl" title="Remove the file (back to the built-in loop)" aria-label="Remove the file">${ic("x")}</button>`:"<span></span>"}</div>`; }
 const deckOf=x=>x&&x.kind==="in"&&x.channels[0]%2===1&&x.channels[0]<=15?(x.channels[0]+1)/2:0;
+// which of the computer's input devices a kind of deck reads: "live" = Mac input, "mixxx" = Mixxx
+function inputPick(which,label,dflt){ const L=S.local||{}, esc=t=>String(t||"").replace(/[<>&"]/g,""), cur=which==="live"?L.live_input||"":L.mixxx_input||"";
+  const list=L.inputs||[]; if(!list.length) return "";
+  return `<label class="lstat"><span class="dim">${label}</span><select data-act="lin" data-w="${which}" aria-label="${label}">
+    <option value="">${dflt}</option>${list.map(d=>`<option value="${esc(d.name)}" ${cur===d.name?"selected":""}>${esc(d.name)} · ${d.ins} in</option>`).join("")}${cur&&!list.some(d=>d.name===cur)?`<option value="${esc(cur)}" selected>${esc(cur)} · not found</option>`:""}</select></label>`; }
 function deckRows(){ const ins=S.sources.filter(deckOf);
   return ins.length?`<div class="ldecks">${ins.map(x=>deckRow(deckOf(x),x.name)).join("")}</div>
+    ${ins.some(x=>deckMode(deckOf(x))==="live")?inputPick("live","Mac input from","System input"):""}
     ${ins.some(x=>deckMode(deckOf(x))==="live")?`<div class="small">Mac input: with the laptop's own speakers a microphone howls – use headphones, or a line source.</div>`:""}`:""; }
 // Mixxx through BlackHole: is it all there? BlackHole found, a signal on every deck, Mixxx's tempo, no dropouts
 function mixxxCheck(){ const L=S.local||{}, mx=(S.ctl||{}).mixxx||{}, live=metersLive()&&meters&&meters.src, esc=t=>String(t||"").replace(/[<>&"]/g,"");
@@ -3775,10 +3781,12 @@ function localBox(act="lsrc"){ const L=S.local||{}, esc=t=>String(t||"").replace
     :`<span class="wdot"></span>${esc(L.error)||"Opening the sound output…"}`;
   const from=L.ok&&L.restarts?`<span class="dim">Restarted ${L.restarts}×</span>`:"";
   return `<div class="lstat">${st}</div>${from?`<div class="lstat">${from}</div>`:""}
-    ${L.missing||!(L.devices||[]).length||L.choice==="visual"?"":`<label class="lstat"><span class="dim">Speakers on</span><select data-act="lout" aria-label="Sound output">
-      <option value="">System output${L.output?"":` (${esc(L.out)})`}</option>${(L.devices||[]).map(d=>`<option value="${esc(d.name)}" ${L.output===d.name?"selected":""}>${esc(d.name)} · ${d.outs} out</option>`).join("")}</select></label>`}
+    ${L.missing||!(L.devices||[]).length||L.choice==="visual"?"":`<div class="lstat"><label class="lstat"><span class="dim">Speakers on</span><select data-act="lout" aria-label="Sound output">
+      <option value="">System output${L.output?"":` (${esc(L.out)})`}</option>${(L.devices||[]).map(d=>`<option value="${esc(d.name)}" ${L.output===d.name?"selected":""}>${esc(d.name)} · ${d.outs} out</option>`).join("")}${L.output&&!(L.devices||[]).some(d=>d.name===L.output)?`<option value="${esc(L.output)}" selected>${esc(L.output)} · not found</option>`:""}</select></label>
+      <button data-act="lrescan" class="icon" title="Look for sound devices again – Bluetooth speakers or a sound card connected after entropymix started" aria-label="Look for sound devices again">${ic("refresh-cw")}</button></div>
+      <div class="small">${L.missing_out?`<b>${esc(L.missing_out)}</b> not found – playing on the system output. Connect it, then ${ic("refresh-cw")}. `:""}Bluetooth speakers or another device not in the list? Connect it, then ${ic("refresh-cw")}. Bluetooth adds about 0.2 s of delay.</div>`}
     ${L.missing?"":`<div class="chips lsrc" role="group" aria-label="Sound from">${LSRC.map(([k,t,sub])=>`<button data-act="${act}" data-v="${k}" class="${(L.choice==="visual"?"visual":"decks")===k?"on":""}" title="${sub}">${t}</button>`).join("")}</div>`}
-    ${L.ok&&L.choice==="visual"?visualRows():L.ok?deckRows()+(S.sources.some(x=>deckOf(x)&&deckMode(deckOf(x))==="mixxx")?mixxxCheck():""):""}
+    ${L.ok&&L.choice==="visual"?visualRows():L.ok?deckRows()+(S.sources.some(x=>deckOf(x)&&deckMode(deckOf(x))==="mixxx")?mixxxCheck()+inputPick("mixxx","Mixxx from","BlackHole 16ch"):""):""}
     ${L.ok&&L.error?`<div class="small">${esc(L.error)}</div>`:""}
     ${(f=>L.ok&&f&&S.mixer_preset!==f&&/^computer_(stereo|laptop|headphones)$/.test(S.mixer_preset||"")?`<div class="small">${f==="computer_headphones"?"Headphones are on":"Playing on the laptop's own speakers"}: <button data-act="lfit" data-v="${f}" class="inl">${ic("check")}Use the ${f==="computer_headphones"?"Headphones":"MacBook speakers"} layout</button></div>`:"")(layoutFor(L.out))}
     ${L.ok&&L.outs>=4&&S.mixer_preset==="computer_stereo"?`<div class="small">This sound device has ${L.outs} outputs: pick <b>4 speakers</b> above to use them.</div>`:""}`; }
@@ -3786,7 +3794,9 @@ function renderLocal(){ const el=document.getElementById("localbox"); if(!el||!S
   const h=localBox(); if(el.dataset.h!==h){ el.dataset.h=h; el.innerHTML=h; } }
 document.addEventListener("click",e=>{ const b=e.target.closest("#localbox [data-act=lsrc],[data-act=lsrc2]"); if(b) send({type:"local_source",value:b.dataset.v}); });
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-act=lfit]"); if(b) send({type:"mixer_preset",name:b.dataset.v}); });
-document.addEventListener("change",e=>{ const t=e.target; if(t.matches("[data-act=lout]")) send({type:"local_output",value:t.value}); });
+document.addEventListener("change",e=>{ const t=e.target; if(t.matches("[data-act=lout]")) send({type:"local_output",value:t.value});
+  if(t.matches("[data-act=lin]")) send({type:"local_input",which:t.dataset.w,value:t.value}); });
+document.addEventListener("click",e=>{ if(e.target.closest("[data-act=lrescan]")) send({type:"local_rescan"}); });
 // Setup = five groups under small headings; each section folds open in place (an accordion) and
 // shows how it stands now in its header. All closed when the page opens; what you open stays open until a reload.
 const SETUP_LIST=[["Connection",[["mixer","Mixer"],["phone","Phone"]]],["Room",[["speakers","Speakers"],["space","Space"],["monitor","Monitoring"]]],

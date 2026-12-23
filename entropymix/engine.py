@@ -306,6 +306,13 @@ class Engine:
         return self.profile["name"] == "XR18" and not self.local
 
     @property
+    def mixer_name(self) -> str:
+        """What plays, for the log: "This computer", "Demo mixer" or the mixer's model."""
+        if self.local:
+            return "This computer"
+        return "Demo mixer" if getattr(self.xair, "demo", None) else self.profile["name"]
+
+    @property
     def has_fx(self) -> bool:
         """FX slots to use: the XR18's, or this computer's own reverb / delay (localaudio)."""
         return self.profile["name"] == "XR18" and (not self.local or not self.local.host.ui().get("fx_missing"))
@@ -723,6 +730,9 @@ class Engine:
                 localaudio.CONFIG["source"] = data["local_source"]
             if isinstance(data.get("local_output"), str):
                 localaudio.CONFIG["output"] = data["local_output"]
+            for k, c in (("local_live_input", "live_input"), ("local_mixxx_input", "input")):
+                if isinstance(data.get(k), str):
+                    localaudio.CONFIG[c] = data[k]
             if "mixer_ip" in data:                      # the mixer picked in Setup wins over config.toml
                 self.xair.select(str(data["mixer_ip"]) or None)
             self.sub_trim = float(data.get("sub_trim", self.sub_trim))
@@ -788,6 +798,8 @@ class Engine:
              "controls": self.controls, "pre_local": self.pre_local,
              "local_source": self.local.host.source if self.local else localaudio.CONFIG.get("source", "auto"),
              "local_output": self.local.host.cfg.get("output", "") if self.local else localaudio.CONFIG.get("output", ""),
+             "local_live_input": (self.local.host.cfg if self.local else localaudio.CONFIG).get("live_input", "") or "",
+             "local_mixxx_input": (self.local.host.cfg if self.local else localaudio.CONFIG).get("input", "") or "",
              "mixer_ip": "" if getattr(self.xair, "auto", True) else (getattr(self.xair, "ip", "") or "")})
 
     # ------------------------------------------------------------- setup file
@@ -1803,7 +1815,11 @@ class Engine:
         self._repairs = 0
         self._schedule_verify(2.0)                   # check that every message arrived; lost ones are resent
         self._layout_changed()
-        log.info("XR18 configured (%s)", self.mixer_preset or "custom")
+        p = self.presets.get(self.mixer_preset or "") or {}
+        if self.local:                               # no mixer: say what this computer does now
+            log.info("This computer: speaker layout %s (%d speakers)", p.get("label") or "custom", len(self.speakers))
+        else:
+            log.info("%s configured (%s)", self.mixer_name, self.mixer_preset or "custom")
         return True
 
     def _send_speaker_eqs(self, flat: tuple = ()):
@@ -2360,7 +2376,8 @@ class Engine:
 
     def _setup_mixer(self):
         """Basic channel settings. Run every time the connection comes up."""
-        log.info("Mixer connected – sending EQ, routing and bus levels")
+        if not self.local:                           # this computer: its own lines (configure, audio)
+            log.info("%s connected – sending EQ, routing and bus levels", self.mixer_name)
         self._sent.clear()
         self._read_fx()
         for s in self.sources:
@@ -3401,6 +3418,20 @@ class Engine:
             self.local.host.set_output(name)
             localaudio.CONFIG["output"] = str(name or "")
             self._save_layout()
+            self.version += 1
+
+    def set_local_input(self, which: str, name: str):
+        """This computer as the mixer: the input device of "live" (Mac input) or "mixxx"."""
+        if self.local and which in ("live", "mixxx"):
+            self.local.host.set_input(which, name)
+            localaudio.CONFIG["live_input" if which == "live" else "input"] = str(name or "")
+            self._save_layout()
+            self.version += 1
+
+    def local_rescan(self):
+        """This computer as the mixer: look for sound devices again."""
+        if self.local:
+            self.local.host.rescan()
             self.version += 1
 
     def select_mixer(self, ip: str | None):

@@ -288,6 +288,10 @@ class WebUI:
             e.select_mixer(m.get("ip"))
         elif t == "local_source":
             e.set_local_source(str(m.get("value", "")))
+        elif t == "local_input":
+            e.set_local_input(str(m.get("which", "")), str(m.get("value", "")))
+        elif t == "local_rescan":
+            e.local_rescan()
         elif t == "local_mode":
             e.set_local_mode(int(m.get("deck", 0)), str(m.get("mode", "")))
         elif t == "local_live":
