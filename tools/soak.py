@@ -8,7 +8,7 @@ simulated XR18, and a temporary folder for the settings. Your own files, mixer a
 
 Both can run at the same time. At the end it checks that every sound got home, that no fader moved
 by itself, that the program said nothing alarming, and prints the sound engine's own times. The
-times are of the computer it runs on; the sound driver and a real mixer are not part of this test.
+times are of the computer it runs on ("over" without "over_by_own_work" = something else had the processor); the sound driver and a real mixer are not part of this test.
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ class OutputStream:
         self.run = False
     def go(self):
         due, last = time.monotonic(), None
-        r = dict(blocks=0, late=0, peak=0.0, bad=0, silent=0, longest_silence_s=0.0)
+        r = dict(blocks=0, late=0, over=0, over_by_own_work=0, own_work_max_ms=0.0, peak=0.0, bad=0, silent=0, longest_silence_s=0.0)
         quiet = 0
         while self.run:
             due += self.dt
@@ -58,7 +58,10 @@ class OutputStream:
             if late:
                 due = time.monotonic()
             out = np.zeros((self.n, self.ch), np.float32)
+            w, c = time.perf_counter(), time.thread_time()
             self.cb(out, self.n, None, None)
+            w, c = time.perf_counter() - w, time.thread_time() - c      # by the clock, and the callback's own work
+            r["over"] += w > self.dt; r["over_by_own_work"] += c > self.dt; r["own_work_max_ms"] = max(r["own_work_max_ms"], round(1000 * c, 2))
             p = float(np.abs(out).max())
             r["blocks"] += 1; r["late"] += late; r["bad"] += not np.isfinite(out).all(); r["peak"] = max(r["peak"], p)
             quiet = quiet + 1 if p < 1e-6 else 0
@@ -238,6 +241,8 @@ async def main(a):
         r["sound"] = json.loads((tmp / "sound.json").read_text())
         if r["sound"]["blocks"] and r["sound"]["longest_silence_s"] > 5:
             trouble.append("the sound was silent for a while")
+        if r["sound"]["over_by_own_work"]:
+            trouble.append("the sound engine needed more time than a block has")
         if r["sound"]["bad"] or r["sound"]["peak"] > 0.98:
             trouble.append("bad numbers or an overshoot in the sound")
     r["mb"] = {"start": r["mb"][0], "end": r["mb"][-1], "most": max(r["mb"])}

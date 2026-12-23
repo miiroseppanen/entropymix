@@ -49,10 +49,12 @@ never picks this on its own.
 """
 from __future__ import annotations
 
+import gc
 import logging
 import math
 import multiprocessing as mp
 import queue
+import sys
 import threading
 import time
 from typing import Callable
@@ -485,6 +487,16 @@ def _find(sd, want: str, kind: str):
         if want.lower() in d["name"].lower() and d[key] > 0:
             return i
     return None
+
+
+def _audio_process(*args):
+    """The audio process. The callback shares Python with the loop that opens devices and works out the
+    numbers: Python hands over at once when the callback wants to run (by default it may take 5 ms,
+    nearly a whole block) and never stops to look for garbage (nothing here makes cycles as it plays)."""
+    sys.setswitchinterval(0.0002)
+    gc.freeze()
+    gc.disable()
+    _audio_main(*args)
 
 
 def _audio_main(shared: dict, ctl, stat, cfg: dict):
@@ -1069,7 +1081,7 @@ class AudioHost:
         self.ctl, self.stat = self.ctx.Queue(), self.ctx.Queue()
         cfg = dict(self.cfg, source=self.source, files={n: f["path"] for n, f in self.files.items()},
                    modes={str(n): m for n, m in self.modes.items()}, strict=self.strict)
-        self.proc = self.ctx.Process(target=_audio_main, args=(self.shared, self.ctl, self.stat, cfg),
+        self.proc = self.ctx.Process(target=_audio_process, args=(self.shared, self.ctl, self.stat, cfg),
                                      daemon=True, name="entropymix-audio")
         self.proc.start()
         if self.test[0]:

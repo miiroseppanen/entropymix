@@ -69,7 +69,7 @@ Näyttö: **T** toistettu ajamalla, **K** koodihavainto, **R** riski, jota ei to
 
 Mittaukset: `python tools/bench_audio.py`. Callbackin aika samassa kontissa, budjetti 5,8 ms: p50 0,42 → 0,68, p95 0,53 → 0,90, p99 0,73 → 1,2, maksimi 1,74 → 3,07 ms, ylityksiä 0. Parempi ääni siis maksaa noin puolet lisää laskentaa, ja varaa jää.
 
-Eleestä ulostuloon, `python tools/latency.py`: @@LAT@@ Lukuihin eivät kuulu selain, Wi‑Fi, äänilaitteen puskuri, muunnin, itse XR18 eikä ilma.
+Eleestä ulostuloon, `python tools/latency.py`: käsiviestistä paikalliseen äänilohkoon mediaani 53 ms ja p95 58 ms, ja ääni on vaihtanut puolta 85 ms kohdalla (käden tasoitus on mukana). Simuloidulle XR18:lle ensimmäinen viesti lähtee mediaanissa 26 ms:ssa, p95 40 ms. Lukuihin eivät kuulu selain, Wi‑Fi, äänilaitteen puskuri, muunnin, itse XR18 eikä ilma.
 
 ## 3. Yksi määritelmä: Hold, Return ja päästäminen irti
 
@@ -137,13 +137,15 @@ Hyöty / vakavuus / koko / epävarmuus.
 
 | | Simulaatio | Paikallinen audio | Fyysinen XR18 |
 |---|---|---|---|
-| Automaatti | `pytest`, @@TESTS@@ testiä | `tests/test_localaudio.py`, `tools/bench_audio.py` | – |
-| Rasitus 15 min | @@SOAKX@@ | @@SOAKL@@ | ajamatta |
+| Automaatti | `pytest`, 205 testiä | `tests/test_localaudio.py`, `tools/bench_audio.py` | – |
+| Rasitus 15 min | 938 komentoa, 267 kättä, 18 verkkokatkoa: kaikki kotona, faderit ennallaan | 1099 komentoa, 292 kättä: kaikki kotona, ei hiljaisuutta, muisti 123 → 124 Mt | ajamatta |
 | 8 h | ajamatta | ajamatta | ajamatta |
-| Viive | @@LATX@@ | @@LATL@@ | silmukkakaapeli, ajamatta |
+| Viive | mediaani 26 ms, p95 40 ms | mediaani 53 ms, p95 58 ms | silmukkakaapeli, ajamatta |
 | Kuuntelu | – | TESTING 48, 49 | TESTING 50 |
 
 Puskuri 256 näytettä, 44,1 kHz, viisi lähdettä ja yksi efektipaluu, Linux-kontti neljällä ytimellä.
+
+Rasitusajossa 0,07 % lohkoista ylitti budjetin kellon mukaan (117 / 158 400, enimmillään 11 ms). Tarkistin syyn: callbackin oma laskenta oli ylityksissäkin enintään 2,2 ms, ja samassa kontissa pelkkä tyhjä ajastettu silmukka viivästyi samalla tavalla, jopa 25 ms. Kyse on kontin vuoronjaosta. Macilla asia on silti tarkistettava, ja `soak.py` erottaa nyt nämä kaksi. Samalla ääniprosessi luovuttaa Pythonin lukon callbackille heti eikä siivoa muistia kesken soiton.
 
 Hyväksymisrajat 8 tunnille: 0 tahatonta ääntä, 0 kirjoitusta vieraskanaville, 0 äänilaitteen ilmoittamaa katkosta normaalijaksolla, p99 alle puolet budjetista, muisti ei kasva ensimmäisen tunnin jälkeen, kaikki äänet kotona ja faderit koskematta lopussa. Raja p99:lle tulee siitä, että kontissa mitattu p99 oli 21 % ja Macilla on muutakin tekemistä. Tahalliset katkot (Wi‑Fi pois, mikserin virta) ajetaan omana jaksonaan.
 
