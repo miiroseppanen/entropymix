@@ -2680,18 +2680,24 @@ class Engine:
 
     # ------------------------------------------------------------- one-shot gestures
     def shot(self, sid: int, kind: str = "arc", beats: float = 16, size: float = 0.8,
-             side: int = 0, origin: str = "ui", on_bar: bool = False) -> str | None:
+             side: int = 0, origin: str = "ui", on_bar: bool = False, instead: bool = False) -> str | None:
         """Starts a one-shot gesture that comes back to where it started by itself (beats include
-        the way back, at the tempo of this moment). on_bar: it waits for the next bar. Place, home, fader, mute, EQ and the In / Out
+        the way back, at the tempo of this moment). on_bar: it waits for the next bar. instead: it
+        takes over from a gesture that is running. Place, home, fader, mute, EQ and the In / Out
         level are never touched. Returns why it can't start (None = started)."""
         s = self.source(sid)
         if not s:
             return "no_source"
-        why = s.shot_refusal(kind)
+        why = self._why_not(s, kind, instead)
         if why:
             return why
         return self._begin(s, lambda: s.start_shot(kind, beats, self.source_bpm(s)[0] / 60.0, size, side),
-                           {"kind": kind, "beats": float(beats)}, on_bar)
+                           {"kind": kind, "beats": float(beats), "instead": instead}, on_bar)
+
+    @staticmethod
+    def _why_not(s: Source, kind: str, instead: bool) -> str | None:
+        why = s.shot_refusal(kind)
+        return None if why == "running" and instead and s.shot["kind"] != "bloom" else why
 
     def _begin(self, s: Source, start: Callable[[], bool], what: dict, on_bar: bool) -> str | None:
         """Starts a gesture now, or on the source's next bar when asked and the bar is known."""
@@ -2706,6 +2712,8 @@ class Engine:
         if not s.tr and s.motion == "off" and not s.shot:
             self._auto_home(s)                     # a later Return goes back to where it started
         s.ease = None
+        if what.get("instead"):
+            s.turn_home()
         if not start():
             return "refused"
         self._kick(s)
@@ -2724,7 +2732,7 @@ class Engine:
             return
         del self.waiting[s.id]
         late = max(0.0, sb - w["at"])              # the loop looks 30 times a second: catch up what was missed
-        if not s.shot_refusal(w["kind"]) and self._begin(s, w["start"], w, False) is None and s.shot:
+        if not self._why_not(s, w["kind"], w.get("instead", False)) and self._begin(s, w["start"], w, False) is None and s.shot:
             s.shot["u"] += late * (s.shot["bps"] / (self.source_bpm(s)[0] / 60.0)) / s.shot["beats"]
         self._notify(s.id, "wait", None, "engine")
 
@@ -2818,13 +2826,14 @@ class Engine:
         bpm = self.source_bpm(s)[0]
         return (gesture.to_beats(secs, bpm), bpm / 60.0) if musical else (secs, 1.0)
 
-    def play_gesture(self, sid: int, index: int = -1, loop: bool = False, on_bar: bool = False) -> str | None:
+    def play_gesture(self, sid: int, index: int = -1, loop: bool = False, on_bar: bool = False,
+                     instead: bool = False) -> str | None:
         """Plays a kept gesture (index), or the newest one (-1), on any source."""
         s = self.source(sid)
         g = self.last_gesture if index < 0 else self.gestures[index] if index < len(self.gestures) else None
         if not s or not g:
             return "no_source" if not s else "no_gesture"
-        why = s.shot_refusal("trace")
+        why = self._why_not(s, "trace", instead)
         if why:
             return why
         c = gesture.closed(g) if loop else g
@@ -2832,7 +2841,7 @@ class Engine:
         beats, bps = self._trace_len(s, c["secs"], musical)
         if musical and not loop:
             beats = g["beats"]
-        return self._begin(s, lambda: s.start_trace(c, beats, bps, loop), {"kind": "trace", "beats": beats}, on_bar)
+        return self._begin(s, lambda: s.start_trace(c, beats, bps, loop), {"kind": "trace", "beats": beats, "instead": instead}, on_bar)
 
     def keep_gesture(self, name: str = ""):
         """Keeps the newest gesture. The list is short and never drops one by itself."""

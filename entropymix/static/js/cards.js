@@ -15,7 +15,7 @@ const Cards=(()=>{
   // ---- the parts, built once and shown by the theme's CSS only
   const col0=el("section","","");  col0.id="cstack"; col0.setAttribute("aria-label","Sounds");
   const top=el("div","ctop",`<b class="cwm">entropymix</b><span class="links" role="status" aria-live="polite"><i data-l="srv">${ic("monitor-smartphone")}</i><i data-l="mix">${ic("sliders-vertical")}</i><b class="demo" hidden>Demo</b><span class="lt"></span></span>
-    <button class="cpill" data-go="scenes">Scenes</button><button class="cpill" data-go="setup">Setup</button>`);
+    <button class="cpill" data-go="play" title="Play: take the sounds in your hand">Play</button><button class="cpill" data-go="scenes">Scenes</button><button class="cpill" data-go="setup">Setup</button>`);
   const head=el("div","chead",`<button class="cpill" id="cback">${ic("arrow-left")}<span>Back</span></button><b></b>`);
   const warn=el("div","cwarnl"); warn.hidden=true;
   const list=el("div","clist2");
@@ -59,6 +59,9 @@ const Cards=(()=>{
   const silent=s=>s.mute||s.fader<=-80||(s.xf_gain??1)<0.02||(s.tr_gain??1)<0.02;
   function status(s){
     if(s.mute) return "Muted";
+    if(s.grab) return "In a hand";
+    if(s.shot&&s.shot.kind==="letgo") return "Gliding home";
+    if(s.shot&&s.shot.loop) return "Own move, round and round";
     if(s.shot){ const n=Math.ceil(s.shot.beats*(1-s.shot.u)); return `${momentName(s.shot.kind)}, back in ${n} beat${n===1?"":"s"}`; }
     if(s.tr&&s.tr.fader) return "In / Out on the fader";
     if(trLive(s)) return `${s.tr.dir>=0?"Coming in":"Going out"} ${Math.round((s.tr.dir>=0?s.tr.u:1-s.tr.u)*100)} %`;
@@ -203,7 +206,7 @@ const Cards=(()=>{
     set(head.querySelector("b"),w==="source"?S.sources[sel].name:w==="presets"?"New move for "+S.sources[sel].name:TITLES[w]||""); set(head.querySelector("span"),w==="setup"?"Done":"Back"); }
   function go(w){ more=w==="source"; drawPath=false;
     if(isCompact()) setView({setup:"speakers",scenes:"scenes",presets:"presets",source:"source"}[w]||"mix"); else setDeskView({setup:"setup",scenes:"scenes",presets:"presets"}[w]||"source"); }
-  top.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  top.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{ if(b.dataset.go==="play") location.href="/play"; else go(b.dataset.go); });
   $("cback").onclick=()=>go(which()==="map"?"setup":"");
 
   // ---- the map: soft clouds of colour instead of lines. Where a cloud is, the sound is; its size is the blur, its light the level

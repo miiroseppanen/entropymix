@@ -532,11 +532,11 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     try:
         want = str(cfg.get("output", "") or "")
         dev_out = _find(sd, want, "output") if want else sd.default.device[1]
-        info = sd.query_devices(dev_out, "output")
+        odev = sd.query_devices(dev_out, "output")
     except Exception as e:                          # noqa: BLE001
         report(error=f"no sound output: {e}")
         return
-    nout = max(1, min(NOUT, int(info["max_output_channels"])))
+    nout = max(1, min(NOUT, int(odev["max_output_channels"])))
     built = make_loops(np)
     decks = [Loop(built[:, 2 * k:2 * k + 2]) if k < 4 else None for k in range(NDECKS)]
 
@@ -600,7 +600,9 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
            "r": np.zeros((NMIX, nout), dtype=np.float32), "fs": np.zeros((NIN, NFX), dtype=np.float32),
            "wl": np.zeros((NFX, NMIX), dtype=np.float32), "wr": np.zeros((NFX, NMIX), dtype=np.float32)}
     playing: list = [None] * NDECKS                 # what each deck plays: a change fades over one block
-    strict = {"on": bool(cfg.get("strict"))}        # a show is on: never a sample in place of a missing Mixxx deck
+    # a show is on: a Mixxx deck that goes missing is silent, never suddenly a sample. A deck that has
+    # played its sample all along (no BlackHole on this computer) goes on with it.
+    strict = {"on": bool(cfg.get("strict")), "keep": set(range(NDECKS))}
     limiter = Limiter(np, nout)
     ms = np.zeros(2048, dtype=np.float32)           # how long the last blocks took to make
     count = {"n": 0, "over": 0, "xruns": 0}
@@ -660,6 +662,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             report(source="decks", **{"in": ""}, bh=False, error=f"{di['name']}: {e}")
             return
         src.update(kind="decks", ring=ring, stream=s)
+        strict["keep"] = set()
         report(source="decks", **{"in": di["name"]}, bh=True, error="")
 
     def wanted() -> dict:
@@ -686,7 +689,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             return ("live",)
         if m == "mixxx" and src["ring"] is not None:
             return ("mixxx",)
-        if m == "mixxx" and strict["on"]:
+        if m == "mixxx" and strict["on"] and k not in strict["keep"]:
             return None                             # Mixxx is missing mid-show: silence, not a surprise
         return ("sample", decks[k]) if decks[k] is not None else None
 
@@ -797,9 +800,9 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
         open_live()
         out.start()
     except Exception as e:                          # noqa: BLE001
-        report(error=f"{info['name']}: {e}")
+        report(error=f"{odev['name']}: {e}")
         return
-    report(ok=True, out=info["name"], outs=nout, latency_ms=round(1000 * out.latency, 1), fx_missing=fx_missing)
+    report(ok=True, out=odev["name"], outs=nout, latency_ms=round(1000 * out.latency, 1), fx_missing=fx_missing)
     t_slow = 0.0
     while True:
         try:
@@ -833,7 +836,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                 open_input("decks")                 # BlackHole only while a deck plays Mixxx
             open_live()
         elif msg[0] == "strict":
-            strict["on"] = bool(msg[1])
+            strict.update(on=bool(msg[1]), keep=set(range(NDECKS)) if src["ring"] is None else set())
         elif msg[0] == "file":
             load_file(int(msg[1]), msg[2])
         elif msg[0] == "test":

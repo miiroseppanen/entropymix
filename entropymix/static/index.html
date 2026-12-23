@@ -1786,7 +1786,8 @@ function connect(){
   ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws"+(pin?"?pin="+encodeURIComponent(pin):""));
   ws.onmessage=e=>{ const m=JSON.parse(e.data); lastMsgT=performance.now();
     if(m.type==="auth"){ askPin(); return; }
-    if(m.type==="state"){ S=m; followDeck(); scheduleRender(); }
+    if(m.type==="refused"){ showBar(true); return; }
+    if(m.type==="state"){ S=m; showBar(); followDeck(); scheduleRender(); }
     else if(m.type==="src"){ if(S){ for(const [i,d] of Object.entries(m.sources)) if(S.sources[i]) Object.assign(S.sources[i],d); scheduleRender(); } }
     else if(m.type==="motion"){ if(S) onMotion(m); }
     else if(m.type==="meters") onMeters(m);
@@ -3983,7 +3984,7 @@ function buildSpeakerPanel(){
       <div id="ddjmap" class="ddjmap"></div>
       <div class="small">Channel faders and crossfader drive entropymix; SHIFT + KEY LOCK switches decks like Mixxx does. Deck N plays through source N. If Mixxx shows other decks, match them in Scenes → Decks.</div>
       <div class="small" id="mxtempo"></div>
-      ${["tap","master","hold_l","return_l","hold_r","return_r","rotate"].map(n=>`<div class="ctlrow" data-ctl="${n}"><span class="lbl">${{tap:"Tap tempo",master:"Master volume",hold_l:"Hold · left deck",return_l:"Return · left deck",hold_r:"Hold · right deck",return_r:"Return · right deck",rotate:"Rotate all (knob)"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
+      ${["tap","one","go_l","go_r","master","hold_l","return_l","hold_r","return_r","rotate"].map(n=>`<div class="ctlrow" data-ctl="${n}"><span class="lbl">${{tap:"Tap tempo",one:"Tap the 1 of the bar",go_l:"First favourite move · left deck",go_r:"First favourite move · right deck",master:"Master volume",hold_l:"Hold · left deck",return_l:"Return · left deck",hold_r:"Hold · right deck",return_r:"Return · right deck",rotate:"Rotate all (knob)"}[n]}</span><button data-learn="${n}"></button><button data-forget="${n}" class="icon" title="Forget">${ic("x")}</button></div>`).join("")}
       <div class="small">Learn, then press a controller button (Master volume: turn a knob). Mixxx reacts to it too, so pick one you don't need there. The master knob picks up: it acts once it passes the current level.</div></div>
     <div class="group" data-pg="look"><div class="gh"><span class="t">Theme</span></div>${themePicker()}
       <div class="small">Kept on this device only: the laptop and the phone can look different. The sound doesn't change.</div></div>
@@ -5694,7 +5695,7 @@ function srcBpm(i){ const mx=(S.ctl||{}).mixxx, n=S.sources.filter(x=>x.kind!=="
   if(S.tempo_from==="loops"){ const lb=(S.deck_bpm||[])[n];   // this computer's files and loops
     return lb?[lb,`${lb.toFixed(1)} BPM: deck ${n+1}'s file`]:[t,`${t.toFixed(1)} BPM from the leading deck`]; }
   return b?[b,`${b.toFixed(1)} BPM from Mixxx deck ${n+1}`]:S.tempo_src==="mixxx"?[t,`${t.toFixed(1)} BPM from the leading Mixxx deck`]:[t,`tapped ${Math.round(t)} BPM: no tempo from Mixxx`]; }
-const momentName=k=>(CMP_MOMENT.find(m=>m[0]===k)||[])[1]||"Moment";
+const momentName=k=>({trace:"Own move",letgo:"Gliding home"})[k]||(CMP_MOMENT.find(m=>m[0]===k)||[])[1]||"Moment";
 function arcWhy(x,kind){ if(!x) return "No source"; if(x.shot) return momentName(x.shot.kind)+" running: × holds it where it is";
   if(x.everywhere) return "Plays everywhere: pull it out first";
   if(x.tr&&(trLive(x)||x.tr.fader)) return "In / Out is moving it: Hold first";
@@ -5703,7 +5704,7 @@ function arcWhy(x,kind){ if(!x) return "No source"; if(x.shot) return momentName
   if(kind==="bloom"&&x.spread>=0.9&&(x.channels.length<2||!x.spread_lr||x.width>=0.9)) return "Already as wide as Bloom opens";
   return ""; }
 function cmpStatus(s){
-  if(s.shot) return `${momentName(s.shot.kind)} ${Math.round(s.shot.u*100)}%`;
+  if(s.shot) return s.shot.loop?"Own move, looping":`${momentName(s.shot.kind)} ${Math.round(s.shot.u*100)}%`;
   if(s.tr&&s.tr.fader) return `Fader · ${(CMP_TR.find(p=>p[0]===s.tr.style)||[])[1]||""}`;
   if(s.tr&&s.tr.held) return `Held ${Math.round(s.tr.u*100)}%`;   // stopped part way: stays there until an In / Out or ×
   if(s.tr){ const pc=Math.round(s.tr.u*100); return s.tr.dir>0?`In ${pc}%`:(pc>0?`Out ${100-pc}%`:"Out"); }
@@ -6060,6 +6061,17 @@ if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.regi
   if(qp){ try{ localStorage.setItem("em-pin",qp); }catch(e){} history.replaceState(null,"",location.pathname); } }
 setTheme(saved); setView("map"); size(); applyCmp(); connect(); if(!isCompact()) setDeskView("source");
 if(document.fonts) document.fonts.ready.then(()=>{ builtFor=null; render(); size(); });
+</script>
+<div id="showbar" role="status" hidden><span></span><button>Unlock</button></div>
+<style>#showbar{position:fixed;left:50%;translate:-50% 0;bottom:88px;z-index:9999;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 18px;border-radius:24px;background:#f3f1ec;color:#0c0c0e;font:600 14px/1.25 "Schibsted Grotesk Variable",system-ui,sans-serif;width:max-content;max-width:calc(100vw - 24px);box-shadow:0 6px 30px #0008}
+#showbar[hidden]{display:none}#showbar.no{background:#ff6a4d}#showbar button{all:unset;cursor:pointer;background:#0c0c0e;color:#fff;border-radius:18px;padding:9px 16px;white-space:nowrap}#showbar button:focus-visible{outline:2px solid #3d6bff;outline-offset:2px}</style>
+<script>
+// The show lock (turned on in Play): seen here on every page, since the server refuses setup while it is on.
+let showNo=0, showArm=0;
+function showBar(refused){ const b=document.getElementById("showbar"), [t,u]=b.children; if(refused) showNo=Date.now(); const no=Date.now()-showNo<3000, arm=Date.now()-showArm<2500;
+  b.hidden=!(S&&S.show); b.classList.toggle("no",no); t.textContent=no?"Not now: the show lock is on":"Show lock is on: setup is closed"; u.textContent=arm?"Tap again":"Unlock";
+  if(refused) setTimeout(showBar,3050); }
+document.querySelector("#showbar button").onclick=()=>{ if(Date.now()-showArm<2500){ showArm=0; send({type:"show",on:false}); } else { showArm=Date.now(); showBar(); setTimeout(showBar,2550); } };
 </script>
 <script src="/js/cards.js"></script>
 </body>

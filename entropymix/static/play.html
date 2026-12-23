@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0e">
+<title>entropymix play</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<!-- Play: the room is the instrument. Take a sound in the room and move it; what happens when you let
+     go is one choice (home, stay, loop). Everything else on the page belongs to the picked sound, in its
+     colour, and Hold and Home never change place. Setup stays in the full view (/). Script: /js/play.js -->
+<script src="/js/glyphs.js" defer></script>
+<script src="/js/play.js" defer></script>
+<style>
+:root{--bg:#0c0c0e;--panel:#17171a;--key:#26262b;--ink:#f3f1ec;--dim:#a3a1a0;--hot:#ff6a4d;--ok:#6fe08d;--warn:#ffd84d;--k:#0c0c0e;--r:24px;--c:#888}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink)}
+body{font:500 14px/1.3 "Schibsted Grotesk Variable",system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:disabled{cursor:default}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+#app{height:100dvh;display:grid;gap:8px;grid-template-columns:clamp(360px,30vw,430px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);
+  grid-template-areas:"top room" "cards room" "panel room";
+  padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px)}
+
+/* ---- top line ---- */
+#top{grid-area:top;display:flex;align-items:center;gap:6px;min-height:44px;padding-left:10px}
+.wm{font-size:19px;font-weight:600;letter-spacing:-.035em}
+.links{display:flex;gap:5px;margin-right:auto;align-items:center}
+.links i{display:grid}.links i .ic{width:16px;height:16px}
+.links .ok{color:var(--ok)}.links .quiet{color:var(--warn)}.links .off{color:var(--hot)}
+.links b{font-size:11px;font-weight:700;line-height:1;padding:4px 7px;border-radius:9px;background:var(--warn);color:var(--k)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--panel);font-weight:600;white-space:nowrap}
+.pill:hover{background:var(--key)}
+.pill .ic{width:18px;height:18px}
+#lock.on{background:var(--ink);color:var(--k)}
+.armed{background:var(--hot)!important;color:var(--k)!important}
+
+/* ---- the sounds ---- */
+#cards{grid-area:cards;display:flex;flex-direction:column;gap:3px;border-radius:var(--r);overflow:auto;max-height:46vh;scrollbar-width:none}
+.sd{position:relative;flex:none;height:clamp(50px,7.4vh,64px);border-radius:20px;overflow:hidden;cursor:ew-resize;touch-action:pan-y;outline-offset:-4px!important}
+.lay{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-content:center;align-items:center;column-gap:4px;padding:0 calc(25% + 10px) 0 16px}
+.lay.off{background:color-mix(in oklab,var(--c) 24%,#101013);color:#fff}
+.lay.on{background:var(--c);color:var(--k);clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+.sd .n{grid-row:1/3;font-weight:600;opacity:.8}
+.sd .nm{font-size:17px;line-height:1.2;font-weight:600;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd .st{grid-column:2;grid-row:2;font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd .db{grid-column:3;grid-row:1/3;font-size:21px;letter-spacing:-.04em}
+.sd.muted .lay.on{background:repeating-linear-gradient(135deg,color-mix(in oklab,var(--c) 46%,#101013) 0 2px,color-mix(in oklab,var(--c) 24%,#101013) 2px 8px);color:#fff}
+.sd.quiet:not(.muted) .lay.on{background:color-mix(in oklab,var(--c) 55%,#101013)}
+.sd.sel::before{content:"";position:absolute;z-index:1;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 3px #fff;pointer-events:none}
+.vu{position:absolute;left:0;right:0;bottom:0;height:7px;pointer-events:none;color:rgba(12,12,14,.62);clip-path:inset(0 calc(100% - min(var(--vu,0)*75%,var(--p,100%))) 0 0);background:repeating-linear-gradient(135deg,currentColor 0 2px,transparent 2px 7px)}
+.round{position:absolute;right:10px;top:50%;translate:0 -50%;width:40px;height:40px;border-radius:50%;background:var(--k);color:#fff;display:grid;place-items:center}
+.round.on{background:#fff;color:var(--k)}
+
+/* ---- the picked sound ---- */
+#panel{grid-area:panel;min-height:0;background:var(--c);color:var(--k);border-radius:var(--r);padding:14px 12px 12px;display:flex;flex-direction:column;gap:8px}
+#say{flex:none;padding:0 6px;min-height:52px}
+#say h2{margin:0;font-size:25px;line-height:1.1;font-weight:600;letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#say p{margin:3px 0 0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hh{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.big{min-height:68px;border-radius:20px;background:rgba(12,12,14,.13);font-size:19px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;gap:10px}
+.big .ic{width:26px;height:26px}
+.big.live{background:var(--k);color:#fff}
+.big:disabled{opacity:.5}
+#scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:8px;border-radius:18px}
+#pads{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#pads.fx{grid-template-columns:repeat(4,1fr)}#pads.fx .pad:last-child{grid-column:span 2}
+.pad{position:relative;min-height:62px;border-radius:18px;background:rgba(12,12,14,.11);font-size:13px;font-weight:600;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;overflow:hidden}
+.pad>*{position:relative}
+.pad .ic{width:24px;height:24px}
+.pad:hover:not(:disabled){background:rgba(12,12,14,.19)}
+.pad:active:not(:disabled),.sm:active{background:rgba(12,12,14,.3)}
+.pad:disabled{background:none;box-shadow:inset 0 0 0 1px rgba(12,12,14,.2);color:rgba(12,12,14,.6)}
+.pad.on{background:rgba(12,12,14,.55);color:#fff}
+.pad.on::before{content:"";position:absolute;inset:0;background:var(--k);transform-origin:0 0;transform:scaleX(var(--run,1))}
+.pad.wait{animation:wt .5s steps(2,jump-none) infinite}
+@keyframes wt{from{background:rgba(12,12,14,.11)}to{background:rgba(12,12,14,.4)}}
+@media (prefers-reduced-motion:reduce){.pad.wait{animation:none;background:rgba(12,12,14,.3)}}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px;min-height:28px;font-size:13px;font-weight:600}
+.hd button{font-size:13px;font-weight:600;min-height:32px;padding:0 13px;border-radius:16px;background:rgba(12,12,14,.11)}
+.hd button.on{background:var(--k);color:#fff}
+.hd span:first-child{margin-right:auto}
+#own{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#own .pad{min-height:50px;border-radius:16px}
+#own svg.tr{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#own .new{grid-column:span 2;flex-direction:row;gap:4px}
+#own .hint{grid-column:1/-1;font-size:13px;padding:2px 6px 4px;font-weight:500}
+#own .x{position:absolute;inset:0;display:grid;place-items:center;background:var(--k);color:#fff}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.step{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:46px;border-radius:16px;background:rgba(12,12,14,.11);font-weight:600;text-align:center;white-space:nowrap}
+.step button{height:46px;font-size:20px;font-weight:500}
+.sm{min-height:46px;border-radius:16px;background:rgba(12,12,14,.11);font-weight:600;white-space:nowrap}
+.sm.on{background:var(--k);color:#fff}
+.sl{position:relative;height:46px;border-radius:16px;overflow:hidden;touch-action:pan-y;cursor:ew-resize;min-width:0}
+.sl .lay{display:flex;justify-content:space-between;padding:0 14px;font-weight:600;white-space:nowrap}
+.sl .lay.off{background:rgba(12,12,14,.11);color:var(--k)}.sl .lay.on{background:var(--k);color:#fff}
+#sLevel{display:none}
+#mkhome{flex:none;align-self:center;font-weight:600;min-height:32px;padding:0 14px;border-radius:16px;background:rgba(12,12,14,.11);font-size:13px}
+
+/* ---- the room ---- */
+#room{grid-area:room;position:relative;min-width:0;min-height:0;border-radius:28px;overflow:hidden;background:#121214}
+#field{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#field.held{cursor:grabbing}
+.glass{background:rgba(22,22,26,.66);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
+#after{position:absolute;left:12px;top:12px;display:flex;align-items:center;border-radius:24px;padding:4px;font-weight:600}
+#after span{white-space:nowrap;padding:0 8px 0 12px;color:var(--dim)}
+#after button{min-height:40px;padding:0 15px;border-radius:20px;font-weight:600}
+#after button.on{background:var(--ink);color:var(--k)}
+#warn{position:absolute;right:12px;top:12px;max-width:calc(100% - 330px);display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:22px;background:var(--warn);color:var(--k);font-weight:600;pointer-events:none}
+#warn.bad{background:var(--hot)}
+#toast{position:absolute;left:50%;bottom:104px;translate:-50% 0;padding:12px 18px;border-radius:22px;background:var(--ink);color:var(--k);font-weight:600;text-align:center;max-width:calc(100% - 32px);pointer-events:none}
+#dock{grid-area:room;align-self:end;margin:12px;z-index:2;min-width:0;border-radius:30px;padding:8px;display:flex;gap:8px;align-items:center}
+.cb{min-height:52px;padding:0 18px 0 14px;border-radius:26px;background:rgba(255,255,255,.1);font-size:15px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.cb:hover{background:rgba(255,255,255,.18)}
+.cb.live{background:#fff;color:var(--k)}
+.cb.on{background:var(--hot);color:var(--k)}
+.cb.sq{width:52px;padding:0;flex:none}
+#tempo{flex-direction:column;gap:2px;padding:0 12px;min-width:84px;background:none}
+#tempo b{font-size:22px;line-height:1;font-weight:500;letter-spacing:-.04em}#tempo small{font-size:12px;line-height:1;color:var(--dim);font-weight:500}
+#tempo.auto{cursor:default}
+#one{flex-direction:column;gap:7px;padding:0 16px;min-width:86px}
+#one small{font-size:12px;line-height:1;color:var(--dim);font-weight:500}
+#one .dots{display:flex;gap:6px;padding-top:3px}
+#one i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.24)}
+#one i.b{background:#fff}#one i.b:first-child{background:var(--hot)}
+#mast{flex:1 1 90px;height:52px;border-radius:26px}
+#mast .lay{padding:0 20px;font-size:15px}
+#mast .lay.off{background:rgba(255,255,255,.1);color:#fff}#mast .lay.on{background:var(--ink);color:var(--k)}
+#mast .v{font-size:20px;font-weight:500;letter-spacing:-.03em}
+#mast.muted .lay.on{background:#55555c;color:#fff}
+#pin{position:fixed;inset:0;background:#0c0c0ee6;display:grid;place-items:center;z-index:9}
+#pin form{display:grid;gap:10px;width:220px;text-align:center}
+#pin input{font:600 24px "Schibsted Grotesk Variable";text-align:center;background:var(--key);color:var(--ink);border:0;border-radius:16px;padding:12px;min-width:0;user-select:text;-webkit-user-select:text}
+#pin button{background:var(--ink);color:var(--k);border-radius:22px;min-height:44px;font-weight:600}
+@media (min-width:760px) and (max-width:1239px){ .cb:not(.sq):not(#tempo):not(#one){padding:0 14px 0 12px} #dock{gap:5px} .wm{display:none} #one,#tempo{min-width:70px;padding:0 8px} }
+
+/* small: a phone, a tablet held upright, or a narrow column beside Mixxx */
+@media (max-width:759px),(max-width:999px) and (orientation:portrait),(max-height:500px){
+  #app{gap:5px;padding-left:calc(env(safe-area-inset-left) + 6px);padding-right:calc(env(safe-area-inset-right) + 6px);padding-top:calc(env(safe-area-inset-top) + 4px);padding-bottom:calc(env(safe-area-inset-bottom) + 6px)}
+  #top{min-height:40px;padding-left:6px}.pill{min-height:40px;padding:0 13px}.wm{font-size:16px}
+  #room{border-radius:22px}
+  #after{left:50%;translate:-50% 0;top:6px;padding:3px}#after span{padding:0 4px 0 10px;font-size:13px}#after button{min-height:40px;padding:0 13px;font-size:13px}
+  #warn{left:6px;right:6px;top:56px;max-width:none;padding:8px 12px;font-size:13px}
+  #cards{flex-direction:row;border-radius:18px;max-height:none;overflow:auto hidden}
+  .sd{flex:1 0 52px;height:46px;border-radius:16px;cursor:pointer;touch-action:pan-x}
+  .sd .lay{grid-template-columns:minmax(0,1fr);padding:0 4px;justify-items:center}
+  .sd .lay.on{clip-path:none}.sd .lay .st,.sd .lay .db,.sd .round,.sd .n{display:none}
+  .sd .nm{font-size:13px;max-width:100%;grid-row:auto}
+  .sd .vu{height:5px}
+  #panel{padding:10px 8px 8px;gap:6px;border-radius:22px}
+  #say{min-height:0;display:flex;align-items:baseline;gap:8px}#say h2{font-size:18px;flex:0 1 auto}#say p{font-size:13.5px;margin:0;flex:1 1 60%}
+  #scroll{gap:6px;flex:0 1 auto}
+  #hh{order:9}.big{min-height:58px;font-size:18px}
+  .pad .ic{width:21px;height:21px}.pad{gap:3px;border-radius:15px}
+  .step{grid-template-columns:40px 1fr 40px;min-height:40px;border-radius:14px}.step button{height:40px}.sm,.sl{min-height:40px;height:40px;border-radius:14px}
+  .sm,.step{font-size:13px}
+  #pads{grid-template-columns:repeat(6,1fr);gap:3px}#pads.fx{grid-template-columns:repeat(7,1fr)}#pads.fx .pad:last-child{grid-column:auto}#pads .pad{min-height:54px;font-size:11.5px}
+  #slides{grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}.sl .lay{padding:0 9px;font-size:12.5px;gap:4px}
+  #mine{display:flex;flex:none;gap:4px;height:44px;overflow:auto hidden;scrollbar-width:none;align-items:center}#ownhd{order:2;padding:0;gap:4px;min-height:0;margin-left:auto}#ownhd span{display:none}#ownhd button{min-height:44px;border-radius:14px}
+  #own{display:flex;gap:4px;flex:1 0 auto}#own .pad{flex:0 0 50px;min-height:44px;border-radius:14px}#own .new{flex:0 0 88px}#mine:has(.hint) #own{flex:1 1 0}#own .hint{padding:0 6px;line-height:1.25}
+  #sLevel{display:block}
+  .cb{min-height:44px;font-size:13px;padding:0 10px;gap:5px;border-radius:18px}.cb.sq{width:44px;flex:none}.cb .ic{width:18px;height:18px}
+  #tempo{min-width:52px;padding:0 4px}#tempo b{font-size:17px}#tempo small{font-size:10.5px}#one{padding:0 6px;min-width:58px;gap:6px}#one small{font-size:10.5px}#one i{width:7px;height:7px}#one .dots{gap:4px}
+  #mast{height:44px;border-radius:18px}
+  #toast{bottom:12px;font-size:13px}
+}
+/* upright: room, sounds, the picked sound, all sounds */
+@media (max-width:759px) and (min-height:501px),(max-width:999px) and (orientation:portrait){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(min(40vh,250px),1fr) auto minmax(0,auto) auto;grid-template-areas:"top" "room" "cards" "panel" "dock"}
+  #dock{margin:0;grid-area:dock;flex-wrap:wrap;border-radius:22px;padding:5px;gap:4px;background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .cb{flex:1 1 auto}
+  #mast{order:-1;flex:1 1 calc(100% - 52px)}#mm{order:-1}
+}
+/* a phone on its side: the room to the right, all sounds under it */
+@media (max-height:500px){
+  #app{grid-template-columns:minmax(300px,44vw) minmax(0,1fr)}
+  .sd{height:38px}#panel{padding:7px 6px 6px;gap:5px}.big{min-height:44px;font-size:16px}#pads .pad{min-height:46px}
+  #hh{order:0}#dock{margin:6px;padding:4px;gap:3px;border-radius:22px}#holdall,#homeall{padding:0 9px}#holdall .ic,#homeall .ic{display:none}#mast{min-width:70px}#mast .lay span:first-child{display:none}
+  #toast{bottom:62px}.wm{display:none}
+}
+@media (max-width:379px){ .wm{display:none} }
+@media (max-width:359px){ #after span{display:none}#holdall .ic,#homeall .ic{display:none} #panel .hd span{font-size:12px} #pads .pad{font-size:10.5px;border-radius:13px;letter-spacing:-.02em}#pads .pad .ic{width:19px;height:19px}.pill{padding:0 11px} }
+@media (min-width:760px) and (min-height:501px) and (max-height:800px) and (orientation:landscape){ #cards{max-height:36vh}.sd{height:44px;border-radius:16px}.round{width:38px;height:38px}.sd .st{display:none}.sd .nm{grid-row:1/3}.big{min-height:52px}.pad{min-height:52px}#say h2{font-size:20px} }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dev" viewBox="0 0 24 24"><rect x="2" y="3" width="15" height="11" rx="2"/><path d="M6 18h7"/><rect x="17" y="8" width="5" height="12" rx="1.5"/></symbol>
+  <symbol id="i-mix" viewBox="0 0 24 24"><path d="M5 21V14M5 10V3M12 21V12M12 8V3M19 21V16M19 12V3M2 14h6M9 8h6M16 16h6"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
+  <symbol id="i-volx" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5M16.5 9.5l5 5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+<div id="app">
+  <header id="top"><b class="wm">entropymix</b>
+    <span class="links"><i id="lnkDev" title="This device to entropymix"><svg class="ic"><use href="#i-dev"/></svg></i><i id="lnkMix" title="entropymix to the mixer"><svg class="ic"><use href="#i-mix"/></svg></i><b id="demo" hidden>Demo</b></span>
+    <button class="pill" id="lock" aria-pressed="false"></button>
+    <a class="pill" href="/" title="The full view: setup, scenes, EQ, everything">Full view</a></header>
+  <section id="cards" aria-label="Sounds"></section>
+  <section id="panel" aria-label="The picked sound">
+    <div id="say" role="status"><h2></h2><p></p></div>
+    <div id="hh"><button class="big" id="hold" title="Stop it where it is (Space)"><svg class="ic"><use href="#g-hold"/></svg>Hold</button>
+      <button class="big" id="home" title="Glide back home; level, mute and EQ stay (R)"><svg class="ic"><use href="#g-home"/></svg>Home</button></div>
+    <div id="scroll">
+      <div id="pads"></div>
+      <div class="opts"><div class="step" id="len" role="group" aria-label="How long a move takes"><button data-d="-1" aria-label="Shorter">−</button><span></span><button data-d="1" aria-label="Longer">+</button></div>
+        <button class="sm" id="start"></button></div>
+      <div class="opts" id="slides"><div class="sl" id="sSize"></div><div class="sl" id="sWidth"></div><div class="sl" id="sLevel"></div></div>
+      <div id="mine"><div class="hd" id="ownhd"><span>Your own moves</span><button id="ownloop" title="Play your own move once, or round and round until Hold">Once</button><button id="ownedit" hidden>Edit</button></div>
+      <div id="own"></div></div>
+      <button id="mkhome" hidden>Make this its home</button>
+    </div>
+  </section>
+  <section id="room" aria-label="The room"><canvas id="field"></canvas>
+    <div id="after" class="glass" role="radiogroup" aria-label="When you let go"><span>Let go</span><button data-a="home" role="radio" title="Glides back home">Home</button><button data-a="stay" role="radio" title="Stays where you left it">Stay</button><button data-a="loop" role="radio" title="Repeats what your hand did until Hold or Home">Loop</button></div>
+    <div id="warn" role="alert" hidden><svg class="ic"><use href="#i-warn"/></svg><span></span></div>
+    <div id="toast" role="status" hidden></div>
+  </section>
+  <section id="dock" class="glass" aria-label="All sounds">
+    <button class="cb" id="holdall" title="Stop every motion where it is (Shift + Space)"><svg class="ic"><use href="#g-hold"/></svg><span>Hold all</span></button>
+    <button class="cb" id="homeall" title="Every sound glides home. Tap twice (Shift + R twice)"><svg class="ic"><use href="#g-home"/></svg><span>All home</span></button>
+    <button class="cb" id="tempo"><b>–</b><small></small></button>
+    <button class="cb" id="one"><span class="dots"><i></i><i></i><i></i><i></i></span><small></small></button>
+    <div class="sl" id="mast"></div>
+    <button class="cb sq" id="mm" aria-label="Mute everything" title="Mute everything: tap twice to mute, once to bring back"></button>
+  </section>
+</div>
+<div id="pin" hidden><form><span>PIN for this entropymix</span><input inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN"><button>Connect</button></form></div>
+</body>
+</html>

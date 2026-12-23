@@ -234,6 +234,25 @@ def test_a_new_gesture_while_it_glides_home(stage):
     assert steps(way, 0) < 0.25 and near(stage.at(0), (-.5, .5), 1e-3)
 
 
+def test_another_gesture_takes_over_from_a_running_one(stage):
+    e = stage.e
+    e.shot(0, "orbit", 8, 0.8)
+    way = stage.run(1.5)
+    assert e.shot(0, "sweep", 8, 0.8) == "running"
+    assert e.shot(0, "sweep", 8, 0.8, instead=True) is None and e.sources[0].shot["kind"] == "sweep"
+    way += stage.run(1)
+    e.set_deck_tempo([120] * 4, [True] * 4); e.set_one()
+    assert e.shot(0, "arc", 8, 0.8, on_bar=True, instead=True) is None
+    way += stage.run(1)
+    assert e.sources[0].shot["kind"] == "sweep"                       # goes on until the bar
+    way += stage.run(1.2)
+    assert e.sources[0].shot["kind"] == "arc"
+    way += stage.run(6)
+    assert steps(way, 0) < 0.12 and near(stage.at(0), (-.5, .5), 1e-3)
+    e.shot(0, "bloom", 8, 0.8)
+    assert e.shot(0, "arc", 8, 0.8, instead=True) == "running"        # it is let finish
+
+
 def test_everywhere_is_pulled_out_and_goes_back(stage):
     e, s = stage.e, stage.e.sources[0]
     e.set_param(0, "everywhere", True, glide=True); stage.run(4)

@@ -718,7 +718,7 @@ def test_motion_is_smooth_and_mute_is_quick(bench):
     assert m["silent_after_ms"] < 120 and m["biggest_step_db"] < -40
 
 
-def test_a_missing_mixxx_deck_is_silent_during_a_show(bench):
+def test_a_missing_mixxx_deck_is_silent_during_a_show(bench, monkeypatch):
     d = np.full((LA.RATE, 8), 0.25, dtype=np.float32)
     rig = bench.Rig(d)
     rig.g[0, 0] = 1
@@ -728,8 +728,33 @@ def test_a_missing_mixxx_deck_is_silent_during_a_show(bench):
     assert np.abs(rig.run(0.3)).max() > 0.2                          # before a show: the sample stands in
     rig.ctl.put(("strict", True))
     time.sleep(0.3)
+    assert np.abs(rig.run(0.3)).max() > 0.2                          # it has been the sample all along: it goes on
+    rig.ctl.put(("strict", False))
+    sd, there = sys.modules["sounddevice"], [{"name": "BlackHole 16ch", "max_input_channels": 16, "max_output_channels": 16}]
+    monkeypatch.setattr(sd, "query_devices", lambda d=None, kind=None: there if d is None else dict(there[0]) if there else {})
+    monkeypatch.setattr(sd, "InputStream", lambda **kw: types.SimpleNamespace(start=lambda: None, close=lambda: None), raising=False)
+    rig.ctl.put(("source", "decks"))
+    rig.ctl.put(("strict", True))
+    time.sleep(0.3)
+    rig.run(0.1)
+    assert np.abs(rig.run(0.2)).max() == 0                           # Mixxx is there and plays nothing
+    there.clear()                                                    # and now it goes missing mid-show
+    rig.ctl.put(("source", "decks"))
+    time.sleep(0.3)
     rig.run(0.1)
     assert np.abs(rig.run(0.2)).max() == 0
+    rig.close()
+
+
+def test_the_engine_tells_how_it_is_doing(bench):
+    """The numbers the Play view warns by: they must really come from the audio process."""
+    rig = bench.Rig(np.zeros((LA.RATE, 8), np.float32))
+    end = time.monotonic() + 3
+    while time.monotonic() < end and not rig.host.shared["info"][7]:
+        rig.run(0.2)
+        time.sleep(0.1)
+    got = dict(zip(LA.INFO, rig.host.shared["info"]))
+    assert got["blocks"] > 0 and got["max"] >= got["p99"] >= got["p50"] > 0
     rig.close()
 
 

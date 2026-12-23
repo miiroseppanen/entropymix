@@ -2180,6 +2180,26 @@ def test_live_page_only_sends_what_the_server_handles(tmp_path):
     assert any(getattr(r.resource, "canonical", "") == "/live" for r in w.app.router.routes())
 
 
+def test_the_play_page_only_sends_what_the_server_handles_and_the_show_lock_allows(tmp_path):
+    import re
+    from pathlib import Path
+    from entropymix.engine import Engine
+    from entropymix.web import STATIC
+    js, html = (STATIC / "js" / "play.js").read_text(encoding="utf-8"), (STATIC / "play.html").read_text(encoding="utf-8")
+    web_src = (Path(__file__).parent.parent / "entropymix" / "web.py").read_text(encoding="utf-8")
+    sent = set(re.findall(r'\{type:"(\w+)"', js))
+    assert {"grab", "move", "let_go", "shot", "hold", "return", "gesture_play", "one", "show"} <= sent
+    e = Engine({}, tmp_path / "scenes.json")
+    e.show = True
+    for t in sent:
+        assert f't == "{t}"' in web_src, t
+        assert not e.show_refuses({"type": t}), t                    # Play is what the lock is for
+    for i in re.findall(r'\$\("(\w+)"\)', js):                    # every part the script reaches for is on the page
+        assert f'id="{i}"' in html or i == "keepg", i
+    glyphs = set(re.findall(r"^\s+(\w+):\s*'", (STATIC / "js" / "glyphs.js").read_text(encoding="utf-8"), re.M))
+    assert set(re.findall(r'#g-([a-z0-9]+)', html)) | {g for g in re.findall(r'"g-([a-z0-9]+)"', js)} <= glyphs
+
+
 def test_play_page_and_gesture_glyphs(tmp_path):
     """v3: /play serves the Play view (and /live still works); every glyph a page asks for is drawn."""
     import re

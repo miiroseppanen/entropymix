@@ -40,8 +40,8 @@ MAX_FAVS = 3
 HAND_S = 0.035               # a held sound follows the hand with this delay (smooths a jittery finger)
 LET_GO_S = (0.8, 0.9)        # let go: seconds to glide home, plus this much more per field unit
 SIZE_S = 0.25                # a running gesture's Size follows a change softly
-SOFT_JOIN = (0.12, 0.45)     # a gesture made by hand is joined and left over this part of it, longer from far off
-JOIN_SPEED = 2.5             # … at most about this fast (field units a second)
+JOIN_S = 0.12                # a gesture made by hand is joined and left in at least this part of it …
+JOIN_SPEED = 2.5             # … and no faster than about this (field units a second), so longer from far off
 PROFILES = {
     "techno":   {"label": "Techno",   "favs": [("arc", 16, 0.75), ("sweep", 16, 0.75), ("throw", 16, 1.0)]},
     "house":    {"label": "House",    "favs": [("arc", 32, 0.75), ("bloom", 32, 0.75), ("orbit", 32, 0.75)]},
@@ -519,11 +519,22 @@ class Source:
         beats, bps = max(0.1, float(beats)), max(0.1, float(bps))
         base = self._mpos[:2] if self._mpos else (self.x, self.y)
         far = max(math.dist(base, g["pts"][0]), 0.0 if loop else math.dist(base, g["pts"][-1]))
-        soft = min(SOFT_JOIN[1], max(SOFT_JOIN[0], 1.5 * far / JOIN_SPEED / (beats / bps)))
-        self.shot = {"kind": "trace", "beats": beats, "bps": bps, "soft": soft,
-                     "u": u, "u0": u if loop else 0.0, "joined": loop and u > 0, "pts": g["pts"], "loop": loop, "size": 1.0}
+        join = 1.5 * far / JOIN_SPEED                              # seconds from its own place to the gesture
+        while not loop and join > 0.45 * beats / bps:              # too short to get there and back: twice as long
+            beats *= 2
+        join = 0.0 if loop and u > 0 else max(join, JOIN_S * beats / bps)     # (a loop goes on right from the hand)
+        self.shot = {"kind": "trace", "beats": beats, "bps": bps, "join": join, "t": 0.0,
+                     "u": u, "pts": g["pts"], "loop": loop, "size": 1.0}
         self.tick(0)
         return True
+
+    def turn_home(self):
+        """The running gesture is given up for another: it turns for home from where it is, so the
+        next one can take over on the way. (Bloom has moved no place and is left to finish.)"""
+        if self.shot and self.shot["kind"] not in ("letgo", "bloom"):
+            off = self._shot_off
+            self.shot = {"kind": "letgo", "beats": LET_GO_S[0] + LET_GO_S[1] * math.hypot(*off), "bps": 1.0,
+                         "u": 0.0, "off": off, "size": 1.0}
 
     def _leave_shot(self):
         """A new gesture starts while the sound still glides home: no jump, the rest of that glide
@@ -590,9 +601,10 @@ class Source:
             return sh["off"][0] * w, sh["off"][1] * w
         if k == "trace":                                           # the hand's own way through the room
             x, y = gesture.at(sh["pts"], u, sh["loop"])
-            w = 1.0 if sh["joined"] else min(1.0, (u - sh["u0"]) / sh["soft"])
+            t = u * sh["beats"] / sh["bps"] if not sh["loop"] else sh["t"]
+            w = 1.0 if t >= sh["join"] else t / sh["join"]
             if not sh["loop"]:
-                w = min(w, (1 - u) / sh["soft"])
+                w = min(w, (1 - u) * sh["beats"] / sh["bps"] / sh["join"])
             w = w * w * (3 - 2 * w)
             bx, by = self._mpos[:2] if self._mpos else (self.x, self.y)
             return (x - bx) * w, (y - by) * w
@@ -631,8 +643,7 @@ class Source:
                 sh["size"] = sh.pop("size_to")
         u = sh["u"] + dt * sh["bps"] / sh["beats"]
         if sh.get("loop"):
-            if not sh["joined"] and u - sh["u0"] >= sh["soft"]:
-                sh["joined"] = True
+            sh["t"] += dt
             sh["u"] = u % 1.0
             return True
         sh["u"] = min(1.0, u)

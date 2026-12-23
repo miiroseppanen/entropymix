@@ -64,8 +64,8 @@ class WebUI:
         self._pin_fails: dict[str, tuple[int, float]] = {}   # address -> (wrong PINs in a row, last time)
         self.app = web.Application(client_max_size=120 * 1024 * 1024)   # a deck's own file (10 min of 16-bit stereo)
         self.app.router.add_get("/", self.index)
-        self.app.router.add_get("/play", self.live)   # Play (v3): only what a DJ needs mid-set
-        self.app.router.add_get("/live", self.live)   # the Live v2 address keeps working
+        self.app.router.add_get("/play", self.play)   # Play: the room as an instrument
+        self.app.router.add_get("/live", self.live)   # the earlier Play (v3), deck rows only
         self.app.router.add_get("/ws", self.ws)
         self.app.router.add_get("/preset.scn", self.scn)
         self.app.router.add_get("/setup.json", self.setup_json)
@@ -87,9 +87,16 @@ class WebUI:
         resp.enable_compression()
         return resp
 
+    async def play(self, request):
+        return self._page("play.html")
+
     async def live(self, request):
-        """Play (/play, was Live v2 at /live): only what a DJ needs mid-set; setup stays at /."""
-        html = (STATIC / "live.html").read_text(encoding="utf-8")
+        return self._page("live.html")
+
+    @staticmethod
+    def _page(name: str):
+        """A page of its own beside the full view: only what a DJ needs mid-set; setup stays at /."""
+        html = (STATIC / name).read_text(encoding="utf-8")
         html = html.replace('href="/icons/favicon-32.png"', f'href="{_data_uri("favicon-32.png")}"')
         resp = web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-cache"})
         resp.enable_compression()
@@ -234,13 +241,21 @@ class WebUI:
         self.engine._notify(None, "pin_on", bool(pin), "ui")
         log.info("PIN %s from the UI", "set" if pin else "removed")
 
+    async def _refuse(self, ws, what):
+        """Says no, and how things really are: the page may already show what it asked for."""
+        try:
+            await ws.send_str(json.dumps({"type": "refused", "what": what, "why": "show"}))
+            await ws.send_str(json.dumps(self.engine.state()))
+        except Exception:
+            pass                                         # the page has gone
+
     def handle(self, m: dict, ws=None):
         """One message from a page; ws is the connection it came on (who started a test)."""
         e, t = self.engine, m.get("type")
         if e.show_refuses(m):                            # a show is on: say so to the page that asked
             log.info("Refused during the show: %s", t)
             if ws is not None:
-                asyncio.get_running_loop().create_task(ws.send_str(json.dumps({"type": "refused", "what": t, "why": "show"})))
+                asyncio.get_running_loop().create_task(self._refuse(ws, t))
             return
         if t == "pin":
             self.set_pin(m.get("value", ""))
@@ -283,7 +298,8 @@ class WebUI:
                          [str(x) for x in parts] if isinstance(parts, list) else None)
         elif t == "shot":                                # a one-shot gesture that comes back by itself
             e.shot(int(m["source"]), str(m.get("kind", "arc")), float(m.get("beats", 16)),
-                   float(m.get("size", 0.8)), int(m.get("side", 0)), on_bar=bool(m.get("bar")))
+                   float(m.get("size", 0.8)), int(m.get("side", 0)), on_bar=bool(m.get("bar")),
+                   instead=bool(m.get("instead")))
         elif t == "shot_size":
             e.size_shot(int(m["source"]), float(m["value"]))
         elif t == "grab":                                # a hand on the map: picked up, moved, let go
@@ -293,7 +309,8 @@ class WebUI:
         elif t == "let_go":
             e.let_go(int(m["source"]), str(m.get("how", "home")), ws)
         elif t == "gesture_play":
-            e.play_gesture(int(m["source"]), int(m.get("index", -1)), bool(m.get("loop")), bool(m.get("bar")))
+            e.play_gesture(int(m["source"]), int(m.get("index", -1)), bool(m.get("loop")), bool(m.get("bar")),
+                           bool(m.get("instead")))
         elif t == "gesture_keep":
             e.keep_gesture(str(m.get("name", "")))
         elif t == "gesture_remove":
