@@ -127,7 +127,11 @@ function twice(b,label,ask,fn){                                                 
   if(b.arm&&now()-b.arm<2500){ b.arm=0; b.classList.remove("armed"); label(); fn(); return; }
   b.arm=now(); b.classList.add("armed"); ask(); setTimeout(()=>{ if(b.arm&&now()-b.arm>=2490){ b.arm=0; b.classList.remove("armed"); label(); } },2500); }
 const homeAll=()=>twice($("homeall"),()=>set($("homeall").lastElementChild,"All home"),()=>set($("homeall").lastElementChild,"Tap again"),()=>send({type:"return",source:null}));
-const muteAll=()=>S.master_mute?send({type:"master_mute",value:false}):twice($("mm"),()=>{},()=>toast("Tap again to mute everything"),()=>send({type:"master_mute",value:true}));
+const muteAll=()=>S&&send({type:"master_mute",value:!S.master_mute});
+// master and mute open from a button, and shut by themselves: on ×, a press elsewhere, Esc or after a while
+let mT=0;
+function master(open){ const b=$("mbox"); clearTimeout(mT); if(open) mT=setTimeout(()=>$("mast").sliding?master(true):master(false),8000);
+  if(b.hidden!==open) return; if(!open&&b.contains(document.activeElement)) $("mopen").focus({preventScroll:true}); b.hidden=!open; $("mopen").setAttribute("aria-expanded",open); if(open&&S) paintMaster(); }
 function lock(){ if(!S) return; if(!S.show){ send({type:"show",on:true}); toast("Show lock on: only playing can be changed, on every device"); return; }
   twice($("lock"),lockP,()=>set($("lock").lastElementChild,"Unlock?"),()=>send({type:"show",on:false})); }
 function tempoTap(){ if(S.tempo_src==="mixxx") return; tapped=true; send({type:"tap"}); panel(); }
@@ -191,12 +195,12 @@ function picked(){ if(!S) return; const x=S.sources[sel]; if(!x) return;
   const s2=[isOut(x),trLive(x),!!x.everywhere].join(); if(picked.s!==s2+sel){ picked.s=s2+sel; panel(); } }
 function paintSize(){ const n=$("sSize"), t=Math.round(me.size*100)+" %"; paint(n,(me.size-.2)/.8,t); qa(".v",n).forEach(v=>set(v,t)); }
 function paintWidth(){ const n=$("sWidth"), v=S.sources[sel].width, t=Math.round(v*100)+" %"; paint(n,v,t); qa(".v",n).forEach(e=>set(e,t)); }
-function paintMaster(){ const m=$("mast"), t=S.master_mute?"Muted":fmtDb(S.master); paint(m,dbToPos(S.master),t); qa(".v",m).forEach(v=>set(v,t)); m.classList.toggle("muted",!!S.master_mute); }
+function paintMaster(){ const m=$("mast"), t=S.master_mute?"Muted":fmtDb(S.master); paint(m,dbToPos(S.master),t); qa(".v",m).forEach(v=>set(v,t)); m.classList.toggle("muted",!!S.master_mute); const o=$("mopen"); set(o.firstElementChild,t); o.classList.toggle("on",!!S.master_mute); }
 function lockP(){ const b=$("lock"); if(b.arm) return; b.innerHTML=`${ic(S.show?"i-lock":"i-open")}<span>${S.show?"Show":"Lock"}</span>`; b.classList.toggle("on",!!S.show); b.setAttribute("aria-pressed",!!S.show);
   b.title=S.show?"The show lock is on: setup, routing, inputs and test sounds are refused on every device. Tap twice to unlock":"Lock for the show: only playing can be changed, on every device"; }
 function dock(){ const mx=S.tempo_src==="mixxx", t=$("tempo"); set(t.firstElementChild,(S.bpm||120).toFixed(mx?1:0)); set(t.lastElementChild,mx?(S.tempo_from==="loops"?"From the files":"From Mixxx"):"Tap tempo"); t.classList.toggle("auto",mx);
   t.title=mx?"The tempo comes by itself":"Tap the tempo (T)"; if(!$("mast").sliding) paintMaster();
-  const m=$("mm"); m.innerHTML=ic(S.master_mute?"i-volx":"i-vol"); m.classList.toggle("on",!!S.master_mute); }
+  const m=$("mm"), n=S.master_mute?1:0; if(m.dataset.on!==String(n)){ m.dataset.on=n; m.innerHTML=ic(n?"i-volx":"i-vol")+`<span>${n?"Unmute":"Mute all"}</span>`; m.classList.toggle("on",!!n); } }
 function all(){ sounds(); panel(); lockP(); dock(); links(); wake(); }
 const db01=v=>Math.max(0,Math.min(1,(v+60)/60));
 function vus(m){ const ok=tx&&tx.link==="ok"; cards.forEach((c,i)=>c.querySelector(".vu").style.setProperty("--vu",ok&&m.src&&m.src[i]!=null?db01(m.src[i]).toFixed(3):0)); wake(); }
@@ -292,7 +296,12 @@ const drop=e=>{ const h=hands.get(e.pointerId); if(!h) return; hands.delete(e.po
 
 // ---------------------------------------------------------------- wiring
 $("hold").onclick=()=>hold(sel); $("home").onclick=()=>home(sel); $("mkhome").onclick=()=>{ send({type:"home_set",source:sel}); toast("This is its home now"); };
-$("holdall").onclick=()=>send({type:"hold",source:null}); $("homeall").onclick=homeAll; $("mm").onclick=muteAll; $("lock").onclick=lock;
+$("holdall").onclick=()=>send({type:"hold",source:null}); $("homeall").onclick=homeAll; $("mm").onclick=muteAll;
+$("mopen").onclick=()=>master($("mbox").hidden); $("mclose").onclick=()=>master(false);
+["pointerdown","keydown"].forEach(k=>$("mbox").addEventListener(k,()=>master(true)));
+addEventListener("pointerdown",e=>{ if(!e.target.closest("#mbox,#mopen")) master(false); },true);
+addEventListener("keydown",e=>{ if(e.key==="Escape") master(false); });
+ $("lock").onclick=lock;
 $("tempo").onclick=tempoTap; $("one").onpointerdown=()=>send({type:"one"}); $("one").onkeydown=e=>{ if(e.key===" "||e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); send({type:"one"}); } };
 $("start").onclick=()=>{ me.bar=!me.bar; keep(); panel(); }; $("ownloop").onclick=()=>{ me.loop=!me.loop; keep(); panel(); }; $("ownedit").onclick=()=>{ editing=!editing; panel(); };
 qa("#len button").forEach(b=>b.onclick=()=>{ const k=musical()?"beats":"secs", l=musical()?BEATS:SECS, n=l.indexOf(me[k]); me[k]=l[Math.max(0,Math.min(l.length-1,(n<0?3:n)+ +b.dataset.d))]; keep(); panel(); });

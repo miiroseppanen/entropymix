@@ -583,6 +583,9 @@ evens out the tone; it can't remove comb notches, which move with every step.
 - **How long, and when.** Bars when the tempo is known, seconds when it isn't. *Start on the 1* waits for the
   next bar, once you have tapped **The 1** on a first beat; entropymix never guesses it, and forgets it when
   the deck stops or the track changes.
+- **The bar for all sounds**: tempo and The 1 on the left, **Hold all** and **All home** on the right. **Master**
+  shows the level; tap it to open the slider and *Mute all* over the room. They shut on a press elsewhere, Esc,
+  × or after 8 seconds, so neither is hit by accident.
 - **Lock** (the show lock) refuses everything but playing, on every device: setup, routing, inputs, test
   sounds. While it is on, a mixer that comes back after a cut gets only our sounds' places and the master, and
   a Mixxx deck that goes missing is silent. Tap twice to unlock.
