@@ -299,7 +299,9 @@ class Limiter:
 class Ring:
     """Input → output buffer between two devices on different clocks. Read with a rate a hair
     above or below 1 (linear interpolation) so the fill stays near the target: no clicks from
-    dropped or repeated blocks, and the delay stays put."""
+    dropped or repeated blocks, and the delay stays put. A device that asks for its sound in
+    bursts (Bluetooth) can still empty it: then the buffer fades out instead of cutting, grows
+    by half (up to ~0.4 s) and fades back in, so it settles after a gap or two."""
 
     def __init__(self, np, nch: int, cap: int = RATE, target: int = 768):
         self.np, self.cap, self.target = np, cap, target
@@ -309,6 +311,7 @@ class Ring:
         self.fema = float(target)  # smoothed fill
         self.under = 0             # underruns (input missing): for the status line
         self.started = False
+        self.fade_in = False
 
     def write(self, x):
         np, n = self.np, len(x)
@@ -326,11 +329,19 @@ class Ring:
             if f < self.target:
                 return np.zeros((n, self.buf.shape[1]), dtype=np.float32)
             self.started, self.r, self.fema = True, float(self.w - self.target), float(self.target)
+            self.fade_in = True
             f = self.target
-        if f < n + 2 or f > self.cap - 2 * n:       # input stopped or a big jump: start over
+        if f < n + 2 or f > self.cap - 2 * n:       # input stopped, came in a burst too late, or a big jump
             self.under += 1
             self.started = False
-            return np.zeros((n, self.buf.shape[1]), dtype=np.float32)
+            out = np.zeros((n, self.buf.shape[1]), dtype=np.float32)
+            m = int(f) - 1
+            if 0 < m < n:                           # what is left, faded out: a dip, not a click
+                i0 = (int(self.r) + np.arange(m)) % self.cap
+                out[:m] = self.buf[i0] * np.linspace(1.0, 0.0, m, dtype=np.float32)[:, None]
+            if f <= self.cap - 2 * n:               # it ran dry: keep more in hand from now on
+                self.target = min(self.cap // 2 - 2 * n, int(self.target * 1.5))
+            return out
         self.fema += 0.01 * (f - self.fema)
         ratio = 1.0 + max(-0.002, min(0.002, (self.fema - self.target) * 2e-6))
         pos = self.r + np.arange(n) * ratio
@@ -338,7 +349,11 @@ class Ring:
         frac = (pos - i0).astype(np.float32)[:, None]
         a, b = self.buf[i0 % self.cap], self.buf[(i0 + 1) % self.cap]
         self.r += n * ratio
-        return a + (b - a) * frac
+        y = a + (b - a) * frac
+        if self.fade_in:                            # back after a gap: fade in, never a step
+            self.fade_in = False
+            y = y * np.linspace(0.0, 1.0, n, dtype=np.float32)[:, None]
+        return y
 
 
 def make_loops(np, rate: int = RATE, bpm: float = 124.0, bars: int = 4):
@@ -560,6 +575,20 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     built = make_loops(np)
     decks = [Loop(built[:, 2 * k:2 * k + 2]) if k < 4 else None for k in range(NDECKS)]
 
+    # how much input to keep in hand before it plays: 3 blocks, or more when the output itself
+    # buffers a lot (Bluetooth asks for its sound in bursts); set once the output is open
+    hold = {"target": 3 * block}
+
+    def seamless(sig):
+        """A file loops: its last 20 ms are cross-faded into its start, so the loop has no click."""
+        m = min(len(sig) // 4, int(0.02 * RATE))
+        if m < 16:
+            return sig
+        a = np.linspace(0.0, 1.0, m, dtype=np.float32)[:, None]
+        out = sig[:len(sig) - m].copy()
+        out[:m] = sig[:m] * a + sig[len(sig) - m:] * (1 - a)    # linear: never louder than the file
+        return out
+
     def load_file(n: int, path: str | None):
         """Deck n (1-based) plays this file (16-bit stereo PCM, 44.1 kHz), or its built-in loop."""
         k = n - 1
@@ -570,7 +599,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                 raw = np.fromfile(path, dtype="<i2")[:FILE_MAX_S * RATE * 2]
                 sig = (raw[:len(raw) // 2 * 2].reshape(-1, 2).astype(np.float32) / 32768.0)
                 if len(sig) > RATE // 10:
-                    decks[k] = Loop(sig)
+                    decks[k] = Loop(seamless(sig))
                     return
             except Exception as e:                  # noqa: BLE001
                 report(error=f"deck {n}: {e}")
@@ -604,7 +633,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             dev = _find(sd, name, "input") if name else sd.default.device[0]
             di = sd.query_devices(dev, "input")
             nch = min(2, int(di["max_input_channels"]))
-            ring = Ring(np, 2, target=3 * block)
+            ring = Ring(np, 2, target=hold["target"])
 
             def cb(indata, frames, t, status):
                 x = indata[:, :nch]
@@ -643,7 +672,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
                 dev = dev if dev is not None else sd.default.device[0]
                 di = sd.query_devices(dev, "input")
                 nch = min(2, int(di["max_input_channels"]))
-                ring = Ring(np, 2, target=3 * block)
+                ring = Ring(np, 2, target=hold["target"])
 
                 def vcb(indata, frames, t, status):
                     x = indata[:, :nch]
@@ -667,7 +696,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
             return
         di = sd.query_devices(dev, "input")
         nin = min(NIN, int(di["max_input_channels"]))
-        ring = Ring(np, NIN, target=3 * block)
+        ring = Ring(np, NIN, target=hold["target"])
 
         def cb(indata, frames, t, status):
             x = np.zeros((frames, NIN), dtype=np.float32)
@@ -816,6 +845,7 @@ def _audio_main(shared: dict, ctl, stat, cfg: dict):
     try:
         out = sd.OutputStream(device=dev_out, channels=nout, samplerate=RATE, blocksize=block,
                               dtype="float32", callback=callback, latency="low")
+        hold["target"] = max(3 * block, int(0.5 * out.latency * RATE) + block)
         open_input(str(cfg.get("source", "auto")))
         open_live()
         out.start()

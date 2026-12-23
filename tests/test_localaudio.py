@@ -788,3 +788,28 @@ def test_local_mixer_hands_the_width_on():
     n = len(seen)
     m.set_wide(2, {1: -1.0, 2: 1.0})
     assert len(seen) == n                                             # nothing new: nothing sent
+
+
+def test_ring_settles_when_the_output_reads_in_bursts():
+    """Bluetooth asks for its sound in bursts: after a gap or two the buffer holds enough, and
+    a gap fades out and back in instead of jumping."""
+    ring = LA.Ring(np, 2, target=768)
+    t = np.arange(LA.RATE * 20)
+    sig = np.stack([np.sin(2 * np.pi * 220 * t / LA.RATE)] * 2, axis=1).astype(np.float32) * 0.5
+    w = 0
+    out = []
+    for step in range(3000):                     # input: 256 every tick; output: 8 blocks every 8th tick
+        ring.write(sig[w:w + 256]); w += 256
+        if step % 8 == 7:
+            for _ in range(8):
+                out.append(ring.read(256))
+    first = ring.under
+    assert 0 < first <= 4 and ring.target > 768               # it grew after the first gaps
+    y = np.concatenate(out)
+    assert np.abs(np.diff(y[:, 0])).max() < 0.1               # never a step bigger than the sine's own
+    for step in range(3000):                                  # and then it holds
+        ring.write(sig[(w + step * 256) % (len(sig) - 256):][:256])
+        if step % 8 == 7:
+            for _ in range(8):
+                ring.read(256)
+    assert ring.under == first
