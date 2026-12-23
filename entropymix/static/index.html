@@ -504,7 +504,7 @@ body.xp .strip.muted .eqline{background:#5a5953}
   .phone-only{display:inline-flex!important}
   /* every tab but Map uses the whole height: the field only shows on the Map tab */
   body:not(.v-map) .fieldwrap,body:not(.v-map) .fcap,body:not(.v-map) #hint{display:none}
-  #layers button:not([data-l=src]):not([data-l=spk]):not([data-l=motion]):not(#mapfs){display:none}
+  #layers button:not([data-l=src]):not([data-l=spk]):not([data-l=motion]):not([data-l=glow]):not(#mapfs){display:none}
 }
 .mlay{display:flex;flex-wrap:wrap;gap:4px}
 /* Setup: small group headings, each section an accordion with its state in the header */
@@ -1312,6 +1312,7 @@ body.light :is(#cmp,#presetsView) .clay button[aria-pressed=true]{color:#0d0d0d}
 #layers button svg .f{fill:currentColor;stroke:none}
 #layers button[aria-pressed=true]{color:var(--ink);background:var(--key)}
 #layers button:hover{color:var(--ink)}
+body:not(.cards) :is(#layers,#clay) [data-l=glow]{display:none}   /* only Cards draws it */
 body.light #layers button{color:#9a958a}
 body.light #layers button[aria-pressed=true]{color:#0d0d0d;background:var(--key)}
 /* fullscreen map (visual): the field card covers the whole screen; the toolbar fades until touched */
@@ -2268,6 +2269,7 @@ function drawNow(){
 // ---- map layers (per device): heatmap, sources, background, motion guides, routing rays
 const LAYERS=[
   ["heat","Heatmap: how loud it is where, all sources summed before the master",'<circle class="f" cx="3.5" cy="3.5" r="1"/><path d="M9.5 6.5l4-4"/><path d="M3.5 10v5M1 12.5h5"/><circle class="f" cx="12" cy="12.5" r="2.6"/>',"Heatmap"],
+  ["glow","Glow: the soft light behind the sounds (Cards theme and Play)",'<path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/><circle class="f" cx="8" cy="8" r="2.8"/>',"Glow"],
   ["src","Sources",'<path d="M1.5 8h13"/><circle class="f" cx="8" cy="8" r="3.4"/>',"Sources"],
   ["spk","Speakers",'<circle cx="8" cy="8" r="5.5"/><circle class="f" cx="8" cy="8" r="1.6"/><path class="f" d="M8 .8l2.2 3.4H5.8z"/>',"Speakers"],
   ["bg","Background: grid, stage and listen point",'<path d="M1 5.5h14M1 10.5h14M5.5 1v14M10.5 1v14"/>',"Background"],
@@ -2278,8 +2280,9 @@ const LAYERS=[
   ["meas","Measured: phone arrival measurements (Setup → Speaker test → Measure arrival) – each speaker's delay, level and polarity at that spot, and the selected source's comb depth there",'<rect x="5" y="5" width="6" height="6" rx="1"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/>',"Measured"]];
 // v3: the heatmap is off by default everywhere (one tap on the map toolbar shows it): it covers the field
 // and hides the sources. A choice made by hand is kept.
-const LY={heat:false,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,risk:false,meas:true};
+const LY={heat:false,glow:true,src:true,spk:true,bg:true,motion:true,rays:true,comb:false,risk:false,meas:true};
 try{ Object.assign(LY,JSON.parse(localStorage.getItem("em-layers")||"{}")); }catch(e){}
+addEventListener("storage",e=>{ if(e.key!=="em-layers") return; try{ LY.glow=JSON.parse(e.newValue||"{}").glow!==false; }catch(x){} syncLayers(); draw(); });   // Play has the same switch
 Object.assign(LY,{src:true,spk:true,bg:true});   // always drawn: not a choice on the toolbar
 const LAYERS_T=LAYERS.filter(l=>!["src","spk","bg"].includes(l[0]));
 { const box=document.getElementById("layers");
@@ -3703,7 +3706,7 @@ const deckMode=n=>{ const L=S.local||{}; return (L.modes||{})[n]||((L.live||[]).
 const DECK_MODES=[["mixxx","Mixxx","Plays Mixxx's deck through BlackHole"],["file","Sample","Plays a file you load, or a built-in loop"],["live","Mac input","Plays this computer's microphone or line input"]];
 function deckSample(n){ const L=S.local||{}, f=(L.files||{})[n], esc=t=>String(t||"").replace(/[<>&"]/g,"");
   if(f) return esc(f.name)+(f.bpm?` · ${Math.round(f.bpm)} BPM`:" · tempo unknown");
-  const b=(L.builtin||BUILTIN_NAMES)[n-1]; return b?b+" · 124 BPM":"Silent – load a file"; }
+  const b=(L.builtin||BUILTIN_NAMES)[n-1]; return b?b+" · 124 BPM":"Silent – pick a file to play"; }
 function deckWhat(n){ const L=S.local||{}, m=deckMode(n), esc=t=>String(t||"").replace(/[<>&"]/g,"");
   if(deckLoad[n]) return esc(deckLoad[n]);
   if(m==="live") return `Mac input${L.live_in?" · "+esc(L.live_in):""}`;
@@ -3712,7 +3715,7 @@ function deckWhat(n){ const L=S.local||{}, m=deckMode(n), esc=t=>String(t||"").r
 function deckRow(n,label){ const L=S.local||{}, f=(L.files||{})[n], m=deckMode(n), esc=t=>String(t||"").replace(/[<>&"]/g,"");
   return `<div class="ldeck">${label?`<b>${esc(label)}</b>`:""}<div class="chips lmode" role="group" aria-label="Deck ${n} plays">${DECK_MODES.map(([k,t,tip])=>`<button data-act="lmode" data-v="${n}" data-m="${k}" class="${m===k?"on":""}" aria-pressed="${m===k}" title="${tip}">${t}</button>`).join("")}</div>
     <span class="dim">${deckWhat(n)}</span>
-    <button data-act="lfile" data-v="${n}" class="inl" title="Load a file onto this deck: it plays it as its sample">${ic("download")}${f?"Other file":"Load file"}</button>
+    <button data-act="lfile" data-v="${n}" class="inl" title="Pick a file: this deck starts playing it as its sample">${ic("g-play")}${f?"Play another":"Play file"}</button>
     ${f?`<button data-act="lclear" data-v="${n}" class="inl" title="Remove the file (back to the built-in loop)" aria-label="Remove the file">${ic("x")}</button>`:"<span></span>"}</div>`; }
 const deckOf=x=>x&&x.kind==="in"&&x.channels[0]%2===1&&x.channels[0]<=15?(x.channels[0]+1)/2:0;
 function deckRows(){ const ins=S.sources.filter(deckOf);

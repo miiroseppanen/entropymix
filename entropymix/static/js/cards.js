@@ -219,7 +219,7 @@ const Cards=(()=>{
     ctx.save();
     ctx.fillStyle="#1a1a1e"; ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.fill(); ctx.globalCompositeOperation="lighter";
     const m=metersLive()&&meters.src;
-    S.sources.forEach((s,i)=>{ if(silent(s)) return; const c=col(i), lv=dbToPos(s.fader)*(s.xf_gain??1)*(s.tr_gain??1), beat=m&&m[i]!=null?Math.max(0,Math.min(1,(m[i]+42)/36)):0.6, ev=s.ev||0;
+    if(LY.glow) S.sources.forEach((s,i)=>{ if(silent(s)) return; const c=col(i), lv=dbToPos(s.fader)*(s.xf_gain??1)*(s.tr_gain??1), beat=m&&m[i]!=null?Math.max(0,Math.min(1,(m[i]+42)/36)):0.6, ev=s.ev||0;
       const cloud=(x,y,r,a)=>{ const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,hexA(c,a)); g.addColorStop(0.35,hexA(c,a*0.5)); g.addColorStop(0.7,hexA(c,a*0.14)); g.addColorStop(1,hexA(c,0)); ctx.fillStyle=g; ctx.fillRect(x-r,y-r,2*r,2*r); };
       const a=(0.25+0.75*lv)*(0.6+0.4*beat);
       if(ev<0.99){ let pts=s.points, dx=0,dy=0; if(local[i]&&s.motion==="off"){ dx=local[i].x-s.eff[0]; dy=local[i].y-s.eff[1]; }

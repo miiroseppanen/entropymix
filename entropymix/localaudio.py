@@ -17,7 +17,7 @@ Where the sound comes from (16 input channels, channel n = input n): each deck (
   - "mixxx": Mixxx's deck through a virtual input device – BlackHole 16ch (free). Mixxx sends
     Deck 1–4 to BlackHole 1–8, exactly like the XR18's USB 1–8. BlackHole is only opened while a
     deck plays Mixxx; until it is installed such a deck plays its sample.
-  - "file": a sample – the deck's own audio file if one was loaded (Load file; the browser
+  - "file": a sample – the deck's own audio file if one was loaded (Play file; the browser
     decodes any format to 44.1 kHz 16-bit stereo; loading picks "file" for that deck), else a
     built-in loop on decks 1–4 (beat, bass, pad, percussion), so the stereo field can be heard
     with nothing installed at all.

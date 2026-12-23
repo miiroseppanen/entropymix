@@ -14,6 +14,9 @@ const MOVES=[["orbit","Orbit","Q"],["arc","Arc","W"],["sweep","Sweep","E"],["blo
 const NAME={arc:"Arc",orbit:"Orbit",sweep:"Sweep",bloom:"Bloom",throw:"Throw",trace:"Your move",drift:"Drift",swing:"Swing",spin:"Spin",path:"Path"};
 const BEATS=[2,4,8,16,32,64,128], SECS=[1,2,4,8,16,30,60];
 
+// the light behind the sounds can be put out: the same choice as the Glow layer of the full view's map
+let glow=true; const layers=()=>{ try{ return JSON.parse(localStorage.getItem("em-layers")||"{}")||{}; }catch(e){ return {}; } };
+
 let S=null, tx=null, txT=0, meters=null, ws=null, up=false, last=0, sel=0, tapped=false;
 const me={after:"home",beats:16,secs:8,size:.8,bar:false,loop:false};            // this device's choices
 try{ Object.assign(me,JSON.parse(localStorage.getItem("em-play")||"{}")); }catch(e){}
@@ -233,7 +236,7 @@ function paintRoom(dt,tm){
     if(live){ d.x+=(x.eff[0]-d.x)*k; d.y+=(x.eff[1]-d.y)*k; const pts=x.points||[]; d.pts=pts.map((p,n)=>{ const o=d.pts[n]||p; return [o[0]+(p[0]-o[0])*k,o[1]+(p[1]-o[1])*k]; }); }
     const lt=d.trail[d.trail.length-1]; if(!lt||Math.hypot(lt[0]-d.x,lt[1]-d.y)>.006) d.trail.push([d.x,d.y,tm]); while(d.trail.length&&tm-d.trail[0][2]>1400) d.trail.shift();
     // the sound as light: where it is heard, how wide, how loud
-    const lv=silent(x)?0:Math.min(1,dbToPos(x.fader)*1.25)*(x.tr_gain??1)*(x.xf_gain??1), be=ms&&ms[i]!=null?Math.max(0,Math.min(1,(ms[i]+42)/36)):.55, a=lv*(.35+.65*be), ev=x.ev||0; if(a<.01) return;
+    const lv=silent(x)?0:Math.min(1,dbToPos(x.fader)*1.25)*(x.tr_gain??1)*(x.xf_gain??1), be=ms&&ms[i]!=null?Math.max(0,Math.min(1,(ms[i]+42)/36)):.55, a=lv*(.35+.65*be), ev=x.ev||0; if(!glow||a<.01) return;
     const hs=haze.width/W, blob=(px,py,r,al)=>{ const [a0,b0]=P(px,py), X=a0*hs, Y=b0*hs, R=r*box.s*hs, g=hx.createRadialGradient(X,Y,0,X,Y,R); g.addColorStop(0,rgba(col(i),al)); g.addColorStop(.45,rgba(col(i),al*.38)); g.addColorStop(1,rgba(col(i),0)); hx.fillStyle=g; hx.fillRect(X-R,Y-R,2*R,2*R); };
     d.pts.forEach(p=>blob(p[0],p[1],.42+.5*(x.eff_spread||0),a*.62*(1-ev))); if(ev>.01) (S.speakers||[]).forEach(sp=>blob(sp.x,sp.y,.6,a*.4*ev)); });
   cx.imageSmoothingEnabled=true; cx.imageSmoothingQuality="high"; cx.drawImage(haze,0,0,W,H);
@@ -297,6 +300,9 @@ $("start").onclick=()=>{ me.bar=!me.bar; keep(); panel(); }; $("ownloop").onclic
 qa("#len button").forEach(b=>b.onclick=()=>{ const k=musical()?"beats":"secs", l=musical()?BEATS:SECS, n=l.indexOf(me[k]); me[k]=l[Math.max(0,Math.min(l.length-1,(n<0?3:n)+ +b.dataset.d))]; keep(); panel(); });
 function afterP(){ qa("#after button").forEach(b=>{ const on=b.dataset.a===me.after; b.classList.toggle("on",on); b.setAttribute("aria-checked",on); }); }
 qa("#after button").forEach(b=>b.onclick=()=>{ me.after=b.dataset.a; keep(); afterP(); }); afterP();
+function glowP(){ glow=layers().glow!==false; const b=$("glow"); b.setAttribute("aria-pressed",glow); b.title=glow?"Turn the glow behind the sounds off":"Turn the glow behind the sounds on"; wake(); }
+$("glow").onclick=()=>{ try{ localStorage.setItem("em-layers",JSON.stringify({...layers(),glow:!glow})); }catch(e){} glowP(); }; glowP();
+addEventListener("storage",e=>{ if(e.key==="em-layers") glowP(); });
 const lbl=(id,t)=>{ $(id).innerHTML=two(`<span>${t}</span><span class="v"></span>`); $(id).setAttribute("aria-label",t); };
 lbl("sSize","Size"); lbl("sWidth","Width"); lbl("sLevel","Level"); lbl("mast","Master");
 slide($("sSize"),{get:()=>(me.size-.2)/.8,set:p=>{ me.size=Math.round((.2+.8*p)*100)/100; keep(); paintSize(); const x=S&&S.sources[sel]; if(x&&x.shot&&!["letgo","trace","bloom"].includes(x.shot.kind)) queue("size",{type:"shot_size",source:sel,value:me.size}); }});

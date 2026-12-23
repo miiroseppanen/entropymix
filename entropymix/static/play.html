@@ -113,7 +113,9 @@ a{color:inherit;text-decoration:none}
 #after span{white-space:nowrap;padding:0 8px 0 12px;color:var(--dim)}
 #after button{min-height:40px;padding:0 15px;border-radius:20px;font-weight:600}
 #after button.on{background:var(--ink);color:var(--k)}
-#warn{position:absolute;right:12px;top:12px;max-width:calc(100% - 330px);display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:22px;background:var(--warn);color:var(--k);font-weight:600;pointer-events:none}
+#glow{position:absolute;right:12px;top:12px;width:48px;height:48px;border-radius:24px;display:grid;place-items:center;color:var(--dim)}
+#glow[aria-pressed=true]{color:var(--ink)}
+#warn{position:absolute;right:68px;top:12px;max-width:calc(100% - 386px);display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:22px;background:var(--warn);color:var(--k);font-weight:600;pointer-events:none}
 #warn.bad{background:var(--hot)}
 #toast{position:absolute;left:50%;bottom:104px;translate:-50% 0;padding:12px 18px;border-radius:22px;background:var(--ink);color:var(--k);font-weight:600;text-align:center;max-width:calc(100% - 32px);pointer-events:none}
 #dock{grid-area:room;align-self:end;margin:12px;z-index:2;min-width:0;border-radius:30px;padding:8px;display:flex;gap:8px;align-items:center}
@@ -147,6 +149,7 @@ a{color:inherit;text-decoration:none}
   #top{min-height:40px;padding-left:6px}.pill{min-height:40px;padding:0 13px}.wm{font-size:16px}
   #room{border-radius:22px}
   #after{left:50%;translate:-50% 0;top:6px;padding:3px}#after span{padding:0 4px 0 10px;font-size:13px}#after button{min-height:40px;padding:0 13px;font-size:13px}
+  #glow{right:6px;top:auto;bottom:6px;width:44px;height:44px}
   #warn{left:6px;right:6px;top:56px;max-width:none;padding:8px 12px;font-size:13px}
   #cards{flex-direction:row;border-radius:18px;max-height:none;overflow:auto hidden}
   .sd{flex:1 0 52px;height:46px;border-radius:16px;cursor:pointer;touch-action:pan-x}
@@ -183,7 +186,7 @@ a{color:inherit;text-decoration:none}
   #app{grid-template-columns:minmax(300px,44vw) minmax(0,1fr)}
   .sd{height:38px}#panel{padding:7px 6px 6px;gap:5px}.big{min-height:44px;font-size:16px}#pads .pad{min-height:46px}
   #hh{order:0}#dock{margin:6px;padding:4px;gap:3px;border-radius:22px}#holdall,#homeall{padding:0 9px}#holdall .ic,#homeall .ic{display:none}#mast{min-width:70px}#mast .lay span:first-child{display:none}
-  #toast{bottom:62px}.wm{display:none}
+  #toast{bottom:62px}#glow{bottom:62px}.wm{display:none}
 }
 @media (max-width:379px){ .wm{display:none} }
 @media (max-width:359px){ #after span{display:none}#holdall .ic,#homeall .ic{display:none} #panel .hd span{font-size:12px} #pads .pad{font-size:10.5px;border-radius:13px;letter-spacing:-.02em}#pads .pad .ic{width:19px;height:19px}.pill{padding:0 11px} }
@@ -199,6 +202,7 @@ a{color:inherit;text-decoration:none}
   <symbol id="i-open" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></symbol>
   <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728"/></symbol>
   <symbol id="i-volx" viewBox="0 0 24 24"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5M16.5 9.5l5 5"/></symbol>
+  <symbol id="i-glow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 </svg>
 <div id="app">
@@ -223,6 +227,7 @@ a{color:inherit;text-decoration:none}
   </section>
   <section id="room" aria-label="The room"><canvas id="field"></canvas>
     <div id="after" class="glass" role="radiogroup" aria-label="When you let go"><span>Let go</span><button data-a="home" role="radio" title="Glides back home">Home</button><button data-a="stay" role="radio" title="Stays where you left it">Stay</button><button data-a="loop" role="radio" title="Repeats what your hand did until Hold or Home">Loop</button></div>
+    <button id="glow" class="glass" aria-label="Glow behind the sounds" aria-pressed="true"><svg class="ic"><use href="#i-glow"/></svg></button>
     <div id="warn" role="alert" hidden><svg class="ic"><use href="#i-warn"/></svg><span></span></div>
     <div id="toast" role="status" hidden></div>
   </section>

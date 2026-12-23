@@ -413,6 +413,8 @@ behind its beam. 0 dB is 2 m in front of a speaker playing −18 dBFS; the glyph
 The small symbols in the field's bottom-right corner show or hide the layers: heatmap,
 sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows),
 routing (the selected source's sends), comb, source risk and measured points. The choice is kept per device.
+The Cards theme adds **Glow** (the sun): off takes away the coloured light behind the sounds, also in the
+fullscreen map. Play has the same button in the corner of the room, and the two share one choice.
 
 The last button on that toolbar puts the **map fullscreen**, to use it as a visual on a second
 screen or projector: the browser's real fullscreen where it can (the map covers the page on an
@@ -868,7 +870,7 @@ faders all work. Your rig's speaker layout is kept and comes back when you pick 
   - *Mixxx* – Mixxx's deck through the free virtual cable **BlackHole 16ch** (44100 Hz in Audio
     MIDI Setup; in Mixxx send Deck 1–4 → BlackHole 1–2 … 7–8, like the XR18's USB 1–8). Until
     BlackHole is installed such a deck plays its sample.
-  - *Sample* – a file loaded straight onto the deck (*Load file*: any format the browser can
+  - *Sample* – a file loaded straight onto the deck (*Play file*: any format the browser can
     play, up to 10 min, looped; kept in `local/loops/`; loading picks *Sample* for that deck), or
     a built-in loop on decks 1–4 (beat, bass, pad, percussion at 124 BPM). It runs at its file's
     tempo (guessed when loaded, exact for loops of whole bars); Mixxx's decks keep Mixxx's tempo.
