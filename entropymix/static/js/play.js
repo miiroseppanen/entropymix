@@ -228,7 +228,7 @@ const P=(x,y)=>[box.x+x*box.s,box.y-y*box.s];
 function wake(){ awake=now()+1500; if(!frame) frame=requestAnimationFrame(draw); }
 function draw(t){ frame=0; const dt=Math.min(.1,(t-lastF)/1000||.016); lastF=t; if(S) paintRoom(dt,now()); beat(); if(now()<awake||hands.size) frame=requestAnimationFrame(draw); }
 function paintRoom(dt,tm){
-  const live=mixOk(); cx.clearRect(0,0,W,H); hx.globalCompositeOperation="source-over"; hx.clearRect(0,0,haze.width,haze.height); hx.globalCompositeOperation="lighter";
+  const live=mixOk(); cx.fillStyle="#121214"; cx.fillRect(0,0,W,H); hx.globalCompositeOperation="source-over"; hx.clearRect(0,0,haze.width,haze.height); hx.globalCompositeOperation="lighter";
   const ms=live&&meters&&meters.src;
   S.sources.forEach((x,i)=>{ const d=dots[i]||(dots[i]={x:x.eff[0],y:x.eff[1],pts:[],trail:[]}), k=1-Math.exp(-dt/.05);
     if(live){ d.x+=(x.eff[0]-d.x)*k; d.y+=(x.eff[1]-d.y)*k; const pts=x.points||[]; d.pts=pts.map((p,n)=>{ const o=d.pts[n]||p; return [o[0]+(p[0]-o[0])*k,o[1]+(p[1]-o[1])*k]; }); }
@@ -237,7 +237,7 @@ function paintRoom(dt,tm){
     const lv=silent(x)?0:Math.min(1,dbToPos(x.fader)*1.25)*(x.tr_gain??1)*(x.xf_gain??1), be=ms&&ms[i]!=null?Math.max(0,Math.min(1,(ms[i]+42)/36)):.55, a=lv*(.35+.65*be), ev=x.ev||0; if(!glow||a<.01) return;
     const hs=haze.width/W, blob=(px,py,r,al)=>{ const [a0,b0]=P(px,py), X=a0*hs, Y=b0*hs, R=r*box.s*hs, g=hx.createRadialGradient(X,Y,0,X,Y,R); g.addColorStop(0,rgba(col(i),al)); g.addColorStop(.45,rgba(col(i),al*.38)); g.addColorStop(1,rgba(col(i),0)); hx.fillStyle=g; hx.fillRect(X-R,Y-R,2*R,2*R); };
     d.pts.forEach(p=>blob(p[0],p[1],.42+.5*(x.eff_spread||0),a*.62*(1-ev))); if(ev>.01) (S.speakers||[]).forEach(sp=>blob(sp.x,sp.y,.6,a*.4*ev)); });
-  cx.imageSmoothingEnabled=true; cx.imageSmoothingQuality="high"; cx.drawImage(haze,0,0,W,H);
+  cx.imageSmoothingEnabled=true; cx.imageSmoothingQuality="high"; if(glow){ cx.drawImage(haze,0,0,W,H); grain(cx,W,H); }
   // the room
   cx.lineWidth=D; cx.strokeStyle="rgba(255,255,255,.2)"; ring(0,0,1); cx.strokeStyle="rgba(255,255,255,.07)"; ring(0,0,.66); ring(0,0,.33);
   const L=S.listen||{x:0,y:0}, [lx,ly]=P(L.x,L.y); cx.strokeStyle="rgba(255,255,255,.4)"; cx.beginPath(); cx.moveTo(lx-6*D,ly); cx.lineTo(lx+6*D,ly); cx.moveTo(lx,ly-6*D); cx.lineTo(lx,ly+6*D); cx.stroke();

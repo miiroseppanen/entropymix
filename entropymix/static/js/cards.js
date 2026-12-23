@@ -212,11 +212,9 @@ const Cards=(()=>{
   // ---- the map: soft clouds of colour instead of lines. Where a cloud is, the sound is; its size is the blur, its light the level
   function box(){ const d=cdpr(), W=cv.width, H=cv.height||W, fs=document.body.classList.contains("mapfs"), t=(fs?24:narrowMQ.matches?14:34)*d, b=(fs?24:narrowMQ.matches||editMode?14:dock.offsetHeight+34)*d, sd=(narrowMQ.matches?30:56)*d;
     return {W,H,s:Math.max(20,Math.min(W-2*sd,H-t-b-(narrowMQ.matches?26:44)*d)/2),cx:W/2,cy:t+(H-t-b)/2}; }
-  let grain=null;
-  function noise(){ const n=document.createElement("canvas"); n.width=n.height=160; const g=n.getContext("2d"), im=g.createImageData(160,160);
-    for(let k=0;k<im.data.length;k+=4){ const v=Math.random()*255; im.data[k]=im.data[k+1]=im.data[k+2]=v; im.data[k+3]=9; } g.putImageData(im,0,0); return ctx.createPattern(n,"repeat"); }
   function ground(d,cx0,cy0,R){ const W=cv.width,H=cv.height;
     ctx.save();
+    ctx.fillStyle=document.body.classList.contains("mapfs")?"#0c0c0e":"#141417"; ctx.fillRect(0,0,W,H);   // the card's own colour: the grain needs a ground under it
     ctx.fillStyle="#1a1a1e"; ctx.beginPath(); ctx.arc(cx0,cy0,R,0,7); ctx.fill(); ctx.globalCompositeOperation="lighter";
     const m=metersLive()&&meters.src;
     if(LY.glow) S.sources.forEach((s,i)=>{ if(silent(s)) return; const c=col(i), lv=dbToPos(s.fader)*(s.xf_gain??1)*(s.tr_gain??1), beat=m&&m[i]!=null?Math.max(0,Math.min(1,(m[i]+42)/36)):0.6, ev=s.ev||0;
@@ -225,7 +223,7 @@ const Cards=(()=>{
       if(ev<0.99){ let pts=s.points, dx=0,dy=0; if(local[i]&&s.motion==="off"){ dx=local[i].x-s.eff[0]; dy=local[i].y-s.eff[1]; }
         pts.forEach(p=>{ const [x,y]=toPx(p[0]+dx,p[1]+dy); cloud(x,y,R*(0.5+0.5*effSpread(s)),a*(1-ev)/(pts.length>1?1.25:1)); }); }
       if(ev>0.01) cloud(cx0,cy0,R*1.25,a*ev*0.7); });
-    ctx.globalCompositeOperation="source-over"; ctx.fillStyle=grain||(grain=noise()); ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation="source-over"; if(LY.glow) grain(ctx,W,H);
     // distance rings, every 5 m (10 in a big room)
     const st=mpu()>22?10:5; ctx.lineWidth=d; ctx.textAlign="left"; ctx.font=`500 ${11*d}px ${uiFont()}`;
     for(let k=st;k<mpu()-0.5;k+=st){ const r=R*k/mpu(); ctx.strokeStyle="rgba(255,255,255,.09)"; ctx.beginPath(); ctx.arc(cx0,cy0,r,0,7); ctx.stroke(); }

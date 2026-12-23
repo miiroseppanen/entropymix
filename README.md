@@ -254,7 +254,7 @@ switching scenes during a show won't jump in volume or position. The **Place · 
 the sources where they are. A moving source holds before a place-only recall.
 
 ### Themes
-**Setup → Theme** has a picture of each; the choice is kept on that device only.
+**Setup → Theme** has a picture of each; the choice is kept on that device only. Cards is the default.
 - **Dark** and **Light**: the mixer with faders and tabs.
 - **Graphic**: a light hardware faceplate with one black dot-matrix display. On a wide screen the
   map reaches the top edge, Tap and the master sit under it, and the strips always show mute.
@@ -413,7 +413,7 @@ behind its beam. 0 dB is 2 m in front of a speaker playing −18 dBFS; the glyph
 The small symbols in the field's bottom-right corner show or hide the layers: heatmap,
 sources, speakers, background (grid, stage, listen point), motion (paths, rings, entry arrows),
 routing (the selected source's sends), comb, source risk and measured points. The choice is kept per device.
-The Cards theme adds **Glow** (the sun): off takes away the coloured light behind the sounds, also in the
+The Cards theme adds **Glow** (the sun): off takes away the coloured, finely grained light behind the sounds, also in the
 fullscreen map. Play has the same button in the corner of the room, and the two share one choice.
 
 The last button on that toolbar puts the **map fullscreen**, to use it as a visual on a second
